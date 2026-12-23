@@ -15,6 +15,7 @@ use vectorcraft_doc::NodeId;
 
 use super::bridge::{self, Found, PT_PER_CM, to_cm, to_pt};
 use super::pick::pieces_at;
+use super::turn::leaves;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
 mod sewn;
@@ -190,8 +191,9 @@ impl Drawing {
             let (way, far) = straight(self.last(), to_cm(p));
             if level { self.last() + way * far } else { to_cm(p) }
         };
-        self.end = caught.map_or_else(free, |c| c.p);
-        self.snapped = caught.is_some();
+        // Drawn out beyond the piece it ends at the edge.
+        let end = caught.map(|c| c.p).or_else(|| leaves(&self.found.piece.outline, self.last(), free()));
+        (self.end, self.snapped) = (end.unwrap_or_else(free), end.is_some());
         self.moved |= to_pt(self.last()).distance(p) >= cx.tol(POINT_REACH);
         self.would = self.divides(cx);
     }

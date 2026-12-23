@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::bridge::{Found, PT_PER_CM, to_cm, to_pt};
 use super::pick::pieces_at;
-use super::turn::{Catch, START_AT_EDGE, catch_on, piece_at};
+use super::turn::{Catch, START_AT_EDGE, catch_on, end_at, piece_at};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
 pub const ID: &str = "schnittSpread";
@@ -85,9 +85,7 @@ impl SpreadTool {
 
     fn drag(&mut self, cx: &ToolContext, p: Point) {
         let (Some(work), Some(d)) = (&self.work, &mut self.drawing) else { return };
-        let caught = catch_on(&work.found, p, cx);
-        d.end = caught.map_or_else(|| to_cm(p), |c| c.p);
-        d.snapped = caught.is_some();
+        (d.end, d.snapped) = end_at(&work.found, d.start, p, cx);
         d.moved |= to_pt(d.start).distance(p) >= cx.tol(12.0);
         let line = |(start, end): (Point, Point)| Opening { start, end, at_start: 0.0, at_end: 0.0 };
         let all: Vec<Opening> = work.lines.iter().copied().chain([(d.start, d.end)]).map(line).collect();

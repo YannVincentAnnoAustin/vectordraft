@@ -53,6 +53,8 @@ impl Scene {
     fn new() -> Self {
         let mut app = VectorcraftApp::new(Session::new(), Default::default());
         app.run("app.language", json!({"lang": "en"})).unwrap();
+        // This belongs to the original workspace; the areas of VectorDraft have other panels and one button per tool.
+        app.run("window.workspace", json!({"name": "Essentials"})).unwrap();
         i18n::set_current(i18n::Lang::EN);
         // Off by default: Alt reaches the menu bar only with it on.
         app.run("prefs.set", json!({"key": "altSelectsMenuBar", "value": true})).unwrap();
@@ -131,7 +133,7 @@ impl Scene {
 fn menu_access_custom_shortcut_typing_tool_altgr_and_cancel_ownership() {
     let _global = GlobalState::new();
     let mut s = Scene::new();
-    let outside = Pos2::new(1000.0, 850.0);
+    let outside = Pos2::new(700.0, 600.0);
 
     // The user's own Alt+O runs once and does not arm Object.
     let rulers = s.app.ui.view.rulers;

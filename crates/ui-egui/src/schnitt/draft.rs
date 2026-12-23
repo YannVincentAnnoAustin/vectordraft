@@ -114,6 +114,8 @@ pub(crate) fn undone(app: &mut VectorcraftApp) {
                 app.canvas.draft_center = Some(center);
             }
         }
+        // The Artboard tool keeps the selection it has among the artboards that are left.
+        None if app.session.tool_id() == "artboard" => {}
         None => super::show_board(app, boards - 1),
     }
 }

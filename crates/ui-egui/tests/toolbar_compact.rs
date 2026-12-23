@@ -37,6 +37,8 @@ fn same(a: egui::Vec2, b: egui::Vec2) -> bool {
 
 fn main_toolbar_app(double: bool, compact: Option<bool>) -> VectorcraftApp {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    // This belongs to the original workspace; the areas of VectorDraft have other panels and one button per tool.
+    app.run("window.workspace", json!({"name": "Essentials"})).unwrap();
     app.run("file.new", json!({"width": 400, "height": 300, "profile": null})).unwrap();
     app.run("prefs.set", json!({"key": "toolGroupLabels", "value": false})).unwrap();
     app.run("window.toolbarColumns", json!({ "double": double })).unwrap();

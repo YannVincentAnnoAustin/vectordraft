@@ -227,6 +227,7 @@ fn the_sheets_are_laid_out_counted_and_saved() {
     let services = crate::Services { write: Some(write), ..Default::default() };
     let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), services);
     app.run("schnitt.testPiece", json!({})).unwrap();
+    crate::workspaces::switch(&mut app, areas::Area::Layout.name()).unwrap();
     assert!(app.run(layout::SAVE_PDF, json!({})).is_err() && app.run(layout::PRINT, json!({})).is_err(), "there are no sheets");
     let mut panel = Panel::new(app, body);
     panel.frame();

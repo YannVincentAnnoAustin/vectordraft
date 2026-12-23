@@ -53,6 +53,7 @@ die Änderung zurück, dann die Kopie.
 
 ## Gut zu wissen
 
+- Eine Linie darf über den Rand hinausgehen, sie endet dann genau an der Kante.
 - Geht etwas nicht, steht der Grund neben dem Mauszeiger und oben im Fenster „Schnitt“. Er verschwindet,
   sobald das Werkzeug wieder etwas gemacht hat.
 - Sind die Schenkel eines Abnähers bis zu 0,5 mm verschieden lang, wird das beim Schließen an der Naht

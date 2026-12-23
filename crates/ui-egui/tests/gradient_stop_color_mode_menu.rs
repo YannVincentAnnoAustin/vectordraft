@@ -65,6 +65,8 @@ impl Scene {
     fn new(size: egui::Vec2, freeform: bool) -> Self {
         let mut app = VectorcraftApp::new(Session::new(), Default::default());
         app.run("app.language", json!({"lang": "en"})).unwrap();
+        // This belongs to the original workspace; the areas of VectorDraft have other panels and one button per tool.
+        app.run("window.workspace", json!({"name": "Essentials"})).unwrap();
         app.run("file.new", json!({"width": 600, "height": 400})).unwrap();
         app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 120, "height": 100})).unwrap();
         app.run(

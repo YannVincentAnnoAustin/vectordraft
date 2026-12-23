@@ -21,8 +21,8 @@ use vectorcraft_tools::schnitt::draft::{DraftPiece, copyable_at};
 use super::super::draw2::{set_geometry, sibling_with};
 use super::super::panelcmds::{artboards_art, beside_artboards, copy_artboard};
 use super::super::{CommandSpec, bad, cmd, finite_numbers, has_doc, id_param, number_or, switch_or};
-use super::take::{self, Made};
 use super::room::{Room, skin};
+use super::take::{self, Made};
 use super::{allowance, black, piece, point};
 use crate::{EngineError, Result, Session};
 

@@ -137,6 +137,27 @@ pub(super) fn catch_on(found: &Found, p: Point, cx: &ToolContext) -> Option<Catc
     Some(Catch { p: point(false).filter(|q| q.distance(at) <= near(ON_POINT)).unwrap_or(edge.p), corner: false })
 }
 
+/// Where a line drawn from `start` on the edge ends with the pointer at `p`, and whether that is on the
+/// outline.
+pub(super) fn end_at(found: &Found, start: Point, p: Point, cx: &ToolContext) -> (Point, bool) {
+    let caught = catch_on(found, p, cx).map(|c| c.p).or_else(|| leaves(&found.piece.outline, start, to_cm(p)));
+    caught.map_or_else(|| (to_cm(p), false), |end| (end, true))
+}
+
+/// Where a line from `from`, on the edge or inside, leaves the piece when it is drawn out beyond it to
+/// `to`. `None` when it ends inside, or crosses the outline more than once, as at an open dart.
+pub(super) fn leaves(outline: &Line, from: Point, to: Point) -> Option<Point> {
+    let far = from.distance(to);
+    if far < 0.2 || schnitt_kern::shape::inside(&outline.to_path(), to) {
+        return None;
+    }
+    let way = Straight::new(from.lerp(to, 0.1 / far), to);
+    let mut all = outline.iter_segments().flat_map(|c| hits(&c, way)).map(|h| way.eval(h.on_line));
+    let first = all.next()?;
+    // At a point two parts of the outline meet, and both are hit there.
+    all.all(|q| q.distance(first) < 1e-3).then_some(first)
+}
+
 /// The nearest of the directions upright, level and at 45 degrees to `v`.
 fn straightened(v: Vec2) -> Vec2 {
     let eighth = std::f64::consts::FRAC_PI_4;
@@ -464,8 +485,8 @@ impl TurnTool {
                 (*start, *end, *snapped) = if ev.mods.shift {
                     drawn_straight(found, *from, ev.pos, cx)
                 } else {
-                    let caught = catch_on(found, ev.pos, cx);
-                    (*from, caught.map_or_else(|| to_cm(ev.pos), |c| c.p), caught.is_some())
+                    let (end, on_edge) = end_at(found, *from, ev.pos, cx);
+                    (*from, end, on_edge)
                 };
                 *moved |= start.distance(to_cm(ev.pos)) * PT_PER_CM >= cx.tol(POINT_REACH);
                 *problem = Cut::plan(&found.piece, *start, *end, 1e-3).err();

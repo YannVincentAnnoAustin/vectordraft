@@ -262,6 +262,23 @@ fn the_next_line_begins_on_another_piece_with_the_same_press() {
     assert_eq!(t.undo_steps(), steps + 2);
 }
 
+/// A line drawn out beyond the edge ends at the edge, with every tool that draws one.
+#[test]
+fn a_line_drawn_out_beyond_the_piece_ends_at_its_edge() {
+    let mut t = sheet();
+    let (from, over, beyond) = (cm(0.0, 30.0), cm(12.0, 30.0), cm(60.0, 30.0));
+    t.s.select_tool("schnittSpread", ViewInfo::default()).unwrap();
+    t.drag(&[from, over, beyond], Mods::default());
+    assert_eq!(t.s.tool_options()["lines"], 1, "{:?}", t.s.tool_said());
+    t.s.select_tool("schnittTurn", ViewInfo::default()).unwrap();
+    t.drag(&[from, over, beyond], Mods::default());
+    assert_eq!(t.s.tool_options()["cut"], true, "{:?}", t.s.tool_said());
+    t.key(ToolKey::Escape);
+    t.s.select_tool("schnittSplit", ViewInfo::default()).unwrap();
+    t.drag(&[from, over, beyond], Mods::default());
+    assert_eq!(t.s.tool_options()["sewn"].as_array().map(Vec::len), Some(2), "{:?}", t.s.tool_said());
+}
+
 #[test]
 fn escape_puts_everything_back() {
     let mut t = sheet();
