@@ -1374,6 +1374,8 @@ fn undo_depth(app: &VectorcraftApp) -> usize {
 fn new_app() -> VectorcraftApp {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+    // Properties is not the tab in front at first.
+    crate::panel_docking::reveal_panel(&mut app, "properties").unwrap();
     app
 }
 

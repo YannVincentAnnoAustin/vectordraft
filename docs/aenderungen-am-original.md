@@ -43,7 +43,7 @@ Damit VectorDraft neben einem VectorCraft installiert sein kann und keine Einste
 | `crates/ui-egui/src/chrome.rs` | Obere Leiste ohne Discord-Knopf. |
 | `crates/ui-egui/src/updates_ui.rs` | Suche nach Updates ist abgeschaltet; sie würde sonst Versionen des Originals anbieten. |
 | `crates/ui-egui/src/brand.rs` | Nur ein Kommentar zum neuen Symbol. |
-| `crates/ui-egui/src/custom_toolbars/items.rs` | Neuer Name in der Liste der Werkzeugleisten. |
+| `crates/ui-egui/src/custom_toolbars/items.rs` | Neuer Name in der Liste der Werkzeugleisten; ohne „Nach Updates suchen“. |
 | `crates/ui-egui/src/prefs_dialog.rs` | Vorgeschlagener Dateiname „VectorDraft Preferences.json“. |
 | `crates/ui-egui/src/shortcut_editor.rs` | Vorgeschlagener Dateiname „VectorDraft Shortcuts“. |
 | `crates/ui-egui/src/screen_color.rs` | Neuer Name im Hinweis zur Bildschirmfarbe. |
@@ -135,6 +135,7 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/ui-egui/src/menus/tree.rs`, `menus/run.rs`, `menus/ui_commands.rs`, `menus/tests.rs` | Das Menü „Schnitt“ und seine Befehle. |
 | `crates/ui-egui/src/custom_toolbars/items.rs` | Die Werkzeuge für eigene Werkzeugleisten. |
 | `crates/ui-egui/src/icon_data.rs` | Ihre Symbole. |
+| `crates/ui-egui/src/chrome/hints.rs` | Ihre Hilfezeile am unteren Rand. |
 | `crates/ui-egui/src/panel_docking.rs`, `panel_docking/tests.rs`, `layout_migration/tests.rs` | „Schnitt“ ist rechts von Anfang an der erste Reiter. |
 | `crates/ui-egui/src/app/commands.rs` | Die Ansicht springt zum neuen Schritt und zum ersten ausgelegten Bogen. |
 | `crates/ui-egui/src/canvas/overlays.rs` | Maße auf der Fläche mit Komma. |
@@ -143,7 +144,8 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/ui-egui/src/i18n/de.tsv` | Ihre deutschen Texte. |
 | `crates/mcp/src/ui_catalog.rs` | Wird mit `cargo xtask ui-commands` erzeugt. |
 | `crates/ui-egui/src/shortcut_editor.rs`, `menus/tests.rs` | Tests an den neuen Namen und den neuen ersten Reiter angepasst. |
-| `crates/ui-egui/src/panel_docking/native_tests.rs`, `tests/selectall.rs` | Tests an den neuen ersten Reiter angepasst. |
+| `crates/ui-egui/src/panel_docking/native_tests.rs`, `tests/selectall.rs`, `tests/scrub.rs`, `tests/type_keys.rs`, `tests/numfields.rs`, `panels/properties/tests.rs`, `panels/tests_selected_text.rs` | Tests an den neuen ersten Reiter angepasst. |
+| `crates/ui-egui/src/edit_toolbar/tests.rs` | Test kennt die Schnitt-Werkzeuge in der Liste aller Werkzeuge. |
 | `crates/ui-egui/src/panels/learn/catalog.rs` | Überschrift ohne den Namen des Originals. |
 
 ## Ein Fehler in der Geometrie-Bibliothek

@@ -108,6 +108,8 @@ fn bare_numbers_in_picas_fields_are_points_when_the_preference_says_so() {
 #[test]
 fn a_press_on_the_canvas_commits_to_the_object_being_edited() {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    // The fields are those of Properties, which is not the tab in front at first.
+    crate::panel_docking::reveal_panel(&mut app, "properties").unwrap();
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).expect("a document");
     // The big rectangle first, so the small one drawn after it is the selection; the click below lands on the big one.
     app.session.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 400, "height": 300})).expect("the big rectangle");
@@ -261,6 +263,8 @@ fn a_press_on_the_canvas_brushes_at_the_liquify_intensity_being_typed() {
 #[test]
 fn undo_in_a_focused_field_undoes_the_committed_and_stepped_width() {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    // The fields are those of Properties, which is not the tab in front at first.
+    crate::panel_docking::reveal_panel(&mut app, "properties").unwrap();
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).expect("a document");
     app.session.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 100, "height": 50})).expect("the rectangle");
     let app = Rc::new(RefCell::new(app));

@@ -32,6 +32,8 @@ fn key(key: Key, pressed: bool) -> Event {
 impl Win {
     fn new() -> Self {
         let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        // The fields are those of Properties, which is not the tab in front at first.
+        crate::panel_docking::reveal_panel(&mut app, "properties").unwrap();
         app.session.prefs.placeholder_text = false;
         app.session.execute("file.new", &json!({"width": 640, "height": 480})).unwrap();
         let app = crate::testing::windowed(app);

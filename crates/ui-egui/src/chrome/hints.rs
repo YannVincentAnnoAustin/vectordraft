@@ -758,6 +758,67 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
             ("Alt+Click", true),
             (" to set spacing and orientation", false),
         ],
+        "schnittCopy" => &[
+            ("Click", true),
+            (" or drag over areas of the draft to take them  |  ", false),
+            ("Enter", true),
+            (" copies them out as a piece  |  ", false),
+            ("Esc", true),
+            (" starts anew", false),
+        ],
+        "schnittTurn" => &[
+            ("Drag", true),
+            (" from the edge to the tip of a dart to cut, then drag the piece to turn it  |  ", false),
+            ("Enter", true),
+            (" finishes  |  ", false),
+            ("Esc", true),
+            (" cancels", false),
+        ],
+        "schnittSplit" => &[
+            ("Drag", true),
+            (" from edge to edge to divide a piece  |  ", false),
+            ("Click", true),
+            (" a line drawn across the piece to divide it there", false),
+        ],
+        "schnittSpread" => &[
+            ("Drag", true),
+            (" lines from edge to edge, then type how far they open  |  ", false),
+            ("Enter", true),
+            (" opens them  |  ", false),
+            ("Esc", true),
+            (" starts anew", false),
+        ],
+        "schnittUnfold" => &[("Click", true), (" the straight edge on the fold to make the whole piece", false)],
+        "schnittSeams" => &[
+            ("Click", true),
+            (" a seam, then the one it is sewn to  |  ", false),
+            ("Shift+Click", true),
+            (" adds the seam beside it  |  ", false),
+            ("Esc", true),
+            (" starts anew", false),
+        ],
+        "schnittAllowance" => &[
+            ("Click", true),
+            (" a piece or single seams, then type the width  |  ", false),
+            ("Shift+Click", true),
+            (" adds a seam  |  ", false),
+            ("Enter", true),
+            (" applies the width", false),
+        ],
+        "schnittMarks" => &[("Click", true), (" a seam for a notch, or inside a piece for a grain line or a label", false)],
+        "schnittFacing" => &[("Click", true), (" a seam to draw a facing along it as a piece of its own", false)],
+        "schnittPlacket" => &[("Click", true), (" the straight centre front to draw the button stand with its facing", false)],
+        "schnittSleeve" => &[
+            ("Click", true),
+            (" the front armhole, then the back one  |  ", false),
+            ("Enter", true),
+            (" draws the sleeve  |  ", false),
+            ("Esc", true),
+            (" starts anew", false),
+        ],
+        "schnittPocket" => {
+            &[("Drag", true), (" from where the pocket opening starts in its direction  |  ", false), ("Esc", true), (" cancels", false)]
+        }
         _ => return None,
     })
 }

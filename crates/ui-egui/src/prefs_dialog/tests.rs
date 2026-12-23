@@ -1916,7 +1916,7 @@ fn every_description_names_a_setting_and_fits_in_every_language() {
             if lang != crate::i18n::Lang::EN && translated && text == *sentence {
                 bad.push(format!("{}: the available translation for {sentence:?} was not used", lang.code()));
             }
-            if !translated && text != *sentence {
+            if !translated && text != sentence.replace("VectorCraft", "VectorDraft") {
                 bad.push(format!("{}: missing {sentence:?} did not fall back to English", lang.code()));
             }
         }

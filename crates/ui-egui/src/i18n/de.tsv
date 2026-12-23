@@ -10863,6 +10863,28 @@ file-filter	Applications	Anwendungen
 	Gives a pattern piece a button stand with overlap, facing, buttons and buttonholes.	Gibt einem Schnittteil eine Knopfleiste mit Übertritt, Beleg, Knöpfen und Knopflöchern.
 	Set the measures, then click the straight centre front.	Stelle die Maße ein und klicke dann auf die gerade vordere Mitte.
 	Overlap (cm)	Übertritt (cm)
+	 or drag over areas of the draft to take them  |  	 oder Ziehen über Flächen des Entwurfs nimmt sie auf  |  
+	 copies them out as a piece  |  	 kopiert sie als Teil heraus  |  
+	 starts anew	 beginnt von vorn
+	 from the edge to the tip of a dart to cut, then drag the piece to turn it  |  	 vom Rand zur Abnäherspitze schneidet, dann am Teil ziehen und drehen  |  
+	 finishes  |  	 schließt ab  |  
+	 from edge to edge to divide a piece  |  	 von Kante zu Kante teilt ein Teil  |  
+	 a line drawn across the piece to divide it there	 auf eine Linie, die über das Teil läuft, teilt es dort
+	 lines from edge to edge, then type how far they open  |  	 zeichnet Linien von Kante zu Kante, dann die Öffnung eintippen  |  
+	 opens them  |  	 sperrt auf  |  
+	 the straight edge on the fold to make the whole piece	 auf die gerade Kante am Stoffbruch macht das ganze Teil daraus
+	 a seam, then the one it is sewn to  |  	 auf eine Naht, dann auf die, an die sie genäht wird  |  
+	 adds the seam beside it  |  	 nimmt die Naht daneben dazu  |  
+	 a piece or single seams, then type the width  |  	 auf ein Teil oder einzelne Nähte, dann die Breite tippen  |  
+	 adds a seam  |  	 nimmt eine Naht dazu  |  
+	 applies the width	 übernimmt die Breite
+	 a seam for a notch, or inside a piece for a grain line or a label	 auf eine Naht setzt einen Knips, ins Teil einen Fadenlauf oder eine Beschriftung
+	 a seam to draw a facing along it as a piece of its own	 auf eine Naht zeichnet ihren Beleg als eigenes Teil
+	 the straight centre front to draw the button stand with its facing	 auf die gerade vordere Mitte zeichnet die Knopfleiste mit Beleg
+	 the front armhole, then the back one  |  	 auf das vordere, dann auf das hintere Armloch  |  
+	 draws the sleeve  |  	 zeichnet den Ärmel  |  
+	 from where the pocket opening starts in its direction  |  	 vom Anfang des Eingriffs in seine Richtung zeichnet die Tasche  |  
+	 cancels	 bricht ab
 	Width of the Facing (cm)	Belegbreite (cm)
 	Facing on the Shoulder (cm)	Beleg an der Schulter (cm)
 	Facing Cut in One	Beleg angeschnitten

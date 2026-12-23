@@ -26,6 +26,8 @@ fn app_frame(app: &mut VectorcraftApp, ctx: &egui::Context, events: Vec<Event>, 
 
 fn app_with_rect() -> (VectorcraftApp, egui::Context) {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    // The fields are those of Properties, which is not the tab in front at first.
+    crate::panel_docking::reveal_panel(&mut app, "properties").unwrap();
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     app.session.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 100, "height": 50})).unwrap();
     (app, crate::testing::ui_context())
@@ -121,6 +123,8 @@ fn escape_ending_a_scrub_keeps_the_selection_with_escape_deselects_on() {
 #[test]
 fn a_scrub_leaves_another_documents_undo_group_open() {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    // The fields are those of Properties, which is not the tab in front at first.
+    crate::panel_docking::reveal_panel(&mut app, "properties").unwrap();
     // The second document exists before the group begins, so no group opens in it.
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
@@ -168,6 +172,8 @@ fn a_scrub_inside_an_open_undo_group_joins_its_step() {
 #[test]
 fn a_scrub_closes_its_group_in_its_own_document_after_a_switch() {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    // The fields are those of Properties, which is not the tab in front at first.
+    crate::panel_docking::reveal_panel(&mut app, "properties").unwrap();
     // The second document exists before the group begins, so no group opens in it.
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
@@ -202,6 +208,8 @@ fn a_scrub_closes_its_group_in_its_own_document_after_a_switch() {
 #[test]
 fn scrubbing_an_artboards_w_is_one_undo_step() {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    // The fields are those of Properties, which is not the tab in front at first.
+    crate::panel_docking::reveal_panel(&mut app, "properties").unwrap();
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     app.select_tool("artboard");
     let ctx = crate::testing::ui_context();

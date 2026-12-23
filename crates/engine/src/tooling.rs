@@ -122,6 +122,16 @@ fn nine_slice_guide_preview(cmd: &str, p: &Value) -> bool {
         && p.as_object().is_some_and(|m| m.contains_key("nineSliceGuides") && m.keys().all(|k| k == "name" || k == "nineSliceGuides"))
 }
 
+/// What the result of a command that a tool ran asks of the UI: its warning in the status bar. After a
+/// pattern command without one the message of the attempt before goes, and a new artboard is shown.
+fn messages_of(cmd: &str, result: &Value) -> Vec<UiRequest> {
+    let own = cmd.starts_with("schnitt.");
+    let warning = result.get("warning").and_then(Value::as_str).map(str::to_string);
+    let status = warning.or_else(|| own.then(String::new)).map(UiRequest::Status);
+    let board = result.get("index").and_then(Value::as_u64).filter(|_| own).and_then(|i| usize::try_from(i).ok()).map(UiRequest::Artboard);
+    status.into_iter().chain(board).collect()
+}
+
 /// `ui` with a status message first for each of `warnings` (which came before its requests) that it
 /// doesn't already show.
 fn with_status(mut ui: Vec<UiRequest>, warnings: Vec<String>) -> Vec<UiRequest> {
@@ -2465,15 +2475,7 @@ impl Session {
                     // A command's warning (Crop Image's when the image couldn't be decoded) goes to the
                     // status bar too.
                     let result = self.execute(&cmd, &p)?;
-                    if let Some(w) = result.get("warning").and_then(Value::as_str) {
-                        ui.push(UiRequest::Status(w.to_string()));
-                    } else if cmd.starts_with("schnitt.") {
-                        // The message of the attempt before is over.
-                        ui.push(UiRequest::Status(String::new()));
-                    }
-                    if let Some(index) = result.get("index").and_then(Value::as_u64).filter(|_| cmd.starts_with("schnitt.")) {
-                        ui.push(UiRequest::Artboard(usize::try_from(index).unwrap_or(0)));
-                    }
+                    ui.extend(messages_of(&cmd, &result));
                     if let Some(id) = result.get("id").and_then(Value::as_u64) {
                         self.with_tool_cx(self.last_view, |t, cx| t.drew(cx, NodeId(id)));
                     }

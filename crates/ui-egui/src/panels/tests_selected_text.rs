@@ -16,6 +16,8 @@ fn rgba(c: Color32) -> Rgba {
 /// field's fill, the selection's fill and the colors of the selected glyphs, as painted.
 fn selected_weight(scheme: &str, brightness: &str) -> (Rgba, Rgba, Vec<Rgba>) {
     let mut app = app_with_rect();
+    // Properties, which has this field, too, is not the tab in front at first.
+    crate::panel_docking::reveal_panel(&mut app, "properties").unwrap();
     app.session.prefs.interface_language = "en".into();
     app.session.prefs.ui_color_scheme = scheme.into();
     app.session.prefs.ui_brightness = brightness.into();

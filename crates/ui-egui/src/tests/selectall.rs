@@ -32,6 +32,8 @@ impl App {
     /// A document with a 37 pt wide rectangle (selected) and a second, unselected one.
     fn new() -> Self {
         let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        // The fields are those of Properties, which is not the tab in front at first.
+        crate::panel_docking::reveal_panel(&mut app, "properties").unwrap();
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         Self::over(app)
     }
