@@ -124,6 +124,20 @@ fn choosing_an_area_leaves_the_document_alone() {
     }
 }
 
+/// A tool the area entered has no button for is put down; one that both areas have stays.
+#[test]
+fn an_area_puts_down_the_tools_it_does_not_have() {
+    let mut app = app();
+    app.run("file.new", json!({})).unwrap();
+    crate::workspaces::switch(&mut app, Area::Pieces.name()).unwrap();
+    app.select_tool(allowance::ID);
+    crate::workspaces::switch(&mut app, Area::Layout.name()).unwrap();
+    assert_eq!(app.session.tool_id(), "selection");
+    app.select_tool("measure");
+    crate::workspaces::switch(&mut app, Area::Drafting.name()).unwrap();
+    assert_eq!(app.session.tool_id(), "measure");
+}
+
 /// The three segments of the switch pick the areas by mouse and with the arrow keys, and say which is current.
 #[test]
 fn the_switch_picks_an_area_by_mouse_and_by_keyboard() {

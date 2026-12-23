@@ -10967,3 +10967,27 @@ file-filter	Applications	Anwendungen
 	Manage Profiles	Profile verwalten
 	Draw patterns, change them and print them.	Schnitte zeichnen, abwandeln und drucken.
 	Custom size and units	Eigene Größe und Einheit
+	Preset	Vorgabe
+	Compatibility	Kompatibilität
+	Range	Bereich
+	Write long pages in points	Lange Seiten in Punkt angeben
+	{name} (built-in)	{name} (mitgeliefert)
+	Preset name	Name der Vorgabe
+	Color conversion	Farbumwandlung
+	No conversion	Keine Umwandlung
+	Destination	Ziel
+	Downsampling	Neuberechnung
+	No downsampling	Keine Neuberechnung
+	Encryption	Verschlüsselung
+	Sections	Bereiche
+	Profile inclusion	Profile einbetten
+	Don't include profiles	Keine Profile einbetten
+	Printing allowed	Drucken erlaubt
+	Changes allowed	Änderungen erlaubt
+	High resolution	Hohe Auflösung
+	High Quality Print	Druck in hoher Qualität
+	Smallest File Size	Kleinste Dateigröße
+	Printer mark type	Art der Druckmarken
+	Trim mark weight	Stärke der Schnittmarken
+	Every option matches {preset}.	Alles steht wie in {preset}.
+	Differences from the preset	Unterschiede zur Vorgabe

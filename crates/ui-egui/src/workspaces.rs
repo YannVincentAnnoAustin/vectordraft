@@ -562,7 +562,19 @@ pub fn switch(app: &mut VectorcraftApp, key: &str) -> Result<String, String> {
     close_stale_flyout(ui);
     sync_units(app);
     crate::panel_docking::show_panels(app);
+    if id != current {
+        leave_tool_of_another_area(app);
+    }
     Ok(name)
+}
+
+/// Choose the Selection tool when the area entered has no button for the current one: the Pattern Cutting panel would
+/// go on showing that tool's settings, and nothing would tell which tool is in hand.
+fn leave_tool_of_another_area(app: &mut VectorcraftApp) {
+    let tool = app.session.tool_id();
+    if app.ui.toolbar_area.is_some() && !crate::toolbar::slots(app).iter().any(|(_, slot)| slot.contains(&tool)) {
+        app.select_tool("selection");
+    }
 }
 
 /// Close the open panel when the layout now in use does not show it from a column collapsed to
