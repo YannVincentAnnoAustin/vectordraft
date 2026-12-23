@@ -1,7 +1,7 @@
 //! Building blocks: the welt pocket.
 
+use craft_geom::PathData;
 use craft_geom::kurbo::Shape;
-use craft_geom::{PathData, Point, Vec2};
 use schnitt_kern::Line;
 use schnitt_kern::pocket::{Measures, upright, welt_pocket};
 use serde_json::{Value, json};
@@ -11,6 +11,7 @@ use vectorcraft_doc::{Appearance, Document, Node, NodeId};
 use vectorcraft_tools::schnitt::bridge::{self, subpath_of, to_cm};
 
 use super::super::{CommandSpec, bad, cmd, has_doc, number_or, switch_or};
+use super::room::{Room, skin};
 use super::{HAIR, add_node, black, piece, point};
 use crate::{Result, Session};
 
@@ -67,16 +68,25 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         let welts = drawn(d, &lines, "Paspeltasche", HAIR);
         let mut ids: Vec<NodeId> = vec![add_node(d, found.outline, welts)?, add_node(d, found.outline, bag)?];
         if beside {
-            let mut top = Point::new(bounds.x1 + GAP, bounds.y0);
+            let mut room = Room::beside(d, found.outline, &found.piece.outline);
+            room.add(&skin(&found.piece.outline, found.given.as_deref()));
+            let mut around = bounds;
             for (line, name) in [(upright(&made.bag, along), "Taschenbeutel"), (made.strip.clone(), "Paspelstreifen")] {
-                let own = line.to_path().bounding_box();
-                let line = line.turned(craft_geom::Affine::translate(top - own.origin()));
+                let mut sides = Room::sides(&line, around, GAP);
+                // The strip goes below the bag, if there is room.
+                if ids.len() > 2 {
+                    sides.swap(0, 1);
+                }
+                let own = line.turned(craft_geom::Affine::translate(room.place(&line, &sides)));
+                around = own.to_path().bounding_box();
+                let line = own;
+                room.add(&line);
+                room.grow(d, &line);
                 let outline = drawn(d, &[line], "Umriss", 1.0);
                 let id = d.alloc_id();
                 let mut group = Node::group(id, vec![Arc::new(outline)]);
                 group.name = Some(name.into());
                 ids.push(d.insert(parent, usize::MAX, group)?);
-                top += Vec2::new(0.0, own.height() + GAP);
             }
         }
         sel.clear();

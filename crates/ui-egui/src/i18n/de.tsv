@@ -10738,7 +10738,11 @@ file-filter	Applications	Anwendungen
 	Shift keeps it upright, level or at 45 degrees.	Mit Umschalt bleibt sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel.
 	Click the part that turns: the dart closes. Drag it to turn it only so far.	Klicke auf das Teil, das sich drehen soll: Der Abnäher geht zu. Ziehst du daran, dreht es sich nur so weit.
 	The dart's legs are curved: both stay as lines.	Die Abnäherschenkel sind gebogen. Beide bleiben als Linien stehen.
-@msg	Start the line at the edge of a piece	Beginne die Linie am Rand eines Teils
+@msg	Start the line at the edge of a piece	Beginne die Linie am Rand eines Teils. Soll sie in den Taillenabnäher gehen, teile das Teil zuerst an der Taille: Dann ist dort ein Rand.
+@msg	Start the dividing line at the edge of a piece	Beginne die Linie am Rand eines Teils
+@msg	Click where the line goes on, up to the edge. Esc drops it.	Klicke, wo die Linie weitergeht, bis zum Rand. Esc verwirft sie.
+@msg	There is no corner here	Hier ist keine Ecke
+@msg	There is no room to round this corner	Zum Runden ist hier kein Platz
 @msg	There is no dart here: drag the part or type how many centimetres it opens	Hier ist kein Abnäher. Ziehe das Teil oder tippe, wie viele Zentimeter es sich öffnen soll
 @msg	The piece has no closed outline	Das Teil hat keinen geschlossenen Umriss
 @msg	The line must start on the edge of the piece	Die Linie muss am Rand des Teils beginnen
@@ -10770,6 +10774,19 @@ file-filter	Applications	Anwendungen
 	Distance Apart (cm)	Abstand danach (cm)
 	Click the first seam, then the second. Shift-click adds the seam beside it, also beyond a dart.	Klicke die erste Naht an, dann die zweite. Umschalt-Klick nimmt die Naht daneben dazu, auch hinter einem Abnäher.
 @msg	This seam is not beside the one you took. Click it without Shift to take it as the second one	Diese Naht liegt nicht neben der, die du gewählt hast. Klicke sie ohne Umschalt an, dann ist sie die zweite
+	Let go inside the piece to go on: every click adds a corner, the edge or Enter ends the line. Shift keeps it straight.	Lass im Teil los, um weiterzuzeichnen: Jeder Klick setzt eine Ecke, am Rand oder mit Enter ist die Linie fertig. Umschalt hält sie gerade.
+	Through the tips of a waist dart, each part gets its own leg as its edge.	Läuft die Linie durch die Spitzen eines Taillenabnähers, bekommt jedes Teil seinen Schenkel als Kante.
+	New Seams	Neue Nähte
+	Part 1: {n} cm	Teil 1: {n} cm
+	Part 2: {n} cm	Teil 2: {n} cm
+	Part 1: {n} cm, before {m} cm	Teil 1: {n} cm, vorher {m} cm
+	Part 2: {n} cm, before {m} cm	Teil 2: {n} cm, vorher {m} cm
+	Go On to Match Seams	Weiter zu „Nähte angleichen“
+	Round Corners	Ecken runden
+	Round Corners by (cm)	Ecke runden (cm)
+	Round Part 1	Ecken an Teil 1 runden
+	Round Part 2	Ecken an Teil 2 runden
+	Or click a single corner of a new seam.	Oder klicke eine einzelne Ecke einer neuen Naht an.
 	First seam: {n} cm	Erste Naht: {n} cm
 	Second seam: {n} cm	Zweite Naht: {n} cm
 	Difference: {n} cm	Unterschied: {n} cm
@@ -10869,6 +10886,7 @@ file-filter	Applications	Anwendungen
 	 from the edge to the tip of a dart to cut, then drag the piece to turn it  |  	 vom Rand zur Abnäherspitze schneidet, dann am Teil ziehen und drehen  |  
 	 finishes  |  	 schließt ab  |  
 	 from edge to edge to divide a piece  |  	 von Kante zu Kante teilt ein Teil  |  
+	 keeps the line straight  |  	 hält die Linie gerade  |  
 	 a line drawn across the piece to divide it there	 auf eine Linie, die über das Teil läuft, teilt es dort
 	 lines from edge to edge, then type how far they open  |  	 zeichnet Linien von Kante zu Kante, dann die Öffnung eintippen  |  
 	 opens them  |  	 sperrt auf  |  

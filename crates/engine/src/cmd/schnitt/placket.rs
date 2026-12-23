@@ -8,12 +8,13 @@ use schnitt_kern::{Line, measure};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use vectorcraft_doc::{Document, Node, NodeId, Scaling};
-use vectorcraft_tools::schnitt::bridge::{Found, subpath_of};
+use vectorcraft_tools::schnitt::bridge::{Found, subpath_of, to_cm};
 
 use super::super::draw2::set_geometry;
 use super::super::{CommandSpec, bad, cmd, has_doc, number_or, switch_or};
 use super::parts::right_of;
 use super::pocket::drawn;
+use super::room::{Room, settle, skin};
 use super::{HAIR, add_node, allowance, marks, piece};
 use crate::{Result, Session};
 
@@ -77,6 +78,8 @@ fn beside(d: &mut Document, found: &Found, made: &Facing, parent: Option<NodeId>
     if let Some(group) = d.node_mut(id) {
         group.transform(Affine::translate(by), Scaling::default());
     }
+    let room = Room::beside(d, found.outline, &found.piece.outline);
+    room.grow(d, &made.piece.outline.turned(Affine::translate(to_cm(by.to_point()).to_vec2())));
     Ok((id, at))
 }
 
@@ -125,6 +128,7 @@ fn stand(s: &mut Session, p: &Value) -> Result<Value> {
         if sel.contains(found.outline) {
             sel.select_path_whole(found.outline);
         }
+        settle(d, found.outline, &skin(&found.piece.outline, found.given.as_deref()))?;
         made.facing.as_ref().map(|f| beside(d, &found, f, parent)).transpose()
     })?;
     let mut out = json!({ "id": found.outline.0, "buttons": made.crosses.len() / 2 });

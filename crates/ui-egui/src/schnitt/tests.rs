@@ -312,3 +312,43 @@ fn a_press_on_a_loose_draft_goes_on_on_a_copy_of_its_pieces() {
     let view = app.view().unwrap();
     assert!((view.center - center).hypot() < 1e-9 && view.artboard == 0);
 }
+
+/// Divided through its waist dart, a piece shows both new seams, their corners become round with a
+/// button, and one more takes both seams in Match Seams.
+#[test]
+fn the_new_seams_of_a_divided_piece_go_on_to_match_seams() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("edit.undo", json!({})).unwrap();
+    let mut path = |points: &[(f64, f64)]| {
+        let at: Vec<String> = points.iter().map(|(x, y)| format!("{} {}", x * 72.0 / 2.54, y * 72.0 / 2.54)).collect();
+        app.run("path.create", json!({ "d": format!("M{}Z", at.join("L")) })).unwrap()["id"].as_u64().unwrap()
+    };
+    let ids = [path(&[(5.0, 5.0), (25.0, 5.0), (25.0, 45.0), (5.0, 45.0)]), path(&[(15.0, 10.0), (13.0, 20.0), (15.0, 35.0), (17.0, 20.0)])];
+    app.run("object.group", json!({ "ids": ids })).unwrap();
+    app.run("tool.select", json!({ "tool": split::ID })).unwrap();
+    let view = vectorcraft_engine::ViewInfo { smart_guides: false, ..Default::default() };
+    let p = |y: f64| craft_geom::Point::new(15.0, y).to_vec2() * (72.0 / 2.54);
+    for (kind, p) in [(PointerKind::Down, p(5.0)), (PointerKind::Drag, p(45.0)), (PointerKind::Up, p(45.0))] {
+        app.session.pointer(&PointerEvent::new(kind, p.x, p.y), view).unwrap();
+    }
+    let mut panel = Panel::new(app, body);
+    panel.frame();
+    // Down to the dart, along its leg, down to the hem.
+    let length = 5.0 + 2_f64.hypot(10.0) + 2_f64.hypot(15.0) + 10.0;
+    let shown = |n: f64| crate::tests::regional_text(&format!("{n:.2}"));
+    assert!(panel.shows(&format!("Part 1: {} cm", shown(length))), "{}", panel.app().session.tool_options());
+    assert!(panel.shows(&format!("Difference: {} cm", shown(0.0))));
+    panel.click_role("Round Part 1", Role::BUTTON);
+    let _ = panel.app().session.overlays(view);
+    panel.frame();
+    assert!(!panel.enabled("Round Part 1") && panel.enabled("Round Part 2"));
+    let made = panel.app().session.tool_options()["sewn"].clone();
+    let lengths: Vec<f64> = (0..2).filter_map(|i| made[i]["length"].as_f64()).collect();
+    assert!(lengths[0] < length && (lengths[1] - length).abs() < 1e-6);
+    panel.click_role("Go On to Match Seams", Role::BUTTON);
+    assert_eq!(panel.app().session.tool_id(), seams::ID);
+    let o = panel.app().session.tool_options();
+    let taken: Vec<f64> = o["lengths"].as_array().unwrap().iter().filter_map(Value::as_f64).collect();
+    assert!(taken.len() == 2 && taken.iter().zip(&lengths).all(|(a, b)| (a - b).abs() < 1e-6), "{o} {lengths:?}");
+}

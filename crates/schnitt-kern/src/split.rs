@@ -2,13 +2,20 @@
 
 use kurbo::{ParamCurve, ParamCurveArclen, PathSeg, Point};
 
-use crate::cut::{divide_at, place};
+use crate::cut::{divide_at, place, visit_towards};
+use crate::measure::directions;
 use crate::meet::hits;
 use crate::seam::Stretch;
-use crate::shape::{Line, Node, Piece, SAME, inside};
+use crate::shape::{Line, Node, Piece, SAME, backwards, inside};
+
+mod darts;
+use darts::{Course, course};
+pub use darts::{Dart, darts};
 
 /// How near something must be to the line to touch it (cm).
 const TOUCH: f64 = 1e-4;
+/// A line drawn no farther than this from another one lies on it (cm).
+const ON: f64 = 0.01;
 /// How many places of a line are looked at, per segment.
 const LOOKS: usize = 7;
 
@@ -61,51 +68,55 @@ pub fn trimmed(outline: &Line, line: &Line, reach: f64) -> Option<Line> {
 /// Both pieces get the line as a seam of the same shape and length; the lines drawn on the piece
 /// are divided between them. The first piece follows the line's start along the outline.
 pub fn split(piece: &Piece, line: &Line, reach: f64) -> Result<[Half; 2], SplitError> {
+    split_at_darts(piece, line, reach, &[], 0.0)
+}
+
+/// The course of `line` through the tips of those of `darts` it comes nearer to than `near`.
+pub fn through_tips(piece: &Piece, line: &Line, darts: &[Dart], near: f64) -> Line {
+    course(line, darts, &piece.outline, near).middle
+}
+
+/// Divide `piece` as [`split`] does. Where the line runs through one of `darts`, no farther than `near`
+/// from its tips, each piece gets the leg on its side as its edge, and the cloth between the legs falls
+/// away with the lines of the dart.
+pub fn split_at_darts(piece: &Piece, line: &Line, reach: f64, darts: &[Dart], near: f64) -> Result<[Half; 2], SplitError> {
     let mut outline = piece.outline.clone();
     if !outline.closed || outline.segments() < 2 {
         return Err(SplitError::NoOutline);
     }
-    let (Some(first), Some(last)) = (line.nodes.first(), line.nodes.last()) else { return Err(SplitError::NoLine) };
     if line.closed || line.nodes.len() < 2 || line.iter_segments().map(|s| s.arclen(1e-6)).sum::<f64>() < 10.0 * SAME {
         return Err(SplitError::NoLine);
     }
-    let end = place(&mut outline, last.p, reach).ok_or(SplitError::EndInside)?;
-    let end_p = outline.nodes.get(end).map_or(last.p, |n| n.p);
-    let start = place(&mut outline, first.p, reach).ok_or(SplitError::EndInside)?;
-    let start_p = outline.nodes.get(start).map_or(first.p, |n| n.p);
-    // Putting in the start may have moved the end on by one.
-    let end = outline.nodes.iter().position(|n| n.p == end_p).ok_or(SplitError::EndInside)?;
-    if start == end {
-        return Err(SplitError::NoLine);
+    let Course { middle, sides, cloth } = course(line, darts, &outline, near);
+    let middle = on_edge(&mut outline, middle, reach)?;
+    let [one, two] = sides;
+    let (one, two) =
+        if cloth.is_empty() { (middle.clone(), middle.clone()) } else { (on_edge(&mut outline, one, reach)?, on_edge(&mut outline, two, reach)?) };
+    check(&outline, &middle)?;
+    let region = half(&outline, &middle, true).ok_or(SplitError::NoLine)?.piece.outline.to_path();
+    // The first piece has the leg that lies on it.
+    let swap = !cloth.is_empty() && !lies_on(&region, &one, &middle);
+    let (one, two) = if swap { (two, one) } else { (one, two) };
+    if !cloth.is_empty() {
+        check(&outline, &one)?;
+        check(&outline, &two)?;
     }
-    // The line itself, with its ends moved exactly onto the outline.
-    let mut seam = line.nodes.clone();
-    if let Some(n) = seam.first_mut() {
-        *n = moved(*n, start_p).without_in();
-    }
-    if let Some(n) = seam.last_mut() {
-        *n = moved(*n, end_p).without_out();
-    }
-    let seam = Line { nodes: seam, closed: false };
-    check(&outline, &seam)?;
-    let n = outline.nodes.len();
-    let run = |from: usize, to: usize| -> Vec<Node> {
-        let steps = (to + n - from) % n;
-        (0..=steps).filter_map(|k| outline.nodes.get((from + k) % n).copied()).collect()
-    };
-    let back: Vec<Node> = seam.nodes.iter().rev().map(|n| Node { h_in: n.h_out, h_out: n.h_in, ..*n }).collect();
-    // From the line's start along the outline to its end, and back along the line; then the rest.
-    let half = |edge: Vec<Node>, seam: &[Node]| {
-        let from = edge.len().saturating_sub(1);
-        let outline = joined(edge, seam);
-        Half { seam: Stretch { from, to: outline.nodes.len() }, piece: Piece { outline, inner: vec![] }, from: vec![] }
-    };
-    let mut halves = [half(run(start, end), &back), half(run(end, start), &seam.nodes)];
-    let region = halves[0].piece.outline.to_path();
+    let first = half(&outline, &one, true).ok_or(SplitError::NoLine)?;
+    let mut halves = [first, half(&outline, &two, false).ok_or(SplitError::NoLine)?];
     for (i, inner) in piece.inner.iter().enumerate() {
-        for part in divide_at(inner, &crossings(inner, &seam)) {
-            let places = part.iter_segments().flat_map(|s| (1..=LOOKS).map(move |k| s.eval(k as f64 / (LOOKS + 1) as f64)));
-            let on = places.map(|p| if inside(&region, p) { 1i64 } else { -1 }).sum::<i64>();
+        let mut at = meetings(inner, &one);
+        if !cloth.is_empty() {
+            at.extend(meetings(inner, &two));
+        }
+        for part in divide_at(inner, &at) {
+            let places = looks(&part);
+            // A line on the new seam is its edge now, and one on the cloth that falls away goes with it.
+            let gone = [&one, &two].into_iter().any(|seam| places.iter().all(|p| touches(seam, *p)))
+                || cloth.iter().any(|c| 2 * places.iter().filter(|p| inside(c, **p)).count() > places.len());
+            if gone {
+                continue;
+            }
+            let on = places.iter().map(|p| if inside(&region, *p) { 1i64 } else { -1 }).sum::<i64>();
             let [a, b] = &mut halves;
             let half = if on > 0 { a } else { b };
             half.piece.inner.push(part);
@@ -113,6 +124,72 @@ pub fn split(piece: &Piece, line: &Line, reach: f64) -> Result<[Half; 2], SplitE
         }
     }
     Ok(halves)
+}
+
+/// Places along every segment of a line.
+fn looks(line: &Line) -> Vec<Point> {
+    line.iter_segments().flat_map(|s| (1..=LOOKS).map(move |k| s.eval(k as f64 / (LOOKS + 1) as f64))).collect()
+}
+
+fn touches(line: &Line, p: Point) -> bool {
+    line.nearest(p).is_some_and(|n| n.distance < ON)
+}
+
+/// Where `line` is to be divided by `seam`: where they meet, and where a stretch begins and ends that
+/// lies on it.
+fn meetings(line: &Line, seam: &Line) -> Vec<Point> {
+    let mut out = crossings(line, seam);
+    // A corner of the seam on the line is where they meet, however the crossing beside it is rounded.
+    out.extend(seam.nodes.iter().map(|n| n.p).filter(|p| line.nearest(*p).is_some_and(|n| n.distance < TOUCH)));
+    let lies = |s: &kurbo::CubicBez| [0.2, 0.5, 0.8].iter().any(|t| touches(seam, s.eval(*t)) && touches(seam, s.eval(t + 0.01)));
+    let along: Vec<_> = line.iter_segments().filter(lies).collect();
+    if !along.is_empty() {
+        out.extend(seam.nodes.iter().map(|n| n.p).filter(|p| touches(line, *p)));
+        out.extend(along.iter().flat_map(|s| [s.p0, s.p3]).filter(|p| touches(seam, *p)));
+    }
+    out
+}
+
+/// Is `region` on the side of `line` where it leaves `middle`?
+fn lies_on(region: &kurbo::BezPath, line: &Line, middle: &Line) -> bool {
+    let off = |p: &Point| middle.nearest(*p).map_or(0.0, |n| n.distance);
+    looks(line).into_iter().max_by(|a, b| off(a).total_cmp(&off(b))).is_some_and(|p| inside(region, p))
+}
+
+/// `line` with its ends moved exactly onto the outline, which gets a point at each.
+fn on_edge(outline: &mut Line, mut line: Line, reach: f64) -> Result<Line, SplitError> {
+    let mut put = |n: Option<&mut Node>, last: bool| {
+        let n = n?;
+        let i = place(outline, n.p, reach)?;
+        let p = outline.nodes.get(i)?.p;
+        *n = if last { moved(*n, p).without_out() } else { moved(*n, p).without_in() };
+        Some(p)
+    };
+    let end = put(line.nodes.last_mut(), true).ok_or(SplitError::EndInside)?;
+    let start = put(line.nodes.first_mut(), false).ok_or(SplitError::EndInside)?;
+    if start == end { Err(SplitError::NoLine) } else { Ok(line) }
+}
+
+/// One of the pieces that `seam` makes, which has points of the outline at its ends: the one with the
+/// outline from the seam's start on to its end, or the other one.
+fn half(outline: &Line, seam: &Line, first: bool) -> Option<Half> {
+    // Where the outline comes by twice, at the tip of two darts, the line tells which time is meant.
+    let at = |line: &Line| {
+        let p = line.nodes.first()?.p;
+        let i = outline.nodes.iter().position(|n| n.p == p)?;
+        Some(visit_towards(outline, i, directions(line, 0).1?))
+    };
+    let (start, end) = (at(seam)?, at(&backwards(seam))?);
+    let n = outline.nodes.len();
+    let run = |from: usize, to: usize| -> Vec<Node> {
+        let steps = (to + n - from) % n;
+        (0..=steps).filter_map(|k| outline.nodes.get((from + k) % n).copied()).collect()
+    };
+    // Along the outline, and back along the line.
+    let (edge, seam) = if first { (run(start, end), backwards(seam).nodes) } else { (run(end, start), seam.nodes.clone()) };
+    let from = edge.len().checked_sub(1)?;
+    let outline = joined(edge, &seam);
+    Some(Half { seam: Stretch { from, to: outline.nodes.len() }, piece: Piece { outline, inner: vec![] }, from: vec![] })
 }
 
 /// A node moved to `p` with its handles.

@@ -10,6 +10,10 @@ use vectorcraft_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 use vectorcraft_doc::{Node, NodeId};
 use vectorcraft_engine::*;
 
+/// Dividing pieces: through darts, stretch by stretch, and what comes after it.
+#[path = "schnitt/dividing.rs"]
+mod dividing;
+
 /// 0.1 mm.
 const TENTH: f64 = 0.01;
 

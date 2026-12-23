@@ -268,10 +268,22 @@ impl Component for ToolMarks<'_> {
     }
 }
 
+/// `badge`, moved down until it lies on none of `others`.
+fn beside_others(mut badge: ScreenRect, others: &[ScreenRect]) -> ScreenRect {
+    // Each step passes one of them at least.
+    for _ in others {
+        let Some(on) = others.iter().find(|o| o.intersects(badge.shrink(0.5))) else { break };
+        badge = badge.translate(Vec2::new(0.0, on.max.y + 2.0 - badge.min.y));
+    }
+    badge
+}
+
 /// Paints the marks of `overlays` through `draw` in `view`; the marquees, shared paths, outlines and distances are controls
 /// of their own and paint nothing here.
 // PLAN: contract cv.S14 gives `paint(draw, view, overlays, options)`; the pill, ink and ring colours come from the theme, so the style goes too.
 fn paint(draw: &Draw<'_>, view: &CanvasView, overlays: &[Overlay], options: &PathOptionsSettings, style: &ToolMarksStyle) {
+    // Where the lengths written so far stand, so that no two lie on each other.
+    let mut written: Vec<ScreenRect> = vec![];
     for o in overlays {
         match o {
             Overlay::Path { path, color, width, dashed } => {
@@ -320,9 +332,11 @@ fn paint(draw: &Draw<'_>, view: &CanvasView, overlays: &[Overlay], options: &Pat
             }
             Overlay::Measure { p, text } => {
                 let layout = draw.layout(&TextRun::new(text.as_str()).role(TypeRole::Caption).color(style.ink), f32::INFINITY);
-                let at = view.to_screen(*p) + BADGE_OFFSET;
-                draw.fill(&PaintShape::Rect(ScreenRect::from_min_size(at, layout.size() + 2.0 * style.pad), style.radius), style.dark);
-                draw.galley(at + style.pad, &layout);
+                let badge = ScreenRect::from_min_size(view.to_screen(*p) + BADGE_OFFSET, layout.size() + 2.0 * style.pad);
+                let badge = beside_others(badge, &written);
+                written.push(badge);
+                draw.fill(&PaintShape::Rect(badge, style.radius), style.dark);
+                draw.galley(badge.min + style.pad, &layout);
             }
             Overlay::Swatch { p, color, selected } => {
                 // A white disc under the colour shows its opacity; a dark rim keeps it readable on any art.

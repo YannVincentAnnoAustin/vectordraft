@@ -781,6 +781,8 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
         "schnittSplit" => &[
             ("Drag", true),
             (" from edge to edge to divide a piece  |  ", false),
+            ("Shift", true),
+            (" keeps the line straight  |  ", false),
             ("Click", true),
             (" a line drawn across the piece to divide it there", false),
         ],

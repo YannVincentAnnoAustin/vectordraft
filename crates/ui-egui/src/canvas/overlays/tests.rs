@@ -446,3 +446,15 @@ fn grid_snap_guides_cover_whole_pixels_at_fractional_canvas_offsets() {
         }
     }
 }
+
+/// Lengths written at nearly the same place stand below each other, one far away stays.
+#[test]
+fn lengths_do_not_lie_on_each_other() {
+    let badge = |x: f32, y: f32| ScreenRect::from_min_size(Pos2::new(x, y), Vec2::new(50.0, 16.0));
+    let mut written = vec![];
+    for b in [badge(10.0, 10.0), badge(20.0, 40.0), badge(15.0, 12.0), badge(12.0, 9.0)] {
+        written.push(beside_others(b, &written));
+    }
+    assert!(written.iter().enumerate().all(|(i, a)| written[..i].iter().all(|b| !a.shrink(0.5).intersects(*b))), "{written:?}");
+    assert_eq!(beside_others(badge(200.0, 10.0), &written), badge(200.0, 10.0));
+}
