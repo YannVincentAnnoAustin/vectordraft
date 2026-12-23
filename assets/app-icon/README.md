@@ -1,30 +1,29 @@
-# VectorCraft app icon
+# VectorDraft app icon
 
-**Creature:** a regal engraved dragon, VectorCraft's mascot.
+VectorDraft's own icon, in place of VectorCraft's. The files keep VectorCraft's names, so later versions
+of VectorCraft merge without moving them.
 
-**Style:** an engraving-style portrait in the Crafting Apps owl template (the FilmCraft owl): a tight
-head-and-shoulders portrait on a full-bleed field, no frame or roundel, with the body running off the tile.
+**Motif:** a pattern piece (half a bodice) with a dart cut out of its waist edge. Plain shapes, no text.
 
-**Palette** (exactly three colours):
+**Palette** (two colours):
 
 | Colour | Hex | Used for |
 |---|---|---|
-| Ink | `#0b0b0c` | line work and contour |
-| Paper | `#efe9dc` | the figure |
-| VectorCraft colour | `#e8573f` | the full-bleed field |
+| Petrol | `#17595c` | the full-bleed field (Nightly files: `#0d3638`) |
+| Cream | `#f6ecd9` | the pattern piece |
 
 **Tile:** `viewBox="0 0 512 512"`, a rounded square with `rx=112`, clipped. The macOS files add Apple's
 transparent margin (tile = 824/1024 of the canvas); Windows and Linux use the tile edge to edge.
 
-**Provenance:** the owner's original ArtCraft drawing, vectorised. `vectorcraft.svg` is the canonical
-artwork. Licence: see `LICENSE.txt`.
+**Provenance:** drawn for VectorDraft as SVG. `vectorcraft.svg` is the canonical artwork. Licence: see
+`LICENSE.txt`.
 
 ## Files
 
 | File | What | Used by |
 |---|---|---|
-| `vectorcraft.svg` | master vector (traced at 2048 px, about 700 KB) | source for everything below |
-| `vectorcraft-small.svg` | lighter vector (traced at 1024 px, about 370 KB) | `hicolor/scalable` |
+| `vectorcraft.svg` | master vector | source for everything below |
+| `vectorcraft-small.svg` | the same drawing | `hicolor/scalable` |
 | `vectorcraft-1024.png` | full tile, 1024 px | docs, store listings |
 | `vectorcraft-macos-512.png` | tile with Apple margin, 512 px | runtime Dock icon (`apps/vectorcraft/src/main.rs`) |
 | `vectorcraft.icns` | macOS icon set, 16 to 1024 px | `cargo xtask bundle` (`CFBundleIconFile`) |
@@ -44,7 +43,7 @@ artwork. Licence: see `LICENSE.txt`.
   menu, Explorer, Alt-Tab); the runtime icon covers the title bar.
 - **Linux:** install `packaging/linux/ai.storyteller.vectorcraft.desktop` to `share/applications/` and
   `hicolor/` to `share/icons/`. The app sets its Wayland app ID / X11 class to
-  `ai.storyteller.vectorcraft`, so the dock matches the window to the launcher.
+  `de.vectordraft.app`; the Linux package still has VectorCraft's id, so its launcher does not match yet.
 
 ## Regenerate
 
@@ -52,9 +51,5 @@ Edit or replace `vectorcraft.svg` (and `vectorcraft-small.svg`), then run `packa
 (needs `resvg`; `iconutil` on macOS for the `.icns`). It writes every PNG, the `.ico` (via
 `cargo xtask ico`) and the `.icns`.
 
-The Nightly art comes from the committed stable art, not from a new drawing: `python3
-packaging/nightly-icons.py` solves each pixel's field contribution from the three-colour palette
-(`#e8573f`, `#0b0b0c`, `#efe9dc`), adds the deeper field (`#a83a24`) and leaves the figure (ink and
-paper) exactly as it was, then scales every frame natively with ffmpeg and packs the `.ico` (32bpp
-BGRA frames with AND masks up to 128, a PNG frame for 256) and the `.icns` (PNG frames). No badge,
-no crescent and no letter: the field alone says Nightly.
+The Nightly files are the same drawing with the darker field. `packaging/nightly-icons.py` knows only the
+colours of VectorCraft's icon and does not make them. VectorDraft builds no Nightly.
