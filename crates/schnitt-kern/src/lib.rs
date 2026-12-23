@@ -9,6 +9,7 @@
 pub mod allowance;
 pub mod areas;
 pub mod cut;
+pub mod lay;
 pub mod measure;
 pub mod sample;
 pub mod seam;
