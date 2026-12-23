@@ -13,6 +13,24 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{path?} open the pattern file path, or ask for one (.sm2d): its only draft block is inserted (schnitt.insertBlock), several are listed in the Pattern Cutting panel",
     ),
     (
+        crate::schnitt::layout::LAY_OUT,
+        "Lay Out Pieces on Sheets",
+        "",
+        "{…params of schnitt.layout} lay the pieces out (schnitt.layout) with the sheet, margin, gap and check square chosen in the Pattern Cutting panel, and these params over them",
+    ),
+    (
+        crate::schnitt::layout::SAVE_PDF,
+        "Save Sheets as PDF",
+        "",
+        "{path?} write the sheets that schnitt.layout made, and no other artboard, as a PDF in true size, a page each, to path (asked when missing) → {path, bytes, warnings}",
+    ),
+    (
+        crate::schnitt::layout::PRINT,
+        "Print Sheets",
+        "",
+        "{} open the Print dialog on the sheets that schnitt.layout made, at 100 %; sheets larger than the paper come in parts that overlap by 1 cm",
+    ),
+    (
         crate::addons::pathtools::corner::COMMAND,
         "Corner Tool",
         "",

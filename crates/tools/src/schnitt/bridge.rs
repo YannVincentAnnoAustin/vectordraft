@@ -23,7 +23,42 @@ pub const NOTCH: &str = "knips";
 pub const GRAIN: &str = "fadenlauf";
 pub const LABEL: &str = "beschriftung";
 
-fn data<'a>(n: &'a Node, key: &str) -> Option<&'a str> {
+/// The object data in which the text on a piece has what it was made of ([`super::label::Label`]).
+pub const WRITTEN: &str = "schnitt-beschriftung";
+
+/// The object data that marks what a layout put on its sheets: [`Laid`].
+pub const LAID: &str = "schnitt-ausgelegt";
+
+/// The names that tell nothing about a piece: what the tools call one that got no other yet.
+const NO_NAMES: [&str; 3] = ["Schnittteil", "Testschnitt", "Umriss"];
+
+/// Where something on a sheet comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Laid {
+    /// The ids of the sheet's artboard, and of the one the pieces were taken from when all of it was laid out.
+    pub sheet: u32,
+    pub from: Option<u32>,
+    /// The outline that was copied; none for a check square.
+    pub piece: Option<NodeId>,
+}
+
+impl Laid {
+    pub fn of(n: &Node) -> Option<Self> {
+        let mut parts = data(n, LAID)?.split_whitespace();
+        let sheet = parts.next()?.parse().ok()?;
+        let mut rest = parts.map(|v| v.parse::<u64>().ok());
+        let from = rest.next().flatten().and_then(|v| u32::try_from(v).ok());
+        Some(Self { sheet, from, piece: rest.next().flatten().map(NodeId) })
+    }
+
+    pub fn note(self, n: &mut Node) {
+        let or = |v: Option<u64>| v.map_or_else(|| "-".to_owned(), |v| v.to_string());
+        let text = format!("{} {} {}", self.sheet, or(self.from.map(u64::from)), or(self.piece.map(|p| p.0)));
+        set_data(n, LAID, Some(text));
+    }
+}
+
+pub fn data<'a>(n: &'a Node, key: &str) -> Option<&'a str> {
     n.extras().attrs.as_ref()?.data.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
 }
 
@@ -145,6 +180,23 @@ fn has(outline: &SubPath, p: Point) -> bool {
 fn members(doc: &Document, id: NodeId) -> Vec<&Node> {
     let group = doc.parent_of(id).and_then(|p| doc.node(p)).filter(|p| matches!(p.kind, NodeKind::Group { clip: false, .. }));
     group.and_then(|g| g.children()).map(|c| c.iter().map(|n| &**n).collect()).unwrap_or_default()
+}
+
+/// The group that is the piece with outline `id`: it holds no other piece.
+pub fn group_of(doc: &Document, id: NodeId) -> Option<NodeId> {
+    let pieces = members(doc, id).into_iter().filter(|n| outline_path(n).is_some() && outline_of(doc, n.id) == Some(n.id)).count();
+    doc.parent_of(id).filter(|_| pieces == 1)
+}
+
+/// The name a piece was given: its group's, or its outline's when it shares its group.
+pub fn name_of(doc: &Document, outline: NodeId) -> Option<&str> {
+    let name = |id: NodeId| doc.node(id)?.name.as_deref().map(str::trim).filter(|n| !n.is_empty() && !NO_NAMES.contains(n));
+    group_of(doc, outline).and_then(name).or_else(|| name(outline))
+}
+
+/// The text object that is the label of a piece.
+pub fn label_of(doc: &Document, found: &Found) -> Option<NodeId> {
+    found.others.iter().map(|(id, _)| *id).find(|id| doc.node(*id).is_some_and(is_label))
 }
 
 /// The outline of the piece that path `id` belongs to: the largest closed path of its group that

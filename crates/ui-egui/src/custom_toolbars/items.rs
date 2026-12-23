@@ -349,6 +349,7 @@ pub(crate) const ICONS: &[(&str, &str)] = &[
     ("addon.pathtools.cornerTool", "dc-corner-tool"),
     ("addon.pathtools.sharedEdgeTool", "dc-shared-edge"),
     ("schnitt.tool", "dc-schnitt-turn"),
+    ("schnitt.print", "printer"),
 ];
 
 /// The icon of the button for `id`: its entry in [`ICONS`], a panel's own, the tool's that a menu

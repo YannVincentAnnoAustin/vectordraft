@@ -190,6 +190,7 @@ pub static ICONS: &[(&str, &[u8])] = &[
     ("dc-schnitt-allowance", include_bytes!("../../../assets/icons/dc-schnitt-allowance.svg")),
     ("dc-schnitt-copy", include_bytes!("../../../assets/icons/dc-schnitt-copy.svg")),
     ("dc-schnitt-marks", include_bytes!("../../../assets/icons/dc-schnitt-marks.svg")),
+    ("dc-schnitt-label", include_bytes!("../../../assets/icons/dc-schnitt-label.svg")),
     ("dc-schnitt-facing", include_bytes!("../../../assets/icons/dc-schnitt-facing.svg")),
     ("dc-schnitt-sleeve", include_bytes!("../../../assets/icons/dc-schnitt-sleeve.svg")),
     ("dc-schnitt-placket", include_bytes!("../../../assets/icons/dc-schnitt-placket.svg")),

@@ -805,7 +805,10 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
             ("Enter", true),
             (" applies the width", false),
         ],
-        "schnittMarks" => &[("Click", true), (" a seam for a notch, or inside a piece for a grain line or a label", false)],
+        "schnittMarks" => &[("Click", true), (" a seam for a notch, or inside a piece for a grain line", false)],
+        "schnittLabel" => {
+            &[("Click", true), (" a piece to label it or to change its label  |  ", false), ("Drag", true), (" the label to move it", false)]
+        }
         "schnittFacing" => &[("Click", true), (" a seam to draw a facing along it as a piece of its own", false)],
         "schnittPlacket" => &[("Click", true), (" the straight centre front to draw the button stand with its facing", false)],
         "schnittSleeve" => &[

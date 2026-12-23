@@ -504,13 +504,19 @@ fn printer_of(destination: &Destination) -> String {
 
 /// Open the Print dialog on the document's print settings and the system's default printer.
 pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+    open_with(app, |_| {})
+}
+
+/// [`open`] with settings that `change` made of the document's.
+pub(crate) fn open_with(app: &mut VectorcraftApp, change: impl FnOnce(&mut PrintSettings)) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document")?;
     // The settings saved with the document, every field filled in (if never set up: the defaults on the paper printed
     // or kept last).
-    let saved: PrintSettings = match &st.doc.print_setup {
+    let mut saved: PrintSettings = match &st.doc.print_setup {
         Some(v) => serde_json::from_value(v.clone()).unwrap_or_default(),
         None => last_paper(&app.session.prefs.last_print_paper),
     };
+    change(&mut saved);
     // The saved preset these settings are, if any (else [Default], shown as [Custom] if they differ).
     let preset = app.session.prefs.print_presets.iter().find(|p| p.settings == saved).map_or(DEFAULT_PRESET, |p| p.name.as_str()).to_string();
     let fields = fields_of(&saved)?;

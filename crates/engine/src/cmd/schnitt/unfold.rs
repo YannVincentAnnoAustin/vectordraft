@@ -1,47 +1,32 @@
-//! Whole pieces from half ones, and the text on a piece.
+//! Whole pieces from half ones.
 
 use std::collections::BTreeMap;
 
-use craft_geom::{Affine, PathData, Point};
+use craft_geom::{Affine, PathData};
 use schnitt_kern::allowance::keep;
 use schnitt_kern::unfold::{Unfolded, unfold};
 use schnitt_kern::{InnerPart, measure};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Appearance, Document, Node, NodeId, NodeKind, Scaling, TextObject};
+use vectorcraft_doc::{Document, NodeId};
 use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of};
 
-use super::super::create::new_type_style;
 use super::super::draw2::set_geometry;
-use super::super::{CommandSpec, bad, cmd, has_doc, number_or, str_param};
-use super::{allowance, piece, point, write_lines};
+use super::super::{CommandSpec, bad, cmd, has_doc};
+use super::{allowance, piece, write_lines};
 use crate::{EngineError, Result, Session};
 
 const UNFOLD: &str = "schnitt.unfold";
-const LABEL: &str = "schnitt.label";
-/// The size of the text on a piece (pt).
-const SIZE: f64 = 24.0;
 
 pub fn specs() -> Vec<CommandSpec> {
-    vec![
-        cmd!(
-            "schnitt.unfold",
-            "Unfold Piece",
-            [],
-            None,
-            "{id: the outline of a pattern piece, seam: the number of a straight seam in schnitt.measure's `seams`, from 0} mirrors the half piece at this seam, which lies on the fold, and makes one whole piece of both halves. Lines that end on the fold go on beyond it, other lines and notches come twice → {id, area: cm²}",
-            has_doc,
-            run
-        ),
-        cmd!(
-            "schnitt.label",
-            "Label Piece",
-            [],
-            None,
-            "{id: the outline of a pattern piece, at: [x, y] pt, where the text's middle goes, text: its lines (the first one names the piece too), size?: pt=24} writes on the piece, in place of the label it had. The label goes along with the piece → {id: the text}",
-            has_doc,
-            label
-        ),
-    ]
+    vec![cmd!(
+        "schnitt.unfold",
+        "Unfold Piece",
+        [],
+        None,
+        "{id: the outline of a pattern piece, seam: the number of a straight seam in schnitt.measure's `seams`, from 0} mirrors the half piece at this seam, which lies on the fold, and makes one whole piece of both halves. Lines that end on the fold go on beyond it, other lines and notches come twice → {id, area: cm²}",
+        has_doc,
+        run
+    )]
 }
 
 fn run(s: &mut Session, p: &Value) -> Result<Value> {
@@ -99,40 +84,4 @@ fn write(d: &mut Document, found: &Found, made: &Unfolded) -> Result<Vec<NodeId>
         super::marks::renew(d, found.outline, &made.piece.outline, None)?;
     }
     Ok(ids)
-}
-
-fn label(s: &mut Session, p: &Value) -> Result<Value> {
-    let found = piece(s, p, LABEL)?;
-    let st = s.doc()?;
-    if !st.doc.is_editable(found.outline) {
-        return Err(bad(LABEL, "the piece is locked or hidden"));
-    }
-    let text = str_param(p, "text").map(str::trim).filter(|t| !t.is_empty()).ok_or_else(|| bad(LABEL, "`text` must be the text to write"))?;
-    let at = point(p, "at", LABEL)?;
-    let size = number_or(p, "size", SIZE, LABEL)?;
-    let mut object = TextObject::point(Point::ZERO, text, new_type_style(s, &json!({ "size": size }), LABEL)?);
-    object.system_layout = st.doc.setup.system_layout;
-    super::super::typecmd::refresh_bounds(&mut object);
-    let old: Vec<NodeId> = found.others.iter().map(|(id, _)| *id).filter(|id| st.doc.node(*id).is_some_and(bridge::is_label)).collect();
-    let name = text.lines().next().unwrap_or(text).to_owned();
-    let id = s.edit("Label Piece", |d, sel| {
-        for old in old {
-            d.remove(old)?;
-        }
-        let id = d.alloc_id();
-        let mut n = Node::new(id, NodeKind::Text(Box::new(object)));
-        n.appearance = Appearance::default().into();
-        let middle = n.geometric_bounds().map_or(Point::ZERO, |b| b.center());
-        n.transform(Affine::translate(at - middle), Scaling::default());
-        bridge::set_data(&mut n, bridge::MARK, Some(bridge::LABEL.into()));
-        super::add_node(d, found.outline, n)?;
-        if let Some(group) = d.parent_of(found.outline)
-            && let Some(n) = d.node_mut(group)
-        {
-            n.name = Some(name);
-        }
-        sel.prune(d);
-        Ok(id)
-    })?;
-    Ok(json!({ "id": id.0 }))
 }

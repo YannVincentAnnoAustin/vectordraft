@@ -2,9 +2,9 @@
 
 #![allow(clippy::unwrap_used)]
 
-use kurbo::{ParamCurve, Shape};
+use kurbo::{ParamCurve, Shape, Vec2};
 use proptest::prelude::*;
-use schnitt_kern::lay::{CELL, LayError, Layout, Sheet, Turns, lay_out};
+use schnitt_kern::lay::{CELL, LayError, Layout, Sheet, Turns, free_spots, lay_out};
 use schnitt_kern::{Line, sample};
 
 const A0: Sheet = Sheet { width: 84.1, length: Some(118.9), margin: 1.0, gap: 0.5 };
@@ -73,6 +73,34 @@ fn a_piece_as_large_as_the_sheet_fits() {
         let sheet = Sheet { width: w, length: Some(h), margin: 0.0, gap: 0.0 };
         let l = lay_out(&[(rect(w, h), Turns::Never)], &sheet).unwrap();
         assert_eq!(l.placed.len(), 1, "{w} x {h}");
+    }
+}
+
+/// The check square found on every sheet touches no piece; where none has room there is none.
+#[test]
+fn a_check_square_goes_where_there_is_room() {
+    let sizes = [Vec2::new(10.0, 10.0), Vec2::new(10.0, 1.0)];
+    let front = sample::front().0.outline;
+    let all: Vec<(Line, Turns)> = (0..6).map(|_| (front.clone(), Turns::Quarter)).collect();
+    for sheet in [A0, Sheet { length: None, ..A0 }, Sheet { width: 42.0, length: Some(59.4), ..A0 }] {
+        let mut l = lay_out(&all, &sheet).unwrap();
+        let spots = free_spots(&all, &mut l, &sheet, &sizes);
+        assert_eq!(spots.len(), l.lengths.len());
+        // The square as one more piece keeps to the rules of all others.
+        let (mut with, mut placed) = (all.clone(), l.clone());
+        for (k, spot) in spots.iter().enumerate() {
+            let (size, at) = spot.unwrap();
+            placed.placed.push(schnitt_kern::lay::Placed { piece: with.len(), sheet: k, by: kurbo::Affine::translate(at.to_vec2()) });
+            with.push((rect(sizes[size].x, sizes[size].y), Turns::Never));
+        }
+        check(&with, &sheet, &placed);
+    }
+    // A sheet that a piece fills but for a strip takes the smaller mark, a full one none.
+    for (h, wanted) in [(38.0, Some(1)), (40.0, None)] {
+        let sheet = Sheet { width: 29.7, length: Some(42.0), ..A0 };
+        let all = [(rect(27.7, h), Turns::Never)];
+        let mut l = lay_out(&all, &sheet).unwrap();
+        assert_eq!(free_spots(&all, &mut l, &sheet, &sizes)[0].map(|s| s.0), wanted);
     }
 }
 

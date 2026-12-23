@@ -63,10 +63,12 @@ fn the_menu_chooses_the_tool_and_shows_the_panel() {
 #[test]
 fn every_text_has_a_german_translation() {
     let de = include_str!("../i18n/de.tsv");
-    let source = include_str!("../schnitt.rs");
+    let source = concat!(include_str!("../schnitt.rs"), include_str!("label.rs"), include_str!("layout.rs"));
     // Every text of the panel, in `tl!(…)` or in a list of buttons, and every tool's and menu item's name.
     let mut texts: Vec<&str> = source.split("tl!(\"").skip(1).filter_map(|s| s.split('"').next()).collect();
     texts.extend(source.split("(\"").skip(1).filter(|s| s.contains(", json!") || s.contains(", width(")).filter_map(|s| s.split('"').next()));
+    texts.extend(source.split("(ui, \"").skip(1).filter_map(|s| s.split('"').next()));
+    texts.extend(label::NAMES.iter().chain(&label::MATERIALS).copied().chain(label::CUTS.map(|c| c.0)));
     texts.retain(|t| t.contains(' ') || t.starts_with(char::is_uppercase));
     texts.extend(TOOLS.iter().map(|t| t.label));
     texts.extend(["Insert Test Piece", "Insert Basic Block…", "Choose Basic Block", "New Step", "Pattern Cutting Panel", "Pattern Cutting"]);
@@ -134,4 +136,64 @@ fn a_file_with_several_blocks_lists_them_and_a_click_inserts_one() {
     assert_eq!(boards(&panel), ["Hinten", "Vorne", "Vorne"]);
     assert!(!panel.shows("Hinten"));
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A click of the active tool on the test piece, at a place in centimetres from its neck point.
+fn click(app: &mut VectorcraftApp, x: f64, y: f64) {
+    let p = craft_geom::Point::new(x + 5.0, y + 5.0).to_vec2() * (72.0 / 2.54);
+    for kind in [PointerKind::Down, PointerKind::Up] {
+        app.session.pointer(&PointerEvent::new(kind, p.x, p.y), Default::default()).unwrap();
+    }
+}
+
+#[test]
+fn the_label_section_writes_on_the_piece() {
+    const TOOL: &str = vectorcraft_tools::schnitt::label::ID;
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("tool.select", json!({ "tool": TOOL })).unwrap();
+    let mut panel = Panel::new(app, body);
+    panel.click_role("Front Piece", Role::BUTTON);
+    let steps = undo_steps(&panel.app());
+    click(&mut panel.app(), 12.0, 30.0);
+    panel.frame();
+    assert_eq!(undo_steps(&panel.app()), steps + 1);
+    panel.click_role("2x Mirrored", Role::BUTTON);
+    // A name typed letter by letter is one more step, once Enter is pressed.
+    panel.click_role("Name of the Piece", Role::TEXT_INPUT);
+    panel.key(egui::Key::A, egui::Modifiers::COMMAND);
+    panel.type_text("Bodice");
+    assert_eq!(undo_steps(&panel.app()), steps + 2);
+    panel.key(egui::Key::Enter, egui::Modifiers::NONE);
+    assert_eq!(undo_steps(&panel.app()), steps + 3);
+    panel.frame();
+    let o = panel.app().session.tool_options();
+    assert_eq!((o["name"].clone(), o["count"].clone(), o["cut"].clone()), (json!("Bodice"), json!(2), json!("mirrored")));
+    panel.click_role("Remove Label", Role::BUTTON);
+    assert!(!panel.enabled("Remove Label"));
+}
+
+#[test]
+fn the_sheets_are_laid_out_counted_and_saved() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    assert!(app.run(layout::SAVE_PDF, json!({})).is_err() && app.run(layout::PRINT, json!({})).is_err(), "there are no sheets");
+    let mut panel = Panel::new(app, body);
+    panel.frame();
+    assert!(!panel.enabled("Save Sheets as PDF…"));
+    panel.click_role("Landscape", Role::BUTTON);
+    panel.click_role("Lay Out Pieces", Role::BUTTON);
+    panel.frame();
+    assert!(panel.shows("1 sheet, 118.9 cm wide and 84.1 cm long"));
+    panel.click_role("Portrait", Role::BUTTON);
+    panel.click_role("Lay Out Pieces", Role::BUTTON);
+    panel.frame();
+    assert!(panel.shows("1 sheet, 84.1 cm wide and 118.9 cm long"), "in place of the first one");
+    let path = std::env::temp_dir().join(format!("schnitt-sheets-{}.pdf", std::process::id()));
+    panel.app().run(layout::SAVE_PDF, json!({ "path": path.to_string_lossy() })).unwrap();
+    let mut again = vectorcraft_engine::Session::new();
+    again.execute("document.open", &json!({ "path": path.to_string_lossy() })).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    let boards: Vec<f64> = again.active().unwrap().doc.artboards.iter().map(|a| a.rect.height() * 2.54 / 72.0).collect();
+    assert!(boards.len() == 1 && (boards[0] - 118.9).abs() < 0.01, "{boards:?}");
 }
