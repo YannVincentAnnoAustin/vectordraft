@@ -3,6 +3,7 @@
 use kurbo::{ParamCurve, ParamCurveArclen, PathSeg, Point};
 
 use crate::cut::{divide_at, place};
+use crate::seam::Stretch;
 use crate::shape::{Line, Node, Piece, SAME, inside};
 
 /// How near something must be to the line to touch it (cm).
@@ -25,10 +26,40 @@ pub enum SplitError {
     Crosses,
 }
 
+/// One of the two pieces a line makes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Half {
+    pub piece: Piece,
+    /// Which line of the piece that was divided each of its lines comes from.
+    pub from: Vec<usize>,
+    /// Which seam of the new outline runs along the line: the points it starts and ends at.
+    pub seam: Stretch,
+}
+
+/// The part of a drawn `line` that runs over the piece from edge to edge: what sticks out beyond the
+/// edge is left off. Its ends may stop short of the edge by `reach`. None when there is no such part,
+/// or more than one.
+pub fn trimmed(outline: &Line, line: &Line, reach: f64) -> Option<Line> {
+    if line.closed {
+        return None;
+    }
+    let region = outline.to_path();
+    let near = |p: Point| outline.nearest(p).is_some_and(|n| n.distance <= reach.max(TOUCH));
+    let over = |part: &Line| {
+        let ends = part.nodes.first().zip(part.nodes.last()).is_some_and(|(a, b)| near(a.p) && near(b.p));
+        let length: f64 = part.iter_segments().map(|s| s.arclen(1e-6)).sum();
+        // The place halfway along each segment tells; a part too short to run over the piece doesn't count.
+        ends && length > 2.0 * reach + 10.0 * SAME && part.iter_segments().all(|s| inside(&region, s.eval(0.5)))
+    };
+    let mut parts = divide_at(line, &crossings(line, outline)).into_iter().filter(over);
+    let first = parts.next()?;
+    parts.next().is_none().then_some(first)
+}
+
 /// Divide `piece` along `line`, whose ends lie on the outline or no farther than `reach` from it.
 /// Both pieces get the line as a seam of the same shape and length; the lines drawn on the piece
 /// are divided between them. The first piece follows the line's start along the outline.
-pub fn split(piece: &Piece, line: &Line, reach: f64) -> Result<[Piece; 2], SplitError> {
+pub fn split(piece: &Piece, line: &Line, reach: f64) -> Result<[Half; 2], SplitError> {
     let mut outline = piece.outline.clone();
     if !outline.closed || outline.segments() < 2 {
         return Err(SplitError::NoOutline);
@@ -63,17 +94,24 @@ pub fn split(piece: &Piece, line: &Line, reach: f64) -> Result<[Piece; 2], Split
     };
     let back: Vec<Node> = seam.nodes.iter().rev().map(|n| Node { h_in: n.h_out, h_out: n.h_in, ..*n }).collect();
     // From the line's start along the outline to its end, and back along the line; then the rest.
-    let outlines = [joined(run(start, end), &back), joined(run(end, start), &seam.nodes)];
-    let mut pieces = outlines.map(|outline| Piece { outline, inner: vec![] });
-    let region = pieces[0].outline.to_path();
-    for inner in &piece.inner {
+    let half = |edge: Vec<Node>, seam: &[Node]| {
+        let from = edge.len().saturating_sub(1);
+        let outline = joined(edge, seam);
+        Half { seam: Stretch { from, to: outline.nodes.len() }, piece: Piece { outline, inner: vec![] }, from: vec![] }
+    };
+    let mut halves = [half(run(start, end), &back), half(run(end, start), &seam.nodes)];
+    let region = halves[0].piece.outline.to_path();
+    for (i, inner) in piece.inner.iter().enumerate() {
         for part in divide_at(inner, &crossings(inner, &seam)) {
             let places = part.iter_segments().flat_map(|s| (1..=LOOKS).map(move |k| s.eval(k as f64 / (LOOKS + 1) as f64)));
             let on = places.map(|p| if inside(&region, p) { 1i64 } else { -1 }).sum::<i64>();
-            if on > 0 { pieces[0].inner.push(part) } else { pieces[1].inner.push(part) }
+            let [a, b] = &mut halves;
+            let half = if on > 0 { a } else { b };
+            half.piece.inner.push(part);
+            half.from.push(i);
         }
     }
-    Ok(pieces)
+    Ok(halves)
 }
 
 /// A node moved to `p` with its handles.

@@ -30,7 +30,7 @@ fn a_seam_from_the_dart_to_the_hem_makes_two_pieces() {
     let p = turned_front();
     let hem = pt(12.0, 43.0);
     let line = Line::polyline([sample::TIP, hem]);
-    let [a, b] = split::split(&p, &line, 0.01).unwrap();
+    let [a, b] = split::split(&p, &line, 0.01).unwrap().map(|h| h.piece);
     near(area(&a.outline) + area(&b.outline), area(&p.outline), 1e-6);
     let new = sample::TIP.distance(hem);
     near(length(&a.outline) + length(&b.outline), length(&p.outline) + 2.0 * new, 1e-6);
@@ -50,7 +50,7 @@ fn a_piece_is_divided_along_a_curved_line() {
     let p = Piece { outline: Line::polygon([(0.0, 0.0), (20.0, 0.0), (20.0, 40.0), (0.0, 40.0)]), inner: vec![] };
     let line =
         Line { nodes: vec![Node::new((8.0, 0.0), (8.0, 0.0), (14.0, 14.0)), Node::new((12.0, 40.0), (4.0, 28.0), (12.0, 40.0))], closed: false };
-    let [a, b] = split::split(&p, &line, 0.01).unwrap();
+    let [a, b] = split::split(&p, &line, 0.01).unwrap().map(|h| h.piece);
     near(area(&a.outline) + area(&b.outline), 800.0, 1e-6);
     near(length(&a.outline) + length(&b.outline), 120.0 + 2.0 * length(&line), 1e-6);
     // Both pieces have the curve itself.
@@ -129,4 +129,25 @@ fn a_seam_can_shrink_past_its_points() {
     let f = seam::fit(&l, Stretch { from: 1, to: 3 }, true, 4.0).unwrap();
     near(seam::length(&f.line, f.stretch), 4.0, 1e-9);
     assert_eq!(f.line.nodes.len(), 4);
+}
+
+#[test]
+fn a_line_drawn_past_the_edges_is_trimmed_to_the_piece() {
+    let (p, _) = sample::front();
+    let line = Line::polyline([(-3.0, 30.0), (10.0, 32.0), (40.0, 30.0)]);
+    let t = split::trimmed(&p.outline, &line, 0.1).unwrap();
+    near(t.nodes[0].p.x, 0.0, 1e-9);
+    let [a, b] = split::split(&p, &t, 0.01).unwrap();
+    near(area(&a.piece.outline) + area(&b.piece.outline), area(&p.outline), 1e-6);
+    // The new seam is where the halves say, on both.
+    for h in [&a, &b] {
+        near(seam::length(&h.piece.outline, h.seam), length(&t), 1e-9);
+        assert_eq!(h.from.len(), h.piece.inner.len());
+    }
+    // An end that stops a little short is no matter; one in the middle of the piece is.
+    let short = |x: f64| split::trimmed(&p.outline, &Line::polyline([(-3.0, 30.0), (x, 30.0)]), 0.1);
+    assert!(short(12.0).is_none());
+    // Starting in the dart's tip and running over the hem.
+    let from_tip = split::trimmed(&p.outline, &Line::polyline([sample::TIP + (0.02, 0.05), pt(12.0, 50.0)]), 0.1).unwrap();
+    assert!(split::split(&p, &from_tip, 0.1).is_ok());
 }

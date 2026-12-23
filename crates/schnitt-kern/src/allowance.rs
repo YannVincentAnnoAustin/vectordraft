@@ -15,6 +15,7 @@ mod check;
 mod contour;
 mod corner;
 mod edge;
+pub mod keep;
 mod roof;
 
 pub use check::{CLOSE, Deviation, check};

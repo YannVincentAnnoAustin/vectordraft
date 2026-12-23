@@ -864,3 +864,57 @@ proptest! {
         }
     }
 }
+
+mod keep {
+    use kurbo::Point;
+    use schnitt_kern::allowance::{allowance, check, keep};
+    use schnitt_kern::measure::seams;
+    use schnitt_kern::{Amount, Cut, Line, sample};
+
+    #[test]
+    fn widths_stay_with_their_seams_when_a_dart_is_turned() {
+        let (p, _) = sample::front();
+        let mut given = keep::first(&p.outline);
+        assert_eq!(given.iter().filter(|g| g.width == 0.0).count(), 2, "the legs of the dart");
+        // Every seam its own width, so that each is known again.
+        given.iter_mut().enumerate().filter(|(_, g)| g.width > 0.0).for_each(|(i, g)| g.width = 1.0 + 0.1 * i as f64);
+        let start = kurbo::ParamCurve::eval(&p.outline.segment(5).unwrap(), 0.6);
+        let cut = Cut::plan(&p, start, sample::TIP, 0.01).unwrap();
+        let side = cut.smaller();
+        let turned = cut.turn(side, cut.angle_for(Amount::Percent(100.0), side).unwrap());
+        let back = |q: Point| {
+            let was = turned.by.inverse() * q;
+            if p.outline.nearest(was).unwrap().distance < 1e-6 { was } else { q }
+        };
+        let new = keep::moved((&p.outline, &given), &turned.outline, 9.0, back);
+        let now = seams(&turned.outline);
+        assert_eq!(new.len(), now.len());
+        assert_eq!(new.iter().filter(|g| g.width == 0.0).count(), 2, "{new:?}");
+        assert!(new.iter().all(|g| g.width < 9.0), "no seam is unknown: {new:?}");
+        // The waist is as long as before and has its own width.
+        let old_waist = seams(&p.outline).iter().position(|s| s.start.y > 40.0 && s.end.y > 40.0).unwrap();
+        let waist = now.iter().position(|s| s.start.y > 40.0 && s.end.y > 40.0).unwrap();
+        assert_eq!(new[waist].width, given[old_waist].width);
+        // The same number of seams: in order. Another number: by length.
+        assert_eq!(keep::carried(&given, &p.outline), given);
+        assert_eq!(keep::carried(&given, &turned.outline)[waist].width, given[old_waist].width);
+        let plan = keep::plan(&new);
+        let made = allowance(&turned.outline, &plan).unwrap();
+        assert!(check(&turned.outline, &plan.seams, &made.cut_line).is_empty());
+    }
+
+    #[test]
+    fn a_hem_is_mirrored_at_both_ends() {
+        // A flared skirt panel: the hem's allowance gets narrower below, so that it fits when folded.
+        let l = Line::polygon([(5.0, 0.0), (15.0, 0.0), (20.0, 40.0), (0.0, 40.0)]);
+        let mut given = keep::first(&l);
+        given[2] = keep::Given::new(4.0, true, 20.0);
+        let made = allowance(&l, &keep::plan(&given)).unwrap();
+        let low: Vec<f64> = made.cut_line.nodes.iter().filter(|n| (n.p.y - 44.0).abs() < 1e-6).map(|n| n.p.x).collect();
+        assert_eq!(low.len(), 2, "{:?}", made.cut_line);
+        let width = (low[0] - low[1]).abs();
+        // 4 cm above the hem the piece is 19 cm wide and has 1 cm on both sides, measured square to it.
+        let side = 2.0 * (1.0f64 + (5.0 / 40.0f64).powi(2)).sqrt();
+        assert!((width - 19.0 - side).abs() < 1e-6, "{width}");
+    }
+}
