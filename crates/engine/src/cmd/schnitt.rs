@@ -22,6 +22,7 @@ mod allowance;
 mod layout;
 mod marks;
 mod parts;
+mod placket;
 mod pocket;
 mod spread;
 mod unfold;
@@ -70,6 +71,7 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(spread::specs());
     specs.extend(unfold::specs());
     specs.extend(pocket::specs());
+    specs.extend(placket::specs());
     specs
 }
 

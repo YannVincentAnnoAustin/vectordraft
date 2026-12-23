@@ -15,10 +15,12 @@ Ein **Schnittteil** ist eine geschlossene Form. Linien, die mit ihr in einer Gru
 | Sperren | Eine oder mehrere Linien von Kante zu Kante ziehen. Öffnung am Anfang und am Ende eintippen, 0 ist der Drehpunkt, unter 0 schiebt übereinander. Bei zwei Linien lassen sich weitere gleichmäßig dazwischenlegen. Enter. |
 | Stoffbruch aufklappen | Gerade Kante am Stoffbruch anklicken. Aus dem halben Teil wird ein ganzes. |
 | Nähte angleichen | Erste Naht anklicken, dann die zweite. ⇧-Klick nimmt die Naht daneben dazu. Dann verlängern oder kürzen. |
-| Nahtzugabe | Teil anklicken, Breite eintippen. Einzelne Nähte anklicken und ihnen eine andere Breite geben. „Saum (wird umgeschlagen)“ spiegelt die Ecken. |
-| Knipse, Fadenlauf, Beschriftung | Art wählen und ins Teil klicken. Ein Knips kann in genauem Abstand zur Ecke sitzen. |
+| Nahtzugabe | Teil anklicken, Breite tippen, Enter. Einzelne Nähte anklicken und ihnen genauso eine andere Breite geben. „Saum (wird umgeschlagen)“ spiegelt die Ecken. Treffen sich zwei Säume, etwa Saum und Schlitz, entsteht eine Briefecke. |
+| Markierungen | Knips, Fadenlauf oder Beschriftung. Art wählen und ins Teil klicken. Ein Knips kann in genauem Abstand zur Ecke sitzen. |
+| Beleg | Breite eintippen, dann die Naht anklicken. Der Streifen liegt als eigenes Teil daneben. |
+| Knopfleiste | Übertritt, Beleg und Knöpfe eintippen, dann die gerade vordere Mitte anklicken. Der Beleg ist angeschnitten und am Umbruch gespiegelt, oder ein eigenes Teil. |
 | Paspeltasche | Drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Maße stehen im Fenster. |
-| Neuer Schritt | Kopiert die Zeichenfläche nach rechts, damit der Schritt davor stehen bleibt. |
+| Neuer Schritt | Kopiert die Zeichenfläche nach rechts und springt dorthin. Der Schritt davor bleibt stehen. |
 | Teile auslegen | Papier wählen (A0 bis A3, Rolle, Stoffbreite). Die Teile werden auf neue Zeichenflächen gelegt. |
 
 ## Gut zu wissen

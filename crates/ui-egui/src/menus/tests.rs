@@ -280,6 +280,7 @@ fn window_menu_labels_start_in_one_column() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
     let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
+    app.run("window.panel", json!({"panel": "properties"})).unwrap();
     let labels: Vec<String> = {
         let ctx = crate::testing::ui_context();
         model::refresh(&mut app, &ctx);
@@ -369,6 +370,7 @@ fn a_click_away_from_the_canvas_rebuilds_the_menus_at_its_release() {
         return;
     }
     let (mut app, ctx) = settled_app();
+    app.run("window.panel", json!({"panel": "properties"})).unwrap();
     ctx.enable_accesskit();
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 850.0));
     let frame = |app: &mut VectorcraftApp, events: Vec<egui::Event>| {

@@ -14,7 +14,7 @@
 mod check;
 mod contour;
 mod corner;
-mod edge;
+pub(crate) mod edge;
 pub mod keep;
 mod roof;
 
@@ -49,6 +49,9 @@ impl Width {
     }
 }
 
+/// The allowance of the seam in a mitred corner (cm); no more than half of the narrower allowance there.
+pub const MITRE: f64 = 1.0;
+
 /// How the allowances of two seams meet. *First* is the seam before the corner along the outline,
 /// *second* the one after it.
 ///
@@ -71,6 +74,10 @@ pub enum Corner {
     MirrorFirst,
     /// The same, with the second seam's allowance folded over.
     MirrorSecond,
+    /// Both allowances are folded over, as those of a hem and of a slit are, and meet in a seam that
+    /// runs from the corner to where their edges cross on the piece: a mitred corner. That seam gets
+    /// an allowance of [`MITRE`].
+    Mitre,
     /// A straight bevel between the ends of the two edges, each as long as its seam.
     Blunt,
 }

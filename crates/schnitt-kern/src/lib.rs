@@ -9,9 +9,11 @@
 pub mod allowance;
 pub mod areas;
 pub mod cut;
+pub mod facing;
 pub mod lay;
 pub mod marks;
 pub mod measure;
+pub mod placket;
 pub mod pocket;
 pub mod sample;
 pub mod seam;

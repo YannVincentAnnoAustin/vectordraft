@@ -42,8 +42,8 @@ struct State {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Ask {
-    /// The width, and whether it is a hem's.
-    Width(f64, bool),
+    /// The width, and whether it is a hem's; what is `None` stays as it is on every seam.
+    Give(Option<f64>, Option<bool>),
     Draw,
     Remove,
 }
@@ -141,32 +141,30 @@ impl AllowanceTool {
     fn confirm(&mut self) -> Vec<Action> {
         let Some(width) = self.typed_width() else { return vec![] };
         self.typed.clear();
-        let state = self.state.get_mut();
-        let hem = !state.seams.is_empty() && state.seams.iter().all(|i| state.given.get(*i).is_some_and(|g| g.hem));
-        self.apply(Ask::Width(width, hem))
+        self.apply(Ask::Give(Some(width), None))
     }
 
     fn apply(&mut self, asked: Ask) -> Vec<Action> {
         let state = self.state.get_mut();
         let Some(id) = state.outline else { return vec![Action::Status(NO_PIECE.into())] };
-        // What the panel shows until the document is at hand again.
-        if let Ask::Width(width, hem) = asked {
-            let all = state.seams.is_empty();
+        let mut changed = vec![];
+        // The panel shows this until the document is at hand again.
+        if let Ask::Give(width, hem) = asked {
             let State { given, seams, usual, .. } = state;
-            let gets = |i: usize, g: &Given| if all { g.width > 0.0 || width == 0.0 || usual.get(i) == Some(&true) } else { seams.contains(&i) };
-            given.iter_mut().enumerate().filter(|(i, g)| gets(*i, g)).for_each(|(_, g)| (g.width, g.hem) = (width, hem));
+            let gets = |i: usize, g: &Given| {
+                let one = g.width > 0.0 || width == Some(0.0) || (width.is_some() && usual.get(i) == Some(&true));
+                if seams.is_empty() { one } else { seams.contains(&i) }
+            };
+            for (i, g) in given.iter_mut().enumerate().filter(|(i, g)| gets(*i, g)) {
+                (g.width, g.hem) = (width.unwrap_or(g.width), hem.unwrap_or(g.hem));
+                changed.push(json!({ "seam": i, "width": g.width, "hem": g.hem }));
+            }
         }
         state.drawn = asked != Ask::Remove;
         let p = match asked {
             Ask::Remove => json!({ "id": id.0, "remove": true }),
             Ask::Draw => json!({ "id": id.0 }),
-            Ask::Width(width, hem) if state.seams.is_empty() => {
-                let all = state.given.iter().enumerate().filter(|(_, g)| g.width == width && g.hem == hem);
-                json!({ "id": id.0, "seams": all.map(|(i, _)| json!({ "seam": i, "width": width, "hem": hem })).collect::<Vec<_>>() })
-            }
-            Ask::Width(width, hem) => {
-                json!({ "id": id.0, "seams": state.seams.iter().map(|i| json!({ "seam": i, "width": width, "hem": hem })).collect::<Vec<_>>() })
-            }
+            Ask::Give(..) => json!({ "id": id.0, "seams": changed }),
         };
         vec![Action::Exec(COMMAND.into(), p)]
     }
@@ -283,17 +281,21 @@ impl Tool for AllowanceTool {
     fn check_option(&self, key: &str, value: &Value) -> Result<(), String> {
         match key {
             "width" | "hemWidth" => crate::option_check::number(key, value, 0.0, WIDEST),
+            "hem" if value.is_boolean() => Ok(()),
+            "hem" => Err("`hem` must be true or false".into()),
             "do" if matches!(value.as_str(), Some("draw" | "remove")) => Ok(()),
             "do" => Err("`do` must be \"draw\" or \"remove\"".into()),
             _ => Err(crate::option_check::unknown(key)),
         }
     }
 
-    /// `width` is that of a plain seam, `hemWidth` that of a hem, which is folded over.
+    /// `width` is that of a plain seam, `hemWidth` that of a hem, which is folded over. `hem` alone
+    /// leaves every seam its width.
     fn set_option(&mut self, key: &str, value: &Value) {
         let asked = match (key, value.as_f64(), value.as_str()) {
-            ("width", Some(v), _) => Some(Ask::Width(v, false)),
-            ("hemWidth", Some(v), _) => Some(Ask::Width(v, true)),
+            ("width", Some(v), _) => Some(Ask::Give(Some(v), Some(false))),
+            ("hemWidth", Some(v), _) => Some(Ask::Give(Some(v), Some(true))),
+            ("hem", ..) => value.as_bool().map(|on| Ask::Give(None, Some(on))),
             ("do", _, Some("draw")) => Some(Ask::Draw),
             ("do", _, Some("remove")) => Some(Ask::Remove),
             _ => None,

@@ -29,10 +29,12 @@ struct Harness {
 }
 
 impl Harness {
-    /// Create a blank document and settle the initial docking layout over three frames.
+    /// Create a blank document and settle the initial docking layout over three frames. The Properties panel is brought
+    /// to the front of its group, where the Pattern Cutting panel is in a fresh window.
     fn new() -> Self {
         let mut app = VectorcraftApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+        app.run("window.panel", json!({"panel": "properties"})).unwrap();
         let ctx = crate::testing::ui_context();
         ctx.enable_accesskit();
         let mut h = Self { app, ctx, time: 0.0, nodes: Vec::new(), focus: None, shapes: Vec::new(), screen: SCREEN };
@@ -238,6 +240,13 @@ fn answer(app: &mut VectorcraftApp, ok: bool) {
 fn first_column_iconic(h: &Harness) -> bool {
     let layout = h.layout();
     dock_columns(&layout).first().is_some_and(|c| c.iconic)
+}
+
+#[test]
+fn the_pattern_cutting_panel_is_in_front_in_a_fresh_window() {
+    let workspace = default_workspace(&[]);
+    let main = &dock_columns(workspace.layout())[0].groups[0];
+    assert_eq!(main.panels[main.active], "schnitt");
 }
 
 #[test]

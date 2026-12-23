@@ -136,7 +136,7 @@ fn joined(mut a: Vec<Node>, b: &[Node]) -> Line {
 }
 
 /// Places where the lines `a` and `b` meet.
-fn crossings(a: &Line, b: &Line) -> Vec<Point> {
+pub(crate) fn crossings(a: &Line, b: &Line) -> Vec<Point> {
     let mut out = vec![];
     for s in a.iter_segments() {
         for t in b.iter_segments() {

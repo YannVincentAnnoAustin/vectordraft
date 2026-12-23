@@ -374,6 +374,12 @@ fn is_straight(c: &CubicBez) -> bool {
     crate::shape::bend(c) < FLAT && within(c.p1) && within(c.p2)
 }
 
+/// The `curves` moved to the side that [`moved`] calls outside. None where they are too tight for that.
+pub(crate) fn beside(curves: &[CubicBez], width: f64) -> Option<Vec<CubicBez>> {
+    let edge = moved(curves, Width::even(width));
+    (edge.tight.is_none() && !edge.segs.is_empty()).then(|| edge.segs.iter().map(|s| s.c).collect())
+}
+
 /// Move the seam `curves` outwards by `width`.
 pub(super) fn moved(curves: &[CubicBez], width: Width) -> Edge {
     let lengths: Vec<f64> = curves.iter().map(|c| c.arclen(1e-9)).collect();

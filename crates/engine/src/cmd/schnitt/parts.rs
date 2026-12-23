@@ -302,7 +302,7 @@ fn copy_out(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// How far to move a copy so that it lies right of the whole draft, on nothing else (pt).
-fn right_of(doc: &Document, draft: &[Line], copy: &Line) -> Vec2 {
+pub(super) fn right_of(doc: &Document, draft: &[Line], copy: &Line) -> Vec2 {
     use craft_geom::kurbo::Shape;
     let own = Affine::scale(PT_PER_CM) * copy.to_path();
     let own = own.bounding_box();

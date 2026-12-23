@@ -2462,7 +2462,7 @@ mod tests {
             let listed: Vec<Entry> = entries().iter().filter(|e| listed(km.overrides(), e)).cloned().collect();
             let mut tops: Vec<String> = vec![];
             for e in listed.iter().filter(|e| !e.is_tool) {
-                let top = e.group.split(" › ").next().filter(|t| !t.is_empty()).unwrap_or(MENU_COMMANDS).to_string();
+                let top = shown_group(&e.group).split(" › ").next().filter(|t| !t.is_empty()).unwrap_or(MENU_COMMANDS).to_string();
                 if !tops.contains(&top) {
                     tops.push(top);
                 }

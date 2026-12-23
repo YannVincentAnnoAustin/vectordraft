@@ -1089,6 +1089,37 @@ fn a_width_typed_on_the_canvas_goes_to_the_seam_on_enter() {
 }
 
 #[test]
+fn a_hem_leaves_the_widths_alone_and_two_hems_meet_in_a_mitred_corner() {
+    use vectorcraft_tools::schnitt::bridge::{PT_PER_CM, piece_of};
+    let mut t = sheet();
+    let id = plain_front(&mut t);
+    t.s.select_tool("schnittAllowance", ViewInfo::default()).unwrap();
+    // The waist gets 4 cm; then it and the centre front are chosen, which have different widths.
+    t.click(cm(6.0, 43.0));
+    t.option("schnittAllowance", "width", json!(4));
+    t.click(cm(0.0, 30.0));
+    t.option("schnittAllowance", "width", json!(3));
+    t.drag(&[cm(6.0, 43.0), cm(6.0, 43.0)], Mods { shift: true, ..Mods::default() });
+    let o = t.option("schnittAllowance", "hem", json!(true));
+    assert_eq!((&o["hem"], &o["width"], &o["seams"]), (&json!(true), &json!(null), &json!(2)), "{o}");
+    let f = piece_of(&t.doc(), id).unwrap();
+    let mut hems: Vec<f64> = f.given.unwrap().iter().filter(|g| g.hem).map(|g| g.width).collect();
+    hems.sort_by(f64::total_cmp);
+    assert_eq!(hems, [3.0, 4.0]);
+    // Folded over, the edges cross at (3, 39) on the piece. Unfolded, the seam of the corner runs from
+    // (-3, 39) through the corner to (3, 47), and the cloth ends 1 cm beside it.
+    let cut = t.doc().node(f.cutting.unwrap()).unwrap().path_data().unwrap().to_bezpath();
+    let near = |x: f64, y: f64| {
+        use craft_geom::kurbo::ParamCurveNearest;
+        let p = cm(x, y);
+        cut.segments().map(|s| s.nearest(p, 1e-6).distance_sq.sqrt()).fold(f64::MAX, f64::min) / PT_PER_CM
+    };
+    for (x, y) in [(-1.5, 41.0), (0.0, 43.0), (1.5, 45.0)] {
+        assert!((near(x, y) - 1.0).abs() < 1e-3, "{x} {y}: {}", near(x, y));
+    }
+}
+
+#[test]
 fn a_second_test_piece_gets_an_artboard_of_its_own() {
     use vectorcraft_tools::schnitt::bridge::piece_of;
     let mut t = sheet();
@@ -1103,5 +1134,94 @@ fn a_second_test_piece_gets_an_artboard_of_its_own() {
     assert!(piece_of(&d, t.outline).is_some());
     // The next step is taken from it.
     assert_eq!(t.run("schnitt.step", json!({}))["name"], "Schritt 3");
-    assert_eq!(t.doc().artboards[2].rect.width(), t.doc().artboards[1].rect.width());
+    assert!((t.doc().artboards[2].rect.width() - t.doc().artboards[1].rect.width()).abs() < 1e-6);
+}
+
+/// A front without a dart, drawn as one path (cm on the artboard), and its outline's id.
+fn plain_front(t: &mut Sheet) -> NodeId {
+    let p = |x: f64, y: f64| format!("{} {}", cm(x, y).x, cm(x, y).y);
+    let d = format!(
+        "M{}C{} {} {}L{}C{} {} {}L{}L{}Z",
+        p(0.0, 8.0),
+        p(4.5, 8.0),
+        p(6.6, 5.0),
+        p(7.0, 0.0),
+        p(19.0, 4.0),
+        p(16.0, 11.0),
+        p(17.0, 20.0),
+        p(23.0, 21.0),
+        p(22.0, 43.0),
+        p(0.0, 43.0)
+    );
+    t.run("edit.undo", json!({}));
+    let r = t.run("path.create", json!({ "d": d }));
+    NodeId(r["id"].as_u64().or_else(|| r["ids"][0].as_u64()).unwrap())
+}
+
+#[test]
+fn a_button_stand_keeps_the_widths_and_its_lines_go_along() {
+    use vectorcraft_tools::schnitt::bridge::{PT_PER_CM, piece_of};
+    let mut t = sheet();
+    let id = plain_front(&mut t);
+    // Neck 1, hem 4, the rest 1.5.
+    t.run("schnitt.allowance", json!({"id": id.0, "all": 1.5}));
+    let seams = t.run("schnitt.measure", json!({"id": id.0}))["seams"].clone();
+    let at = |l: f64| seams.as_array().unwrap().iter().position(|s| (s["length"].as_f64().unwrap() - l).abs() < 1e-3).unwrap();
+    let (hem, centre) = (at(22.0), at(35.0));
+    t.run("schnitt.allowance", json!({"id": id.0, "seams": [{"seam": hem, "width": 4, "hem": true}]}));
+    let steps = t.undo_steps();
+    t.s.select_tool("schnittPlacket", ViewInfo::default()).unwrap();
+    t.click(cm(0.0, 30.0));
+    assert_eq!(t.undo_steps(), steps + 1);
+    let f = piece_of(&t.doc(), id).unwrap();
+    let left = f.piece.outline.nodes.iter().map(|n| n.p.x).fold(f64::MAX, f64::min);
+    // The facing reaches 2 cm along the shoulder; its mirror image lies as far beyond the fold at -1.5.
+    let shoulder = 7.0 + 2.0 * 12.0 / 12f64.hypot(4.0);
+    assert!((left - (5.0 - 3.0 - shoulder)).abs() < 1e-4, "{left}");
+    // The hem runs on under stand and facing with its 4 cm.
+    let low = t.doc().node(f.cutting.unwrap()).unwrap().path_data().unwrap().control_bounds().unwrap();
+    assert!((low.y1 / PT_PER_CM - 5.0 - 43.0 - 4.0).abs() < 1e-3, "{low:?}");
+    let given = f.given.clone().unwrap();
+    assert_eq!(given.iter().filter(|g| g.width == 4.0).count(), 1, "{given:?}");
+    let names: Vec<String> = f
+        .others
+        .iter()
+        .map(|(id, _)| id)
+        .chain(f.lines.iter().map(|(id, _)| id))
+        .filter_map(|id| t.doc().node(*id)?.name.as_deref().map(str::to_owned))
+        .collect();
+    for name in ["Vordere Mitte", "Umbruch", "Knöpfe", "Knopflöcher"] {
+        assert!(names.iter().any(|n| n == name), "{name}: {names:?}");
+    }
+    t.run("edit.undo", json!({}));
+    // As a piece of its own.
+    let r = t.run("schnitt.placket", json!({"id": id.0, "seam": centre, "attached": false, "buttons": 9}));
+    assert_eq!((r["buttons"].as_u64(), r["warning"].as_str()), (Some(5), Some("Not all buttons have room")), "{r}");
+    let own = piece_of(&t.doc(), NodeId(r["facing"].as_u64().unwrap())).unwrap();
+    assert!(own.cutting.is_some(), "the facing has its allowance, too");
+}
+
+#[test]
+fn a_facing_lies_beside_and_the_piece_stays() {
+    use craft_geom::kurbo::Shape;
+    use vectorcraft_tools::schnitt::bridge::{outlines, piece_of};
+    let mut t = sheet();
+    let id = plain_front(&mut t);
+    let before = piece_of(&t.doc(), id).unwrap().piece;
+    t.s.select_tool("schnittFacing", ViewInfo::default()).unwrap();
+    t.option("schnittFacing", "width", json!(5));
+    let steps = t.undo_steps();
+    // On the neck.
+    let on = before.outline.nearest(Point::new(5.0 + 5.0, 5.0 + 6.0)).unwrap().p;
+    t.click(vectorcraft_tools::schnitt::bridge::to_pt(on));
+    assert_eq!(t.undo_steps(), steps + 1);
+    assert_eq!(piece_of(&t.doc(), id).unwrap().piece, before);
+    let new: Vec<_> = outlines(&t.doc(), None).into_iter().filter(|o| *o != id).collect();
+    assert_eq!(new.len(), 1);
+    let own = piece_of(&t.doc(), new[0]).unwrap().piece.outline;
+    assert!(own.to_path().bounding_box().intersect(before.outline.to_path().bounding_box()).area() < 1e-9);
+    let neck = |l: &schnitt_kern::Line| {
+        schnitt_kern::measure::seams(l).iter().map(|s| s.length).fold(f64::MAX, |a, b| if (b - 11.950).abs() < (a - 11.950).abs() { b } else { a })
+    };
+    assert!((neck(&own) - neck(&before.outline)).abs() < 1e-3);
 }

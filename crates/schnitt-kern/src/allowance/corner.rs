@@ -5,9 +5,9 @@
 
 use kurbo::{Affine, Point, Vec2};
 
-use super::Corner;
 use super::contour::crossings;
 use super::edge::{Seg, WELD, all_turned, outwards, reversed};
+use super::{Corner, MITRE};
 
 /// An edge that is this near its end is at its end (as a part of the last stretch).
 const AT_END: f64 = 1.0 - 1e-9;
@@ -144,6 +144,7 @@ pub(super) fn solve(kind: Corner, a: &Arm, b: &Arm, at: Place) -> Join {
         Corner::Blunt => return extend(a, b, at),
         Corner::SquareToFirst => square(a, b, at),
         Corner::SquareToSecond => square(b, a, at).map(swapped),
+        Corner::Mitre => mitre(a, b, at),
         Corner::MirrorSecond => mirror(a, b, at),
         Corner::MirrorFirst => mirror(b, a, at).map(swapped),
     };
@@ -246,6 +247,44 @@ fn square(named: &Arm, other: &Arm, at: Place) -> Option<Join> {
 fn outwards_of(arm: &Arm, at: Place) -> Vec2 {
     let out = outwards(arm.dir);
     if (arm.end() - at.p).dot(out) < 0.0 { -out } else { out }
+}
+
+/// Both allowances folded over, with a seam from the corner to where their edges cross on the piece.
+/// Unfolded, that seam is a line on either allowance; the cutting line runs beside both of them.
+fn mitre(a: &Arm, b: &Arm, at: Place) -> Option<Join> {
+    let turn = a.dir.cross(b.dir);
+    if !at.convex || a.width == 0.0 || b.width == 0.0 || turn.abs() < 0.05 {
+        return None;
+    }
+    let (out_a, out_b) = (outwards_of(a, at), outwards_of(b, at));
+    // Where the edges cross on the piece.
+    let (o, q) = (at.p - a.width * out_a, at.p - b.width * out_b);
+    let cross = o + (q - o).cross(b.dir) / turn * a.dir;
+    let spare = MITRE.min(0.5 * a.width.min(b.width));
+    // On either allowance: the seam's direction, and the line beside it on the side of the corner.
+    let beside = |arm: &Arm, out: Vec2| {
+        let end = Affine::reflect(at.p, arm.dir) * cross;
+        let along = (end - at.p).normalize();
+        let square = Vec2::new(-along.y, along.x);
+        let square = if square.dot(arm.dir) < 0.0 { -square } else { square };
+        // The seam lies on the allowance, not beside it.
+        ((end - at.p).dot(out) > 0.0).then_some((at.p + spare * square, along))
+    };
+    let ((pa, da), (pb, db)) = (beside(a, out_a)?, beside(b, out_b)?);
+    let (sa, x) = a.meets_line(pa, da, 0.0, 3.0 * at.reach)?;
+    let (sb, y) = b.meets_line(pb, db, 0.0, 3.0 * at.reach)?;
+    let parallel = da.cross(db).abs() < 1e-6;
+    let middle = if parallel { None } else { Some(pa + (pb - pa).cross(db) / da.cross(db) * da) };
+    let ((sa, mut between), (sb, back)) = (a.left_at(sa, x), b.left_at(sb, y));
+    match middle {
+        Some(m) => {
+            push_line(&mut between, x, m);
+            push_line(&mut between, m, y);
+        }
+        None => push_line(&mut between, x, y),
+    }
+    between.extend(reversed(&back));
+    Some(Join { a: sa, b: sb, between, how: if a.straight && b.straight { How::AsAsked } else { How::CurvedFold } })
 }
 
 /// The end of `fold`'s allowance as the mirror image of the other seam's allowance edge across

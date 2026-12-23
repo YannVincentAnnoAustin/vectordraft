@@ -10852,6 +10852,28 @@ file-filter	Applications	Anwendungen
 @msg	The piece lies on both sides of the fold	Das Teil liegt auf beiden Seiten vom Stoffbruch
 	Distance from the Corner (cm)	Abstand zur Ecke (cm)
 	Counted from the nearer end of the seam. 0 puts the notch where you click.	Gezählt vom näheren Ende der Naht. Bei 0 sitzt der Knips, wo du klickst.
+	Facing Tool	Beleg
+	Facing	Beleg
+	Copies the strip along a seam of a pattern piece, as wide everywhere, as a facing.	Kopiert den Streifen entlang einer Naht, überall gleich breit, als Beleg heraus.
+	Click a seam: the strip along it becomes a facing of its own. The piece stays as it is.	Klicke auf eine Naht. Der Streifen daneben wird ein eigener Beleg. Das Teil bleibt, wie es ist.
+@msg	Click the seam that gets a facing	Klicke auf die Naht, die einen Beleg bekommt
+@msg	The facing is too wide for this seam	Der Beleg ist zu breit für diese Naht
+	Button Stand Tool	Knopfleiste
+	Button Stand	Knopfleiste
+	Gives a pattern piece a button stand with overlap, facing, buttons and buttonholes.	Gibt einem Schnittteil eine Knopfleiste mit Übertritt, Beleg, Knöpfen und Knopflöchern.
+	Set the measures, then click the straight centre front.	Stelle die Maße ein und klicke dann auf die gerade vordere Mitte.
+	Overlap (cm)	Übertritt (cm)
+	Width of the Facing (cm)	Belegbreite (cm)
+	Facing on the Shoulder (cm)	Beleg an der Schulter (cm)
+	Facing Cut in One	Beleg angeschnitten
+	Buttons	Knöpfe
+	First Button from the Top (cm)	Erster Knopf von oben (cm)
+	Between Buttons (cm)	Knopfabstand (cm)
+	Buttonhole (cm)	Knopfloch (cm)
+@msg	Click the straight centre front of a piece	Klicke auf die gerade vordere Mitte eines Teils
+@msg	The centre front must be a straight seam	Die vordere Mitte muss eine gerade Kante sein
+@msg	The facing does not fit on the piece	Der Beleg passt nicht auf das Teil
+@msg	Not all buttons have room	Nicht alle Knöpfe haben Platz
 	Welt Pocket Tool	Paspeltasche
 	Welt Pocket	Paspeltasche
 	Draws a welt pocket with your measures on a pattern piece, with its bag and strip.	Zeichnet eine Paspeltasche mit deinen Maßen auf ein Schnittteil, dazu Taschenbeutel und Paspelstreifen.

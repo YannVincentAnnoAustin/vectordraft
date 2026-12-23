@@ -106,8 +106,10 @@ fn a_layout_saved_before_the_canvas_joined_keeps_its_arrangement() {
     floating_windows_keep_their_places(workspace.layout());
 
     // Symbols is in the icon column, and the floating panels came from it: none keeps a
-    // place in the dock to go back to.
-    assert!(workspace.hidden().is_empty() && workspace.floated().is_empty(), "{:?} {:?}", workspace.hidden(), workspace.floated());
+    // place in the dock to go back to. The pattern panel, which came later, keeps the one it has there.
+    let hidden: Vec<&str> = workspace.hidden().iter().map(|(id, _)| id.as_ref()).collect();
+    assert_eq!(hidden, ["schnitt"]);
+    assert!(workspace.floated().is_empty(), "{:?}", workspace.floated());
 
     // The saved workspace carries the same arrangement as the top level.
     assert!(has_workspace(&ui, "Migration Test"));
@@ -188,7 +190,7 @@ fn a_file_from_before_the_shared_dock_converts_and_remembered_changes_too() {
 
     let (changed, _) = legacy_layout(&saved["workspace_changes"][0], &tab_order(&saved));
     let columns = dock(&changed, DockEdge::End);
-    assert_eq!(groups(&columns[0]), [vec!["schnitt", "properties", "layers", "libraries"]]);
+    assert_eq!(groups(&columns[0]), [vec!["properties", "layers", "libraries"]]);
     assert_eq!(columns[0].groups[0].active, 1);
     assert!(!columns[0].iconic);
     assert!(groups(&columns[1]).contains(&vec!["symbols", "patternOptions"]));

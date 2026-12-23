@@ -19,7 +19,7 @@ use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
 use serde_json::{Value, json};
 use vectorcraft_tools::Overlay;
-use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, marks, pocket, seams, split, spread, turn, unfold};
+use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, facing, marks, placket, pocket, seams, split, spread, turn, unfold};
 
 use crate::VectorcraftApp;
 use crate::menus::{Sep, c, cp};
@@ -97,6 +97,8 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         seams::ID => seams_section(app, ui),
         allowance::ID => allowance_section(app, ui),
         marks::ID => marks_section(app, ui),
+        facing::ID => facing_section(app, ui),
+        placket::ID => placket_section(app, ui),
         pocket::ID => pocket_section(app, ui),
         _ => {
             Text::new(tl!("Choose a tool.")).show(ui);
@@ -118,13 +120,14 @@ const SHEETS: [&str; 6] = ["A0", "A1", "A2", "A3", "roll", "cloth"];
 #[derive(Clone, Copy, PartialEq)]
 struct Paper {
     sheet: usize,
-    /// The width of the roll or the cloth (cm).
-    width: f64,
+    /// The widths of the roll and of the cloth (cm).
+    roll: f64,
+    cloth: f64,
 }
 
 fn layout_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let id = egui::Id::unique("schnitt.paper");
-    let before = ui.data(|d| d.get_temp(id)).unwrap_or(Paper { sheet: 0, width: 84.1 });
+    let before = ui.data(|d| d.get_temp(id)).unwrap_or(Paper { sheet: 0, roll: 84.1, cloth: 140.0 });
     let mut paper = before;
     let entries: Vec<Entry<usize>> = SHEETS
         .iter()
@@ -144,17 +147,23 @@ fn layout_section(app: &mut VectorcraftApp, ui: &mut Ui) {
             paper.sheet = *i;
         }
     });
-    let roll = paper.sheet >= 4;
-    if roll && let Some(v) = number(ui, "Sheet Width (cm)", Some(paper.width), 1) {
-        paper.width = v;
+    let width = match SHEETS.get(paper.sheet) {
+        Some(&"roll") => Some(&mut paper.roll),
+        Some(&"cloth") => Some(&mut paper.cloth),
+        _ => None,
+    };
+    if let Some(width) = width
+        && let Some(v) = number(ui, "Sheet Width (cm)", Some(*width), 1)
+    {
+        *width = v;
     }
     if paper != before {
         ui.data_mut(|d| d.insert_temp(id, paper));
     }
     if clicked(&Button::new(tl!("Lay Out Pieces")).show(ui)) {
         let p = match SHEETS.get(paper.sheet) {
-            Some(&"roll") => json!({ "width": paper.width }),
-            Some(&"cloth") => json!({ "width": paper.width, "turns": "half" }),
+            Some(&"roll") => json!({ "width": paper.roll }),
+            Some(&"cloth") => json!({ "width": paper.cloth, "turns": "half" }),
             size => json!({ "sheet": size }),
         };
         run(app, "schnitt.layout", p);
@@ -295,6 +304,34 @@ fn marks_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     set_options(app, marks::ID, set);
 }
 
+fn facing_section(app: &mut VectorcraftApp, ui: &mut Ui) {
+    let o = app.session.tool_options();
+    Text::new(tl!("Click a seam: the strip along it becomes a facing of its own. The piece stays as it is.")).show(ui);
+    let set = number(ui, "Width (cm)", o["width"].as_f64(), 2).map(|v| json!({ "width": v }));
+    set_options(app, facing::ID, set);
+}
+
+fn placket_section(app: &mut VectorcraftApp, ui: &mut Ui) {
+    let o = app.session.tool_options();
+    Text::new(tl!("Set the measures, then click the straight centre front.")).show(ui);
+    let mut set = None;
+    let mut field = |ui: &mut Ui, label: &'static str, key: &'static str, digits: usize| {
+        if let Some(v) = number(ui, label, o[key].as_f64(), digits) {
+            set = Some(json!({ key: v }));
+        }
+    };
+    field(ui, "Overlap (cm)", "overlap", 2);
+    field(ui, "Width of the Facing (cm)", "facing", 2);
+    field(ui, "Facing on the Shoulder (cm)", "shoulder", 2);
+    let on = Checkbox::new(Bind::given(o["attached"] == true)).label(tl!("Facing Cut in One")).show(ui).value().copied();
+    field(ui, "Buttons", "buttons", 0);
+    field(ui, "First Button from the Top (cm)", "first", 2);
+    field(ui, "Between Buttons (cm)", "spacing", 2);
+    field(ui, "Buttonhole (cm)", "hole", 2);
+    let set = on.map(|on| json!({ "attached": on })).or(set);
+    set_options(app, placket::ID, set);
+}
+
 fn pocket_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     Text::new(tl!("Press where the opening begins and drag the way it runs. Shift keeps it straight.")).show(ui);
@@ -338,8 +375,8 @@ fn allowance_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let width = |v: f64, hem: bool| if hem { json!({ "hemWidth": v }) } else { json!({ "width": v }) };
     let mut set = number(ui, "Width (cm)", o["width"].as_f64(), 2).map(|v| width(v, hem));
     let folded = Checkbox::new(Bind::given(hem)).label(tl!("Folded Over as a Hem")).show(ui).value().copied();
-    if let (Some(on), Some(v)) = (folded, o["width"].as_f64()) {
-        set = Some(width(v, on));
+    if let Some(on) = folded {
+        set = Some(json!({ "hem": on }));
     }
     let presets = [
         ("Neck, Armhole 1 cm", width(1.0, false), true),

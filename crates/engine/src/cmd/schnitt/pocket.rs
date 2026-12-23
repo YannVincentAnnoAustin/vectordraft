@@ -31,7 +31,7 @@ pub fn specs() -> Vec<CommandSpec> {
 }
 
 /// A path through `lines` in the document's own black, `width` pt wide.
-fn drawn(d: &mut Document, lines: &[Line], name: &str, width: f64) -> Node {
+pub(super) fn drawn(d: &mut Document, lines: &[Line], name: &str, width: f64) -> Node {
     let id = d.alloc_id();
     let path = PathData::new(lines.iter().map(subpath_of).collect());
     let mut n = Node::path(id, path, Appearance::basic(Paint::None, black(), width));

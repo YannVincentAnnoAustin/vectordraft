@@ -95,7 +95,8 @@ fn middle(line: &Line, seam: &Seam) -> Option<kurbo::Point> {
 }
 
 /// The plan for what the seams are given. At both ends of a hem its allowance is the mirror image of
-/// the piece, so that it fits once it is folded over; all other edges run on until they meet.
+/// the piece, so that it fits once it is folded over; between two hems the corner is mitred. All other
+/// edges run on until they meet.
 pub fn plan(given: &[Given]) -> Plan {
     let n = given.len();
     let hem = |i: usize| given.get(i % n.max(1)).is_some_and(|g| g.hem);
@@ -103,6 +104,7 @@ pub fn plan(given: &[Given]) -> Plan {
         .map(|i| match (hem(i), hem(i + 1)) {
             (true, false) => Corner::MirrorFirst,
             (false, true) => Corner::MirrorSecond,
+            (true, true) => Corner::Mitre,
             _ => Corner::Extend,
         })
         .collect();
@@ -110,7 +112,7 @@ pub fn plan(given: &[Given]) -> Plan {
 }
 
 /// What was given to the seams of `old`, for the seams of `new`, whose segments come from those of
-/// `old` that `from` names.
+/// `old` that `from` names. A number that is none of theirs means a new edge.
 pub fn by_segment(old: (&Line, &[Given]), new: &Line, from: &[usize]) -> Vec<Given> {
     let (line, given) = old;
     let was = seams(line);
@@ -120,7 +122,8 @@ pub fn by_segment(old: (&Line, &[Given]), new: &Line, from: &[usize]) -> Vec<Giv
         .map(|(start, seam)| {
             let segments = (0..new.segments()).filter(|i| holds(new, &seam, *i));
             let longest = segments.max_by(|a, b| crate::measure::segment_length(new, *a).total_cmp(&crate::measure::segment_length(new, *b)));
-            let old = longest.and_then(|i| from.get(i)).and_then(|seg| was.iter().position(|s| holds(line, s, *seg)));
+            let old =
+                longest.and_then(|i| from.get(i)).filter(|seg| **seg < line.segments()).and_then(|seg| was.iter().position(|s| holds(line, s, *seg)));
             old.and_then(|i| given.get(i)).map_or(start, |g| Given { length: seam.length, ..*g })
         })
         .collect()

@@ -4,8 +4,10 @@
 pub mod allowance;
 pub mod bridge;
 pub mod copy;
+pub mod facing;
 pub mod marks;
 pub mod pick;
+pub mod placket;
 pub mod pocket;
 pub mod seams;
 pub mod split;
@@ -25,6 +27,8 @@ pub const TOOLS: &[ToolInfo] = &[
     ToolInfo { id: seams::ID, label: "Match Seams Tool", shortcut: None, icon: "dc-schnitt-seams" },
     ToolInfo { id: allowance::ID, label: "Seam Allowance Tool", shortcut: None, icon: "dc-schnitt-allowance" },
     ToolInfo { id: marks::ID, label: "Marks Tool", shortcut: None, icon: "dc-schnitt-marks" },
+    ToolInfo { id: facing::ID, label: "Facing Tool", shortcut: None, icon: "dc-schnitt-facing" },
+    ToolInfo { id: placket::ID, label: "Button Stand Tool", shortcut: None, icon: "dc-schnitt-placket" },
     ToolInfo { id: pocket::ID, label: "Welt Pocket Tool", shortcut: None, icon: "dc-schnitt-pocket" },
 ];
 
@@ -33,7 +37,9 @@ pub fn create(id: &str) -> Option<Box<dyn Tool>> {
     Some(match id {
         allowance::ID => Box::new(allowance::AllowanceTool::default()),
         copy::ID => Box::new(copy::CopyTool::default()),
+        facing::ID => Box::new(facing::FacingTool::default()),
         marks::ID => Box::new(marks::MarkTool::default()),
+        placket::ID => Box::new(placket::PlacketTool::default()),
         pocket::ID => Box::new(pocket::PocketTool::default()),
         seams::ID => Box::new(seams::SeamTool::default()),
         split::ID => Box::new(split::SplitTool::default()),

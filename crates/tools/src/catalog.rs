@@ -173,6 +173,8 @@ const DESCRIPTIONS: &[(&str, &str)] = &[
     (crate::schnitt::split::ID, "Divides a pattern piece in two along a straight or a drawn line."),
     (crate::schnitt::spread::ID, "Opens a pattern piece along lines from edge to edge, or lets its parts overlap there."),
     (crate::schnitt::unfold::ID, "Mirrors a half pattern piece at its fold and makes one whole piece."),
+    (crate::schnitt::facing::ID, "Copies the strip along a seam of a pattern piece, as wide everywhere, as a facing."),
+    (crate::schnitt::placket::ID, "Gives a pattern piece a button stand with overlap, facing, buttons and buttonholes."),
     (crate::schnitt::pocket::ID, "Draws a welt pocket with your measures on a pattern piece, with its bag and strip."),
     (crate::schnitt::seams::ID, "Measures two seams and makes one as long as the other."),
     (crate::schnitt::allowance::ID, "Gives every seam of a pattern piece its own allowance."),

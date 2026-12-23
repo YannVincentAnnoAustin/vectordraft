@@ -1,6 +1,6 @@
 //! Measuring lines: the lengths of seams from corner to corner, and areas.
 
-use kurbo::{ParamCurveArclen, Point, Vec2};
+use kurbo::{ParamCurve, ParamCurveArclen, Point, Vec2};
 
 use crate::shape::{Line, SAME};
 
@@ -32,6 +32,22 @@ pub fn length(line: &Line) -> f64 {
 /// The area a closed line surrounds (cm²).
 pub fn area(line: &Line) -> f64 {
     line.signed_area().abs()
+}
+
+/// The place that is `cm` along `seam` from its start.
+pub fn place_on(line: &Line, seam: &Seam, cm: f64) -> Point {
+    let n = line.nodes.len().max(1);
+    let count = if seam.to > seam.from { seam.to - seam.from } else { seam.to + n - seam.from };
+    let mut left = cm.max(0.0);
+    for c in (0..count).filter_map(|k| line.segment((seam.from + k) % n)) {
+        let l = c.arclen(ACCURACY);
+        if left <= l {
+            let straight = c.p1 == c.p0 && c.p2 == c.p3;
+            return if straight { c.p0.lerp(c.p3, left / l.max(SAME)) } else { c.eval(c.inv_arclen(left, ACCURACY)) };
+        }
+        left -= l;
+    }
+    seam.end
 }
 
 /// The direction a line arrives in at point `i`, and the one it leaves in.
