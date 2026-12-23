@@ -4,6 +4,18 @@
 
 /// `(id, label, shortcut, params doc)` — same shape as the desktop `UI_COMMANDS` table.
 pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
+    (
+        "schnitt.tool",
+        "Pattern-Cutting Tool",
+        "",
+        "{tool?: a pattern-cutting tool's id (default schnittTurn, Cut and Turn)} choose the tool and show the Pattern Cutting panel with its values",
+    ),
+    (
+        "schnitt.chooseBlock",
+        "Choose Basic Block",
+        "",
+        "{path?} open the pattern file path, or ask for one (.sm2d): its only draft block is inserted (schnitt.insertBlock), several are listed in the Pattern Cutting panel",
+    ),
     ("addon.pathtools.cornerTool", "Corner Tool", "", "{} choose the Corner Tool and show the Anchor Inspector panel with its radius and kind"),
     (
         "addon.pathtools.sharedEdgeTool",

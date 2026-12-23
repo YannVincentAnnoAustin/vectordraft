@@ -3,6 +3,7 @@
 use kurbo::{ParamCurve, ParamCurveArclen, PathSeg, Point};
 
 use crate::cut::{divide_at, place};
+use crate::meet::hits;
 use crate::seam::Stretch;
 use crate::shape::{Line, Node, Piece, SAME, inside};
 
@@ -157,7 +158,7 @@ pub(crate) fn meet(a: kurbo::CubicBez, b: kurbo::CubicBez) -> Vec<Point> {
     let straight = |s: &kurbo::CubicBez| s.p1 == s.p0 && s.p2 == s.p3;
     let with_line = |curve: kurbo::CubicBez, line: kurbo::CubicBez| {
         let line = kurbo::Line::new(line.p0, line.p3);
-        PathSeg::Cubic(curve).intersect_line(line).iter().map(|h| line.eval(h.line_t)).collect::<Vec<_>>()
+        hits(&curve, line).iter().map(|h| line.eval(h.on_line)).collect::<Vec<_>>()
     };
     match (straight(&a), straight(&b)) {
         (_, true) => with_line(a, b),

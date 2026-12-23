@@ -157,3 +157,141 @@ fn a_button_stand_only_at_a_straight_seam_and_where_the_facing_fits() {
     let cf = seam_near(&p.outline, (0.0, 25.0));
     assert!(placket(&p, cf, &Measures::default()).is_ok());
 }
+
+/// The length of seam `s` of `piece` that is on the facing `f`.
+fn seam_on(piece: &Piece, s: &schnitt_kern::measure::Seam, f: &schnitt_kern::facing::Facing) -> f64 {
+    let own = |k: &usize| f.segments[*k].is_some_and(|old| schnitt_kern::allowance::keep::holds(&piece.outline, s, old));
+    (0..f.piece.outline.segments()).filter(own).map(|k| schnitt_kern::measure::segment_length(&f.piece.outline, k)).sum()
+}
+
+fn polygon(points: &[(f64, f64)]) -> Piece {
+    Piece { outline: Line::polygon(points.iter().copied()), inner: vec![] }
+}
+
+#[test]
+fn a_facing_along_many_short_pieces_has_the_whole_seam() {
+    // A hip seam in pieces of 2 cm, with one more point a hair beside the line.
+    let hip = |y: f64| 20.0 + 3.3 * (std::f64::consts::PI * y / 40.0).sin();
+    for off in [0.0, 0.005, -0.005] {
+        let mut points: Vec<(f64, f64)> = (0..=20).map(|k| (hip(f64::from(k) * 2.0), f64::from(k) * 2.0)).collect();
+        points.insert(11, (hip(20.0) + off, 20.1));
+        points.extend([(0.0, 40.0), (0.0, 0.0)]);
+        for p in others(&polygon(&points)) {
+            let all = seams(&p.outline);
+            let i = (0..all.len()).max_by(|a, b| all[*a].length.total_cmp(&all[*b].length)).unwrap();
+            let f = facing(&p, i, 4.0).unwrap();
+            assert!((seam_on(&p, &all[i], &f) - all[i].length).abs() < 1e-3);
+            assert!((area(&f.piece.outline) - 4.0 * all[i].length).abs() < 4.0, "{off}: {}", area(&f.piece.outline));
+        }
+    }
+}
+
+#[test]
+fn a_facing_around_a_tight_round_in_pieces_is_whole_or_refused() {
+    // A corner of radius 3 in 14 pieces, on the inside of which a facing of 4 cm folds onto itself.
+    let round = (0..=14).map(|k| f64::from(k) * std::f64::consts::FRAC_PI_2 / 14.0).map(|a| (37.0 + 3.0 * a.sin(), 3.0 - 3.0 * a.cos()));
+    let points: Vec<(f64, f64)> = [(0.0, 0.0)].into_iter().chain(round).chain([(40.0, 40.0), (0.0, 40.0)]).collect();
+    for p in others(&polygon(&points)) {
+        let all = seams(&p.outline);
+        let i = (0..all.len()).max_by(|a, b| all[*a].length.total_cmp(&all[*b].length)).unwrap();
+        match facing(&p, i, 4.0) {
+            Ok(f) => {
+                assert!((seam_on(&p, &all[i], &f) - all[i].length).abs() < 1e-3);
+                assert!((area(&f.piece.outline) - (40.0 * 4.0 + 36.0 * 4.0)).abs() < 4.0, "{}", area(&f.piece.outline));
+            }
+            Err(e) => assert_eq!(e, FacingError::TooWide),
+        }
+    }
+}
+
+#[test]
+fn a_facing_ends_in_the_middle_of_a_corner_that_goes_in() {
+    // A full front with a V-neck: each half of the neck has its own facing, and they meet at the centre.
+    let v = polygon(&[(-8.0, 0.0), (0.0, 18.0), (8.0, 0.0), (20.0, 4.0), (23.0, 60.0), (-23.0, 60.0), (-20.0, 4.0)]);
+    for p in others(&v) {
+        for (i, s) in seams(&p.outline).iter().enumerate().filter(|(_, s)| (s.length - 388f64.sqrt()).abs() < 1e-6) {
+            let f = facing(&p, i, 4.0).unwrap();
+            assert!((seam_on(&p, s, &f) - s.length).abs() < 1e-3);
+            let a = area(&f.piece.outline);
+            // The strip and the point it comes to at the centre; at the shoulder it ends on this one.
+            let point = 0.5 * 16.0 * (18.0 / 8.0);
+            assert!((a - 4.0 * s.length - point).abs() < 4.0, "{a}");
+            let centre = p.outline.nodes.iter().find(|n| (n.p.y - 18.0).abs() < 1e-9).unwrap().p.x;
+            let sides = f.piece.outline.nodes.iter().map(|n| n.p.x - centre).filter(|x| x.abs() > 1e-6).map(f64::signum).collect::<Vec<_>>();
+            assert!(sides.windows(2).all(|w| w[0] == w[1]), "it stays on its side");
+            assert_eq!(f.piece.outline.nodes.len(), 4, "no point more than its corners: {f:?}");
+        }
+    }
+    // A square neck on half a front: the bottom edge's facing ends on the diagonal.
+    let square = polygon(&[(0.0, 14.0), (8.0, 14.0), (8.5, 0.0), (19.0, 4.0), (17.0, 20.0), (23.0, 21.0), (22.0, 43.0), (0.0, 43.0)]);
+    for width in [0.3, 4.0] {
+        for p in others(&square) {
+            let i = (0..8).find(|i| (seams(&p.outline)[*i].length - 8.0).abs() < 1e-9).unwrap();
+            let f = facing(&p, i, width).unwrap();
+            let a = area(&f.piece.outline);
+            assert!((a - 8.0 * width - 0.5 * width * width).abs() < 0.05 * width * width + 0.01, "{width}: {a}");
+        }
+    }
+    // Where the seam only bends a little, no long tail runs down beside the next one.
+    let side = polygon(&[(0.0, 0.0), (20.0, 0.0), (23.0, 25.0), (18.0, 100.0), (0.0, 100.0)]);
+    for p in others(&side) {
+        let i = (0..5).find(|i| (seams(&p.outline)[*i].length - 634f64.sqrt()).abs() < 1e-6).unwrap();
+        let f = facing(&p, i, 4.0).unwrap();
+        let low = f.piece.outline.nodes.iter().map(|n| n.p.y).fold(0.0, f64::max);
+        assert!(low < 26.0, "{low}");
+    }
+}
+
+#[test]
+fn the_facing_of_a_button_stand_starts_at_the_shoulder_of_a_square_neck() {
+    let square = polygon(&[(0.0, 14.0), (8.0, 14.0), (8.5, 0.0), (19.0, 4.0), (17.0, 20.0), (23.0, 21.0), (22.0, 53.0), (0.0, 53.0)]);
+    let on_shoulder = Point::new(8.5, 0.0) + (Point::new(19.0, 4.0) - Point::new(8.5, 0.0)).normalize() * 2.0;
+    for p in others(&square) {
+        let i = (0..8).find(|i| (seams(&p.outline)[*i].length - 39.0).abs() < 1e-9).unwrap();
+        let made = placket(&p, i, &Measures { attached: false, ..Measures::default() }).unwrap();
+        let f = made.facing.unwrap().piece.outline;
+        let there = |q: Point| f.nodes.iter().any(|n| n.p.distance(q) < 1e-6);
+        assert!(there(on_shoulder) || there(Point::new(60.0 - on_shoulder.x, on_shoulder.y)), "{f:?}");
+        assert!(placket(&p, i, &Measures::default()).is_ok());
+    }
+}
+
+#[test]
+fn the_mirrored_neck_is_as_long_as_the_neck_it_is_sewn_to() {
+    let p = front();
+    let cf = seam_near(&p.outline, (0.0, 25.0));
+    for overlap in [0.0, 1.5] {
+        let m = Measures { overlap, shoulder: 0.0, buttons: 0, facing: 5.0, ..Measures::default() };
+        let own = placket(&p, cf, &Measures { attached: false, ..m }).unwrap().facing.unwrap();
+        let cut = placket(&p, cf, &m).unwrap().outline;
+        let wide = placket(&p, cf, &Measures { facing: 0.0, ..m }).unwrap().outline;
+        // Cut in one, the piece grows by exactly the facing.
+        assert!((area(&cut) - area(&wide) - area(&own.piece.outline)).abs() < 1e-6, "{overlap}");
+        assert!((length(&cut) - length(&wide) - length(&own.piece.outline) + 2.0 * fold_length(&own.piece.outline)).abs() < 1e-6, "{overlap}");
+    }
+}
+
+/// The length of the longest seam at the left: the fold of a facing.
+fn fold_length(l: &Line) -> f64 {
+    let left = l.nodes.iter().map(|n| n.p.x).fold(f64::MAX, f64::min);
+    seams(l).iter().filter(|s| (s.start.x - left).abs() < 1e-9 && (s.end.x - left).abs() < 1e-9).map(|s| s.length).sum()
+}
+
+#[test]
+fn a_facing_beside_an_evenly_shaped_curve_reaches_it() {
+    // The curve's handles are at a third of its length: its cubic equation is all but a quadratic one.
+    for bulge in [1.5, -1.5] {
+        let mut p = polygon(&[(23.1, 1.4), (22.7, 31.5), (-12.2, 16.9), (-19.8, 2.5), (-24.2, -24.3), (4.7, -15.8)]);
+        let (a, b) = (p.outline.nodes[4].p, p.outline.nodes[5].p);
+        let v = b - a;
+        let beside = kurbo::Vec2::new(-v.y, v.x).normalize() * bulge;
+        p.outline.nodes[4].h_out = a + v / 3.0 + beside;
+        p.outline.nodes[5].h_in = b - v / 3.0 + beside;
+        for p in others(&p) {
+            for (i, s) in seams(&p.outline).iter().enumerate() {
+                let f = facing(&p, i, 2.96).unwrap();
+                assert!((seam_on(&p, s, &f) - s.length).abs() < 1e-3);
+            }
+        }
+    }
+}

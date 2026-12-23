@@ -10889,3 +10889,41 @@ file-filter	Applications	Anwendungen
 @msg	One piece is too large for the sheet and was left out	Ein Teil ist zu groß für das Papier und fehlt deshalb
 @msg	{n} pieces are too large for the sheet and were left out	{n} Teile sind zu groß für das Papier und fehlen deshalb
 @msg	The piece has no cutting line now	Das Teil hat jetzt keine Schnittlinie
+	Insert Basic Block…	Grundschnitt einfügen …
+	Choose Basic Block	Grundschnitt wählen
+	Pattern File	Schnittdatei
+	Draft blocks in {file}. A click inserts one:	Entwurfsblöcke in {file}. Ein Klick fügt einen ein:
+	Grey ones are not independent yet: make them independent in Seamly, save, and choose the file again.	Graue sind noch nicht unabhängig: in Seamly „Block unabhängig machen“ wählen, speichern und die Datei neu wählen.
+	Close List	Liste schließen
+@msg	The file has no draft block	Die Datei hat keinen Entwurfsblock
+@msg	This is not a pattern file	Das ist keine Schnittdatei
+@msg	This is not a pattern file: {error}	Das ist keine Schnittdatei: {error}
+@msg	The unit of the pattern file is unknown: {unit}	Die Maßeinheit der Schnittdatei ist unbekannt: {unit}
+@msg	The pattern file has too many objects	Die Schnittdatei hat zu viele Objekte
+@msg	the pattern file is too large	Die Schnittdatei ist zu groß
+@msg	This draft block is not independent yet. Make it independent in Seamly, save it and choose the file again	Dieser Entwurfsblock ist noch nicht unabhängig. In Seamly „Block unabhängig machen“ wählen, speichern und die Datei neu wählen
+@msg	This draft block has no lines	Dieser Entwurfsblock hat keine Linien
+@msg	This draft block is too large for an artboard	Dieser Entwurfsblock ist zu groß für eine Zeichenfläche
+@msg	Some lines did not quite meet and were joined	Einige Linien trafen sich nicht ganz und wurden verbunden
+	Sleeve Tool	Ärmel
+	Sleeve	Ärmel
+	Draws the set-in sleeve that belongs to a front and a back armhole.	Zeichnet den eingesetzten Ärmel, der zu einem vorderen und einem hinteren Armloch gehört.
+	Click the front armhole, then the back one. Enter draws the sleeve on an artboard of its own.	Erst das vordere Armloch anklicken, dann das hintere. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche.
+	Front armhole: {n} cm	Vorderes Armloch: {n} cm
+	Sleeve Length (cm)	Ärmellänge (cm)
+	Hem Width (cm)	Saumweite (cm)
+	Flatter Cap by (cm)	Kugel flacher um (cm)
+	Less Ease by (cm)	Einhalteweite kürzen um (cm)
+	Elbow Dart	Ellenbogenabnäher
+	Marks on the Armholes, Too	Zeichen auch an den Armlöchern
+	Around the armhole: {n} cm	Armlochumfang: {n} cm
+	Ease: {n} cm, that is {m} % (usual: 8 to 10)	Einhalteweite: {n} cm, das sind {m} % (üblich: 8 bis 10)
+	Sleeve width folded: {n} cm, {m} more than the armhole (usual: 4 to 6)	Ärmelbreite gefaltet: {n} cm, {m} mehr als das Armloch (üblich: 4 bis 6)
+	Cap height: {n} cm, {m} less than the width (usual: 1.5 to 3)	Kugelhöhe: {n} cm, {m} weniger als die Breite (üblich: 1,5 bis 3)
+	Upper arm: {n} cm, hem: {m} cm	Oberarm: {n} cm, Saum: {m} cm
+	Draw Sleeve	Ärmel zeichnen
+@msg	Click the armhole of a piece	Klicke das Armloch eines Teils an
+@msg	This seam is no armhole: it must bend from the shoulder down to the side seam	Diese Naht ist kein Armloch: Sie muss von der Schulter im Bogen zur Seitennaht laufen
+@msg	With these measures there is no sleeve	Mit diesen Maßen ergibt sich kein Ärmel
+@msg	The hem is too wide for an elbow dart: make it narrower or leave the dart out	Der Saum ist zu weit für einen Ellenbogenabnäher: mach ihn enger oder lass den Abnäher weg
+@msg	The sleeve is too short to be drawn: draw it longer and cut it off	Der Ärmel ist zu kurz zum Zeichnen: Zeichne ihn länger und schneide ihn mit „Teil teilen“ ab

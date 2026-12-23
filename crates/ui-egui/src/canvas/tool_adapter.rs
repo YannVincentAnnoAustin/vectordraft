@@ -1372,6 +1372,7 @@ pub fn apply_requests(app: &mut VectorcraftApp, r: vectorcraft_engine::Result<Ve
                             app.status("");
                         }
                     }
+                    vectorcraft_engine::UiRequest::Artboard(index) => crate::schnitt::show_board(app, index),
                     vectorcraft_engine::UiRequest::Place(p) => crate::place::place_from_cursor(app, &p),
                     // In the document the press was made in, which may no longer be the active one.
                     vectorcraft_engine::UiRequest::HeldPress { doc, pos, tool } => {

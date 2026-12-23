@@ -161,8 +161,7 @@ fn write_halves(d: &mut Document, found: &Found, large: &Half, small: &Half, by:
     let region = small.piece.outline.to_path();
     let own_group = d.parent_of(found.outline).filter(|p| d.node(*p).is_some_and(|n| matches!(n.kind, NodeKind::Group { clip: false, .. })));
     for (id, centre) in &found.others {
-        use craft_geom::kurbo::Shape;
-        if region.winding(*centre) != 0 {
+        if schnitt_kern::meet::inside(&region, *centre) {
             children.push(d.remove(*id)?);
         }
     }

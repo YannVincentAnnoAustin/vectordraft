@@ -10,6 +10,7 @@ pub mod pick;
 pub mod placket;
 pub mod pocket;
 pub mod seams;
+pub mod sleeve;
 pub mod split;
 pub mod spread;
 pub mod turn;
@@ -29,6 +30,7 @@ pub const TOOLS: &[ToolInfo] = &[
     ToolInfo { id: marks::ID, label: "Marks Tool", shortcut: None, icon: "dc-schnitt-marks" },
     ToolInfo { id: facing::ID, label: "Facing Tool", shortcut: None, icon: "dc-schnitt-facing" },
     ToolInfo { id: placket::ID, label: "Button Stand Tool", shortcut: None, icon: "dc-schnitt-placket" },
+    ToolInfo { id: sleeve::ID, label: "Sleeve Tool", shortcut: None, icon: "dc-schnitt-sleeve" },
     ToolInfo { id: pocket::ID, label: "Welt Pocket Tool", shortcut: None, icon: "dc-schnitt-pocket" },
 ];
 
@@ -42,6 +44,7 @@ pub fn create(id: &str) -> Option<Box<dyn Tool>> {
         placket::ID => Box::new(placket::PlacketTool::default()),
         pocket::ID => Box::new(pocket::PocketTool::default()),
         seams::ID => Box::new(seams::SeamTool::default()),
+        sleeve::ID => Box::new(sleeve::SleeveTool::default()),
         split::ID => Box::new(split::SplitTool::default()),
         spread::ID => Box::new(spread::SpreadTool::default()),
         turn::ID => Box::new(turn::TurnTool::default()),

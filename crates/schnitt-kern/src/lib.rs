@@ -8,16 +8,19 @@
 
 pub mod allowance;
 pub mod areas;
+pub mod block;
 pub mod cut;
 pub mod facing;
 pub mod lay;
 pub mod marks;
 pub mod measure;
+pub mod meet;
 pub mod placket;
 pub mod pocket;
 pub mod sample;
 pub mod seam;
 pub mod shape;
+pub mod sleeve;
 pub mod split;
 pub mod spread;
 pub mod unfold;

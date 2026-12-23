@@ -359,6 +359,9 @@ impl ParamCurveFit for Moved {
     }
 }
 
+/// A place of the edge so much nearer to the seam than the width does not belong to it (cm).
+const TOO_NEAR: f64 = 0.02;
+
 /// The edge of a seam's allowance.
 #[derive(Clone, Debug)]
 pub(super) struct Edge {
@@ -377,7 +380,31 @@ fn is_straight(c: &CubicBez) -> bool {
 /// The `curves` moved to the side that [`moved`] calls outside. None where they are too tight for that.
 pub(crate) fn beside(curves: &[CubicBez], width: f64) -> Option<Vec<CubicBez>> {
     let edge = moved(curves, Width::even(width));
-    (edge.tight.is_none() && !edge.segs.is_empty()).then(|| edge.segs.iter().map(|s| s.c).collect())
+    let segs = without_loops(edge.segs, curves, width).filter(|segs| !segs.is_empty() && edge.tight.is_none())?;
+    Some(segs.iter().map(|s| s.c).collect())
+}
+
+/// The edge `segs` without the stretches that lie nearer to the seam than `width`: where the seam
+/// bends more tightly than that, or its short pieces do, the edge crosses itself and what lies between
+/// falls away. None where nothing is left to join.
+fn without_loops(mut segs: Vec<Seg>, seam: &[CubicBez], width: f64) -> Option<Vec<Seg>> {
+    let near = |p: Point| seam.iter().map(|c| kurbo::ParamCurveNearest::nearest(c, p, 1e-6).distance_sq.sqrt()).fold(f64::INFINITY, f64::min);
+    let falls = |s: &Seg| [0.0, 0.5, 1.0].iter().any(|t| near(s.at(*t)) < width - TOO_NEAR);
+    // Each step takes out one segment at least.
+    while let Some(at) = segs.iter().position(falls) {
+        let pairs = (0..=at).rev().flat_map(|i| (at.max(i + 1)..segs.len()).map(move |k| (i, k)));
+        let meets = |(i, k): (usize, usize)| {
+            let (a, b) = (segs.get(i)?, segs.get(k)?);
+            let on_edge = |(u, _): &(f64, f64)| near(a.at(*u)) >= width - TOO_NEAR;
+            let (u, v) = crossings(a, b).into_iter().filter(on_edge).max_by(|p, q| p.0.total_cmp(&q.0))?;
+            let (a, b) = (a.part(0.0, u), b.part(v, 1.0));
+            // What falls away must be gone afterwards.
+            ((i < at || !falls(&a)) && (k > at || !falls(&b))).then_some((i, k, a, b))
+        };
+        let (i, k, a, b) = pairs.filter_map(meets).min_by_key(|(i, k, ..)| k - i)?;
+        segs.splice(i..=k, [a, b]);
+    }
+    Some(segs)
 }
 
 /// Move the seam `curves` outwards by `width`.

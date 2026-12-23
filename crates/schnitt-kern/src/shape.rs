@@ -2,6 +2,8 @@
 
 use kurbo::{Affine, BezPath, CubicBez, ParamCurve, ParamCurveArclen, ParamCurveNearest, Point, Shape};
 
+pub use crate::meet::inside;
+
 /// Two points nearer than this are the same point (cm).
 pub const SAME: f64 = 1e-5;
 /// Two neighbouring points nearer than this are meant to be one (cm).
@@ -224,7 +226,24 @@ pub struct Piece {
     pub inner: Vec<Line>,
 }
 
-/// Is `p` inside the closed line `path`?
-pub fn inside(path: &BezPath, p: Point) -> bool {
-    path.winding(p) != 0
+/// Do two edges of `outline` that are not neighbours cross?
+pub fn crosses_itself(outline: &Line) -> bool {
+    let n = outline.segments();
+    let flat = |i: usize| outline.segment(i).map(|c| (0..=8).map(|k| c.eval(f64::from(k) / 8.0)).collect::<Vec<_>>()).unwrap_or_default();
+    let all: Vec<Vec<Point>> = (0..n).map(flat).collect();
+    let cross = |a: &[Point], b: &[Point]| match (a, b) {
+        ([a, b], [c, d]) => {
+            let side = |p: Point, q: Point, r: Point| (q - p).cross(r - p);
+            side(*a, *b, *c) * side(*a, *b, *d) < 0.0 && side(*c, *d, *a) * side(*c, *d, *b) < 0.0
+        }
+        _ => false,
+    };
+    let apart = |i: usize, k: usize| k > i + 1 && (i, k + 1) != (0, n);
+    all.iter().enumerate().any(|(i, a)| all.iter().enumerate().any(|(k, b)| apart(i, k) && a.windows(2).any(|s| b.windows(2).any(|t| cross(s, t)))))
+}
+
+/// `line` from its end to its start.
+pub fn backwards(line: &Line) -> Line {
+    let turned = |n: &Node| Node { p: n.p, h_in: n.h_out, h_out: n.h_in, smooth: n.smooth };
+    Line { nodes: line.nodes.iter().rev().map(turned).collect(), closed: line.closed }
 }

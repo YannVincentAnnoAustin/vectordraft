@@ -19,11 +19,13 @@ use super::{CommandSpec, always, bad, cmd, finite_numbers, has_doc, id_param, nu
 use crate::{EngineError, Result, Session};
 
 mod allowance;
+mod block;
 mod layout;
 mod marks;
 mod parts;
 mod placket;
 mod pocket;
+mod sleeve;
 mod spread;
 mod unfold;
 
@@ -72,6 +74,8 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(unfold::specs());
     specs.extend(pocket::specs());
     specs.extend(placket::specs());
+    specs.extend(block::specs());
+    specs.extend(sleeve::specs());
     specs
 }
 

@@ -1225,3 +1225,174 @@ fn a_facing_lies_beside_and_the_piece_stays() {
     };
     assert!((neck(&own) - neck(&before.outline)).abs() < 1e-3);
 }
+
+/// An invented pattern file: a skirt panel of 20 × 30 cm with a dart, a construction line at the hip
+/// and a second block that still hangs on a formula.
+const PATTERN: &str = r#"<?xml version="1.0" encoding="UTF-8"?><pattern><version>0.7.6</version><unit>cm</unit>
+<draftBlock name="Probe-Rock"><calculation>
+<point id="1" name="A" type="single" x="0" y="0" mx="0.2" my="0.4"/><point id="2" name="B" type="single" x="8" y="0"/>
+<point id="3" name="Sp" type="single" x="9.5" y="9"/><point id="4" name="C" type="single" x="11" y="0"/>
+<point id="5" name="D" type="single" x="19" y="-0.05"/><point id="6" name="E" type="single" x="20" y="30"/>
+<point id="7" name="F" type="single" x="0" y="30"/><point id="8" name="H1" type="single" x="0" y="20"/>
+<point id="9" name="H2" type="single" x="20" y="20"/><point id="10" name="D1" type="single" x="19" y="0"/>
+<line id="20" firstPoint="1" secondPoint="2"/><line id="21" firstPoint="2" secondPoint="3"/><line id="22" firstPoint="3" secondPoint="4"/>
+<line id="23" firstPoint="4" secondPoint="10"/>
+<spline id="24" type="simpleInteractive" point1="5" point4="6" angle1="280" angle2="90" length1="7" length2="8" penStyle="solidLine"/>
+<line id="25" firstPoint="6" secondPoint="7"/><line id="26" firstPoint="7" secondPoint="1"/><line id="27" firstPoint="1" secondPoint="7" lineType="dashLine"/>
+<line id="28" firstPoint="8" secondPoint="9" lineType="dashLine"/>
+</calculation></draftBlock>
+<draftBlock name="Mit Formel"><calculation><point id="40" name="X" type="single" x="0" y="0"/>
+<point id="41" name="Y" type="endLine" basePoint="40" angle="0" length="@hueft/4" lineType="solidLine"/></calculation></draftBlock></pattern>"#;
+
+#[test]
+fn a_basic_block_comes_in_at_its_true_size_and_can_be_copied_out() {
+    use vectorcraft_tools::schnitt::bridge::piece_of;
+    let mut s = Session::new();
+    let listed = s.execute("schnitt.blocks", &json!({ "data": PATTERN })).unwrap();
+    let blocks = listed["blocks"].as_array().unwrap();
+    assert_eq!(
+        blocks.iter().map(|b| (b["name"].as_str().unwrap(), b["free"] == true)).collect::<Vec<_>>(),
+        [("Probe-Rock", true), ("Mit Formel", false)]
+    );
+    assert!((blocks[0]["width"].as_f64().unwrap() - 20.0).abs() < 0.05, "{listed}");
+
+    // Without a document it makes one in centimetres.
+    let r = s.execute("schnitt.insertBlock", &json!({ "data": PATTERN })).unwrap();
+    // The side curve starts 0.05 cm above the waist, and passes the end of the hip line at 0.01 cm.
+    assert_eq!((r["index"].as_u64(), r["doubles"].as_u64(), r["moved"].as_u64()), (Some(0), Some(1), Some(2)), "{r}");
+    assert!((r["farthest"].as_f64().unwrap() - 0.05).abs() < 1e-6 && r["warning"].is_string());
+    let doc = s.active().unwrap().doc.clone();
+    assert_eq!((doc.artboards.len(), doc.artboards[0].name.as_str()), (1, "Probe-Rock"));
+    let group = doc.node(NodeId(r["id"].as_u64().unwrap())).unwrap();
+    let children = group.children().unwrap();
+    let paths: Vec<_> = children.iter().filter(|n| n.path_data().is_some()).collect();
+    assert_eq!((paths.len(), children.len() - paths.len()), (8, 10), "eight lines and the names of ten points");
+    assert_eq!(paths.iter().filter(|n| n.appearance.stroke().unwrap().dash.is_some()).count(), 1, "only the hip line is dashed");
+    // The left side is 30 cm long, and all of it lies on the artboard.
+    let long = |n: &Node| n.path_data().unwrap().control_bounds().unwrap();
+    assert!(paths.iter().any(|n| long(n).width() < 1e-6 && (long(n).height() / PT_PER_CM - 30.0).abs() < 1e-6));
+    assert!(paths.iter().all(|n| doc.artboards[0].rect.contains(long(n).center())));
+
+    // The panel is copied out with its dart and the hip line.
+    let left = long(paths[0]).x0;
+    let top = long(paths[0]).y0;
+    let inside = [left + 3.0 * PT_PER_CM, top + 5.0 * PT_PER_CM];
+    let low = [left + 3.0 * PT_PER_CM, top + 25.0 * PT_PER_CM];
+    let copy = s.execute("schnitt.copyOut", &json!({ "points": [inside, low] })).unwrap();
+    let doc = s.active().unwrap().doc.clone();
+    let piece = piece_of(&doc, NodeId(copy["outline"].as_u64().unwrap())).unwrap();
+    assert_eq!(schnitt_kern::allowance::darts(&piece.piece.outline).len(), 1);
+    assert_eq!(piece.lines.len(), 1);
+
+    // The next one goes onto an artboard beside it, in one step.
+    let steps = s.active().unwrap().history.undo.len();
+    let again = s.execute("schnitt.insertBlock", &json!({ "data": PATTERN, "names": false })).unwrap();
+    assert_eq!(again["index"], 1);
+    assert_eq!(s.active().unwrap().history.undo.len(), steps + 1);
+    s.execute("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.active().unwrap().doc.artboards.len(), 1);
+
+    let refused = s.execute("schnitt.insertBlock", &json!({ "data": PATTERN, "block": 1 })).unwrap_err().to_string();
+    assert!(refused.contains("not independent"), "{refused}");
+    assert!(s.execute("schnitt.insertBlock", &json!({ "data": PATTERN, "block": 2 })).is_err());
+    assert!(s.execute("schnitt.blocks", &json!({ "data": "<svg/>" })).is_err());
+}
+
+/// The front of [`plain_front`] with an invented back right of it, and their armholes' numbers.
+fn front_and_back(t: &mut Sheet) -> [(u64, usize); 2] {
+    let front = plain_front(t).0;
+    let p = |x: f64, y: f64| format!("{} {}", cm(x, y).x, cm(x, y).y);
+    let d = format!(
+        "M{}C{} {} {}L{}C{} {} {}L{}L{}Z",
+        p(60.0, 2.0),
+        p(56.0, 2.0),
+        p(53.5, 1.5),
+        p(53.0, 0.0),
+        p(41.5, 3.5),
+        p(43.5, 11.0),
+        p(43.0, 20.5),
+        p(36.5, 21.0),
+        p(37.0, 43.0),
+        p(60.0, 43.0)
+    );
+    let r = t.run("path.create", json!({ "d": d }));
+    let back = r["id"].as_u64().or_else(|| r["ids"][0].as_u64()).unwrap();
+    let (front_seam, _) = t.seam(front, cm(17.4, 14.0));
+    let (back_seam, _) = t.seam(back, cm(42.7, 14.0));
+    [(front, front_seam), (back, back_seam)]
+}
+
+#[test]
+fn a_sleeve_is_drawn_for_the_armholes_that_were_clicked() {
+    use vectorcraft_tools::schnitt::bridge::{is_grain, is_notch, piece_of, to_pt};
+    let mut t = sheet();
+    let [(front, front_seam), (back, back_seam)] = front_and_back(&mut t);
+    let on = |t: &mut Sheet, id: u64, i: usize| {
+        let s = t.run("schnitt.measure", json!({ "id": id }))["seams"][i].clone();
+        s["length"].as_f64().unwrap()
+    };
+    let round = on(&mut t, front, front_seam) + on(&mut t, back, back_seam);
+
+    t.s.select_tool("schnittSleeve", ViewInfo::default()).unwrap();
+    let at = |t: &Sheet, id: u64, p: Point| to_pt(piece_of(&t.doc(), NodeId(id)).unwrap().piece.outline.nearest(p).unwrap().p);
+    let (a, b) = (at(&t, front, Point::new(22.4, 19.0)), at(&t, back, Point::new(47.7, 19.0)));
+    t.click(a);
+    assert_eq!(t.s.tool_options()["lengths"].as_array().unwrap().len(), 1);
+    t.click(b);
+    let o = t.s.tool_options();
+    assert!((o["check"]["round"].as_f64().unwrap() - round).abs() < 1e-6, "{o}");
+    let ease = o["check"]["ease"].as_f64().unwrap();
+    // Typed measures are looked at at once.
+    let o = t.option("schnittSleeve", "less", json!(0));
+    assert!(o["check"]["ease"].as_f64().unwrap() > ease + 0.3, "{o}");
+    t.option("schnittSleeve", "less", json!(0.5));
+
+    let (steps, boards) = (t.undo_steps(), t.doc().artboards.len());
+    t.key(ToolKey::Enter);
+    assert_eq!((t.undo_steps(), t.doc().artboards.len()), (steps + 1, boards + 1), "one step");
+    let doc = t.doc();
+    let board = doc.artboards.last().unwrap();
+    assert_eq!(board.name, "Ärmel");
+    let mut own = None;
+    doc.walk(|n| {
+        if n.name.as_deref() == Some("Ärmel") {
+            own = Some(n.children().unwrap()[0].id);
+        }
+    });
+    let found = piece_of(&doc, own.unwrap()).unwrap();
+    let marks =
+        |id: u64, is: fn(&Node) -> bool| piece_of(&doc, NodeId(id)).unwrap().others.iter().filter(|(id, _)| is(doc.node(*id).unwrap())).count();
+    assert_eq!((found.lines.len(), marks(own.unwrap().0, is_notch), marks(own.unwrap().0, is_grain)), (3, 7, 1));
+    assert_eq!((marks(front, is_notch), marks(back, is_notch)), (1, 1), "one mark on each armhole");
+    assert_eq!(schnitt_kern::allowance::darts(&found.piece.outline).len(), 1);
+    // The cap is as much longer than the armhole as the panel said.
+    let cap = schnitt_kern::measure::seams(&found.piece.outline).iter().any(|s| (s.length - round - ease).abs() < 1e-4);
+    assert!(cap);
+    let bounds = doc.node(own.unwrap()).unwrap().geometric_bounds().unwrap();
+    assert!(board.rect.contains(bounds.origin()) && board.rect.contains(Point::new(bounds.x1, bounds.y1)));
+
+    // A second one gets its own name, and the marks on the armholes are not doubled.
+    let p = json!({ "front": front, "frontSeam": front_seam, "back": back, "backSeam": back_seam, "dart": false });
+    t.run("schnitt.sleeve", p);
+    let doc = t.doc();
+    assert_eq!(doc.artboards.last().unwrap().name, "Ärmel 2");
+    // The panel's button draws, too, and asks to show the new artboard.
+    t.option("schnittSleeve", "do", json!("draw"));
+    let index = t.doc().artboards.len() - 1;
+    assert!(matches!(t.s.take_option_requests().as_slice(), [UiRequest::Artboard(i)] if *i == index));
+    t.run("edit.undo", json!({}));
+    assert_eq!(piece_of(&doc, NodeId(front)).unwrap().others.len(), 1);
+    // A sleeve takes a seam allowance like any piece.
+    let r = t.run("schnitt.allowance", json!({ "id": own.unwrap().0, "all": 1.0 }));
+    assert!(r["warning"].is_null(), "{r}");
+}
+
+#[test]
+fn a_seam_that_is_no_armhole_gives_no_sleeve() {
+    let mut t = sheet();
+    let [(front, front_seam), (back, _)] = front_and_back(&mut t);
+    let (side, _) = t.seam(back, cm(36.8, 35.0));
+    let p = json!({ "front": front, "frontSeam": front_seam, "back": back, "backSeam": side });
+    let e = t.s.execute("schnitt.sleeve", &p).unwrap_err().to_string();
+    assert!(e.contains("no armhole"), "{e}");
+}

@@ -7,6 +7,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{tool?: a pattern-cutting tool's id (default schnittTurn, Cut and Turn)} choose the tool and show the Pattern Cutting panel with its values",
     ),
     (
+        crate::schnitt::CHOOSE_BLOCK,
+        "Choose Basic Block",
+        "",
+        "{path?} open the pattern file path, or ask for one (.sm2d): its only draft block is inserted (schnitt.insertBlock), several are listed in the Pattern Cutting panel",
+    ),
+    (
         crate::addons::pathtools::corner::COMMAND,
         "Corner Tool",
         "",

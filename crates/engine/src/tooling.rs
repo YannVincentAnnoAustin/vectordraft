@@ -143,6 +143,8 @@ pub enum UiRequest {
     Status(String),
     /// Clear the status bar when it still shows this message (the tool's [`Action::ClearStatus`]).
     ClearStatus(String),
+    /// Show the artboard with this index: a pattern-cutting tool drew on a new one.
+    Artboard(usize),
     /// Place a file with these `file.place` params: a click or drag of the place cursor, when
     /// [`Session::place_cursor_requests`] is set.
     Place(Value),
@@ -2159,9 +2161,14 @@ impl Session {
             if self.lender.is_none() {
                 self.tool_step = self.history_step();
             }
-            done.map_err(|e| e.to_string())?;
+            self.option_requests = done.map_err(|e| e.to_string())?;
         }
         Ok(self.tool_options())
+    }
+
+    /// What the active tool asked for when its options were set last.
+    pub fn take_option_requests(&mut self) -> Vec<UiRequest> {
+        std::mem::take(&mut self.option_requests)
     }
 
     /// Let the active tool finish work a command from outside it ended ([`vectorcraft_tools::Tool::after_command`]):
@@ -2460,6 +2467,9 @@ impl Session {
                     let result = self.execute(&cmd, &p)?;
                     if let Some(w) = result.get("warning").and_then(Value::as_str) {
                         ui.push(UiRequest::Status(w.to_string()));
+                    }
+                    if let Some(index) = result.get("index").and_then(Value::as_u64).filter(|_| cmd.starts_with("schnitt.")) {
+                        ui.push(UiRequest::Artboard(usize::try_from(index).unwrap_or(0)));
                     }
                     if let Some(id) = result.get("id").and_then(Value::as_u64) {
                         self.with_tool_cx(self.last_view, |t, cx| t.drew(cx, NodeId(id)));

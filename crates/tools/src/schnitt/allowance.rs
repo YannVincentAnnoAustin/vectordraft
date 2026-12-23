@@ -101,10 +101,7 @@ impl AllowanceTool {
         self.typed.clear();
         let on_seam = seam_at(cx, p);
         let piece = on_seam.as_ref().map(|s| s.found.clone()).or_else(|| {
-            let has = |f: &Found| {
-                use craft_geom::kurbo::Shape;
-                f.piece.outline.to_path().winding(to_cm(p)) != 0
-            };
+            let has = |f: &Found| schnitt_kern::meet::inside(&f.piece.outline.to_path(), to_cm(p));
             pieces_at(cx, p).find(has)
         });
         let state = self.state.get_mut();

@@ -1,9 +1,10 @@
 //! Measuring a cutting line against the seam line. This knows nothing of how the line was made.
 
-use kurbo::{CubicBez, Line as Straight, ParamCurve, ParamCurveArclen, ParamCurveDeriv, ParamCurveNearest, PathSeg, Point, Shape, Vec2};
+use kurbo::{CubicBez, Line as Straight, ParamCurve, ParamCurveArclen, ParamCurveDeriv, ParamCurveNearest, Point, Vec2};
 
 use super::{Width, darts};
 use crate::measure::seams;
+use crate::meet::{hits, inside};
 use crate::shape::Line;
 
 /// A width that is off by more than this is reported (cm).
@@ -148,9 +149,8 @@ fn distance_along(p: Point, out: Vec2, cut: &Line) -> f64 {
     let ray = Straight::new(p - back * out, p + FAR * out);
     let mut best = f64::INFINITY;
     for c in cut.iter_segments() {
-        let seg = if c.p1 == c.p0 && c.p2 == c.p3 { PathSeg::Line(Straight::new(c.p0, c.p3)) } else { PathSeg::Cubic(c) };
-        for hit in seg.intersect_line(ray) {
-            best = best.min(hit.line_t * (FAR + back) - back);
+        for hit in hits(&c, ray) {
+            best = best.min(hit.on_line * (FAR + back) - back);
         }
     }
     best
@@ -158,7 +158,7 @@ fn distance_along(p: Point, out: Vec2, cut: &Line) -> f64 {
 
 /// Does `q` lie on the piece, or nearer to some seam than that seam's width?
 fn covered(q: Point, outline: &Line, all: &[Stretch]) -> bool {
-    if outline.to_path().winding(q) != 0 {
+    if inside(&outline.to_path(), q) {
         return true;
     }
     all.iter().any(|s| {

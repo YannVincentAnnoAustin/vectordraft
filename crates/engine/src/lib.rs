@@ -171,6 +171,8 @@ pub struct Session {
     /// event or drew its overlays: when they differ at the next one, the tool is told first
     /// ([`vectorcraft_tools::Tool::history_moved`]). None until the first.
     pub(crate) tool_step: Option<(u64, (u64, u64))>,
+    /// What a tool asked for when its options were set ([`Session::take_option_requests`]).
+    pub(crate) option_requests: Vec<UiRequest>,
     /// How many times Undo or Redo has stepped through a document's history, on their own or as
     /// steps of a batch ([`Session::unrecorded_gesture`]).
     pub(crate) history_steps: u64,

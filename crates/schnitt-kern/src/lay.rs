@@ -7,6 +7,7 @@
 
 use kurbo::{Affine, ParamCurve, ParamCurveArclen, Point, Rect, Shape, Vec2};
 
+use crate::meet::{hits, inside};
 use crate::shape::Line;
 
 /// The side of a square (cm).
@@ -194,11 +195,11 @@ fn shaped(line: &Line, turn: f64, gap: f64) -> Shaped {
     for y in 0..h {
         let level = (y as f64 + 0.5) * CELL;
         let across = kurbo::Line::new((-1.0, level), (bounds.width() + 1.0, level));
-        let mut xs: Vec<f64> = path.segments().flat_map(|s| s.intersect_line(across)).map(|i| across.eval(i.line_t).x).collect();
+        let mut xs: Vec<f64> = path.segments().flat_map(|s| hits(&s.to_cubic(), across)).map(|h| across.eval(h.on_line).x).collect();
         xs.sort_by(f64::total_cmp);
         for pair in xs.windows(2) {
             if let [a, b] = pair
-                && path.winding(Point::new(0.5 * (a + b), level)) != 0
+                && inside(&path, Point::new(0.5 * (a + b), level))
             {
                 (at(*a)..=at(*b)).for_each(|x| own.set(x, y));
             }

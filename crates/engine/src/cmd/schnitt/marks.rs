@@ -1,7 +1,7 @@
 //! Notches and grain lines in the document. A notch is a path in the piece's group whose first point
 //! is on the seam line; it is drawn anew when the allowance changes.
 
-use craft_geom::{PathData, Vec2};
+use craft_geom::{PathData, Point, Vec2};
 use schnitt_kern::{Line, marks};
 use serde_json::{Value, json};
 use vectorcraft_doc::{Document, NodeId};
@@ -13,6 +13,8 @@ use super::{add_line, piece, point};
 use crate::{Result, Session};
 
 const COMMAND: &str = "schnitt.mark";
+/// Two notches nearer to each other than this are the same one (cm).
+const SAME_NOTCH: f64 = 0.1;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![cmd!(
@@ -48,7 +50,7 @@ fn mark(s: &mut Session, p: &Value) -> Result<Value> {
     let outline = &found.piece.outline;
     let (line, kind, name) = match str_param(p, "kind") {
         Some("notch") => {
-            let cutting = found.cutting.and_then(|id| cutting_line(doc, id));
+            let cutting = found.cutting.and_then(|id| line_of(doc, id));
             (marks::notch(outline, cutting.as_ref(), at), bridge::NOTCH, "Knips")
         }
         Some("grain") => {
@@ -64,18 +66,42 @@ fn mark(s: &mut Session, p: &Value) -> Result<Value> {
         if let Some(old) = old {
             d.remove(old)?;
         }
-        let id = add_line(d, found.outline, &line, name)?;
-        if let Some(n) = d.node_mut(id) {
-            bridge::set_data(n, bridge::GIVEN, None);
-            bridge::set_data(n, MARK, Some(kind.into()));
-        }
+        let id = add_mark(d, found.outline, &line, kind, name)?;
         sel.prune(d);
         Ok(id)
     })?;
     Ok(json!({ "id": id.0 }))
 }
 
-fn cutting_line(d: &Document, id: NodeId) -> Option<Line> {
+fn add_mark(d: &mut Document, outline: NodeId, line: &Line, kind: &str, name: &str) -> Result<NodeId> {
+    let id = add_line(d, outline, line, name)?;
+    if let Some(n) = d.node_mut(id) {
+        bridge::set_data(n, bridge::GIVEN, None);
+        bridge::set_data(n, MARK, Some(kind.into()));
+    }
+    Ok(id)
+}
+
+/// A notch at `at` on the piece whose outline is `id`, unless there is one already.
+pub(super) fn add_notch(d: &mut Document, id: NodeId, outline: &Line, cutting: Option<&Line>, at: Point) -> Result<()> {
+    let others = bridge::piece_of(d, id).map(|f| f.others).unwrap_or_default();
+    let on = |other: NodeId| line_of(d, other).and_then(|l| l.nodes.first().map(|n| n.p));
+    let there = others.iter().any(|(o, _)| d.node(*o).is_some_and(bridge::is_notch) && on(*o).is_some_and(|p| p.distance(at) < SAME_NOTCH));
+    if let Some(line) = marks::notch(outline, cutting, at).filter(|_| !there) {
+        add_mark(d, id, &line, bridge::NOTCH, "Knips")?;
+    }
+    Ok(())
+}
+
+/// The grain line of a new piece.
+pub(super) fn add_grain(d: &mut Document, id: NodeId, outline: &Line, at: Point, along: Vec2) -> Result<()> {
+    if let Some(line) = marks::grain(outline, at, along) {
+        add_mark(d, id, &line, bridge::GRAIN, "Fadenlauf")?;
+    }
+    Ok(())
+}
+
+pub(super) fn line_of(d: &Document, id: NodeId) -> Option<Line> {
     d.node(id)?.path_data()?.subpaths.first().map(bridge::line_of)
 }
 
@@ -87,7 +113,7 @@ pub(super) fn renew(d: &mut Document, id: NodeId, outline: &Line, cutting: Optio
         .unwrap_or_default()
         .into_iter()
         .filter(|(id, _)| d.node(*id).is_some_and(bridge::is_notch))
-        .filter_map(|(id, _)| Some((id, cutting_line(d, id)?)))
+        .filter_map(|(id, _)| Some((id, line_of(d, id)?)))
         .collect();
     for (id, old) in notches {
         if let Some(new) = old.nodes.first().and_then(|n| marks::notch(outline, cutting, n.p)) {

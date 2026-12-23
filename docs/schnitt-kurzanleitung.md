@@ -19,7 +19,9 @@ Ein **Schnittteil** ist eine geschlossene Form. Linien, die mit ihr in einer Gru
 | Markierungen | Knips, Fadenlauf oder Beschriftung. Art wählen und ins Teil klicken. Ein Knips kann in genauem Abstand zur Ecke sitzen. |
 | Beleg | Breite eintippen, dann die Naht anklicken. Der Streifen liegt als eigenes Teil daneben. |
 | Knopfleiste | Übertritt, Beleg und Knöpfe eintippen, dann die gerade vordere Mitte anklicken. Der Beleg ist angeschnitten und am Umbruch gespiegelt, oder ein eigenes Teil. |
+| Ärmel | Erst das vordere Armloch anklicken, dann das hintere. Das Fenster zeigt Einhalteweite, Ärmelbreite und Kugelhöhe mit den üblichen Werten, während du die Maße änderst. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche und setzt die passenden Knipse an die Armlöcher. |
 | Paspeltasche | Drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Maße stehen im Fenster. |
+| Grundschnitt einfügen … | Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe auf eine eigene Zeichenfläche, mit Hilfslinien und Punktnamen. Danach mit „Rauskopieren“ das Teil herausholen. |
 | Neuer Schritt | Kopiert die Zeichenfläche nach rechts und springt dorthin. Der Schritt davor bleibt stehen. |
 | Teile auslegen | Papier wählen (A0 bis A3, Rolle, Stoffbreite). Die Teile werden auf neue Zeichenflächen gelegt. |
 
@@ -29,3 +31,13 @@ Ein **Schnittteil** ist eine geschlossene Form. Linien, die mit ihr in einer Gru
   Werkzeug Nahtzugabe auf „Schnittlinie zeichnen“.
 - Neue Nähte bekommen erst einmal 1 cm.
 - Bei einem runden Saum ist die gespiegelte Ecke nur angenähert.
+- „Grundschnitt einfügen …“ nimmt nur Blöcke, die in Seamly mit „Block unabhängig machen“ frei gemacht
+  und gespeichert sind. Lücken unter 1 mm werden geschlossen, und das Programm sagt es dann.
+- Der Ärmel wird aus den Armlöchern gemessen. Vorder- und Rückenteil müssen dafür aufrecht liegen, und
+  jedes Armloch muss noch in einem Stück sein. Zeichne ihn also vor der Wiener Naht ins Armloch. Danach
+  ist er frei. Änderst du das Armloch später, zeichne ihn einfach neu.
+- Ohne „Ellenbogenabnäher“ ergibt sich die Saumweite von selbst.
+- An einer Ecke nach innen, etwa in der Mitte eines V-Ausschnitts, endet der Beleg genau auf der
+  Winkelhalbierenden. Die Belege beider Seiten passen dort aneinander.
+- Zum Durchschneiden nimm „Teil teilen“ und nicht das Messer. Nur „Teil teilen“ hält Nahtlängen und
+  Nahtzugaben zusammen.

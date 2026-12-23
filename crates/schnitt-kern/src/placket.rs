@@ -4,8 +4,8 @@
 use kurbo::{Affine, Point, Vec2};
 
 use crate::facing::{Facing, FacingError, part_with, run_through};
-use crate::measure::{place_on, seams};
-use crate::shape::{Line, Node, Piece, STRAIGHT, bend};
+use crate::measure::{Seam, place_on, seams};
+use crate::shape::{Line, Node, Piece, STRAIGHT, bend, crosses_itself};
 
 /// How far a buttonhole reaches past the centre front towards the edge (cm).
 const PAST: f64 = 0.2;
@@ -13,6 +13,8 @@ const PAST: f64 = 0.2;
 const CROSS: f64 = 0.6;
 /// A button is no nearer to the lower edge than this (cm).
 const LEAST: f64 = 1.0;
+/// A seam that goes up by more than this belongs to the neck (cm).
+const RISES: f64 = 0.3;
 /// How much of the centre front the facing takes to get from the shoulder to its width.
 const SWING: f64 = 0.4;
 
@@ -115,14 +117,17 @@ pub fn placket(piece: &Piece, seam: usize, m: &Measures) -> Result<Placket, Plac
     let (top, down) = if a.y <= b.y { (a, along) } else { (b, -along) };
     let facing = (m.facing > 0.0).then(|| {
         let shoulder = (m.shoulder > 0.0).then(|| {
-            // Past the neck, the seam beside.
-            let k = all.len();
             let at_start = top == a;
-            let seam = all.get(if at_start { (seam + k - 2) % k } else { (seam + 2) % k })?;
+            let seam = shoulder_of(&all, seam, at_start)?;
             let d = m.shoulder.min(0.9 * seam.length);
             Some(place_on(old, seam, if at_start { seam.length - d } else { d }))
         });
-        let edge = facing_edge(&wide.outline, (top, down, length), out, m.facing, shoulder.flatten())?;
+        let shoulder = shoulder.flatten();
+        let edge = facing_edge(&wide.outline, (top, down, length), out, m.facing, shoulder)?;
+        // It must come from the shoulder, not from the neck on its way.
+        if shoulder.is_some_and(|s| edge.nodes.iter().all(|n| n.p.distance(s) > 1e-3)) {
+            return None;
+        }
         part_with(&wide, &edge, a.midpoint(b) + by).ok()
     });
     let facing = match facing {
@@ -134,19 +139,22 @@ pub fn placket(piece: &Piece, seam: usize, m: &Measures) -> Result<Placket, Plac
     let attached = facing.as_ref().filter(|_| m.attached);
     if let Some(f) = attached {
         let mirror = Affine::reflect(a + by, along);
-        let (image, from) = image(f, a + by, b + by, mirror).ok_or(PlacketError::NoFacing)?;
+        let (image, from, [at_b, at_a]) = image(f, a + by, b + by, mirror).ok_or(PlacketError::NoFacing)?;
         // The new edge is the fold now, and the facing's edge goes round to where it began.
         segments.pop();
         segments.extend(from.into_iter().map(|i| i.and_then(|i| segments.get(i).copied().flatten())).collect::<Vec<_>>());
-        // A curve that ends on the fold goes on in its mirror image.
-        let bent = |p: Point, h: Point| if h == p { p } else { mirror * h };
+        // A curve that ends on the fold goes on in its mirror image, as long as it is on the facing.
+        let bent = |own: Point, p: Point, h: Point| if h == p { own } else { mirror * h };
         if let Some(k) = outline.nodes.first_mut() {
-            k.h_in = bent(k.p, k.h_out);
+            k.h_in = bent(k.p, at_b.p, at_b.h_out);
         }
         if let Some(k) = outline.nodes.last_mut() {
-            k.h_out = bent(k.p, k.h_in);
+            k.h_out = bent(k.p, at_a.p, at_a.h_in);
         }
         outline.nodes.extend(image);
+        if crosses_itself(&outline) {
+            return Err(PlacketError::NoFacing);
+        }
     }
     let cut_in_one = attached.is_some();
     let fold = (cut_in_one && m.overlap > 0.0).then(|| Line::polyline([a + by, b + by]));
@@ -159,6 +167,26 @@ pub fn placket(piece: &Piece, seam: usize, m: &Measures) -> Result<Placket, Plac
     let holes = if m.hole > 0.0 { places.iter().map(hole).collect() } else { vec![] };
     let facing = facing.filter(|_| !cut_in_one);
     Ok(Placket { outline, segments, centre: Line::polyline([a, b]), fold, facing, crosses, holes })
+}
+
+/// The shoulder: the first seam past the top of the neck, which may have corners itself. Without a
+/// neck that rises, the seam after the one beside the centre front number `seam`.
+fn shoulder_of(all: &[Seam], seam: usize, at_start: bool) -> Option<&Seam> {
+    let n = all.len();
+    let beside = |k: usize| all.get(if at_start { (seam + n - k % n) % n } else { (seam + k) % n });
+    let rise = |s: &Seam| if at_start { s.end.y - s.start.y } else { s.start.y - s.end.y };
+    let mut risen = false;
+    for k in 1..n {
+        let s = beside(k)?;
+        if rise(s) > RISES {
+            risen = true;
+        } else if risen && rise(s) < 0.0 {
+            return Some(s);
+        } else if risen {
+            break;
+        }
+    }
+    beside(2)
 }
 
 /// The facing's inner edge on the piece: from the shoulder in a gentle curve to `width` beside the
@@ -177,9 +205,13 @@ fn facing_edge(outline: &Line, (top, down, length): (Point, Vec2, f64), out: Vec
     run_through(outline, &Line { nodes, closed: false }, swing)
 }
 
+/// Points, the segment each edge between them mirrors, and the facing's own two points at the fold.
+type Image = (Vec<Node>, Vec<Option<usize>>, [Node; 2]);
+
 /// The edge of the facing `f` mirrored, from the fold's start `a` round to its end `b`, without these
-/// two points; and the segment of the wide piece that each of its segments mirrors.
-fn image(f: &Facing, a: Point, b: Point, mirror: Affine) -> Option<(Vec<Node>, Vec<Option<usize>>)> {
+/// two points; the segment of the wide piece that each of its segments mirrors; and the facing's own
+/// points at `b` and `a`.
+fn image(f: &Facing, a: Point, b: Point, mirror: Affine) -> Option<Image> {
     let nodes = &f.piece.outline.nodes;
     let n = nodes.len();
     let at = |p: Point| nodes.iter().position(|k| k.p.distance(p) < 1e-6);
@@ -192,5 +224,5 @@ fn image(f: &Facing, a: Point, b: Point, mirror: Affine) -> Option<(Vec<Node>, V
     };
     let between = (1..steps).rev().filter_map(|k| nodes.get((from + k) % n)).map(mirrored).collect();
     let segments = (0..steps).rev().map(|k| f.segments.get((from + k) % n).copied().flatten()).collect();
-    Some((between, segments))
+    Some((between, segments, [*nodes.get(from)?, *nodes.get(to)?]))
 }

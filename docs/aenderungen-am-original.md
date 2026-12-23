@@ -122,16 +122,17 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 
 | Datei | Was und warum |
 |---|---|
-| `Cargo.toml`, `crates/tools/Cargo.toml`, `crates/engine/Cargo.toml`, `crates/ui-egui/Cargo.toml` | Der Schnitt-Kern als Baustein. |
+| `Cargo.toml`, `crates/tools/Cargo.toml`, `crates/engine/Cargo.toml`, `crates/ui-egui/Cargo.toml` | Der Schnitt-Kern als Baustein; `roxmltree` liest Seamly-Dateien (war schon Teil des Programms). |
 | `xtask/src/layers.rs` | Der Schnitt-Kern steht für sich allein; das wird geprüft. |
 | `crates/tools/src/lib.rs` | Bindet die Schnitt-Werkzeuge ein. Neu ist `Tool::options_set`: Ein Werkzeug kann sofort handeln, wenn im Fenster ein Wert geändert wird. |
 | `crates/tools/src/addons.rs` | Die Schnitt-Werkzeuge als Gruppe in der Liste aller Werkzeuge. |
 | `crates/tools/src/catalog.rs` | Ihre Beschreibungen. |
 | `crates/engine/src/cmd.rs` | Meldet die Schnitt-Befehle an. |
 | `crates/engine/src/cmd/draw2.rs`, `cmd/draw2/common.rs` | Zwei Hilfsfunktionen auch für die Schnitt-Befehle freigegeben. |
-| `crates/engine/src/tooling.rs` | Ruft `Tool::options_set` auf. |
+| `crates/engine/src/tooling.rs`, `lib.rs`, `session/documents.rs` | Ruft `Tool::options_set` auf und reicht weiter, was das Werkzeug dabei meldet. Neu ist `UiRequest::Artboard`: Die Ansicht springt zu einer Zeichenfläche. |
+| `crates/mcp/src/headless.rs`, `crates/ui-egui/src/canvas/tool_adapter.rs` | Kennen `UiRequest::Artboard`. |
 | `crates/ui-egui/src/lib.rs`, `panels.rs`, `state.rs` | Das Fenster „Schnitt“. |
-| `crates/ui-egui/src/menus/tree.rs`, `menus/run.rs`, `menus/ui_commands.rs`, `menus/tests.rs` | Das Menü „Schnitt“ und sein Befehl. |
+| `crates/ui-egui/src/menus/tree.rs`, `menus/run.rs`, `menus/ui_commands.rs`, `menus/tests.rs` | Das Menü „Schnitt“ und seine Befehle. |
 | `crates/ui-egui/src/custom_toolbars/items.rs` | Die Werkzeuge für eigene Werkzeugleisten. |
 | `crates/ui-egui/src/icon_data.rs` | Ihre Symbole. |
 | `crates/ui-egui/src/panel_docking.rs`, `panel_docking/tests.rs`, `layout_migration/tests.rs` | „Schnitt“ ist rechts von Anfang an der erste Reiter. |
@@ -141,3 +142,15 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `ASSETS.md` | Die Herkunft der eigenen Symbole. |
 | `crates/ui-egui/src/i18n/de.tsv` | Ihre deutschen Texte. |
 | `crates/mcp/src/ui_catalog.rs` | Wird mit `cargo xtask ui-commands` erzeugt. |
+| `crates/ui-egui/src/shortcut_editor.rs`, `menus/tests.rs` | Tests an den neuen Namen und den neuen ersten Reiter angepasst. |
+| `crates/ui-egui/src/panel_docking/native_tests.rs`, `tests/selectall.rs` | Tests an den neuen ersten Reiter angepasst. |
+| `crates/ui-egui/src/panels/learn/catalog.rs` | Überschrift ohne den Namen des Originals. |
+
+## Ein Fehler in der Geometrie-Bibliothek
+
+Die Bibliothek `kurbo` (0.13.1, auch 0.13.2) rechnet ungenau, wo eine Gerade eine gleichmäßig
+geformte Kurve kreuzt, deren Anfasser bei einem Drittel ihrer Länge sitzen. Alle Schnitt-Funktionen
+nutzen deshalb eine eigene, geprüfte Berechnung (`crates/schnitt-kern/src/meet.rs`). Neue
+Schnitt-Funktionen dürfen `intersect_line` und `winding` von `kurbo` nicht benutzen. Die Werkzeuge des
+Originals, etwa Auswahl, Messer und Formerstellung, sind unverändert. Beim Anklicken einer Fläche mit
+solchen Kurven gab in der Messung etwa einer von 250 Klicks die falsche Antwort.

@@ -34,6 +34,13 @@ pub fn area(line: &Line) -> f64 {
     line.signed_area().abs()
 }
 
+/// `seam` of `line` as an open line of its own.
+pub fn seam_line(line: &Line, seam: &Seam) -> Line {
+    let n = line.nodes.len().max(1);
+    let count = if seam.to > seam.from { seam.to - seam.from } else { seam.to + n - seam.from };
+    Line { nodes: (0..=count).filter_map(|k| line.nodes.get((seam.from + k) % n).copied()).collect(), closed: false }
+}
+
 /// The place that is `cm` along `seam` from its start.
 pub fn place_on(line: &Line, seam: &Seam, cm: f64) -> Point {
     let n = line.nodes.len().max(1);

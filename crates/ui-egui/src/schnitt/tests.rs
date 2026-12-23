@@ -69,7 +69,7 @@ fn every_text_has_a_german_translation() {
     texts.extend(source.split("(\"").skip(1).filter(|s| s.contains(", json!") || s.contains(", width(")).filter_map(|s| s.split('"').next()));
     texts.retain(|t| t.contains(' ') || t.starts_with(char::is_uppercase));
     texts.extend(TOOLS.iter().map(|t| t.label));
-    texts.extend(["Insert Test Piece", "New Step", "Pattern Cutting Panel", "Pattern Cutting"]);
+    texts.extend(["Insert Test Piece", "Insert Basic Block…", "Choose Basic Block", "New Step", "Pattern Cutting Panel", "Pattern Cutting"]);
     assert!(texts.len() > 40, "{texts:?}");
     for text in texts {
         assert!(de.contains(&format!("\t{text}\t")), "{text}");
@@ -88,4 +88,50 @@ fn every_tool_has_its_part_of_the_panel() {
         panel.click_role("New Step", Role::BUTTON);
         assert_eq!(panel.app().session.active().unwrap().doc.artboards.len(), 2, "{}", t.id);
     }
+}
+
+/// Two independent draft blocks and one that still hangs on a formula.
+const PATTERN: &str = r#"<pattern><unit>cm</unit><draftBlock name="Vorne"><calculation>
+<point id="1" name="A" type="single" x="0" y="0"/><point id="2" name="B" type="single" x="10" y="0"/><line id="3" firstPoint="1" secondPoint="2"/>
+</calculation></draftBlock><draftBlock name="Hinten"><calculation>
+<point id="4" name="C" type="single" x="0" y="0"/><point id="5" name="D" type="single" x="0" y="20"/><line id="6" firstPoint="4" secondPoint="5"/>
+</calculation></draftBlock><draftBlock name="Formel"><calculation>
+<point id="7" name="E" type="single" x="0" y="0"/><point id="8" name="F" type="endLine" basePoint="7" angle="0" length="@h/4"/>
+</calculation></draftBlock></pattern>"#;
+
+#[test]
+fn a_file_with_several_blocks_lists_them_and_a_click_inserts_one() {
+    let dir = std::env::temp_dir().join(format!("schnitt-blocks-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = |name: &str, text: &str| {
+        let path = dir.join(name);
+        std::fs::write(&path, text).unwrap();
+        json!({ "path": path.to_string_lossy() })
+    };
+    let several = file("rock.sm2d", PATTERN);
+    let one = file("one.sm2d", &format!("{}</pattern>", PATTERN.split_once("<draftBlock name=\"Hinten\"").unwrap().0));
+    let wrong = file("wrong.sm2d", "<svg/>");
+
+    let mut panel = Panel::new(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()), body);
+    let run = |panel: &Panel, p: &Value| crate::menus::run_ui_command(&mut panel.app(), CHOOSE_BLOCK, p).unwrap();
+    let boards = |panel: &Panel| -> Vec<String> {
+        panel.app().session.active().map(|d| d.doc.artboards.iter().map(|a| a.name.clone()).collect()).unwrap_or_default()
+    };
+    run(&panel, &several).unwrap();
+    panel.frame();
+    assert!(boards(&panel).is_empty(), "nothing is inserted before a click");
+    assert!(panel.enabled("Vorne") && !panel.enabled("Formel"));
+    panel.app().status("A message of the step before");
+    panel.click_role("Hinten", Role::BUTTON);
+    assert_eq!(panel.app().ui.status, "");
+    panel.click_role("Vorne", Role::BUTTON);
+    assert_eq!(boards(&panel), ["Hinten", "Vorne"]);
+
+    // A file with one block needs no list; a wrong file changes nothing.
+    assert!(run(&panel, &wrong).is_err());
+    run(&panel, &one).unwrap();
+    panel.frame();
+    assert_eq!(boards(&panel), ["Hinten", "Vorne", "Vorne"]);
+    assert!(!panel.shows("Hinten"));
+    std::fs::remove_dir_all(&dir).unwrap();
 }

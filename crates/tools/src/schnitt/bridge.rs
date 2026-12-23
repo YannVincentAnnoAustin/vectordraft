@@ -138,8 +138,7 @@ fn outline_path(n: &Node) -> Option<&SubPath> {
 }
 
 fn has(outline: &SubPath, p: Point) -> bool {
-    use craft_geom::kurbo::Shape;
-    PathData::single(outline.clone()).to_bezpath().winding(p) != 0
+    schnitt_kern::meet::inside(&PathData::single(outline.clone()).to_bezpath(), p)
 }
 
 /// The group that holds `id` with its other members, unless the path stands on its own.

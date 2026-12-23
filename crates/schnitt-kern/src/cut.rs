@@ -8,9 +8,10 @@
 
 use std::f64::consts::{PI, TAU};
 
-use kurbo::{Affine, BezPath, Line as Straight, ParamCurve, PathSeg, Point, Shape, Vec2};
+use kurbo::{Affine, BezPath, Line as Straight, ParamCurve, Point, Shape, Vec2};
 
 use crate::measure::directions;
+use crate::meet::{hits, winding};
 use crate::shape::{Line, Node, Piece, SAME, STRAIGHT, bend, inside};
 
 /// The widest opening at the tip that still counts as a dart, not as an ordinary corner.
@@ -228,7 +229,7 @@ impl Cut {
     /// Do two legs that end at `a` and `b` overlap, rather than bound a narrow strip of the piece?
     fn overlaps(&self, a: Point, b: Point) -> bool {
         let middle = self.tip().lerp(a.midpoint(b), 0.5);
-        self.outline.to_path().winding(middle).abs() > 1
+        winding(&self.outline.to_path(), middle).abs() > 1
     }
 
     /// How far to turn `side` for `amount` (radians, positive opens the cut).
@@ -427,8 +428,7 @@ pub(crate) fn check_inside(outline: &Line, s: Point, t: Point) -> Result<(), Cut
     }
     let cut = Straight::new(s, t);
     for seg in outline.iter_segments() {
-        let hits = PathSeg::Cubic(seg).intersect_line(cut);
-        if hits.iter().any(|h| between(cut.eval(h.line_t))) {
+        if hits(&seg, cut).iter().any(|h| between(cut.eval(h.on_line))) {
             return Err(CutError::Crosses);
         }
     }
@@ -502,7 +502,7 @@ fn divide(line: &Line, s: Point, t: Point) -> Vec<Line> {
         if bend(&seg) < TOUCH && (seg.p3 - seg.p0).cross(t - s).abs() < 1e-9 * (t - s).hypot() {
             continue; // Parallel to the cut: it lies on it or never meets it.
         }
-        at.extend(PathSeg::Cubic(seg).intersect_line(cut).iter().map(|h| cut.eval(h.line_t)));
+        at.extend(hits(&seg, cut).iter().map(|h| cut.eval(h.on_line)));
     }
     // A line through an end of the cut meets it there, however the crossing is rounded.
     for end in [s, t] {

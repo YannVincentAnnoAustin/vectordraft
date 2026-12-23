@@ -755,7 +755,9 @@ fn click_at(a: &mut App, at: Pos2) -> egui::FullOutput {
 /// when the menu was opened (the click on the menu took it), and give it the keyboard back.
 #[test]
 fn the_in_window_edit_menu_acts_on_the_field_it_was_opened_from() {
-    let (app, board) = super::sysclip::app();
+    let (mut app, board) = super::sysclip::app();
+    // The field is one of Properties, which is not the tab in front at first.
+    crate::panel_docking::reveal_panel(&mut app, "properties").unwrap();
     let mut a = App::over(app);
     // Text on the system clipboard.
     super::sysclip::copy_elsewhere(&board, vec![(vectorcraft_engine::cmd::clipboard::TEXT, b"42 pt".to_vec())]);

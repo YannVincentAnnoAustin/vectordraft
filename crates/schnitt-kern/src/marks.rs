@@ -2,6 +2,7 @@
 
 use kurbo::{ParamCurve, ParamCurveDeriv, Point, Vec2};
 
+use crate::meet::hits;
 use crate::shape::{Line, SAME, inside};
 
 /// How long a notch is on a seam without an allowance (cm); it points into the piece then.
@@ -48,8 +49,8 @@ pub fn notch(outline: &Line, cut_line: Option<&Line>, at: Point) -> Option<Line>
     let across = |out: Vec2| {
         let ray = kurbo::Line::new(near.p, near.p + out * FARTHEST);
         let first = |line: &Line, least: f64| {
-            let hits = line.iter_segments().flat_map(|s| kurbo::PathSeg::Cubic(s).intersect_line(ray));
-            hits.map(|h| h.line_t * FARTHEST).filter(|t| *t > least).min_by(f64::total_cmp)
+            let ends = line.iter_segments().flat_map(|s| hits(&s, ray));
+            ends.map(|h| h.on_line * FARTHEST).filter(|t| *t > least).min_by(f64::total_cmp)
         };
         let end = first(cut_line?, 1e-3)?;
         // Beyond the piece's own edge, or farther than it is elsewhere, the cutting line is another
@@ -70,10 +71,9 @@ pub fn grain(outline: &Line, at: Point, along: Vec2) -> Option<Line> {
     }
     let along = along.normalize();
     let across = kurbo::Line::new(at - along * 1_000.0, at + along * 1_000.0);
-    let hits: Vec<f64> =
-        outline.iter_segments().flat_map(|s| kurbo::PathSeg::Cubic(s).intersect_line(across)).map(|h| (h.line_t - 0.5) * 2_000.0).collect();
-    let before = hits.iter().copied().filter(|v| *v <= 0.0).max_by(f64::total_cmp)?;
-    let after = hits.iter().copied().filter(|v| *v > 0.0).min_by(f64::total_cmp)?;
+    let ends: Vec<f64> = outline.iter_segments().flat_map(|s| hits(&s, across)).map(|h| (h.on_line - 0.5) * 2_000.0).collect();
+    let before = ends.iter().copied().filter(|v| *v <= 0.0).max_by(f64::total_cmp)?;
+    let after = ends.iter().copied().filter(|v| *v > 0.0).min_by(f64::total_cmp)?;
     let length = ((after - before) * SHARE).min(LONGEST);
     if length < SHORTEST {
         return None;

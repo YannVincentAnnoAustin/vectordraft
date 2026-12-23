@@ -1753,7 +1753,9 @@ fn a_palette_that_requests_close_as_it_moves_remembers_the_move() {
     let search = h.host.borrow().windows[&viewport]
         .nodes
         .iter()
-        .find(|(name, _)| name == "Search")
+        .filter(|(name, _)| name == "Search")
+        // The results below the field have the same name.
+        .min_by(|(_, a), (_, b)| a.top().total_cmp(&b.top()))
         .map(|(_, rect)| rect.center())
         .expect("Discover has a search field");
     for events in [vec![Event::PointerMoved(search)], vec![button(search, true)], vec![button(search, false)]] {

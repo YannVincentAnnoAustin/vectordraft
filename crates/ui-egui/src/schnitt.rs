@@ -5,6 +5,7 @@
 use std::borrow::Cow;
 
 use craft::behavior::IconId;
+use craft::host::{PickRequest, Picked};
 use craft::menu::Node;
 use craft::ui::buttons::{Button, ToggleButton};
 use craft::ui::choice::Checkbox;
@@ -19,9 +20,10 @@ use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
 use serde_json::{Value, json};
 use vectorcraft_tools::Overlay;
-use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, facing, marks, placket, pocket, seams, split, spread, turn, unfold};
+use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, facing, marks, placket, pocket, seams, sleeve, split, spread, turn, unfold};
 
 use crate::VectorcraftApp;
+use crate::file_asks::{self, Owner};
 use crate::menus::{Sep, c, cp};
 
 /// The panel's id (`window.panel {panel: "schnitt"}`).
@@ -31,11 +33,15 @@ pub const NAME: &str = "Pattern Cutting";
 /// Chooses a pattern-cutting tool and shows the panel.
 pub const COMMAND: &str = "schnitt.tool";
 
+/// Asks for a pattern file; a block of it is then inserted, or listed in the panel to choose from.
+pub const CHOOSE_BLOCK: &str = "schnitt.chooseBlock";
+
 /// The Pattern Cutting menu.
 pub fn menu() -> Vec<Node> {
     let mut items: Vec<Node> = TOOLS.iter().map(|t| cp(t.label, COMMAND, json!({ "tool": t.id }))).collect();
     items.extend([
         Sep,
+        c("Insert Basic Block…", CHOOSE_BLOCK),
         c("New Step", "schnitt.step"),
         c("Lay Out Pieces", "schnitt.layout"),
         c("Insert Test Piece", "schnitt.testPiece"),
@@ -55,6 +61,103 @@ pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
     crate::panel_docking::reveal_panel(app, ID)
 }
 
+/// The pattern file chosen last, and its draft blocks as `schnitt.blocks` lists them.
+#[derive(Clone)]
+struct Blocks {
+    /// What names the file to the commands: `path`, or its text as `data`.
+    source: Value,
+    file: String,
+    blocks: Vec<Value>,
+}
+
+/// Where the blocks of the file chosen last are kept while the program runs.
+fn blocks_id() -> egui::Id {
+    egui::Id::unique("schnitt.blocks")
+}
+
+/// `schnitt.chooseBlock`: the pattern file `path`, or ask for one.
+pub fn choose_block(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+    if let Some(path) = p["path"].as_str() {
+        return file_blocks(app, std::path::Path::new(path));
+    }
+    let request = PickRequest::open("schnitt-block").filter(tl!("Pattern File"), &["sm2d", "val"]);
+    Ok(file_asks::ask(app, request, Owner::Free, |app, picked| match picked {
+        Picked::Cancelled => Ok(Value::Null),
+        Picked::Failed(e) => Err(e),
+        Picked::Contents(files) => {
+            let (name, bytes) = files.into_iter().next().ok_or("cancelled")?;
+            let text = String::from_utf8(bytes).map_err(|_| "This is not a pattern file".to_owned())?;
+            blocks_of(app, name, json!({ "data": text }))
+        }
+        picked => {
+            let path = picked.first_path().ok_or("cancelled")?;
+            file_blocks(app, &path)
+        }
+    }))
+}
+
+fn file_blocks(app: &mut VectorcraftApp, path: &std::path::Path) -> Result<Value, String> {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    blocks_of(app, name, json!({ "path": path.to_string_lossy() }))
+}
+
+/// The only draft block of a file is inserted at once; of several the panel lists the names.
+fn blocks_of(app: &mut VectorcraftApp, file: String, source: Value) -> Result<Value, String> {
+    let listed = app.run("schnitt.blocks", source.clone())?;
+    let blocks = listed["blocks"].as_array().cloned().unwrap_or_default();
+    if blocks.is_empty() {
+        return Err(tl!("The file has no draft block").to_owned());
+    }
+    let only = blocks.len() == 1;
+    if let Some(ctx) = &app.ui_ctx {
+        let id = blocks_id();
+        ctx.data_mut(|d| {
+            if only {
+                d.remove::<Blocks>(id);
+            } else {
+                d.insert_temp(id, Blocks { source: source.clone(), file, blocks });
+            }
+        });
+    }
+    crate::panel_docking::reveal_panel(app, ID)?;
+    if only { app.run("schnitt.insertBlock", source) } else { Ok(listed) }
+}
+
+/// The blocks of the file chosen last, each with a button that inserts it.
+fn blocks_section(app: &mut VectorcraftApp, ui: &mut Ui) {
+    if clicked(&Button::new(tl!("Insert Basic Block…")).show(ui))
+        && let Err(e) = choose_block(app, &Value::Null)
+    {
+        app.status(e);
+    }
+    let id = blocks_id();
+    let Some(Blocks { source, file, blocks }) = ui.data(|d| d.get_temp::<Blocks>(id)) else { return };
+    Text::new(crate::i18n::fmt(tl!("Draft blocks in {file}. A click inserts one:"), &[("file", &file)])).show(ui);
+    let mut chosen = None;
+    let mut dependent = false;
+    let _ = Row::new().wrap(true).show(ui, |ui, _| {
+        for b in &blocks {
+            let free = b["free"] == true;
+            dependent |= !free;
+            let name = b["name"].as_str().filter(|n| !n.is_empty()).unwrap_or("–").to_owned();
+            if clicked(&Button::new(name).enabled(free).show(ui)) {
+                chosen = b["index"].as_u64();
+            }
+        }
+    });
+    if dependent {
+        Text::new(tl!("Grey ones are not independent yet: make them independent in Seamly, save, and choose the file again.")).show(ui);
+    }
+    if clicked(&Button::new(tl!("Close List")).show(ui)) {
+        ui.data_mut(|d| d.remove::<Blocks>(id));
+    }
+    if let Some(index) = chosen {
+        let mut p = source;
+        p["block"] = json!(index);
+        run(app, "schnitt.insertBlock", p);
+    }
+}
+
 fn run(app: &mut VectorcraftApp, id: &str, p: Value) {
     if let Err(e) = app.run(id, p) {
         app.status(e);
@@ -63,12 +166,22 @@ fn run(app: &mut VectorcraftApp, id: &str, p: Value) {
 
 /// Show the artboard that command `id` made: the next step, the first sheet laid out, or a test piece's.
 pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
+    // The message of the step before is over; a warning of this one is shown after.
+    if id.starts_with("schnitt.") && !done["warning"].is_string() {
+        app.status("");
+    }
     let index = match id {
-        "schnitt.step" | "schnitt.testPiece" => &done["index"],
+        "schnitt.step" | "schnitt.testPiece" | "schnitt.insertBlock" => &done["index"],
         "schnitt.layout" => &done["artboards"][0]["index"],
         _ => return,
     };
-    if index.is_u64() && app.view().is_some() {
+    if let Some(index) = index.as_u64().and_then(|i| usize::try_from(i).ok()) {
+        show_board(app, index);
+    }
+}
+
+pub(crate) fn show_board(app: &mut VectorcraftApp, index: usize) {
+    if app.view().is_some() {
         crate::menus::run_ui_command(app, "view.goToArtboard", &json!({ "index": index }));
     }
 }
@@ -99,11 +212,14 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         marks::ID => marks_section(app, ui),
         facing::ID => facing_section(app, ui),
         placket::ID => placket_section(app, ui),
+        sleeve::ID => sleeve_section(app, ui),
         pocket::ID => pocket_section(app, ui),
         _ => {
             Text::new(tl!("Choose a tool.")).show(ui);
         }
     }
+    Divider::horizontal().show(ui);
+    blocks_section(app, ui);
     Divider::horizontal().show(ui);
     if clicked(&Button::new(tl!("New Step")).show(ui)) {
         run(app, "schnitt.step", json!({}));
@@ -174,7 +290,13 @@ fn layout_section(app: &mut VectorcraftApp, ui: &mut Ui) {
 /// Hand `values` to the tool, when the panel changed any.
 fn set_options(app: &mut VectorcraftApp, tool: &str, values: Option<Value>) {
     if let Some(values) = values {
+        app.session.take_option_requests();
         run(app, "tool.setOption", json!({ "tool": tool, "values": values }));
+        // A message, or the artboard the tool drew on.
+        let asks = app.session.take_option_requests();
+        if !asks.is_empty() {
+            crate::canvas::apply_requests(app, Ok(asks));
+        }
     }
 }
 
@@ -330,6 +452,50 @@ fn placket_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     field(ui, "Buttonhole (cm)", "hole", 2);
     let set = on.map(|on| json!({ "attached": on })).or(set);
     set_options(app, placket::ID, set);
+}
+
+fn sleeve_section(app: &mut VectorcraftApp, ui: &mut Ui) {
+    let o = app.session.tool_options();
+    let lengths: Vec<f64> = o["lengths"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+    Text::new(tl!("Click the front armhole, then the back one. Enter draws the sleeve on an artboard of its own.")).show(ui);
+    let fmt = |ui: &Ui, text: &str, v: f64, w: f64| crate::i18n::fmt(text, &[("n", &decimal(ui, v, 1)), ("m", &decimal(ui, w, 1))]);
+    let mut facts = vec![];
+    if let [front] = lengths.as_slice() {
+        facts.push(fmt(ui, tl!("Front armhole: {n} cm"), *front, 0.0));
+    }
+    let mut set = None;
+    let mut field = |ui: &mut Ui, label: &'static str, key: &'static str| {
+        if let Some(v) = number(ui, label, o[key].as_f64(), 2) {
+            set = Some(json!({ key: v }));
+        }
+    };
+    field(ui, "Sleeve Length (cm)", "length");
+    if o["dart"] == true {
+        field(ui, "Hem Width (cm)", "hem");
+    }
+    field(ui, "Flatter Cap by (cm)", "lower");
+    field(ui, "Less Ease by (cm)", "less");
+    for (label, key) in [("Elbow Dart", "dart"), ("Marks on the Armholes, Too", "marks")] {
+        let on = Checkbox::new(Bind::given(o[key] == true)).label(tl!(label)).show(ui).value().copied();
+        set = on.map(|on| json!({ key: on })).or(set);
+    }
+    let c = &o["check"];
+    let of = |key: &str| c[key].as_f64().unwrap_or_default();
+    if c.is_object() {
+        facts.push(fmt(ui, tl!("Around the armhole: {n} cm"), of("round"), 0.0));
+        facts.push(fmt(ui, tl!("Ease: {n} cm, that is {m} % (usual: 8 to 10)"), of("ease"), 100.0 * of("ease") / of("round").max(1.0)));
+        facts.push(fmt(ui, tl!("Sleeve width folded: {n} cm, {m} more than the armhole (usual: 4 to 6)"), of("width"), of("width") - of("across")));
+        facts.push(fmt(ui, tl!("Cap height: {n} cm, {m} less than the width (usual: 1.5 to 3)"), of("cap"), of("width") - of("cap")));
+        facts.push(fmt(ui, tl!("Upper arm: {n} cm, hem: {m} cm"), of("arm"), of("hem")));
+    }
+    facts.extend(o["error"].as_str().map(|e| crate::i18n::msg(e)));
+    let ready = c.is_object();
+    let all = [("Draw Sleeve", json!({ "do": "draw" }), ready), ("Clear Selection", json!({ "do": "clear" }), !lengths.is_empty())];
+    set = buttons(ui, &all).or(set);
+    for fact in facts {
+        Text::new(fact).show(ui);
+    }
+    set_options(app, sleeve::ID, set);
 }
 
 fn pocket_section(app: &mut VectorcraftApp, ui: &mut Ui) {
