@@ -175,7 +175,9 @@ fn the_label_section_writes_on_the_piece() {
 
 #[test]
 fn the_sheets_are_laid_out_counted_and_saved() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    let write: crate::services::WriteFn = Box::new(|p: &str, data: &[u8]| std::fs::write(p, data).map_err(|e| e.to_string()));
+    let services = crate::Services { write: Some(write), ..Default::default() };
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), services);
     app.run("schnitt.testPiece", json!({})).unwrap();
     assert!(app.run(layout::SAVE_PDF, json!({})).is_err() && app.run(layout::PRINT, json!({})).is_err(), "there are no sheets");
     let mut panel = Panel::new(app, body);
