@@ -172,6 +172,13 @@ mod tests {
             (&["puppetWarp"], &["pins", "selected"]),
             // With nothing queued, `current` (0) is no file's index either.
             (&["place"], &["count", "total", "current", "sourceIndex", "name", "width", "height", "names"]),
+            // What the pattern-cutting tools have taken up and measured, for the panel to show.
+            (&["schnittLabel"], &["piece", "label"]),
+            (&["schnittAllowance"], &["piece", "drawn", "seams"]),
+            (&["schnittCopy"], &["areas"]),
+            (&["schnittSeams", "schnittSleeve"], &["lengths"]),
+            (&["schnittSpread"], &["lines"]),
+            (&["schnittTurn"], &["cut"]),
         ];
         let read_only = |id: &str, k: &str| READ_ONLY.iter().any(|(ids, keys)| ids.contains(&id) && keys.contains(&k));
         // Tools that `create` makes and the catalog doesn't list.

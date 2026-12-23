@@ -136,15 +136,15 @@ impl Label {
         }
     }
 
-    /// Set the value `key`, which [`Self::check`] accepted; false for a key that is none of it.
+    /// Set the value `key`, a number beyond its range to the end of it; false for a key that is none of it.
     pub fn set(&mut self, key: &str, value: &Value) -> bool {
         if let Some(text) = self.text_mut(key) {
             value.as_str().unwrap_or_default().clone_into(text);
             return true;
         }
         match key {
-            "count" => self.count = value.as_f64().map_or(self.count, |v| v as u32),
-            "height" => self.height = value.as_f64().unwrap_or(self.height),
+            "count" => self.count = value.as_f64().map_or(self.count, |v| v.clamp(0.0, 99.0) as u32),
+            "height" => self.height = value.as_f64().map_or(self.height, |v| v.clamp(HEIGHTS.0, HEIGHTS.2)),
             "cut" => self.cut = CUTS.iter().position(|c| Some(c.0) == value.as_str()).unwrap_or(self.cut),
             _ => return false,
         }

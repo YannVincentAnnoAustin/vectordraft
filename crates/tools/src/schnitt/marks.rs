@@ -163,7 +163,7 @@ impl Tool for MarkTool {
 
     fn set_option(&mut self, key: &str, value: &Value) {
         if let ("distance", Some(v)) = (key, value.as_f64()) {
-            self.distance = v;
+            self.distance = v.clamp(0.0, 1_000.0);
         }
         if let ("kind", Some(kind)) = (key, value.as_str()) {
             self.kind = KINDS.into_iter().find(|k| *k == kind).unwrap_or(self.kind);
