@@ -366,7 +366,7 @@ fn undo_and_another_tool_in_the_middle_of_a_turn_leave_nothing_half_done() {
 
 impl Sheet {
     fn run(&mut self, id: &str, p: Value) -> Value {
-        self.s.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"))
+        self.s.execute(id, &p).map_err(|e| format!("{id}: {e}")).unwrap()
     }
 
     fn area_of(&mut self, id: &Value) -> f64 {
@@ -986,7 +986,7 @@ fn a_label_changed_by_hand_is_read_and_keeps_its_look() {
     t.run("object.rotate", json!({"angle": 90}));
     let turned = |t: &Sheet| match &t.doc().node(id).unwrap().kind {
         NodeKind::Text(text) => text.xf.as_coeffs()[1],
-        _ => unreachable!(),
+        _ => f64::NAN,
     };
     let was = turned(&t);
     assert!(was.abs() > 0.9, "{was}");
