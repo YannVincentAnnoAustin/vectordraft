@@ -5725,7 +5725,7 @@ fn a_press_on_type_in_a_missing_font_asks_while_a_panel_shows_in_its_flyout() {
 /// Escape then ends editing before a second Escape leaves isolation.
 #[test]
 fn escape_while_editing_in_isolation_returns_to_selection_tool_and_keeps_isolation_until_second_escape() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     let tid = app.session.execute("text.create", &json!({"x": 100, "y": 150, "text": "Nested hello", "size": 24})).unwrap()["id"].as_u64().unwrap();
     // Group the text inside a group.
@@ -6973,7 +6973,7 @@ fn a_pen_tap_within_one_frame_clicks_where_it_tapped() {
 /// and it opens the Recolor Artwork dialog; art painted with None has no button.
 #[test]
 fn the_task_bar_recolors_coloured_art() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     let id = app.session.execute("shape.rectangle", &json!({"x": 180, "y": 130, "width": 40, "height": 40})).unwrap()["id"].clone();
     app.session.execute("paint.setFill", &json!({"ids": [id], "color": "#cc3322"})).unwrap();
@@ -7019,7 +7019,7 @@ fn has_colors_looks_at_every_selected_object() {
 /// selected group outside isolation mode.
 #[test]
 fn the_task_bar_lock_button_locks_selected_art_in_isolation_mode() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     // Plain paths: a basic shape shows its properties in Lock's place.
     let square =
@@ -7055,7 +7055,7 @@ fn the_task_bar_lock_button_locks_selected_art_in_isolation_mode() {
 #[test]
 fn the_task_bar_unite_makes_a_compound_shape_on_alt_click() {
     let two_squares = || {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         let a = app.session.execute("shape.rectangle", &json!({"x": 150, "y": 100, "width": 60, "height": 60})).unwrap()["id"].clone();
         let b = app.session.execute("shape.rectangle", &json!({"x": 180, "y": 130, "width": 60, "height": 60})).unwrap()["id"].clone();
@@ -7121,7 +7121,7 @@ fn lock_name(app: &mut VectorcraftApp) -> String {
 /// key when Lock has none.
 #[test]
 fn the_task_bar_lock_button_names_the_key_of_this_platform() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     let a = app.session.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 40, "height": 40})).unwrap()["id"].clone();
     let b = app.session.execute("shape.rectangle", &json!({"x": 80, "y": 10, "width": 40, "height": 40})).unwrap()["id"].clone();
@@ -7149,7 +7149,7 @@ fn the_task_bar_lock_button_names_the_key_of_this_platform() {
 /// object it made, the first button is Expand, which keeps only the traced paths.
 #[test]
 fn the_task_bar_traces_an_image_then_expands_the_trace() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     let img = image::RgbaImage::from_fn(20, 20, |x, _| image::Rgba(if x < 10 { [0, 0, 0, 255] } else { [255, 255, 255, 255] }));
     let mut png = vec![];
@@ -7215,7 +7215,7 @@ fn the_task_bar_traces_an_image_then_expands_the_trace() {
 /// background in the image's pixels at once (no dialog) with the command's defaults.
 #[test]
 fn the_task_bar_removes_a_selected_images_background() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     let img =
         image::RgbaImage::from_fn(20, 20, |x, y| image::Rgba(if (6..14).contains(&x) && (6..14).contains(&y) { [200, 0, 0, 255] } else { [255; 4] }));
@@ -7287,7 +7287,7 @@ fn the_task_bar_removes_a_selected_images_background() {
 /// a rectangle gets no such item.
 #[test]
 fn the_task_bar_opens_concept_to_vector_for_a_selected_image() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     let raw = (0..20 * 20).flat_map(|i| if i % 20 < 10 { [0, 0, 0, 255] } else { [255; 4] }).collect();
     let img = craft_image_codecs::Image::from_raw(20, 20, craft_image_codecs::ChannelLayout::Rgba, craft_image_codecs::SampleType::U8, raw).unwrap();
@@ -7339,7 +7339,7 @@ fn task_bar_actions(app: &mut VectorcraftApp) -> Vec<&'static str> {
 /// selected artboard in one undo step and selects the copies.
 #[test]
 fn the_artboard_tools_task_bar_buttons_act_on_the_selected_artboards() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.session.execute("file.new", &json!({"width": 200, "height": 100, "artboards": 3})).unwrap();
     app.select_tool("artboard");
     crate::panels::artboards::select(&mut app, 2);
@@ -7376,7 +7376,7 @@ fn the_artboard_tools_task_bar_buttons_act_on_the_selected_artboards() {
 /// as the Control bar's anchor buttons do.
 #[test]
 fn the_task_bar_connects_cuts_and_converts_direct_selected_anchors() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     let id = app.session.execute("shape.rectangle", &json!({"x": 150, "y": 100, "width": 100, "height": 80})).unwrap()["id"].as_u64().unwrap();
     app.select_tool("directSelection");
@@ -7816,7 +7816,7 @@ fn text_threads_skip_the_links_of_a_frame_in_perspective() {
 /// press (it flashed); a drag hides it until the drag ends.
 #[test]
 fn the_task_bar_stays_up_through_a_click_and_gives_way_to_a_drag() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app.run("shape.rectangle", json!({"x": 40, "y": 60, "width": 60, "height": 60})).unwrap();
     app.run("shape.rectangle", json!({"x": 260, "y": 60, "width": 60, "height": 60})).unwrap();

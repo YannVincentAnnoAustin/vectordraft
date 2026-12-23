@@ -16,7 +16,7 @@ const WAIT: Duration = Duration::from_secs(60);
 /// An app with a 100 × 100 pt document and a 40 × 40 px image placed in it, selected; traces run
 /// off the UI thread.
 fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     let img = image::RgbaImage::from_fn(40, 40, |x, y| image::Rgba(if x < 20 && y < 30 { [0, 0, 0, 255] } else { [255, 255, 255, 255] }));
     let mut png = vec![];

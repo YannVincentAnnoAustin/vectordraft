@@ -141,6 +141,35 @@ fn the_switch_picks_an_area_by_mouse_and_by_keyboard() {
     assert!(["Drafting", "Pattern Pieces", "Layout"].iter().all(|name| read.contains(name)), "{read}");
 }
 
+/// The switch in the window's title bar, whose bar has keys of its own: the arrow keys and Space work there too, and
+/// an area picked shows the panels that Tab hid.
+#[test]
+fn the_switch_works_in_the_title_bar_and_brings_hidden_panels_back() {
+    let mut window = Panel::new(crate::testing::windowed(app()), |app, ui| app.ui(ui));
+    window.room(egui::vec2(1440.0, 840.0));
+    window.app().run("file.new", json!({})).unwrap();
+    window.frame();
+    window.frame();
+    let current = |window: &Panel| crate::workspaces::current_name(&window.app().ui).to_owned();
+    window.focus("Drafting");
+    window.key(egui::Key::ArrowRight, egui::Modifiers::NONE);
+    window.key(egui::Key::Space, egui::Modifiers::NONE);
+    assert_eq!(current(&window), "Pattern Pieces");
+    window.key(egui::Key::ArrowRight, egui::Modifiers::NONE);
+    window.key(egui::Key::Enter, egui::Modifiers::NONE);
+    assert_eq!(current(&window), "Layout");
+
+    let ctx = window.ctx().clone();
+    craft::ui::runtime::frame::request_chrome_toggle(&ctx, egui::ViewportId::ROOT, craft::ui::runtime::frame::ChromeToggle::Panels);
+    window.frame();
+    window.frame();
+    assert!(!window.shows("Layers"), "Tab hides the panels");
+    window.click("Drafting");
+    window.frame();
+    window.frame();
+    assert!(window.shows("Layers"), "the area's panels show");
+}
+
 /// What the panel shows without a tool chosen follows the area.
 #[test]
 fn the_panel_shows_what_comes_next_in_the_area() {

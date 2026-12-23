@@ -1034,11 +1034,11 @@ fn reset_preferences_gives_the_task_bar_the_workspaces_value() {
     in_workspace(&mut b);
     b.run("prefs.reset", json!({"category": "General"})).unwrap();
     assert!(!b.ui.task_bar, "prefs.reset gives the workspace's value");
-    let mut c = app();
-    assert!(c.ui.task_bar, "the default workspace starts with the bar on");
+    let mut c = crate::testing::essentials(app());
+    assert!(c.ui.task_bar, "Essentials starts with the bar on");
     c.ui.task_bar = false;
     c.run("prefs.reset", json!({})).unwrap();
-    assert!(c.ui.task_bar, "the default workspace's value");
+    assert!(c.ui.task_bar, "Essentials' value");
 }
 
 /// On a touch screen, OK after Reset Preferences turns Enable Touch Workspace back on: the reset task bar goes to

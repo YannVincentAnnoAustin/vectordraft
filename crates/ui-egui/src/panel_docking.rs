@@ -322,6 +322,12 @@ pub(crate) fn show_panels(app: &mut VectorcraftApp) {
     }
 }
 
+/// [`show_panels`] for a control of the window itself, drawn in the shell's pass: asks without looking whether the
+/// panels are hidden, which does nothing while they show.
+pub(crate) fn ask_for_panels(ctx: &egui::Context) {
+    request_chrome_toggle(ctx, egui::ViewportId::ROOT, ChromeToggle::ShowPanels);
+}
+
 /// A command queued a visibility change that the next shell pass will apply.
 pub(crate) fn invalidate_visibility(app: &mut VectorcraftApp) {
     app.dock_rt.visibility_pending = true;

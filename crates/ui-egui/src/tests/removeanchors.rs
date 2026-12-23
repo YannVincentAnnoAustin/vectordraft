@@ -106,7 +106,7 @@ pub(crate) fn at(texts: &[(String, Rect)], label: &str) -> Pos2 {
 #[test]
 fn the_path_menu_and_bars_run_it_for_direct_selected_anchors() {
     const LABEL: &str = "Remove Anchor Points";
-    let mut app = app();
+    let mut app = crate::testing::essentials(app());
     let id = rect(&mut app);
     assert_eq!(anchor_count(&app, id), 4);
     let entries: Vec<_> = menus::menu_entries(&app).into_iter().filter(|e| e.label == LABEL).collect();

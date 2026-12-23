@@ -1047,13 +1047,14 @@ mod tests {
         let mut app = app();
         let cm = |f: &Value, field: &str| (Unit::Centimeters.from_pt(f[field].as_f64().unwrap()) * 10.0).round() / 10.0;
         app.run("file.new", json!({"preset": "Web 1920×1080"})).unwrap();
-        super::open(&mut app);
-        let f = fields(&app);
-        assert_eq!((&f["name"], &f["basedOn"], &f["units"]), (&json!("Pattern 1"), &json!("A0"), &json!("Centimeters")));
-        assert_eq!((cm(&f, "width"), cm(&f, "height")), (84.1, 118.9));
         let mut panel = Panel::new(app, crate::tests::picks::dialogs);
         panel.room(egui::vec2(1280.0, 1100.0));
+        super::open(&mut panel.app());
         panel.frame();
+        panel.frame();
+        let f = fields(&panel.app());
+        assert_eq!((&f["name"], &f["basedOn"], &f["units"]), (&json!("Pattern 1"), &json!("A0"), &json!("Centimeters")));
+        assert_eq!((cm(&f, "width"), cm(&f, "height")), (84.1, 118.9));
         assert!(!panel.shows("Web") && !panel.shows("Mobile"), "no presets for screens");
         let a3 = paper().into_iter().find(|s| s.name == "A3").unwrap();
         panel.click(&format!("A3, {}", paper_line(&a3)));

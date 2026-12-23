@@ -17,7 +17,7 @@ fn cmd() -> Modifiers {
 
 /// Two documents, Alpha and Bravo, with nothing selected: Group is dimmed.
 fn two_docs() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 200, "height": 200, "name": "Alpha"})).unwrap();
     app.run("file.new", json!({"width": 200, "height": 200, "name": "Bravo"})).unwrap();
     app.sync_views();

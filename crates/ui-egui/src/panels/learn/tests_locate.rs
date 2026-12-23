@@ -9,7 +9,7 @@ use crate::VectorcraftApp;
 use crate::toolbar::{self, Owner};
 
 fn app() -> VectorcraftApp {
-    crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()))
+    crate::testing::windowed(crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default())))
 }
 
 fn locate(app: &mut VectorcraftApp, tool: &str) -> serde_json::Value {

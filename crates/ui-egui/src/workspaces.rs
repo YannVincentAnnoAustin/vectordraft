@@ -841,6 +841,9 @@ pub fn switcher(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
         Segmented::new(tl!("Workspace"), Bind::given(current.map_or(Mixed::Mixed, Mixed::Same)), &entries).layout(SegmentedLayout::Row).show(ui);
     if let Some(area) = shown.events.committed() {
         crate::menus::invoke(app, "window.workspace", json!({"name": area.name()}));
+        // Panels hidden with Tab show again, as after the command from the menu. The command can't tell that they are
+        // hidden while the window is being drawn, which is when this switch runs.
+        crate::panel_docking::ask_for_panels(ui.ctx());
     }
 }
 
