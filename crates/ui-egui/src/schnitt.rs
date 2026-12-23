@@ -369,7 +369,7 @@ fn match_seams(app: &mut VectorcraftApp, sewn: [&Value; 2]) {
         let mods = vectorcraft_tools::Mods { shift: i > 0, ..Default::default() };
         for kind in [vectorcraft_tools::PointerKind::Down, vectorcraft_tools::PointerKind::Up] {
             let ev = vectorcraft_tools::PointerEvent::new(kind, p.x, p.y).with_mods(mods);
-            let done = app.session.pointer(&ev, view).map_err(|e| e.to_string());
+            let done = app.session.pointer(&ev, view);
             crate::canvas::apply_requests(app, done);
         }
     }
