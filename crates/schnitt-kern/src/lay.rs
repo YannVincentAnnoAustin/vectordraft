@@ -280,6 +280,39 @@ pub fn lay_out(outlines: &[(Line, Turns)], sheet: &Sheet) -> Result<Layout, LayE
     Ok(tried.map(|t| t.0).unwrap_or_default())
 }
 
+/// Room on each sheet of `layout`, which holds `outlines`, for one more rectangle, such as a check
+/// square: the first of `sizes` (cm) that fits, and where its corner goes. It keeps the gap to the
+/// pieces and the margin. A sheet as long as it must be grows when there is no other room.
+pub fn free_spots(outlines: &[(Line, Turns)], layout: &mut Layout, sheet: &Sheet, sizes: &[Vec2]) -> Vec<Option<(usize, Point)>> {
+    let inner = Vec2::new(sheet.width - 2.0 * sheet.margin, sheet.length.map_or(f64::INFINITY, |l| l - 2.0 * sheet.margin));
+    let width = (inner.x.max(0.0) / CELL + 1e-6).floor() as usize;
+    let pad = cells(sheet.gap).max(1);
+    let shapes: Vec<Vec<Shaped>> = sizes
+        .iter()
+        .map(|v| vec![shaped(&Line::polygon([(0.0, 0.0), (v.x, 0.0), (v.x, v.y), (0.0, v.y)]), 0.0, sheet.gap)])
+        .map(|all| all.into_iter().filter(|s| s.last(inner).is_some()).collect())
+        .collect();
+    let mut out = vec![];
+    for (k, length) in layout.lengths.iter_mut().enumerate() {
+        let mut laid = Laid { squares: Squares::new(width + 2 * pad + 4, 0), needs: 0.0 };
+        for at in layout.placed.iter().filter(|p| p.sheet == k) {
+            let Some((line, _)) = outlines.get(at.piece) else { continue };
+            let line = line.turned(at.by);
+            let corner = line.to_path().bounding_box().origin();
+            // Pieces lie on whole squares.
+            let square = |v: f64| ((v - sheet.margin) / CELL).round().max(0.0) as usize + pad;
+            laid.squares.add(&shaped(&line, 0.0, sheet.gap).own, square(corner.x), square(corner.y));
+        }
+        let spot = shapes.iter().enumerate().find_map(|(i, shape)| best(&laid, shape, inner, false).map(|(_, x, y)| (i, x, y)));
+        let spot = spot.map(|(i, x, y)| (i, Point::new(sheet.margin + x as f64 * CELL, sheet.margin + y as f64 * CELL)));
+        if let (None, Some(size), Some((_, p))) = (sheet.length, spot.and_then(|(i, _)| sizes.get(i)), spot) {
+            *length = length.max(p.y + size.y + sheet.margin);
+        }
+        out.push(spot);
+    }
+    out
+}
+
 /// How many orders are tried beyond the plain ones, when the pieces are few.
 const MIXED: usize = 20;
 const FEW: usize = 60;

@@ -4,7 +4,7 @@
 
 use craft_geom::{Affine, Point};
 use serde_json::{Value, json};
-use vectorcraft_tools::schnitt::bridge::{PT_PER_CM, to_cm};
+use vectorcraft_tools::schnitt::bridge::{PT_PER_CM, to_cm, to_pt};
 use vectorcraft_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 
 use vectorcraft_doc::{Node, NodeId};
@@ -68,6 +68,15 @@ impl Sheet {
     fn event(&mut self, kind: PointerKind, p: Point, mods: Mods) -> Vec<UiRequest> {
         let view = self.view();
         self.s.pointer(&PointerEvent::new(kind, p.x, p.y).with_mods(mods), view).unwrap()
+    }
+
+    fn overlays(&mut self) {
+        let view = self.view();
+        self.s.overlays(view);
+    }
+
+    fn option_values(&mut self, tool: &str, values: Value) {
+        self.s.set_tool_option_cmd(&json!({"tool": tool, "values": values})).unwrap();
     }
 
     fn drag(&mut self, points: &[Point], mods: Mods) -> Vec<UiRequest> {
@@ -357,7 +366,7 @@ fn undo_and_another_tool_in_the_middle_of_a_turn_leave_nothing_half_done() {
 
 impl Sheet {
     fn run(&mut self, id: &str, p: Value) -> Value {
-        self.s.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"))
+        self.s.execute(id, &p).map_err(|e| format!("{id}: {e}")).unwrap()
     }
 
     fn area_of(&mut self, id: &Value) -> f64 {
@@ -838,22 +847,174 @@ fn a_click_on_the_fold_makes_the_whole_piece() {
     near(t.area(), area, 1e-9);
 }
 
+/// The label of the piece with outline `id`: the text object's id, its text and its middle (cm).
+fn label_on(t: &Sheet, id: NodeId) -> Option<(NodeId, String, Point)> {
+    use vectorcraft_tools::schnitt::bridge::{label_of, piece_of};
+    let d = t.doc();
+    let label = label_of(&d, &piece_of(&d, id)?)?;
+    let n = d.node(label)?;
+    let vectorcraft_doc::NodeKind::Text(text) = &n.kind else { return None };
+    Some((label, text.plain_text(), to_cm(n.geometric_bounds()?.center())))
+}
+
+fn group_name(t: &Sheet, id: NodeId) -> Option<String> {
+    let d = t.doc();
+    d.node(d.parent_of(id)?)?.name.clone()
+}
+
+/// A piece of its own with this name.
+fn named_piece(t: &mut Sheet, d: &str, name: &str) -> NodeId {
+    let id = t.run("path.create", json!({"d": d}))["id"].as_u64().unwrap();
+    t.run("select.set", json!({"ids": [id]}));
+    let group = NodeId(t.run("object.group", json!({}))["id"].as_u64().unwrap());
+    std::sync::Arc::make_mut(&mut t.s.doc_mut().unwrap().doc).node_mut(group).unwrap().name = Some(name.into());
+    t.run("select.none", json!({}));
+    NodeId(id)
+}
+
 #[test]
-fn the_label_is_written_where_the_click_is() {
-    use vectorcraft_tools::schnitt::bridge::{is_label, piece_of};
+fn a_click_labels_the_piece_and_a_click_on_a_labelled_one_takes_it_up() {
     let mut t = sheet();
-    t.s.select_tool("schnittMarks", ViewInfo::default()).unwrap();
-    t.option("schnittMarks", "kind", json!("label"));
+    t.s.select_tool("schnittLabel", ViewInfo::default()).unwrap();
     let steps = t.undo_steps();
     t.click(cm(18.0, 30.0));
-    assert_eq!(t.undo_steps(), steps, "there is no text yet");
-    t.option("schnittMarks", "text", json!("Vorderteil"));
-    t.click(cm(18.0, 30.0));
+    assert_eq!(t.undo_steps(), steps, "there is no name yet");
+    // Typed letter by letter, written once the field is left.
+    for part in ["V", "Vorder", "Vorderteil"] {
+        t.option_values("schnittLabel", json!({"name": part, "typing": true}));
+    }
+    assert_eq!(t.undo_steps(), steps);
+    t.option_values("schnittLabel", json!({"name": "Vorderteil"}));
     assert_eq!(t.undo_steps(), steps + 1);
-    let f = piece_of(&t.doc(), t.outline).unwrap();
-    let d = t.doc();
-    let (_, at) = f.others.iter().find(|(id, _)| d.node(*id).is_some_and(is_label)).unwrap();
+    let (id, text, at) = label_on(&t, t.outline).unwrap();
+    assert_eq!(text, "Vorderteil\n1x");
     assert!(at.distance(Point::new(23.0, 35.0)) < 0.01, "{at:?}");
+    assert_eq!(group_name(&t, t.outline).as_deref(), Some("Vorderteil"));
+    // Values change it where it stands; it is the same object.
+    t.option_values("schnittLabel", json!({"count": 2, "cut": "mirrored", "garmentSize": "38", "model": "Bluse"}));
+    let (same, text, now) = label_on(&t, t.outline).unwrap();
+    assert_eq!((same, text.as_str()), (id, "Vorderteil\n2x gegengleich\nGröße 38\nModell: Bluse"));
+    assert!(now.distance(at) < 0.01);
+    // Undone, the panel shows what the label says again.
+    t.run("edit.undo", json!({}));
+    t.overlays();
+    assert_eq!(t.s.tool_options()["count"], 1);
+    t.run("edit.redo", json!({}));
+    // Let go and clicked again, it is taken up and stays where it is.
+    t.key(ToolKey::Escape);
+    assert_eq!(t.s.tool_options()["label"], false);
+    let steps = t.undo_steps();
+    t.click(cm(6.0, 34.0));
+    let o = t.s.tool_options();
+    assert_eq!((o["label"].clone(), o["name"].clone(), o["cut"].clone()), (json!(true), json!("Vorderteil"), json!("mirrored")));
+    assert_eq!(t.undo_steps(), steps);
+    // Dragged, it goes along.
+    t.drag(&[to_pt(now), to_pt(now + (2.0, 3.0))], Mods::default());
+    assert!(label_on(&t, t.outline).unwrap().2.distance(now + (2.0, 3.0)) < 0.02);
+}
+
+#[test]
+fn the_next_piece_gets_its_own_name_and_the_values_typed_last() {
+    let mut t = sheet();
+    let sleeve = named_piece(&mut t, "M1500 100L1900 100L1900 700L1500 700Z", "Ärmel");
+    let other = named_piece(&mut t, "M2000 100L2400 100L2400 700L2000 700Z", "Schnittteil");
+    t.s.select_tool("schnittLabel", ViewInfo::default()).unwrap();
+    t.option_values("schnittLabel", json!({"name": "Rückenteil", "garmentSize": "40", "material": "Futter"}));
+    t.click(cm(18.0, 30.0));
+    t.click(Point::new(1700.0, 400.0));
+    // Its group is called so; a piece without a name of its own takes the last one.
+    assert_eq!(label_on(&t, sleeve).unwrap().1, "Ärmel\n1x\nFutter\nGröße 40");
+    t.option_values("schnittLabel", json!({"model": "Bluse"}));
+    t.click(Point::new(2200.0, 400.0));
+    assert_eq!(label_on(&t, other).unwrap().1, "Ärmel\n1x\nFutter\nGröße 40\nModell: Bluse");
+    // Another tool in between forgets nothing, and a typed name goes before the group's.
+    t.s.select_tool("schnittTurn", ViewInfo::default()).unwrap();
+    t.s.select_tool("schnittLabel", ViewInfo::default()).unwrap();
+    assert_eq!(t.s.tool_options()["model"], "Bluse");
+    t.run("schnitt.label", json!({"id": sleeve.0, "remove": true}));
+    assert!(label_on(&t, sleeve).is_none());
+    t.option_values("schnittLabel", json!({"name": "Beleg"}));
+    t.click(Point::new(1700.0, 400.0));
+    assert!(label_on(&t, sleeve).unwrap().1.starts_with("Beleg\n"));
+}
+
+#[test]
+fn a_label_goes_along_when_its_piece_is_turned_and_split() {
+    use craft_geom::kurbo::Shape as _;
+    let mut t = sheet();
+    let inside = |t: &Sheet, id: NodeId, at: Point| {
+        let d = t.doc();
+        vectorcraft_tools::schnitt::bridge::line_of(&d.node(id).unwrap().path_data().unwrap().subpaths[0]).to_path().contains(at)
+    };
+    // High in the shoulder, next to the armhole: that is the part a turn moves.
+    let at = [cm(23.0, 7.0).x, cm(23.0, 7.0).y];
+    t.run("schnitt.label", json!({"id": t.outline.0, "at": at, "name": "V", "count": 0, "height": 0.3}));
+    let (id, _, before) = label_on(&t, t.outline).unwrap();
+    assert!(inside(&t, t.outline, before), "{before:?}");
+    t.turn("percent", 100.0);
+    let (same, _, turned) = label_on(&t, t.outline).unwrap();
+    assert_eq!(same, id);
+    assert!(inside(&t, t.outline, turned) && turned.distance(before) > 0.5, "{before:?} {turned:?}");
+    // Divided below it, the upper part keeps it and the lower one has none.
+    let (from, d) = (cm(0.0, 28.0), t.doc());
+    let line = vectorcraft_tools::schnitt::bridge::line_of(&d.node(t.outline).unwrap().path_data().unwrap().subpaths[0]);
+    let to = line.nearest(to_cm(cm(30.0, 30.0))).unwrap().p;
+    let ends = json!({"id": t.outline.0, "start": [from.x, from.y], "end": [to.x * PT_PER_CM, to.y * PT_PER_CM]});
+    let r = t.run("schnitt.split", ends);
+    let parts: Vec<NodeId> = r["ids"].as_array().unwrap().iter().map(|i| NodeId(i.as_u64().unwrap())).collect();
+    let with: Vec<_> = parts.iter().filter_map(|p| label_on(&t, *p).map(|l| (*p, l.2))).collect();
+    assert_eq!((parts.len(), with.len()), (2, 1));
+    assert!(inside(&t, with[0].0, with[0].1), "{with:?}");
+}
+
+#[test]
+fn a_label_changed_by_hand_is_read_and_keeps_its_look() {
+    use vectorcraft_doc::NodeKind;
+    let mut t = sheet();
+    // One from before there were values: its first line is the name, the rest a note.
+    t.run("schnitt.label", json!({"id": t.outline.0, "at": [cm(18.0, 30.0).x, cm(18.0, 30.0).y], "text": "Vorne\n2 × gegengleich\nmit Tasche"}));
+    let id = label_on(&t, t.outline).unwrap().0;
+    t.s.select_tool("schnittLabel", ViewInfo::default()).unwrap();
+    t.click(cm(10.0, 25.0));
+    let o = t.s.tool_options();
+    assert_eq!(
+        (o["name"].clone(), o["count"].clone(), o["cut"].clone(), o["note"].clone()),
+        (json!("Vorne"), json!(2), json!("mirrored"), json!("mit Tasche"))
+    );
+    // Turned and coloured by hand, it stays so when a value changes.
+    t.run("select.set", json!({"ids": [id.0]}));
+    t.run("object.rotate", json!({"angle": 90}));
+    let turned = |t: &Sheet| match &t.doc().node(id).unwrap().kind {
+        NodeKind::Text(text) => text.xf.as_coeffs()[1],
+        _ => f64::NAN,
+    };
+    let was = turned(&t);
+    assert!(was.abs() > 0.9, "{was}");
+    t.option_values("schnittLabel", json!({"garmentSize": "Größe 40", "height": 1.5}));
+    assert_eq!(label_on(&t, t.outline).unwrap().1, "Vorne\n2x gegengleich\nGröße 40\nmit Tasche");
+    assert!((turned(&t) - was).abs() < 1e-6);
+    t.overlays();
+    assert_eq!(t.s.tool_options()["height"], 1.5);
+}
+
+#[test]
+fn the_height_of_the_letters_is_the_one_typed() {
+    let mut t = sheet();
+    let height = |t: &mut Sheet, h: f64| {
+        t.run("schnitt.label", json!({"id": t.outline.0, "at": [cm(12.0, 30.0).x, cm(12.0, 30.0).y], "name": "H", "count": 0, "height": h}));
+        let id = label_on(t, t.outline).unwrap().0;
+        t.run("select.set", json!({"ids": [id.0]}));
+        let outlines = t.run("type.createOutlines", json!({}));
+        let made = NodeId(outlines["ids"][0].as_u64().unwrap_or(id.0));
+        let b = t.doc().node(made).unwrap().geometric_bounds().unwrap();
+        t.run("edit.undo", json!({}));
+        t.run("edit.undo", json!({}));
+        b.height() / PT_PER_CM
+    };
+    for h in [0.8, 3.0] {
+        let is = height(&mut t, h);
+        assert!((is - h).abs() < 0.08 * h, "{is} for {h}");
+    }
 }
 
 #[test]
@@ -1399,4 +1560,125 @@ fn a_seam_that_is_no_armhole_gives_no_sleeve() {
     let p = json!({ "front": front, "frontSeam": front_seam, "back": back, "backSeam": side });
     let e = t.s.execute("schnitt.sleeve", &p).unwrap_err().to_string();
     assert!(e.contains("no armhole"), "{e}");
+}
+
+/// The outlines of the pieces copied onto sheets, each with its group's name, and the sheets.
+fn on_sheets(t: &mut Sheet) -> (Vec<Option<String>>, Vec<Value>) {
+    use vectorcraft_tools::schnitt::bridge::Laid;
+    let mut names = vec![];
+    t.doc().walk(|n| {
+        if Laid::of(n).is_some_and(|l| l.piece.is_some()) {
+            names.push(n.name.clone());
+        }
+    });
+    names.sort();
+    let sheets = t.run("schnitt.sheets", json!({}));
+    assert_eq!(sheets["pieces"], names.len());
+    (names, sheets["artboards"].as_array().unwrap().clone())
+}
+
+#[test]
+fn laying_out_again_takes_the_place_of_the_sheets_before() {
+    let mut t = sheet();
+    let boards = t.doc().artboards.len();
+    t.run("schnitt.label", json!({"id": t.outline.0, "at": [cm(12.0, 30.0).x, cm(12.0, 30.0).y], "name": "Vorderteil"}));
+    t.run("schnitt.layout", json!({"sheet": "A1", "check": true}));
+    let first = t.doc();
+    let (names, sheets) = on_sheets(&mut t);
+    assert_eq!((names, sheets.len()), (vec![Some("Vorderteil".to_owned())], 1));
+    // The user looks at the sheet now: the piece itself is laid out again, as it is by now.
+    let show = |t: &mut Sheet, index: usize| {
+        let id = t.doc().artboards[index].id;
+        t.s.doc_mut().unwrap().active_artboard = Some(id);
+    };
+    show(&mut t, boards);
+    t.run("schnitt.label", json!({"id": t.outline.0, "name": "Vorne"}));
+    let r = t.run("schnitt.layout", json!({"sheet": "A2", "landscape": true, "check": true}));
+    let (names, sheets) = on_sheets(&mut t);
+    assert_eq!((names, sheets.len()), (vec![Some("Vorne".to_owned())], 1));
+    assert!(sheets[0]["width"].as_f64().unwrap() > sheets[0]["length"].as_f64().unwrap());
+    assert_eq!(t.doc().artboards.len(), boards + 1);
+    assert_eq!(r["artboards"][0]["index"], boards);
+    // One step takes it back, sheets and all.
+    t.run("edit.undo", json!({}));
+    t.run("edit.undo", json!({}));
+    assert_eq!(t.doc(), first);
+    // Added, they lie beside the ones before; what is drawn on a sheet by hand is not touched.
+    t.run("schnitt.layout", json!({"sheet": "A2", "add": true}));
+    assert_eq!(on_sheets(&mut t).1.len(), 2);
+    assert_eq!(t.run("schnitt.sheets", json!({}))["range"], format!("{}-{}", boards + 1, boards + 2));
+    let on = t.doc().artboards[boards].rect.center();
+    let own = t.run("path.create", json!({"d": format!("M{} {}L{} {}", on.x, on.y, on.x + 9.0, on.y)}))["id"].as_u64().unwrap();
+    t.run("select.none", json!({}));
+    t.run("schnitt.layout", json!({"width": 84.1}));
+    assert_eq!((on_sheets(&mut t).1.len(), t.doc().artboards.len()), (1, boards + 1));
+    assert!(t.doc().node(NodeId(own)).is_some());
+}
+
+#[test]
+fn a_new_step_of_a_sheet_is_no_sheet() {
+    let mut t = sheet();
+    let boards = t.doc().artboards.len();
+    t.run("schnitt.layout", json!({"sheet": "A1"}));
+    let id = t.doc().artboards[boards].id;
+    t.s.doc_mut().unwrap().active_artboard = Some(id);
+    t.run("schnitt.step", json!({}));
+    assert_eq!(on_sheets_only(&mut t), 1);
+    let step = t.doc().artboards[boards + 1].clone();
+    let art = |t: &Sheet| {
+        let mut n = 0;
+        t.doc().walk(|x| n += usize::from(x.path_data().is_some() && x.geometric_bounds().is_some_and(|b| step.rect.contains(b.center()))));
+        n
+    };
+    let was = art(&t);
+    assert!(was > 0);
+    t.run("schnitt.layout", json!({"sheet": "A0"}));
+    assert_eq!(art(&t), was, "the step is the user's own");
+    assert_eq!(on_sheets_only(&mut t), 1);
+}
+
+fn on_sheets_only(t: &mut Sheet) -> usize {
+    t.run("schnitt.sheets", json!({}))["artboards"].as_array().unwrap().len()
+}
+
+#[test]
+fn pieces_too_large_are_named_and_a_piece_of_a_shared_group_gets_its_own() {
+    let mut t = sheet();
+    let a = t.run("path.create", json!({"d": "M1500 100L1700 100L1700 400L1500 400Z"}))["id"].clone();
+    let b = t.run("path.create", json!({"d": "M1800 100L2100 100L2100 2300L1800 2300Z"}))["id"].clone();
+    t.run("select.set", json!({"ids": [a, b]}));
+    t.run("object.group", json!({}));
+    for (id, name) in [(&a, "Tasche"), (&b, "Bund")] {
+        let at = if name == "Tasche" { [1600, 250] } else { [1950, 900] };
+        t.run("schnitt.label", json!({"id": id, "at": at, "name": name, "height": 0.4}));
+    }
+    let r = t.run("schnitt.layout", json!({"sheet": "A3"}));
+    assert_eq!((r["pieces"].clone(), r["tooLargeNames"].clone()), (json!(1), json!(["Bund"])), "{r}");
+    assert!(r["warning"].as_str().unwrap().ends_with(": Bund"));
+    assert_eq!(on_sheets(&mut t).0, [Some("Tasche".to_owned())]);
+    // The group of both holds what it held.
+    let d = t.doc();
+    assert_eq!(d.node(d.parent_of(NodeId(a.as_u64().unwrap())).unwrap()).unwrap().children().unwrap().len(), 4);
+}
+
+/// Only the sheets, each a page of its size, with a check square of 10 cm.
+#[test]
+fn the_sheets_as_pdf_are_pages_of_true_size() {
+    let mut t = sheet();
+    t.run("schnitt.layout", json!({"sheet": "A2", "check": true}));
+    let range = t.run("schnitt.sheets", json!({}))["range"].clone();
+    let pdf = t.run("document.exportPdf", json!({"range": range, "preserveEditing": false}))["dataBase64"].clone();
+    let mut again = Session::new();
+    again.execute("document.open", &json!({"name": "sheets.pdf", "dataBase64": pdf})).unwrap();
+    let d = again.doc().unwrap().doc.clone();
+    assert_eq!(d.artboards.len(), 1);
+    near(d.artboards[0].rect.width() / PT_PER_CM, 42.0, TENTH);
+    near(d.artboards[0].rect.height() / PT_PER_CM, 59.4, TENTH);
+    // The test piece has a control square of its own.
+    let mut squares = 0;
+    d.walk(|n| {
+        let ten = |v: f64| (v / PT_PER_CM - 10.0).abs() < TENTH;
+        squares += usize::from(n.path_data().and_then(|_| n.geometric_bounds()).is_some_and(|b| ten(b.width()) && ten(b.height())));
+    });
+    assert_eq!(squares, 2);
 }

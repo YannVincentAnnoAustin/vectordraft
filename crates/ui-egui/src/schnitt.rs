@@ -11,15 +11,14 @@ use craft::host::{PickRequest, Picked};
 use craft::menu::Node;
 use craft::ui::buttons::{Button, ToggleButton};
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Entry, Props as _, Scroll, Show as _, ShowContainer as _, Sizing, clicked};
+use craft::ui::contract::{Bind, Props as _, Scroll, Show as _, ShowContainer as _, Sizing, clicked};
 use craft::ui::display::{Divider, Icon, Text};
 use craft::ui::form::Field;
 use craft::ui::layout_components::{Row, Stack};
-use craft::ui::pickers::Select;
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Env;
 use craft::ui::style::{TypeRole, Variant};
-use craft::ui::text::{NumberField, TextField};
+use craft::ui::text::NumberField;
 use egui::Ui;
 use serde_json::{Value, json};
 use vectorcraft_tools::Overlay;
@@ -29,6 +28,11 @@ use self::areas::Area;
 use crate::VectorcraftApp;
 use crate::file_asks::{self, Owner};
 use crate::menus::{Sep, c, cp};
+
+mod label;
+pub mod layout;
+use label::label_section;
+use layout::layout_section;
 
 /// The panel's id (`window.panel {panel: "schnitt"}`).
 pub const ID: &str = "schnitt";
@@ -47,7 +51,9 @@ pub fn menu() -> Vec<Node> {
         Sep,
         c("Insert Basic Block…", CHOOSE_BLOCK),
         c("New Step", "schnitt.step"),
-        c("Lay Out Pieces", "schnitt.layout"),
+        c("Lay Out Pieces", layout::LAY_OUT),
+        c("Save Sheets as PDF…", layout::SAVE_PDF),
+        c("Print Sheets…", layout::PRINT),
         c("Insert Test Piece", "schnitt.testPiece"),
         Sep,
         cp("Pattern Cutting Panel", "window.panel", json!({ "panel": ID })),
@@ -190,7 +196,10 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
     }
     let index = match id {
         "schnitt.step" | "schnitt.testPiece" | "schnitt.insertBlock" => &done["index"],
-        "schnitt.layout" => &done["artboards"][0]["index"],
+        "schnitt.layout" => {
+            layout::laid_out(app, done);
+            &done["artboards"][0]["index"]
+        }
         _ => return,
     };
     if let Some(index) = index.as_u64().and_then(|i| usize::try_from(i).ok()) {
@@ -226,6 +235,7 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         seams::ID => seams_section(app, ui),
         allowance::ID => allowance_section(app, ui),
         marks::ID => marks_section(app, ui),
+        vectorcraft_tools::schnitt::label::ID => label_section(app, ui),
         facing::ID => facing_section(app, ui),
         placket::ID => placket_section(app, ui),
         sleeve::ID => sleeve_section(app, ui),
@@ -256,64 +266,6 @@ fn area_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     if area != Some(Area::Drafting) {
         layout_section(app, ui);
     }
-}
-
-/// The sheets to lay pieces out on; the last two take the width typed.
-const SHEETS: [&str; 6] = ["A0", "A1", "A2", "A3", "roll", "cloth"];
-
-/// What is chosen for laying out, kept while the program runs.
-#[derive(Clone, Copy, PartialEq)]
-struct Paper {
-    sheet: usize,
-    /// The widths of the roll and of the cloth (cm).
-    roll: f64,
-    cloth: f64,
-}
-
-fn layout_section(app: &mut VectorcraftApp, ui: &mut Ui) {
-    let id = egui::Id::unique("schnitt.paper");
-    let before = ui.data(|d| d.get_temp(id)).unwrap_or(Paper { sheet: 0, roll: 84.1, cloth: 140.0 });
-    let mut paper = before;
-    let entries: Vec<Entry<usize>> = SHEETS
-        .iter()
-        .enumerate()
-        .map(|(i, s)| {
-            let name = match *s {
-                "roll" => tl!("Paper Roll").to_owned(),
-                "cloth" => tl!("Cloth, Grain Lengthwise").to_owned(),
-                size => size.to_owned(),
-            };
-            Entry::new(i, name)
-        })
-        .collect();
-    Field::new(tl!("Sheet")).show(ui, |ui, _| {
-        let out = Select::new(tl!("Sheet"), Bind::given(paper.sheet), &entries).show(ui);
-        if let Some(i) = out.events.committed() {
-            paper.sheet = *i;
-        }
-    });
-    let width = match SHEETS.get(paper.sheet) {
-        Some(&"roll") => Some(&mut paper.roll),
-        Some(&"cloth") => Some(&mut paper.cloth),
-        _ => None,
-    };
-    if let Some(width) = width
-        && let Some(v) = number(ui, "Sheet Width (cm)", Some(*width), 1)
-    {
-        *width = v;
-    }
-    if paper != before {
-        ui.data_mut(|d| d.insert_temp(id, paper));
-    }
-    if clicked(&Button::new(tl!("Lay Out Pieces")).show(ui)) {
-        let p = match SHEETS.get(paper.sheet) {
-            Some(&"roll") => json!({ "width": paper.roll }),
-            Some(&"cloth") => json!({ "width": paper.cloth, "turns": "half" }),
-            size => json!({ "sheet": size }),
-        };
-        run(app, "schnitt.layout", p);
-    }
-    Text::new(tl!("Takes the pieces you selected, or all of the artboard. They are copied onto new artboards.")).show(ui);
 }
 
 /// Hand `values` to the tool, when the panel changed any.
@@ -422,35 +374,19 @@ fn seams_section(app: &mut VectorcraftApp, ui: &mut Ui) {
 fn marks_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     let mut set = None;
-    for (label, kind) in [("Notch", "notch"), ("Grain Line", "grain"), ("Label", "label")] {
+    for (label, kind) in [("Notch", "notch"), ("Grain Line", "grain")] {
         if ToggleButton::new(tl!(label), Bind::given(o["kind"] == kind)).sizing(Sizing::FillWidth).show(ui).value().is_some() {
             set = Some(json!({ "kind": kind }));
         }
     }
     let text = match o["kind"].as_str() {
         Some("grain") => tl!("Click inside a piece: the grain line runs lengthwise. Drag to give it another direction."),
-        Some("label") => tl!("Type the label and click where it goes on the piece. The first line names the piece."),
         _ => tl!("Click a seam to set a notch. Click a notch to take it away."),
     };
     Text::new(text).show(ui);
     if o["kind"] == "notch" {
         set = number(ui, "Distance from the Corner (cm)", o["distance"].as_f64(), 2).map(|v| json!({ "distance": v })).or(set);
         Text::new(tl!("Counted from the nearer end of the seam. 0 puts the notch where you click.")).show(ui);
-    }
-    if o["kind"] == "label" {
-        let was = o["text"].as_str().unwrap_or_default();
-        let mut now = was.to_owned();
-        Field::new(tl!("Label")).show(ui, |ui, _| {
-            TextField::new(tl!("Label"), Bind::bound(&mut now)).lines(3).show(ui);
-        });
-        if now != was {
-            set = Some(json!({ "text": now }));
-        }
-        let presets = [
-            ("Cut 2, Mirrored", json!({ "text": with_line(was, tl!("Cut 2, Mirrored")) }), true),
-            ("Cut 1 on the Fold", json!({ "text": with_line(was, tl!("Cut 1 on the Fold")) }), true),
-        ];
-        set = buttons(ui, &presets).or(set);
     }
     set_options(app, marks::ID, set);
 }
@@ -545,12 +481,6 @@ fn pocket_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         set = on.map(|on| json!({ key: on })).or(set);
     }
     set_options(app, pocket::ID, set);
-}
-
-/// `text` with `line` as its last one.
-fn with_line(text: &str, line: &str) -> String {
-    let text = text.trim_end();
-    if text.is_empty() { line.to_owned() } else { format!("{text}\n{line}") }
 }
 
 fn allowance_section(app: &mut VectorcraftApp, ui: &mut Ui) {

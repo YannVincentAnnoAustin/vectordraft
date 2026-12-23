@@ -50,7 +50,7 @@ fn each_area_shows_its_own_tools_one_to_a_button() {
 fn every_id_of_the_lists_is_known_but_the_label_tool_while_it_is_missing() {
     for (_, ids) in Area::ALL.iter().flat_map(|a| a.groups()) {
         for id in *ids {
-            assert!(button(id).is_some() || *id == "schnittLabel", "{id}");
+            assert!(button(id).is_some(), "{id}");
         }
     }
     assert_eq!(button("noSuchTool"), None);

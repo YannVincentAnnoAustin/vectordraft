@@ -10,8 +10,10 @@ use craft::keymap::CommandRef;
 use craft::ui::primitives::IconSpec;
 use craft::ui::rails::{RailTool, SlotId};
 use serde::{Deserialize, Serialize};
-use vectorcraft_tools::schnitt::{allowance, copy, facing, marks, placket, pocket, seams, sleeve, split, spread, turn, unfold};
+use vectorcraft_tools::schnitt::{allowance, copy, facing, label, marks, placket, pocket, seams, sleeve, split, spread, turn, unfold};
 use vectorcraft_tools::tool_info;
+
+use super::layout::{LAY_OUT, PRINT, SAVE_PDF};
 
 /// A part of the work on a pattern, with a toolbar of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -80,7 +82,7 @@ impl Area {
             ],
             Area::Pieces => &[
                 ("Select", &["selection", "directSelection"]),
-                (super::NAME, &[allowance::ID, marks::ID, "schnittLabel", unfold::ID, split::ID]),
+                (super::NAME, &[allowance::ID, marks::ID, label::ID, unfold::ID, split::ID]),
                 ("Type", &["type", "measure"]),
                 ("Navigate", &["hand", "zoom"]),
             ],
@@ -110,9 +112,6 @@ pub(crate) fn caption(name: &str) -> Option<&'static str> {
 }
 
 const STEP: &str = "schnitt.step";
-const LAY_OUT: &str = "schnitt.layout";
-const SAVE_PDF: &str = "file.export.pdf";
-const PRINT: &str = "file.print";
 
 /// The commands that have a button in an area's toolbar, each with its icon.
 const COMMANDS: [(&str, &str); 5] = [

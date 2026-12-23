@@ -10803,13 +10803,10 @@ file-filter	Applications	Anwendungen
 	Measures two seams and makes one as long as the other.	Misst zwei Nähte und macht eine so lang wie die andere.
 	Gives every seam of a pattern piece its own allowance.	Gibt jeder Naht eines Schnittteils ihre eigene Nahtzugabe.
 	Lay Out Pieces	Teile auslegen
-	Sheet	Bogen
-	Paper Roll	Papierrolle (Überlänge)
 	Cloth, Grain Lengthwise	Stoff, Fadenlauf längs
 	Sheet Width (cm)	Breite (cm)
 	Takes the pieces you selected, or all of the artboard. They are copied onto new artboards.	Nimmt die ausgewählten Teile oder alle der Zeichenfläche. Sie werden auf neue Zeichenflächen kopiert.
 @msg	there is no pattern piece to lay out	Hier ist kein Schnittteil zum Auslegen
-@msg	no piece fits on a sheet of this size	Auf diesen Bogen passt keines der Teile
 @msg	The sheet is too small, or a measure of it is not a length	Der Bogen ist zu klein oder ein Maß stimmt nicht
 	Marks Tool	Markierungen
 	Mark Piece	Zeichen setzen
@@ -10818,7 +10815,7 @@ file-filter	Applications	Anwendungen
 	Grain Line	Fadenlauf
 	Click inside a piece: the grain line runs lengthwise. Drag to give it another direction.	Klicke in ein Teil, dann läuft der Fadenlauf längs. Ziehe, um ihm eine andere Richtung zu geben.
 	Click a seam to set a notch. Click a notch to take it away.	Klicke auf eine Naht, um einen Knips zu setzen. Ein Klick auf einen Knips entfernt ihn.
-	Sets notches on seams, the grain line and the label on a pattern piece.	Setzt Knipse an Nähte sowie Fadenlauf und Beschriftung auf ein Schnittteil.
+	Sets notches on seams and the grain line on a pattern piece.	Setzt Knipse an Nähte und den Fadenlauf auf ein Schnittteil.
 @msg	Click inside a piece	Klicke in ein Teil
 @msg	there is no room for this mark here	Hier ist kein Platz für dieses Zeichen
 	Spread Tool	Sperren
@@ -10842,11 +10839,7 @@ file-filter	Applications	Anwendungen
 	Mirrors a half pattern piece at its fold and makes one whole piece.	Spiegelt ein halbes Schnittteil am Stoffbruch und macht ein ganzes daraus.
 	Click the straight edge that lies on the fold: the half piece becomes a whole one.	Klicke die gerade Kante am Stoffbruch an. Aus dem halben Teil wird ein ganzes.
 	Label	Beschriftung
-	Type the label and click where it goes on the piece. The first line names the piece.	Schreibe den Text und klicke auf die Stelle im Teil. Die erste Zeile wird der Name des Teils.
-	Cut 2, Mirrored	2 × gegengleich zuschneiden
-	Cut 1 on the Fold	1 × im Stoffbruch zuschneiden
 @msg	Click the straight edge that lies on the fold	Klicke die gerade Kante am Stoffbruch an
-@msg	Type the label first	Schreibe zuerst den Text
 @msg	The fold must be a straight seam	Der Stoffbruch muss eine gerade Kante sein
 @msg	The piece lies on both sides of the fold	Das Teil liegt auf beiden Seiten vom Stoffbruch
 	Distance from the Corner (cm)	Abstand zur Ecke (cm)
@@ -10877,7 +10870,7 @@ file-filter	Applications	Anwendungen
 	 a piece or single seams, then type the width  |  	 auf ein Teil oder einzelne Nähte, dann die Breite tippen  |  
 	 adds a seam  |  	 nimmt eine Naht dazu  |  
 	 applies the width	 übernimmt die Breite
-	 a seam for a notch, or inside a piece for a grain line or a label	 auf eine Naht setzt einen Knips, ins Teil einen Fadenlauf oder eine Beschriftung
+	 a seam for a notch, or inside a piece for a grain line	 auf eine Naht setzt einen Knips, ins Teil einen Fadenlauf
 	 a seam to draw a facing along it as a piece of its own	 auf eine Naht zeichnet ihren Beleg als eigenes Teil
 	 the straight centre front to draw the button stand with its facing	 auf die gerade vordere Mitte zeichnet die Knopfleiste mit Beleg
 	 the front armhole, then the back one  |  	 auf das vordere, dann auf das hintere Armloch  |  
@@ -10907,8 +10900,6 @@ file-filter	Applications	Anwendungen
 	Bag on the Other Side	Beutel auf die andere Seite
 	Draw Bag and Strip as Pieces	Beutel und Streifen als Teile zeichnen
 @msg	The measures of the pocket must be larger than 0	Die Maße der Tasche müssen größer als 0 sein
-@msg	One piece is too large for the sheet and was left out	Ein Teil ist zu groß für das Papier und fehlt deshalb
-@msg	{n} pieces are too large for the sheet and were left out	{n} Teile sind zu groß für das Papier und fehlen deshalb
 @msg	The piece has no cutting line now	Das Teil hat jetzt keine Schnittlinie
 	Insert Basic Block…	Grundschnitt einfügen …
 	Choose Basic Block	Grundschnitt wählen
@@ -10991,3 +10982,57 @@ file-filter	Applications	Anwendungen
 	Trim mark weight	Stärke der Schnittmarken
 	Every option matches {preset}.	Alles steht wie in {preset}.
 	Differences from the preset	Unterschiede zur Vorgabe
+	Sheet	Blatt
+	Paper Roll	A0 Überlänge (Papierrolle)
+	Own Size	Eigene Größe
+	As long as the pieces need. 84.1 cm is the width of A0.	So lang, wie die Teile brauchen. 84,1 cm ist die Breite von A0.
+	Sheet Length (cm)	Länge (cm)
+	Sheet Margin (cm)	Rand (cm)
+	Between the Pieces (cm)	Abstand zwischen den Teilen (cm)
+	Check Square of 10 cm	Prüfquadrat 10 × 10 cm
+	Keep the Earlier Sheets, Too	Frühere Blätter behalten
+	When you change a piece afterwards, lay the pieces out again. The new sheets take the place of these.	Änderst du danach ein Teil, leg die Teile neu aus. Die neuen Blätter ersetzen diese hier.
+	Save Sheets as PDF…	Als PDF speichern …
+	Print Sheets…	Drucken …
+	Save Sheets as PDF	Blätter als PDF speichern
+	Print Sheets	Blätter drucken
+	Sheets Laid Out	Ausgelegte Blätter
+	Print at 100 %. Then measure the check square: each side must be 10 cm long.	Druck mit 100 %. Miss danach das Prüfquadrat nach: Jede Seite muss 10 cm lang sein.
+	Once the pieces are laid out, you can save or print the sheets here.	Sind die Teile ausgelegt, kannst du die Blätter hier speichern oder drucken.
+	1 sheet, {w} cm wide and {l} cm long	1 Blatt, {w} cm breit und {l} cm lang
+	{n} sheets, each {w} cm wide and {l} cm long	{n} Blätter, je {w} cm breit und {l} cm lang
+	Fits on no sheet: {names}	Passt auf kein Blatt: {names}
+@msg	Too large for the sheet and left out: {names}	Zu groß für das Blatt, fehlt deshalb: {names}
+@msg	no piece fits on a sheet of this size	Auf dieses Blatt passt keines der Teile
+@msg	A sheet had no room for the check square	Auf einem Blatt war kein Platz für das Prüfquadrat
+@msg	Lay the pieces out first	Leg zuerst die Teile aus
+	Label Tool	Beschriften
+	Writes a pattern piece's name, cutting instructions, size and model on it.	Schreibt Name, Zuschnitt, Größe und Modell auf ein Schnittteil.
+	Choose a name for the piece. Then the label goes where you clicked.	Wähle einen Namen für das Teil. Dann steht die Beschriftung dort, wo du geklickt hast.
+	Click into a piece to label it. Click a piece that has a label to change it.	Klicke in ein Teil, um es zu beschriften. Hat es schon eine Beschriftung, kannst du sie dann ändern.
+	What you change here changes this label. Drag the label to move it. A click beside the piece lets go of it.	Was du hier änderst, ändert diese Beschriftung. Du kannst sie mit der Maus verschieben. Ein Klick neben das Teil lässt sie los.
+	Name of the Piece	Name
+	Front Piece	Vorderteil
+	Back Piece	Rückenteil
+	Collar	Kragen
+	Waistband	Bund
+	Pocket Piece	Tasche
+	How it is cut	Zuschnitt
+	1x	1x
+	2x	2x
+	1x on the Fold	1x im Stoffbruch
+	2x Mirrored	2x gegengleich
+	How Many Times	Anzahl
+	Material of the Piece	Material
+	Outer Fabric	Oberstoff
+	Lining Fabric	Futter
+	Interfacing	Einlage
+	Garment Size	Größe
+	Garment Model	Modell
+	More Lines	Weitere Zeilen
+	Height of the Letters (cm)	Schrifthöhe (cm)
+	Remove Label	Beschriftung entfernen
+@msg	Type a name for the piece	Gib dem Teil zuerst einen Namen
+@msg	a label must say something	Die Beschriftung braucht mindestens eine Angabe
+	 a piece to label it or to change its label  |  	 in ein Teil beschriftet es oder ändert seine Beschriftung  |  
+	 the label to move it	 an der Beschriftung verschiebt sie
