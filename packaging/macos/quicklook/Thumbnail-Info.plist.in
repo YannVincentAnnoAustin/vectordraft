@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Info.plist of VectorCraft.app/Contents/PlugIns/VectorCraftThumbnail.appex: Finder's thumbnails of
+<!-- Info.plist of VectorDraft.app/Contents/PlugIns/VectorCraftThumbnail.appex: Finder's thumbnails of
      VectorCraft documents (apps/vectorcraft-ql, #663). Filled in like ../Info.plist.in, by package.sh
      and `cargo xtask bundle`. -->
 <plist version="1.0">
@@ -8,14 +8,14 @@
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleDisplayName</key>
-  <string>VectorCraft Thumbnail</string>
+  <string>VectorDraft Thumbnail</string>
   <key>CFBundleName</key>
   <string>VectorCraftThumbnail</string>
   <key>CFBundleExecutable</key>
   <string>VectorCraftThumbnail</string>
   <!-- Prefixed by the app's identifier, as an app extension's must be. -->
   <key>CFBundleIdentifier</key>
-  <string>ai.storyteller.vectorcraft.thumbnail</string>
+  <string>de.vectordraft.app.thumbnail</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundlePackageType</key>
@@ -39,7 +39,7 @@
     <string>VCThumbnailProvider</string>
     <key>NSExtensionAttributes</key>
     <dict>
-      <!-- The type ../Info.plist.in exports: .vectorcraft and .drawcraft files. -->
+      <!-- The type ../Info.plist.in declares: .vectorcraft and .drawcraft files. -->
       <key>QLSupportedContentTypes</key>
       <array><string>ai.storyteller.vectorcraft.document</string></array>
       <key>QLThumbnailMinimumDimension</key>

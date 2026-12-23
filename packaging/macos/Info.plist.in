@@ -38,13 +38,13 @@
     <string>zh-Hant</string>
   </array>
   <key>CFBundleDisplayName</key>
-  <string>VectorCraft</string>
+  <string>VectorDraft</string>
   <key>CFBundleName</key>
-  <string>VectorCraft</string>
+  <string>VectorDraft</string>
   <key>CFBundleExecutable</key>
-  <string>VectorCraft</string>
+  <string>VectorDraft</string>
   <key>CFBundleIdentifier</key>
-  <string>ai.storyteller.vectorcraft</string>
+  <string>de.vectordraft.app</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundlePackageType</key>
@@ -60,7 +60,7 @@
   <key>VectorCraftBuildCommit</key>
   <string>@BUILD_SHA@</string>
   <key>CFBundleIconFile</key>
-  <string>VectorCraft</string>
+  <string>VectorDraft</string>
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.graphics-design</string>
   <!-- Must match MACOSX_DEPLOYMENT_TARGET in package.sh. Big Sur is the first release on
@@ -77,20 +77,20 @@
   <string>Copyright © the VectorCraft authors. MIT OR Apache-2.0.</string>
 
   <!-- Every format File › Open reads (OPEN_EXTS in crates/engine/src/cmd/fileio/formats.rs; a test in
-       apps/vectorcraft checks this list), so Finder offers VectorCraft for them (Open With,
-       double-click, Dock drop). VectorCraft owns its own formats; for the others it is an
+       apps/vectorcraft checks this list), so Finder offers VectorDraft for them (Open With,
+       double-click, Dock drop). VectorDraft owns the native formats; for the others it is an
        alternate, so it doesn't take over another app's files. The app isn't NSDocument-based (no
        NSDocumentClass): it opens these files itself (apps/vectorcraft/src/open_documents.rs). -->
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
-      <key>CFBundleTypeName</key><string>VectorCraft Document</string>
+      <key>CFBundleTypeName</key><string>VectorDraft Document</string>
       <key>LSItemContentTypes</key><array><string>ai.storyteller.vectorcraft.document</string></array>
       <key>CFBundleTypeRole</key><string>Editor</string>
       <key>LSHandlerRank</key><string>Owner</string>
     </dict>
     <dict>
-      <key>CFBundleTypeName</key><string>VectorCraft Template</string>
+      <key>CFBundleTypeName</key><string>VectorDraft Template</string>
       <key>CFBundleTypeExtensions</key><array><string>vctemplate</string></array>
       <key>CFBundleTypeRole</key><string>Editor</string>
       <key>LSHandlerRank</key><string>Owner</string>
@@ -161,21 +161,22 @@
     </dict>
   </array>
 
-  <!-- VectorCraft's own format (.drawcraft is its name from before the rename). -->
-  <key>UTExportedTypeDeclarations</key>
+  <!-- VectorCraft's own format (.drawcraft is its name from before the rename), which VectorDraft keeps.
+       Imported, not exported: the type is VectorCraft's, so its declaration wins where both are installed. -->
+  <key>UTImportedTypeDeclarations</key>
   <array>
     <dict>
       <key>UTTypeIdentifier</key>
       <string>ai.storyteller.vectorcraft.document</string>
       <key>UTTypeDescription</key>
-      <string>VectorCraft Document</string>
+      <string>VectorDraft Document</string>
       <key>UTTypeConformsTo</key>
       <array>
         <string>public.data</string>
         <string>public.image</string>
       </array>
       <key>UTTypeIconFile</key>
-      <string>VectorCraft</string>
+      <string>VectorDraft</string>
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key>
