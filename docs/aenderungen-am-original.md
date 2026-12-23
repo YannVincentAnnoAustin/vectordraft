@@ -1,0 +1,114 @@
+# Änderungen am Original
+
+VectorDraft baut auf VectorCraft 0.27.0 auf (MIT/Apache-2.0). Diese Liste nennt jede Datei des
+Originals, die für den eigenen Namen, das eigene Symbol und den eigenen Mac-Bau geändert wurde. Sie
+hilft beim Übernehmen späterer VectorCraft-Versionen: Nur an diesen Stellen kann es Konflikte geben.
+
+Neue Funktionen (zum Beispiel für Schnittteile) stehen hier nicht.
+
+## Eigener Name, eigene Kennung, eigene Ordner
+
+Damit VectorDraft neben einem VectorCraft installiert sein kann und keine Einstellungen teilt.
+
+| Datei | Was und warum |
+|---|---|
+| `crates/ui-egui/src/os_window.rs` | Name „VectorDraft“ und Kennung `de.vectordraft.app` für Fenster und System. Die wichtigste Stelle. |
+| `crates/ui-egui/src/settings.rs` | Eigener Ordner für die Einstellungen der Oberfläche. |
+| `crates/ui-egui/src/agents.rs` | Eigener Name für den Start von KI-Helfern und ihren Arbeitsordner. |
+| `crates/mcp/src/agents.rs` | Dasselbe für den Steuerungs-Server; er sucht auf dem Mac das Programm `VectorDraft`. |
+| `apps/vectorcraft/src/profile.rs` | Eigener Profilordner; darin liegen Einstellungen, Wiederherstellung und Steuerdateien. |
+| `apps/vectorcraft/src/profile_root.rs` | Nur Tests an den neuen Ordner angepasst. |
+| `apps/vectorcraft/src/prefs.rs` | Übernimmt keine alten Einstellungen von DrawCraft/VectorCraft mehr. |
+| `apps/vectorcraft/src/main.rs` | Farbschema liegt im eigenen Ordner; keine Suche nach Updates beim Start. |
+| `crates/engine/src/cmd/fileio/save.rs` | Vorlagenordner heißt „VectorDraft Templates“. |
+| `crates/engine/src/prefs.rs` | Nur ein Kommentar zum Vorlagenordner. |
+| `crates/engine/src/tests/save.rs` | Test an den Vorlagenordner angepasst. |
+| `crates/engine/src/store/grant_keys.rs` | Eigener Eintrag im Schlüsselbund für Plugin-Rechte. |
+
+## Was man im Programm sieht
+
+| Datei | Was und warum |
+|---|---|
+| `crates/ui-egui/src/i18n.rs` | Ersetzt „VectorCraft“ beim Nachschlagen der Texte durch „VectorDraft“. So bleiben die vielen Texte und Übersetzungen unverändert. |
+| `crates/ui-egui/src/i18n/de.tsv` | Zwei neue deutsche Zeilen. |
+| `crates/ui-egui/src/i18n/tests.rs` | Tests dazu. |
+| `crates/ui-egui/src/menus/model.rs` | Programmmenü zeigt den neuen Namen. |
+| `crates/ui-egui/src/menus/native.rs` | Dasselbe für das Menü des Mac. |
+| `crates/ui-egui/src/menus/tree.rs` | Ohne Discord, ArtCraft-Webseiten und „Nach Updates suchen“. |
+| `crates/ui-egui/src/palette.rs` | Diese Befehle fehlen auch in der Befehlssuche. |
+| `crates/ui-egui/src/community.rs` | Als einziger Link bleibt „VectorCraft on GitHub“ (die Quelle). |
+| `crates/ui-egui/src/credits.rs` | Im Info-Fenster steht „Based on VectorCraft 0.27.0 (MIT/Apache-2.0)“. |
+| `crates/ui-egui/src/canvas/home.rs` | Startseite ohne Discord-Link. |
+| `crates/ui-egui/src/chrome.rs` | Obere Leiste ohne Discord-Knopf. |
+| `crates/ui-egui/src/updates_ui.rs` | Suche nach Updates ist abgeschaltet; sie würde sonst Versionen des Originals anbieten. |
+| `crates/ui-egui/src/brand.rs` | Nur ein Kommentar zum neuen Symbol. |
+| `crates/ui-egui/src/custom_toolbars/items.rs` | Neuer Name in der Liste der Werkzeugleisten. |
+| `crates/ui-egui/src/prefs_dialog.rs` | Vorgeschlagener Dateiname „VectorDraft Preferences.json“. |
+| `crates/ui-egui/src/shortcut_editor.rs` | Vorgeschlagener Dateiname „VectorDraft Shortcuts“. |
+| `crates/ui-egui/src/screen_color.rs` | Neuer Name im Hinweis zur Bildschirmfarbe. |
+| `crates/ui-egui/src/chrome/tests.rs` | Test angepasst. |
+| `crates/ui-egui/src/custom_toolbars/items/tests.rs` | Test angepasst. |
+| `crates/ui-egui/src/dialogs/save_options/tests.rs` | Test angepasst. |
+| `crates/ui-egui/src/prefs_dialog/tests.rs` | Test angepasst. |
+| `crates/ui-egui/src/tests/home.rs` | Test angepasst. |
+| `crates/ui-egui/src/tests/nativemenu.rs` | Test angepasst. |
+| `crates/ui-egui/src/tests/picks.rs` | Test angepasst. |
+| `crates/ui-egui/src/tests/script_run.rs` | Test angepasst. |
+| `crates/ui-egui/tests/safe_mode.rs` | Test angepasst. |
+
+## Symbol und Logos
+
+| Datei | Was und warum |
+|---|---|
+| `assets/app-icon/*.svg`, `*.png`, `*.ico`, `*.icns` und `assets/app-icon/hicolor/…` | Neues eigenes Symbol: ein Schnittteil mit Abnäher. Die Dateinamen sind gleich geblieben, damit nichts anderes geändert werden muss. |
+| `assets/app-icon/README.md` | Beschreibt das neue Symbol. |
+| `assets/app-icon/LICENSE.txt` | Lizenz und Herkunft des neuen Symbols. |
+| `ASSETS.md` | Zeilen zum Symbol angepasst, Zeilen zu den entfernten Logos gestrichen. |
+| `docs/brand/artcraft-*.png`, `*.svg` | Gelöscht: Logos von ArtCraft. Ihre Lizenztexte sind noch da. |
+| `README.md` | Deutscher Abschnitt am Anfang, ohne ArtCraft-Logos, Absätze zum Symbol angepasst. |
+
+## Mac-Programm und Bau
+
+| Datei | Was und warum |
+|---|---|
+| `packaging/macos/Info.plist.in` | Name, Programmdatei, Symbol und Kennung. Der Dateityp gehört weiter dem Original und wird nur mitbenutzt. |
+| `packaging/macos/package.sh` | Baut `VectorDraft.app`; ohne Hintergrundbild des Originals. |
+| `packaging/macos/quicklook/Preview-Info.plist.in` | Eigene Kennung für die Vorschau im Finder. |
+| `packaging/macos/quicklook/Thumbnail-Info.plist.in` | Eigene Kennung für die kleinen Vorschaubilder. |
+| `packaging/macos/quicklook/check-finder.sh` | Prüfskript an Namen und Kennung angepasst. |
+| `packaging/macos/quicklook/README.md` | Namen und Kennung angepasst. |
+| `xtask/src/bundle.rs` | `cargo xtask bundle` baut `dist/VectorDraft.app`. |
+| `xtask/src/main.rs` | Hilfetext; liest `ci.yml` am neuen Ort. |
+| `xtask/src/shards.rs` | Liest `ci.yml` am neuen Ort. |
+| `xtask/src/test_lint.rs` | Liest beide Ordner mit Abläufen. |
+| `packaging/nightly-release-tests.py` | Liest die Abläufe am neuen Ort. |
+| `.github/workflows/*` → `.github/workflows-original/*` | Alle Abläufe des Originals nur verschoben. Dort laufen sie nicht. |
+| `.github/dependabot.yml` → `.github/workflows-original/dependabot.yml` | Verschoben, damit keine automatischen Änderungsvorschläge kommen. |
+
+Neu dazugekommen sind `.github/workflows/mac-build.yml` (baut das Mac-Programm, nur von Hand
+gestartet) und diese Datei.
+
+## Was abgeschaltet ist
+
+- Suche nach Updates, beim Start und im Menü.
+- Links zu Discord und zu den ArtCraft-Webseiten in Menü, Startseite, Leiste und Info-Fenster.
+
+Weiter möglich, aber nur nach ausdrücklicher Zustimmung im Programm: Sprachpakete vom
+öffentlichen GitHub-Bereich des Originals laden.
+
+## Wo noch „VectorCraft“ steht
+
+- Im Info-Fenster und beim GitHub-Link, mit Absicht: Das Original wird genannt.
+- Bei der Dateiendung `.vectorcraft`, damit Dateien in beiden Programmen aufgehen.
+- In den Namen der Programmteile im Quelltext und beim Befehlszeilen-Programm `vectorcraft-cli`.
+- In Protokollen und Absturzberichten, in Texten für KI-Helfer und Skripte, im Namen des
+  mitgelieferten Tastensatzes, wenn man ihn als Datei ausgibt.
+- In den Paketen für Windows, Linux, FreeBSD und Web. Sie werden hier nicht gebaut.
+- In der englischen Anleitung unter `docs/`.
+
+## Beim Übernehmen einer neuen VectorCraft-Version
+
+1. Neue Abläufe unter `.github/workflows/` nach `.github/workflows-original/` verschieben.
+2. Änderungen des Originals am Symbol nicht übernehmen.
+3. In neuen Menüs und auf der Startseite nach neuen Links zu den Servern des Originals sehen.
+4. Den Satz „Based on VectorCraft …“ prüfen: Er nimmt die Version aus `Cargo.toml`.

@@ -1,15 +1,25 @@
-<p align="center">
-  <a href="https://getartcraft.com/">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/brand/artcraft-logo-white.svg">
-      <img alt="ArtCraft" src="docs/brand/artcraft-logo.svg" width="200">
-    </picture>
-  </a>
-</p>
+# VectorDraft
 
+VectorDraft ist ein privates Zeichenprogramm für den eigenen Gebrauch, zum Zeichnen und Ändern von
+Schnittmustern. Es baut auf **VectorCraft 0.27.0** auf, einem freien Vektor-Zeichenprogramm des
+ArtCraft-Teams und seiner Mitwirkenden (MIT oder Apache-2.0). VectorDraft ist kein Produkt des ArtCraft-Teams
+und wird von ihm nicht unterstützt.
+
+- **Name und Zeichen:** Das Programm heißt VectorDraft und hat ein eigenes Zeichen. Die Logos des Originals sind entfernt.
+- **Neben dem Original:** Es hat eine eigene Kennung und einen eigenen Ordner für Einstellungen. Man kann es
+  neben einem VectorCraft installieren.
+- **Dateien:** Das Dateiformat ist gleich geblieben (`.vectorcraft`). Beide Programme können die Dateien öffnen.
+- **Updates:** Das Programm sucht nicht nach Updates.
+- **Für den Mac bauen:** auf GitHub unter *Actions* den Ablauf *Mac-Programm bauen* von Hand starten. Das fertige
+  Programm liegt danach 7 Tage lang als Zip-Datei bei diesem Lauf.
+- **Was geändert wurde:** steht in [`docs/aenderungen-am-original.md`](docs/aenderungen-am-original.md).
+
+Ab hier folgt die Beschreibung des Originals.
+
+---
 
 <p align="center">
-  <img src="assets/app-icon/hicolor/256x256/apps/ai.storyteller.vectorcraft.png" width="128" height="128" alt="VectorCraft icon: an engraved dragon on a red tile">
+  <img src="assets/app-icon/hicolor/256x256/apps/ai.storyteller.vectorcraft.png" width="128" height="128" alt="VectorDraft icon: a pattern piece with a dart">
 </p>
 
 <h1 align="center">VectorCraft</h1>
@@ -182,7 +192,7 @@ cargo run --release -p vectorcraft -- --control 7979        # + JSON control cha
 cargo run --release -p vectorcraft-cli -- mcp               # MCP server (stdio)
 cargo run --release -p vectorcraft-cli -- run --in examples/ribbons.vectorcraft --export out.pdf   # headless batch
 cargo run --release -p vectorcraft-cli -- bench examples/neon-drive.vectorcraft                   # render timing
-cargo xtask bundle                                        # dist/VectorCraft.app (macOS)
+cargo xtask bundle                                        # dist/VectorDraft.app (macOS)
 cd apps/vectorcraft-web && trunk build --release            # web build → dist/web
 cargo xtask ci                                            # fmt, clippy, tests, layering, wasm, vendor names
 ```
@@ -426,15 +436,12 @@ with its author, source and license in [ASSETS.md](ASSETS.md). Release builds al
 fonts of [craft-fonts](https://github.com/storytold/craft-fonts/blob/main/ATTRIBUTION.md) (Japanese,
 Simplified Chinese and Arabic faces; SIL Open Font License 1.1).
 
-The app icon (an engraved dragon on VectorCraft red, `#e8573f`) is the owner's original artwork; its
-palette and files are in [`assets/app-icon/`](assets/app-icon/README.md).
+The app icon (a pattern piece with a dart) is VectorDraft's own; its palette and files are in [`assets/app-icon/`](assets/app-icon/README.md).
 
-The ArtCraft name, wordmark and logos in [`docs/brand/`](docs/brand/) are trademarks of the
-ArtCraft Team and are not covered by this license. They may be used only unmodified, and only as
-part of this repository and VectorCraft, under [`docs/brand/LICENSE-brand.txt`](docs/brand/LICENSE-brand.txt).
-Forks and modified versions must remove them.
+The ArtCraft name, wordmark and logos are trademarks of the ArtCraft Team and are not covered by this
+license. The logos are removed from this modified version, as
+[`docs/brand/LICENSE-brand.txt`](docs/brand/LICENSE-brand.txt) asks.
 
 <p align="center">
-  <a href="https://getartcraft.com/"><img alt="ArtCraft" src="docs/brand/artcraft-mark.svg" width="28"></a><br>
-  <sub>Made by the <a href="https://getartcraft.com/">ArtCraft</a> team and community.</sub>
+  <sub>VectorCraft is made by the <a href="https://getartcraft.com/">ArtCraft</a> team and community.</sub>
 </p>
