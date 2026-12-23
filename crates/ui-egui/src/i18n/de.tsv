@@ -10734,6 +10734,9 @@ file-filter	Applications	Anwendungen
 	There is no dart at the end of the line.	Am Ende der Linie ist kein Abnäher.
 	Closing the dart opens {n} cm.	Ganz zu öffnet {n} cm.
 	The dart's legs differ by {n} mm: a small step stays at the seam.	Die Abnäherschenkel sind {n} mm verschieden lang. An der Naht bleibt eine kleine Stufe.
+	The dart's legs differ by {n} mm. Closing it evens that out at the seam, {m} mm on each side.	Die Abnäherschenkel sind {n} mm verschieden lang. Beim Schließen wird das an der Naht ausgeglichen, {m} mm auf jeder Seite.
+	Shift keeps it upright, level or at 45 degrees.	Mit Umschalt bleibt sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel.
+	Click the part that turns: the dart closes. Drag it to turn it only so far.	Klicke auf das Teil, das sich drehen soll: Der Abnäher geht zu. Ziehst du daran, dreht es sich nur so weit.
 	The dart's legs are curved: both stay as lines.	Die Abnäherschenkel sind gebogen. Beide bleiben als Linien stehen.
 @msg	Start the line at the edge of a piece	Beginne die Linie am Rand eines Teils
 @msg	There is no dart here: drag the part or type how many centimetres it opens	Hier ist kein Abnäher. Ziehe das Teil oder tippe, wie viele Zentimeter es sich öffnen soll
@@ -10765,7 +10768,8 @@ file-filter	Applications	Anwendungen
 	Copy Out	Rauskopieren
 	Drag from edge to edge, or click a line that you drew over the piece from edge to edge.	Ziehe von Kante zu Kante. Oder klicke eine Linie an, die du von Kante zu Kante über das Teil gezeichnet hast.
 	Distance Apart (cm)	Abstand danach (cm)
-	Click the first seam, then the second. Shift-click adds the seam beside it.	Klicke die erste Naht an, dann die zweite. Umschalt-Klick nimmt die Naht daneben dazu.
+	Click the first seam, then the second. Shift-click adds the seam beside it, also beyond a dart.	Klicke die erste Naht an, dann die zweite. Umschalt-Klick nimmt die Naht daneben dazu, auch hinter einem Abnäher.
+@msg	This seam is not beside the one you took. Click it without Shift to take it as the second one	Diese Naht liegt nicht neben der, die du gewählt hast. Klicke sie ohne Umschalt an, dann ist sie die zweite
 	First seam: {n} cm	Erste Naht: {n} cm
 	Second seam: {n} cm	Zweite Naht: {n} cm
 	Difference: {n} cm	Unterschied: {n} cm
@@ -10849,6 +10853,9 @@ file-filter	Applications	Anwendungen
 	Copies the strip along a seam of a pattern piece, as wide everywhere, as a facing.	Kopiert den Streifen entlang einer Naht, überall gleich breit, als Beleg heraus.
 	Click a seam: the strip along it becomes a facing of its own. The piece stays as it is.	Klicke auf eine Naht. Der Streifen daneben wird ein eigener Beleg. Das Teil bleibt, wie es ist.
 @msg	Click the seam that gets a facing	Klicke auf die Naht, die einen Beleg bekommt
+	A dart on the way counts as closed.	Liegt ein Abnäher im Weg, zählt er als geschlossen.
+@msg	There is a dart in the way. The facing can be up to {cm} cm wide here	Hier liegt ein Abnäher im Weg. Bis {cm} cm Breite geht es
+@msg	There is a dart in the way that cannot be closed here. Turn it to another place first	Hier liegt ein Abnäher im Weg, der sich nicht schließen lässt. Dreh ihn zuerst an eine andere Stelle
 @msg	The facing is too wide for this seam	Der Beleg ist zu breit für diese Naht
 	Button Stand Tool	Knopfleiste
 	Button Stand	Knopfleiste
@@ -10867,6 +10874,7 @@ file-filter	Applications	Anwendungen
 	 opens them  |  	 sperrt auf  |  
 	 the straight edge on the fold to make the whole piece	 auf die gerade Kante am Stoffbruch macht das ganze Teil daraus
 	 a seam, then the one it is sewn to  |  	 auf eine Naht, dann auf die, an die sie genäht wird  |  
+	 keeps the line straight  |  	 hält die Linie gerade  |  
 	 adds the seam beside it  |  	 nimmt die Naht daneben dazu  |  
 	 a piece or single seams, then type the width  |  	 auf ein Teil oder einzelne Nähte, dann die Breite tippen  |  
 	 adds a seam  |  	 nimmt eine Naht dazu  |  
@@ -10887,6 +10895,7 @@ file-filter	Applications	Anwendungen
 	Buttonhole (cm)	Knopfloch (cm)
 @msg	Click the straight centre front of a piece	Klicke auf die gerade vordere Mitte eines Teils
 @msg	The centre front must be a straight seam	Die vordere Mitte muss eine gerade Kante sein
+@msg	This edge is not straight: it bends most {cm} cm from its upper end. Move the point there until the edge is straight, or divide the piece there	Diese Kante ist nicht gerade: {cm} cm unter ihrem oberen Ende hat sie einen Knick. Schieb den Punkt dort, bis die Kante gerade ist, oder teile das Teil an dieser Stelle
 @msg	The facing does not fit on the piece	Der Beleg passt nicht auf das Teil
 @msg	Not all buttons have room	Nicht alle Knöpfe haben Platz
 	Welt Pocket Tool	Paspeltasche
@@ -10901,6 +10910,8 @@ file-filter	Applications	Anwendungen
 	Bag on the Other Side	Beutel auf die andere Seite
 	Draw Bag and Strip as Pieces	Beutel und Streifen als Teile zeichnen
 @msg	The measures of the pocket must be larger than 0	Die Maße der Tasche müssen größer als 0 sein
+	Dart Lies to the Other Side	Abnäher liegt zur anderen Seite
+@msg	There is no room for a roof over the dart	Für ein Dach über dem Abnäher ist kein Platz. Dort läuft die Schnittlinie gerade
 @msg	The piece has no cutting line now	Das Teil hat jetzt keine Schnittlinie
 	Insert Basic Block…	Grundschnitt einfügen …
 	Choose Basic Block	Grundschnitt wählen
@@ -10942,6 +10953,8 @@ file-filter	Applications	Anwendungen
 	Draw Sleeve	Ärmel zeichnen
 @msg	Click the armhole of a piece	Klicke das Armloch eines Teils an
 @msg	This seam is no armhole: it must bend from the shoulder down to the side seam	Diese Naht ist kein Armloch: Sie muss von der Schulter im Bogen zur Seitennaht laufen
+@msg	A dart that cannot be closed lies in the armhole. Draw the sleeve first, or turn the dart to another place	Im Armloch liegt ein Abnäher, der sich nicht schließen lässt. Zeichne den Ärmel vorher oder dreh den Abnäher an eine andere Stelle
+@msg	The upper arm is only {cm} cm wide, usual are 28 to 36 cm. Check that you clicked the whole armhole	Der Oberarm ist nur {cm} cm weit, üblich sind 28 bis 36 cm. Prüfe, ob du das ganze Armloch angeklickt hast
 @msg	With these measures there is no sleeve	Mit diesen Maßen ergibt sich kein Ärmel
 @msg	The hem is too wide for an elbow dart: make it narrower or leave the dart out	Der Saum ist zu weit für einen Ellenbogenabnäher: mach ihn enger oder lass den Abnäher weg
 @msg	The sleeve is too short to be drawn: draw it longer and cut it off	Der Ärmel ist zu kurz zum Zeichnen: Zeichne ihn länger und schneide ihn mit „Teil teilen“ ab

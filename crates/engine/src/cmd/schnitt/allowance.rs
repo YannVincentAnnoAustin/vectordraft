@@ -3,11 +3,11 @@
 
 use craft_geom::PathData;
 use schnitt_kern::allowance::keep::{self, Given};
-use schnitt_kern::allowance::{NoteKind, allowance};
+use schnitt_kern::allowance::{Note, NoteKind, allowance};
 use schnitt_kern::{Line, measure};
 use serde_json::{Value, json};
 use vectorcraft_doc::{Document, NodeId};
-use vectorcraft_tools::schnitt::bridge::{self, CUTTING, GIVEN, subpath_of, to_pt};
+use vectorcraft_tools::schnitt::bridge::{self, CUTTING, FOLDED, GIVEN, subpath_of, to_pt};
 
 use super::super::{CommandSpec, bad, cmd, has_doc};
 use super::{add_line, piece};
@@ -23,37 +23,44 @@ pub fn specs() -> Vec<CommandSpec> {
         "Seam Allowance",
         [],
         None,
-        "{id: the outline of a pattern piece, all?: cm (every seam but the legs of darts), seams?: [{seam: its number in schnitt.measure's `seams`, from 0, width: cm, hem?: bool (its allowance is folded over: both ends mirror the piece)}], remove?: bool} draws the piece's cutting line with these allowances; seams not named keep theirs, or start with 1 cm. The cutting line follows when a pattern-cutting command changes the piece, and is drawn anew by this command after other changes → {id: the cutting line, seams: [{length, width, hem}], notes: [{text, at: [x, y] pt}]}",
+        "{id: the outline of a pattern piece, all?: cm (every seam but the legs of darts), seams?: [{seam: its number in schnitt.measure's `seams`, from 0, width: cm, hem?: bool (its allowance is folded over: both ends mirror the piece)}], otherSide?: bool (closed darts are folded to the other side than usual; usual is towards the centre front or back where the outline tells it), remove?: bool} draws the piece's cutting line with these allowances; seams not named keep theirs, or start with 1 cm. The cutting line follows when a pattern-cutting command changes the piece, and is drawn anew by this command after other changes → {id: the cutting line, seams: [{length, width, hem}], notes: [{text, at: [x, y] pt}]}",
         has_doc,
         set
     )]
 }
 
 /// Note in `out` that the piece with outline `id` has allowances but no room for them, so that its
-/// cutting line is gone.
+/// cutting line is gone, or no room for the roof over a dart.
 pub(super) fn warn(s: &Session, id: NodeId, out: &mut Value) {
-    let found = s.doc().ok().and_then(|st| bridge::piece_of(&st.doc, id));
-    let Some(found) = found.filter(|f| f.cutting.is_none()) else { return };
-    if let Some(given) = &found.given {
-        let why = allowance(&found.piece.outline, &keep::plan(given)).err().map(|e| e.to_string());
-        out["warning"] = json!(why.unwrap_or_else(|| "The piece has no cutting line now".into()));
+    let Some(found) = s.doc().ok().and_then(|st| bridge::piece_of(&st.doc, id)) else { return };
+    let Some(given) = &found.given else { return };
+    let outline = &found.piece.outline;
+    match allowance(outline, &keep::plan_for(given, outline, found.other_side)) {
+        Err(e) => out["warning"] = json!(e.to_string()),
+        Ok(_) if found.cutting.is_none() => out["warning"] = json!("The piece has no cutting line now"),
+        Ok(made) => warn_of(&made.notes, out),
+    }
+}
+
+/// Of what is worth knowing about a cutting line, a person must hear about the dart without a roof.
+fn warn_of(notes: &[Note], out: &mut Value) {
+    if let Some(note) = notes.iter().find(|n| matches!(n.kind, NoteKind::NoRoof { .. })) {
+        out["warning"] = json!(note.to_string());
     }
 }
 
 /// Draw the cutting line of the piece with outline `id` for `given`, in place of `old`, and note what
 /// was given on the outline. A piece without room for its allowances keeps the note and has no
 /// cutting line. Returns the line and what is worth knowing about it.
-pub(super) fn renew(
-    d: &mut Document,
-    id: NodeId,
-    old: Option<NodeId>,
-    outline: &Line,
-    given: &[Given],
-) -> Result<Option<(NodeId, Vec<schnitt_kern::allowance::Note>)>> {
+pub(super) fn renew(d: &mut Document, id: NodeId, old: Option<NodeId>, outline: &Line, given: &[Given]) -> Result<Option<(NodeId, Vec<Note>)>> {
+    // The note is for the seams of the outline as it is read back, where points that lie on each other are one.
+    let read = bridge::line_of(&subpath_of(outline));
+    let given = if read.nodes.len() == outline.nodes.len() { given.to_vec() } else { keep::moved((outline, given), &read, keep::USUAL, |p| p) };
     if let Some(n) = d.node_mut(id) {
-        bridge::set_data(n, GIVEN, Some(bridge::given_text(given)));
+        bridge::set_data(n, GIVEN, Some(bridge::given_text(&given)));
     }
-    let Ok(made) = allowance(outline, &keep::plan(given)) else {
+    let other = d.node(id).is_some_and(|n| bridge::data(n, FOLDED).is_some());
+    let Ok(made) = allowance(&read, &keep::plan_for(&given, &read, other)) else {
         if let Some(old) = old {
             d.remove(old)?;
         }
@@ -69,6 +76,7 @@ pub(super) fn renew(
             let line = add_line(d, id, &made.cut_line, NAME)?;
             if let Some(n) = d.node_mut(line) {
                 bridge::set_data(n, GIVEN, None);
+                bridge::set_data(n, FOLDED, None);
                 bridge::set_data(n, CUTTING, Some("1".into()));
             }
             line
@@ -91,6 +99,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
             }
             if let Some(n) = d.node_mut(found.outline) {
                 bridge::set_data(n, GIVEN, None);
+                bridge::set_data(n, FOLDED, None);
             }
             super::marks::renew(d, found.outline, outline, None)?;
             sel.prune(d);
@@ -112,11 +121,19 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
             g.hem = hem;
         }
     }
-    if let Err(e) = allowance(outline, &keep::plan(&given)) {
+    let other = super::super::switch_or(p, "otherSide", found.other_side, COMMAND)?;
+    if let Err(e) = allowance(outline, &keep::plan_for(&given, outline, other)) {
         return Err(bad(COMMAND, e.to_string()));
     }
-    let made = s.edit("Seam Allowance", |d, _| renew(d, found.outline, found.cutting, outline, &given))?;
+    let made = s.edit("Seam Allowance", |d, _| {
+        if let Some(n) = d.node_mut(found.outline) {
+            bridge::set_data(n, FOLDED, other.then(|| "1".into()));
+        }
+        renew(d, found.outline, found.cutting, outline, &given)
+    })?;
     let (id, notes) = made.map_or((None, vec![]), |(id, notes)| (Some(id.0), notes));
+    let mut out = json!({ "id": id });
+    warn_of(&notes, &mut out);
     // That a dart has a roof is as it should be.
     let notes: Vec<Value> = notes
         .iter()
@@ -125,5 +142,6 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
         .collect();
     let seams: Vec<Value> =
         measure::seams(outline).iter().zip(&given).map(|(s, g)| json!({ "length": s.length, "width": g.width, "hem": g.hem })).collect();
-    Ok(json!({ "id": id, "seams": seams, "notes": notes }))
+    (out["seams"], out["notes"]) = (json!(seams), json!(notes));
+    Ok(out)
 }

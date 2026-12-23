@@ -2,7 +2,7 @@
 
 use kurbo::{ParamCurve, ParamCurveArclen, Point, Vec2};
 
-use crate::shape::{Line, SAME};
+use crate::shape::{Line, SAME, STRAIGHT};
 
 /// How exactly a curve's length is worked out (cm).
 const ACCURACY: f64 = 1e-7;
@@ -32,6 +32,25 @@ pub fn length(line: &Line) -> f64 {
 /// The area a closed line surrounds (cm²).
 pub fn area(line: &Line) -> f64 {
     line.signed_area().abs()
+}
+
+/// Where a seam that should be straight bends most.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bend {
+    pub at: Point,
+    /// How far that is from the seam's upper end, straight (cm; y points down).
+    pub from_top: f64,
+}
+
+/// Where `seam` of `line`, which was meant to be straight, is off the straight line between its ends by
+/// more than [`STRAIGHT`]. None for a straight one, and for one that is clearly a curve.
+pub fn bend_of(line: &Line, seam: &Seam) -> Option<Bend> {
+    let (a, b) = (seam.start, seam.end);
+    let v = b - a;
+    let off = |p: Point| (v.cross(p - a) / v.hypot().max(SAME)).abs();
+    let places = seam_line(line, seam).iter_segments().flat_map(|c| (1..=16).map(move |k| c.eval(f64::from(k) / 16.0))).collect::<Vec<_>>();
+    let at = places.into_iter().max_by(|a, b| off(*a).total_cmp(&off(*b))).filter(|p| (STRAIGHT..0.05 * v.hypot()).contains(&off(*p)))?;
+    Some(Bend { at, from_top: at.distance(if a.y <= b.y { a } else { b }) })
 }
 
 /// `seam` of `line` as an open line of its own.

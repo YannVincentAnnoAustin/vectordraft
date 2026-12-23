@@ -617,6 +617,8 @@ fn message_in(catalog: &I18n, lang: Lang, s: &str) -> String {
             // An export reports either a file path or the number of files written.
             (!value.strip_suffix(" files").is_some_and(|count| count.parse::<usize>().is_ok())).then(|| value.to_string())
         }
+        // A length in a message of the pattern tools, with the decimal sign of the panel's numbers.
+        "cm" => decimal_text(value),
         "e" | "error" | "why" => script_file_message(lang, value),
         "file" | "folder" | "fonts" | "ident" | "name" | "names" | "path" | "script" | "specifier" | "title" | "workspace" => Some(value.to_string()),
         "from" if m.english == "no preset named {from}" => Some(value.to_string()),
@@ -631,6 +633,13 @@ fn message_in(catalog: &I18n, lang: Lang, s: &str) -> String {
         "to" => Some(i18n().message_exact(lang, value).unwrap_or_else(|| value.to_string())),
         _ => None,
     })
+}
+
+/// The number `value` written as the fields of this computer write it; `None` when it is no number.
+fn decimal_text(value: &str) -> Option<String> {
+    let digits = value.split_once('.').map_or(0, |(_, d)| d.len());
+    let format = craft::i18n::Format::new(&craft::i18n::Region::system(), craft::i18n::Digits::Latin);
+    Some(format.number_ungrouped(value.parse().ok()?, digits))
 }
 
 /// File access errors from scripts put the app's reason before the literal path.

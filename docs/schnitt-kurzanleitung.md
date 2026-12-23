@@ -23,15 +23,15 @@ die Änderung zurück, dann die Kopie.
 | Werkzeug | So geht es |
 |---|---|
 | Rauskopieren | Ein Teil anklicken oder über mehrere ziehen, Enter. Mit ⌥-Klick nimmst du nur eine einzelne Fläche; mehrere Flächen werden zusammen ein Teil. Die Kopie liegt auf einem neuen Schritt. Die Hilfslinien kommen mit, wenn der Haken gesetzt ist. |
-| Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. Dann am Teil ziehen, oder „Ganz zu“, oder cm bzw. Prozent eintippen. |
+| Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. ⇧ hält sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel. Dann das Teil anklicken, das sich drehen soll: Der Abnäher geht zu. Oder am Teil ziehen, oder cm bzw. Prozent eintippen. |
 | Teil teilen | Von Kante zu Kante ziehen, oder eine gezeichnete Linie anklicken, die über das Teil läuft. |
 | Sperren | Eine oder mehrere Linien von Kante zu Kante ziehen. Öffnung am Anfang und am Ende eintippen, 0 ist der Drehpunkt, unter 0 schiebt übereinander. Bei zwei Linien lassen sich weitere gleichmäßig dazwischenlegen. Enter. |
 | Stoffbruch aufklappen | Gerade Kante am Stoffbruch anklicken. Aus dem halben Teil wird ein ganzes. |
-| Nähte angleichen | Erste Naht anklicken, dann die zweite. ⇧-Klick nimmt die Naht daneben dazu. Dann verlängern oder kürzen. |
-| Nahtzugabe | Teil anklicken, Breite tippen, Enter. Einzelne Nähte anklicken und ihnen genauso eine andere Breite geben. „Saum (wird umgeschlagen)“ spiegelt die Ecken. Treffen sich zwei Säume, etwa Saum und Schlitz, entsteht eine Briefecke. |
+| Nähte angleichen | Erste Naht anklicken, dann die zweite. ⇧-Klick nimmt die Naht daneben dazu, auch hinter einem offenen Abnäher. Dann verlängern oder kürzen. |
+| Nahtzugabe | Teil anklicken, Breite tippen, Enter. Einzelne Nähte anklicken und ihnen genauso eine andere Breite geben. „Saum (wird umgeschlagen)“ spiegelt die Ecken. Treffen sich zwei Säume, etwa Saum und Schlitz, entsteht eine Briefecke. Über einem Abnäher bekommt die Schnittlinie ein Dach, zur Mitte hin gefaltet. „Abnäher liegt zur anderen Seite“ dreht das um. |
 | Markierungen | Knips oder Fadenlauf. Art wählen, dann eine Naht oder ins Teil klicken. Ein Knips kann in genauem Abstand zur Ecke sitzen. |
 | Beschriften | Ins Teil klicken: Name, Zuschnitt, Material, Größe und Modell stehen dann darauf. Hat ein Teil schon eine Beschriftung, nimmt der Klick sie auf und du änderst sie rechts. Mit der Maus lässt sie sich verschieben. Größe, Modell und die anderen Angaben gelten auch für das nächste Teil. Heißt die Gruppe des Teils schon so, wie sie soll, wird dieser Name übernommen. |
-| Beleg | Breite eintippen, dann die Naht anklicken. Der Streifen liegt als eigenes Teil daneben. |
+| Beleg | Breite eintippen, dann die Naht anklicken. Der Streifen liegt als eigenes Teil daneben. Liegt ein Abnäher im Weg, zählt er als geschlossen, und der Beleg ist ein Stück. |
 | Knopfleiste | Übertritt, Beleg und Knöpfe eintippen, dann die gerade vordere Mitte anklicken. Der Beleg ist angeschnitten und am Umbruch gespiegelt, oder ein eigenes Teil. |
 | Ärmel | Erst das vordere Armloch anklicken, dann das hintere. Das Fenster zeigt Einhalteweite, Ärmelbreite und Kugelhöhe mit den üblichen Werten, während du die Maße änderst. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche und setzt die passenden Knipse an die Armlöcher. |
 | Paspeltasche | Drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Maße stehen im Fenster. |
@@ -43,6 +43,10 @@ die Änderung zurück, dann die Kopie.
 
 ## Gut zu wissen
 
+- Geht etwas nicht, steht der Grund neben dem Mauszeiger und oben im Fenster „Schnitt“. Er verschwindet,
+  sobald das Werkzeug wieder etwas gemacht hat.
+- Sind die Schenkel eines Abnähers bis zu 0,5 mm verschieden lang, wird das beim Schließen an der Naht
+  ausgeglichen. Das Fenster sagt, wie viel es war. Bei mehr bleibt eine kleine Stufe.
 - Die Schnittlinie folgt den Schnitt-Werkzeugen. Hast du einen Punkt frei verschoben, klick im
   Werkzeug Nahtzugabe auf „Schnittlinie zeichnen“.
 - Neue Nähte bekommen erst einmal 1 cm.
@@ -58,9 +62,10 @@ die Änderung zurück, dann die Kopie.
   nimmt das Programm beim nächsten Mal die Flächen, die die durchgezogenen Linien umschließen. Schmale Streifen am
   Rand, etwa zwischen zwei Schulterlinien, lässt es dann weg und sagt es dir. Mit „Rauskopieren“ und ⌥-Klick
   bestimmst du selbst, was dazugehört.
-- Der Ärmel wird aus den Armlöchern gemessen. Vorder- und Rückenteil müssen dafür aufrecht liegen, und
-  jedes Armloch muss noch in einem Stück sein. Zeichne ihn also vor der Wiener Naht ins Armloch. Danach
-  ist er frei. Änderst du das Armloch später, zeichne ihn einfach neu.
+- Der Ärmel wird aus den Armlöchern gemessen. Vorder- und Rückenteil müssen dafür aufrecht liegen. Ein
+  offener Abnäher im Armloch stört nicht, er zählt als geschlossen. Zerschnitten darf das Armloch noch
+  nicht sein: Zeichne den Ärmel also vor der Wiener Naht ins Armloch. Danach ist er frei. Änderst du
+  das Armloch später, zeichne ihn einfach neu.
 - Ohne „Ellenbogenabnäher“ ergibt sich die Saumweite von selbst.
 - An einer Ecke nach innen, etwa in der Mitte eines V-Ausschnitts, endet der Beleg genau auf der
   Winkelhalbierenden. Die Belege beider Seiten passen dort aneinander.

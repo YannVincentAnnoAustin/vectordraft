@@ -38,7 +38,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Facing",
             [],
             None,
-            "{id: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, width: cm} copies the strip along this seam, as wide everywhere, as a piece of its own beside the draft. The piece stays as it is → {id: the group, outline}",
+            "{id: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, width: cm} copies the strip along this seam, as wide everywhere, as a piece of its own beside the draft; a dart it runs over counts as closed. The piece stays as it is → {id: the group, outline}",
             has_doc,
             strip
         ),

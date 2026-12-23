@@ -33,6 +33,7 @@ use crate::menus::{Sep, c, cp};
 pub(crate) mod draft;
 mod label;
 pub mod layout;
+pub(crate) mod notice;
 use label::label_section;
 use layout::layout_section;
 
@@ -239,6 +240,7 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         Icon::new(IconSpec::svg(IconId::new(tool.icon))).show(ui);
         Text::new(tl!(tool.label)).role(TypeRole::BodyStrong).show(ui);
     });
+    notice::in_panel(app, ui);
     match active.as_str() {
         turn::ID => turn_section(app, ui),
         copy::ID => copy_section(app, ui),
@@ -359,7 +361,7 @@ fn spread_section(app: &mut VectorcraftApp, ui: &mut Ui) {
 fn seams_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     let lengths: Vec<f64> = o["lengths"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
-    Text::new(tl!("Click the first seam, then the second. Shift-click adds the seam beside it.")).show(ui);
+    Text::new(tl!("Click the first seam, then the second. Shift-click adds the seam beside it, also beyond a dart.")).show(ui);
     let mut set = None;
     let fmt = |ui: &Ui, text: &str, v: f64| crate::i18n::fmt(text, &[("n", &decimal(ui, v, 2))]);
     if let Some(a) = lengths.first() {
@@ -409,6 +411,7 @@ fn marks_section(app: &mut VectorcraftApp, ui: &mut Ui) {
 fn facing_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     Text::new(tl!("Click a seam: the strip along it becomes a facing of its own. The piece stays as it is.")).show(ui);
+    Text::new(tl!("A dart on the way counts as closed.")).show(ui);
     let set = number(ui, "Width (cm)", o["width"].as_f64(), 2).map(|v| json!({ "width": v }));
     set_options(app, facing::ID, set);
 }
@@ -468,7 +471,10 @@ fn sleeve_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         facts.push(fmt(ui, tl!("Cap height: {n} cm, {m} less than the width (usual: 1.5 to 3)"), of("cap"), of("width") - of("cap")));
         facts.push(fmt(ui, tl!("Upper arm: {n} cm, hem: {m} cm"), of("arm"), of("hem")));
     }
-    facts.extend(o["error"].as_str().map(|e| crate::i18n::msg(e)));
+    // The tool said it once; it stays true while the measures change.
+    for key in ["error", "warning"] {
+        facts.extend(o[key].as_str().filter(|text| app.session.tool_said() != Some(text)).map(crate::i18n::msg));
+    }
     let ready = c.is_object();
     let all = [("Draw Sleeve", json!({ "do": "draw" }), ready), ("Clear Selection", json!({ "do": "clear" }), !lengths.is_empty())];
     set = buttons(ui, &all).or(set);
@@ -526,6 +532,15 @@ fn allowance_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         ("Fold, None", width(0.0, false), taken > 0),
     ];
     set = buttons(ui, &presets).or(set);
+    if o["darts"] == true {
+        let other = Checkbox::new(Bind::given(o["otherSide"] == true)).label(tl!("Dart Lies to the Other Side")).show(ui).value().copied();
+        set = other.map(|on| json!({ "otherSide": on })).or(set);
+    }
+    for note in o["notes"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if app.session.tool_said() != Some(note) {
+            Text::new(crate::i18n::msg(note)).show(ui);
+        }
+    }
     let drawn = o["drawn"] == true;
     let again = [("Draw Cutting Line", json!({ "do": "draw" }), true), ("Remove", json!({ "do": "remove" }), drawn)];
     set = buttons(ui, &again).or(set);
@@ -545,6 +560,7 @@ fn turn_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     if o["cut"] != true {
         Text::new(tl!("Drag a line from the edge of the piece to the tip of the dart.")).show(ui);
+        Text::new(tl!("Shift keeps it upright, level or at 45 degrees.")).show(ui);
         Text::new(tl!("Without a dart, drag it to the opposite edge: the piece turns around its end.")).show(ui);
         return;
     }
@@ -574,6 +590,7 @@ fn turn_section(app: &mut VectorcraftApp, ui: &mut Ui) {
             set = Some(json!({ "do": "cancel" }));
         }
     });
+    Text::new(tl!("Click the part that turns: the dart closes. Drag it to turn it only so far.")).show(ui);
     Divider::horizontal().show(ui);
     for line in facts(ui, &o) {
         Text::new(line).show(ui);
@@ -629,7 +646,14 @@ fn facts(ui: &Ui, o: &Value) -> Vec<String> {
         out.push(fmt(tl!("Closing the dart opens {n} cm."), v, 2));
     }
     let step = 10.0 * (a - b).abs();
-    if step >= 0.05 {
+    if dart["evened"] == true {
+        // Two digits: what is evened out is less than a millimetre.
+        if step >= 0.005 {
+            let (all, half) = (decimal(ui, step, 2), decimal(ui, 0.5 * step, 2));
+            let text = tl!("The dart's legs differ by {n} mm. Closing it evens that out at the seam, {m} mm on each side.");
+            out.push(crate::i18n::fmt(text, &[("n", &all), ("m", &half)]));
+        }
+    } else if step >= 0.05 {
         out.push(fmt(tl!("The dart's legs differ by {n} mm: a small step stays at the seam."), step, 1));
     }
     if dart["straight"] == false {

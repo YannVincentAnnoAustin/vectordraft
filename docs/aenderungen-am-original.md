@@ -130,7 +130,7 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/tools/src/settings.rs` | Merkt sich, was „Beschriften“ zuletzt geschrieben hat. |
 | `crates/engine/src/cmd.rs` | Meldet die Schnitt-Befehle an. |
 | `crates/engine/src/cmd/draw2.rs`, `cmd/draw2/common.rs` | Zwei Hilfsfunktionen auch für die Schnitt-Befehle freigegeben. |
-| `crates/engine/src/tooling.rs`, `lib.rs`, `session/documents.rs` | Ruft `Tool::options_set` auf und reicht weiter, was das Werkzeug dabei meldet. Nach einem gelungenen Schnitt-Befehl verschwindet die alte Meldung. Neu ist `UiRequest::Artboard`: Die Ansicht springt zu einer Zeichenfläche. |
+| `crates/engine/src/tooling.rs`, `lib.rs`, `session/documents.rs` | Ruft `Tool::options_set` auf und reicht weiter, was das Werkzeug dabei meldet. Nach einem gelungenen Schnitt-Befehl verschwindet die alte Meldung. `Session::tool_said` merkt sich, was ein Werkzeug zuletzt gemeldet hat, damit das Fenster es zeigen kann. Neu ist `UiRequest::Artboard`: Die Ansicht springt zu einer Zeichenfläche. |
 | `crates/mcp/src/headless.rs`, `crates/ui-egui/src/canvas/tool_adapter.rs` | Kennen `UiRequest::Artboard`. |
 | `crates/ui-egui/src/lib.rs`, `panels.rs`, `state.rs` | Das Fenster „Schnitt“. |
 | `crates/ui-egui/src/menus/tree.rs`, `menus/run.rs`, `menus/state.rs`, `menus/ui_commands.rs`, `menus/tests.rs` | Das Menü „Schnitt“ und seine Befehle. |
@@ -140,7 +140,9 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/ui-egui/src/chrome/hints.rs` | Ihre Hilfezeile am unteren Rand. |
 | `crates/ui-egui/src/panel_docking.rs`, `panel_docking/tests.rs`, `layout_migration/tests.rs` | „Schnitt“ ist rechts von Anfang an der erste Reiter. |
 | `crates/ui-egui/src/app/commands.rs` | Die Ansicht springt zum neuen Schritt und zum ersten ausgelegten Bogen. |
-| `crates/ui-egui/src/canvas/overlays.rs` | Maße auf der Fläche mit Komma. |
+| `crates/ui-egui/src/canvas/overlays.rs` | Maße auf der Fläche mit Komma; die Meldung eines Schnitt-Werkzeugs neben dem Mauszeiger. |
+| `crates/ui-egui/src/i18n.rs` | Der Platzhalter `{cm}` in Meldungen schreibt die Zahl mit Komma. |
+| `crates/tools/src/option_check.rs` | Test kennt die Angaben der Schnitt-Werkzeuge, die nur gelesen werden. |
 | `crates/ui-egui/src/shortcuts.rs` | Zifferntasten lösen keine Befehle des Foto-Fensters mehr aus, das es hier nicht gibt. |
 | `ASSETS.md` | Die Herkunft der eigenen Symbole. |
 | `crates/ui-egui/src/i18n/de.tsv` | Ihre deutschen Texte. |

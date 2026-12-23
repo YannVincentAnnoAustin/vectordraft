@@ -7,6 +7,7 @@ use std::cell::RefCell;
 
 use craft_geom::Point;
 use schnitt_kern::allowance::keep::{self, Given};
+use schnitt_kern::allowance::{NoteKind, allowance, darts};
 use schnitt_kern::measure::seams;
 use serde_json::{Value, json};
 use vectorcraft_doc::NodeId;
@@ -38,12 +39,19 @@ struct State {
     /// The seams that are no legs of darts, which get no allowance unless they are chosen.
     usual: Vec<bool>,
     drawn: bool,
+    /// There are darts whose cloth is folded to one side, and it is the other than usual.
+    darts: bool,
+    other_side: bool,
+    /// What the cutting line could not be given.
+    notes: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Ask {
     /// The width, and whether it is a hem's; what is `None` stays as it is on every seam.
     Give(Option<f64>, Option<bool>),
+    /// Fold the closed darts to the other side than usual, or not.
+    Side(bool),
     Draw,
     Remove,
 }
@@ -70,6 +78,31 @@ fn found(cx: &ToolContext, outline: NodeId) -> Option<Found> {
     bridge::piece_of(cx.doc, outline).filter(|f| f.outline == outline)
 }
 
+impl State {
+    /// The piece `f` with the seams `taken`.
+    fn of(f: &Found, taken: Vec<usize>, revision: (u64, u64)) -> Self {
+        let given = given(f);
+        let outline = &f.piece.outline;
+        let is_open = |i: usize| given.get(i % given.len().max(1)).is_some_and(|g| g.width == 0.0);
+        let darts = darts(outline).iter().any(|d| is_open(d.corner) && is_open(d.corner + 1));
+        let made = f.cutting.and_then(|_| allowance(outline, &keep::plan_for(&given, outline, f.other_side)).ok());
+        let mut notes: Vec<String> =
+            made.into_iter().flat_map(|m| m.notes).filter(|n| matches!(n.kind, NoteKind::NoRoof { .. })).map(|n| n.to_string()).collect();
+        notes.dedup();
+        Self {
+            revision,
+            outline: Some(f.outline),
+            seams: taken,
+            usual: usual(f),
+            drawn: f.cutting.is_some(),
+            darts,
+            other_side: f.other_side,
+            notes,
+            given,
+        }
+    }
+}
+
 /// `v` centimetres, without zeros at the end.
 fn cm(v: f64) -> String {
     let text = format!("{v:.2}");
@@ -87,14 +120,10 @@ impl AllowanceTool {
             *state = State { revision: cx.revision, ..State::default() };
             return;
         };
-        let now = given(&f);
         // Another number of seams: the numbers mean others now.
-        if now.len() != state.given.len() {
-            state.seams.clear();
-        }
-        state.given = now;
-        state.usual = usual(&f);
-        state.drawn = f.cutting.is_some();
+        let same = given(&f).len() == state.given.len();
+        let taken = if same { std::mem::take(&mut state.seams) } else { vec![] };
+        *state = State::of(&f, taken, cx.revision);
     }
 
     fn click(&mut self, cx: &ToolContext, p: Point, add: bool) -> Vec<Action> {
@@ -119,8 +148,7 @@ impl AllowanceTool {
                 None => taken.push(i),
             }
         }
-        *state =
-            State { revision: cx.revision, outline: Some(f.outline), seams: taken, given: given(&f), usual: usual(&f), drawn: f.cutting.is_some() };
+        *state = State::of(&f, taken, cx.revision);
         vec![Action::Status(String::new())]
     }
 
@@ -158,9 +186,13 @@ impl AllowanceTool {
             }
         }
         state.drawn = asked != Ask::Remove;
+        if let Ask::Side(other) = asked {
+            state.other_side = other;
+        }
         let p = match asked {
             Ask::Remove => json!({ "id": id.0, "remove": true }),
             Ask::Draw => json!({ "id": id.0 }),
+            Ask::Side(other) => json!({ "id": id.0, "otherSide": other }),
             Ask::Give(..) => json!({ "id": id.0, "seams": changed }),
         };
         vec![Action::Exec(COMMAND.into(), p)]
@@ -264,7 +296,8 @@ impl Tool for AllowanceTool {
         if self.hover.is_some() { Cursor::Hand } else { Cursor::Arrow }
     }
 
-    /// `width` (cm) and `hem` go to the seams taken; both are null when these differ.
+    /// `width` (cm) and `hem` go to the seams taken; both are null when these differ. `otherSide`: the
+    /// closed `darts` are folded to the other side than usual. `notes`: what there was no room for.
     fn options(&self) -> Value {
         let state = self.state.borrow();
         let of: Vec<Given> = state.seams.iter().filter_map(|i| state.given.get(*i)).copied().collect();
@@ -272,14 +305,21 @@ impl Tool for AllowanceTool {
         let first = of.first();
         let width = first.map(|g| g.width).filter(|w| of.iter().all(|g| g.width == *w));
         let hem = first.map(|g| g.hem).filter(|h| of.iter().all(|g| g.hem == *h));
-        json!({ "piece": state.outline.is_some(), "seams": state.seams.len(), "width": width, "hem": hem, "drawn": state.drawn })
+        json!({
+            "piece": state.outline.is_some(), "seams": state.seams.len(), "width": width, "hem": hem, "drawn": state.drawn,
+            "darts": state.darts, "otherSide": state.other_side, "notes": state.notes,
+        })
     }
 
     fn check_option(&self, key: &str, value: &Value) -> Result<(), String> {
         match key {
+            // Reported where the seams differ; it changes nothing.
+            "width" | "hem" if value.is_null() => Ok(()),
             "width" | "hemWidth" => crate::option_check::number(key, value, 0.0, WIDEST),
             "hem" if value.is_boolean() => Ok(()),
             "hem" => Err("`hem` must be true or false".into()),
+            "otherSide" if value.is_boolean() => Ok(()),
+            "otherSide" => Err("`otherSide` must be true or false".into()),
             "do" if matches!(value.as_str(), Some("draw" | "remove")) => Ok(()),
             "do" => Err("`do` must be \"draw\" or \"remove\"".into()),
             _ => Err(crate::option_check::unknown(key)),
@@ -293,6 +333,7 @@ impl Tool for AllowanceTool {
             ("width", Some(v), _) => Some(Ask::Give(Some(v), Some(false))),
             ("hemWidth", Some(v), _) => Some(Ask::Give(Some(v), Some(true))),
             ("hem", ..) => value.as_bool().map(|on| Ask::Give(None, Some(on))),
+            ("otherSide", ..) => value.as_bool().map(Ask::Side),
             ("do", _, Some("draw")) => Some(Ask::Draw),
             ("do", _, Some("remove")) => Some(Ask::Remove),
             _ => None,

@@ -174,6 +174,26 @@ fn click(app: &mut VectorcraftApp, x: f64, y: f64) {
     }
 }
 
+/// Why a click did nothing stands in the panel until the tool does something.
+#[test]
+fn a_refusal_stands_in_the_panel_until_the_next_success() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("tool.select", json!({ "tool": facing::ID })).unwrap();
+    let mut panel = Panel::new(app, body);
+    assert!(!panel.shows(facing::NO_SEAM));
+    click(&mut panel.app(), 12.0, 30.0);
+    // Another message in the status bar does not take it away.
+    panel.app().status("Saved");
+    panel.frame();
+    assert!(panel.shows(facing::NO_SEAM));
+    let steps = undo_steps(&panel.app());
+    click(&mut panel.app(), 12.0, 43.0);
+    panel.frame();
+    assert_eq!(undo_steps(&panel.app()), steps + 1);
+    assert!(!panel.shows(facing::NO_SEAM));
+}
+
 #[test]
 fn the_label_section_writes_on_the_piece() {
     const TOOL: &str = vectorcraft_tools::schnitt::label::ID;

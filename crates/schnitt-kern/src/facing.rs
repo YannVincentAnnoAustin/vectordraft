@@ -1,11 +1,12 @@
 //! Facings: a strip along a seam, as wide everywhere, cut as a piece of its own.
 
-use kurbo::{CubicBez, Point, Vec2};
+use kurbo::{Affine, CubicBez, Point, Vec2};
 
 use crate::allowance::edge::beside;
 use crate::allowance::keep::holds;
-use crate::cut::divide_at;
-use crate::measure::{Seam, directions, seams};
+use crate::cut::{Amount, Cut, EVENED, Side, divide_at};
+use crate::measure::{Seam, directions, seam_line, seams};
+use crate::over::{Seams, leg_distance};
 use crate::shape::{Line, Node, Piece, backwards, crosses_itself, inside};
 use crate::split::{SplitError, crossings, split};
 
@@ -17,9 +18,11 @@ const ON: f64 = 1e-4;
 /// At a corner with more cloth than this the facing ends on the corner's own middle line: the edge
 /// run on straight would meet the next seam far away, or not at all.
 const WIDE_CORNER: f64 = 150.0;
+/// The widths tried for the message that names the widest one that works (cm).
+const FINE: f64 = 0.1;
 
 /// Why there is no facing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 pub enum FacingError {
     #[error("The piece has no closed outline")]
     NoOutline,
@@ -27,6 +30,11 @@ pub enum FacingError {
     TooWide,
     #[error("The line leaves the piece or crosses itself")]
     Crosses,
+    /// A dart on the way can't be closed for a facing this wide, only for one of `width` (cm).
+    #[error("There is a dart in the way. The facing can be up to {width:.1} cm wide here")]
+    DartInWay { width: f64 },
+    #[error("There is a dart in the way that cannot be closed here. Turn it to another place first")]
+    DartStays,
 }
 
 impl From<SplitError> for FacingError {
@@ -49,8 +57,44 @@ pub struct Facing {
     pub segments: Vec<Option<usize>>,
 }
 
-/// The facing along seam number `seam` of `piece` (as [`seams`] counts them), `width` wide.
+/// The facing along seam number `seam` of `piece` (as [`seams`] counts them), `width` wide. It is made
+/// as if the darts it runs over were closed, so that it is one piece without them.
 pub fn facing(piece: &Piece, seam: usize, width: f64) -> Result<Facing, FacingError> {
+    let at = Seams::of(&piece.outline);
+    let whole = |i: Option<usize>| i.is_none_or(|i| !on_leg(&piece.outline, &at, i));
+    let plain = strip(piece, seam, width);
+    if at.is_leg(seam) || !(width.is_finite() && width > 0.0) {
+        return plain;
+    }
+    let beside = [true, false].into_iter().any(|on| at.beyond(seam, on).is_some());
+    let failed = match plain {
+        Ok(made) if !beside && made.segments.iter().all(|i| whole(*i)) => return Ok(made),
+        Ok(_) => FacingError::TooWide,
+        Err(e) => e,
+    };
+    let Some(line) = at.all.get(seam).map(|s| seam_line(&piece.outline, s)) else { return Err(failed) };
+    if !at.darts.iter().any(|d| leg_distance(&at, d, &line) < width) {
+        return Err(failed);
+    }
+    if let Some(made) = over_darts(piece, seam, width) {
+        return Ok(made);
+    }
+    // The widest one that works, a millimetre fine.
+    let (mut works, mut fails) = (0i32, (width / FINE).ceil() as i32);
+    while fails - works > 1 {
+        let middle = works + (fails - works) / 2;
+        if over_darts(piece, seam, f64::from(middle) * FINE).is_some() { works = middle } else { fails = middle }
+    }
+    if works > 0 { Err(FacingError::DartInWay { width: f64::from(works) * FINE }) } else { Err(FacingError::DartStays) }
+}
+
+/// Is segment `i` of `outline` part of a dart's leg?
+fn on_leg(outline: &Line, at: &Seams, i: usize) -> bool {
+    at.all.iter().enumerate().any(|(k, s)| at.is_leg(k) && holds(outline, s, i))
+}
+
+/// The facing on the piece as it is, without closing darts.
+fn strip(piece: &Piece, seam: usize, width: f64) -> Result<Facing, FacingError> {
     let outline = &piece.outline;
     let all = seams(outline);
     let Some(s) = all.get(seam).filter(|_| outline.closed && all.len() > 1) else { return Err(FacingError::NoOutline) };
@@ -67,6 +111,65 @@ pub fn facing(piece: &Piece, seam: usize, width: f64) -> Result<Facing, FacingEr
     Ok(made)
 }
 
+/// The facing once every dart in its way is closed. None when one can't be, or the facing still has an
+/// edge at a dart.
+fn over_darts(piece: &Piece, seam: usize, width: f64) -> Option<Facing> {
+    let s = *seams(&piece.outline).get(seam)?;
+    let p = crate::measure::place_on(&piece.outline, &s, 0.5 * s.length);
+    let mut now = piece.clone();
+    // Which line and which segment of the piece each one comes from.
+    let mut from: Vec<Option<usize>> = (0..piece.inner.len()).map(Some).collect();
+    let mut segments: Vec<Option<usize>> = (0..piece.outline.segments()).map(Some).collect();
+    for _ in 0..=Seams::of(&piece.outline).darts.len() {
+        let at = Seams::of(&now.outline);
+        let seam = at.all.iter().position(|s| now.outline.nearest(p).is_some_and(|n| holds(&now.outline, s, n.seg)))?;
+        let line = seam_line(&now.outline, at.all.get(seam)?);
+        let Some(dart) = at.darts.iter().find(|d| leg_distance(&at, d, &line) < width) else {
+            let made = strip(&now, seam, width).ok()?;
+            if made.segments.iter().flatten().any(|i| on_leg(&now.outline, &at, *i)) {
+                return None;
+            }
+            let lines = made.piece.inner.into_iter().zip(made.from).filter_map(|(l, i)| Some((l, from.get(i).copied().flatten()?)));
+            let (inner, from) = lines.unzip();
+            let segments = made.segments.into_iter().map(|i| i.and_then(|i| segments.get(i).copied().flatten())).collect();
+            return Some(Facing { piece: Piece { outline: made.piece.outline, inner }, from, segments });
+        };
+        let (closed, lines, on) = close(&now, dart.tip, p, (&line, width))?;
+        from = lines.into_iter().map(|i| i.and_then(|i| from.get(i).copied().flatten())).collect();
+        segments = on.into_iter().map(|i| i.and_then(|i| segments.get(i).copied().flatten())).collect();
+        now = closed;
+    }
+    None
+}
+
+/// `piece` with the dart at `tip` closed and opened again far away, where it is not in the way of the
+/// strip `width` wide along `seam`. The place `p` stays. Also the line and the segment of `piece` that
+/// each of the new ones comes from.
+fn close(piece: &Piece, tip: Point, p: Point, (seam, width): (&Line, f64)) -> Option<(Piece, Vec<Option<usize>>, Vec<Option<usize>>)> {
+    let old = &piece.outline;
+    let far = |q: Point| seam.nearest(q).map_or(0.0, |n| n.distance);
+    if far(tip) <= width {
+        return None;
+    }
+    let places = old.iter_segments().flat_map(|c| [0.0, 0.25, 0.5, 0.75].map(|t| kurbo::ParamCurve::eval(&c, t)));
+    let mut places: Vec<(f64, Point)> = places.map(|q| (far(q), q)).filter(|(d, _)| *d > width).collect();
+    places.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let clear = |q: Point| (1..8).all(|k| far(q.lerp(tip, f64::from(k) / 8.0)) > width);
+    places.into_iter().filter(|(_, q)| clear(*q)).find_map(|(_, q)| {
+        let cut = Cut::plan(piece, q, tip, ON).ok()?;
+        let near = |side: Side| distance(cut.region(side), p);
+        let side = if near(Side::A) < near(Side::B) { Side::B } else { Side::A };
+        let made = cut.turn(side, cut.angle_for(Amount::Percent(100.0), side).ok()?);
+        // A step at the seam would be one in the facing, and a corner in its edge.
+        if !made.joined || made.step > 0.0 {
+            return None;
+        }
+        let lines = made.inner.iter().map(|i| i.from).collect();
+        let on = comes_from_turned(&made.outline, old, made.by);
+        Some((made.into_piece(), lines, on))
+    })
+}
+
 /// Divide `piece` along `edge` and take the part that has `p` on its outline.
 pub(crate) fn part_with(piece: &Piece, edge: &Line, p: Point) -> Result<Facing, FacingError> {
     let halves = split(piece, edge, ON)?;
@@ -81,6 +184,27 @@ fn comes_from(new: &Line, old: &Line) -> Vec<Option<usize>> {
         let places = [0.3, 0.5, 0.7].map(|t| old.nearest(kurbo::ParamCurve::eval(&c, t)));
         let [_, middle, _] = places;
         places.iter().all(|n| n.is_some_and(|n| n.distance < ON)).then(|| middle.map(|n| n.seg)).flatten()
+    };
+    new.iter_segments().map(of).collect()
+}
+
+/// How far `p` is from the line `path`, squared.
+fn distance(path: &kurbo::BezPath, p: Point) -> f64 {
+    path.segments().map(|s| kurbo::ParamCurveNearest::nearest(&s, p, 1e-9).distance_sq).fold(f64::INFINITY, f64::min)
+}
+
+/// The same where a part of `old` turned `by` and ends of segments may have been evened out.
+fn comes_from_turned(new: &Line, old: &Line, by: Affine) -> Vec<Option<usize>> {
+    let back = by.inverse();
+    let of = |c: CubicBez| {
+        let on = |by: Affine| {
+            let places = [0.3, 0.5, 0.7].map(|t| old.nearest(by * kurbo::ParamCurve::eval(&c, t)));
+            let [_, middle, _] = places;
+            (places.iter().map(|n| n.map_or(f64::INFINITY, |n| n.distance)).fold(0.0, f64::max), middle.map(|n| n.seg))
+        };
+        let (stayed, turned) = (on(Affine::IDENTITY), on(back));
+        let near = if turned.0 < stayed.0 { turned } else { stayed };
+        near.1.filter(|_| near.0 < EVENED)
     };
     new.iter_segments().map(of).collect()
 }
