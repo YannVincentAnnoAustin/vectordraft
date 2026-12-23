@@ -10,6 +10,7 @@ use craft::behavior::IconId;
 use craft::host::{PickRequest, Picked};
 use craft::menu::Node;
 use craft::ui::buttons::{Button, ToggleButton};
+use craft::ui::canvas::{ViewCommands, ViewRequest};
 use craft::ui::choice::Checkbox;
 use craft::ui::contract::{Bind, Props as _, Scroll, Show as _, ShowContainer as _, Sizing, clicked};
 use craft::ui::display::{Divider, Icon, Text};
@@ -29,6 +30,7 @@ use crate::VectorcraftApp;
 use crate::file_asks::{self, Owner};
 use crate::menus::{Sep, c, cp};
 
+pub(crate) mod draft;
 mod label;
 pub mod layout;
 use label::label_section;
@@ -194,8 +196,19 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
     if id.starts_with("schnitt.") && !done["warning"].is_string() {
         app.status("");
     }
+    let made = done["pieces"].as_array().is_some_and(|p| !p.is_empty());
+    if !done["warning"].is_string() && made {
+        match id {
+            "schnitt.insertBlock" => app.status(tl!("The pieces are ready to be changed. The draft stays beside them.")),
+            "schnitt.take" => app.status(tl!("The pieces were taken from the draft. The draft stays beside them.")),
+            _ => {}
+        }
+    }
+    if id == "edit.undo" {
+        draft::undone(app);
+    }
     let index = match id {
-        "schnitt.step" | "schnitt.testPiece" | "schnitt.insertBlock" => &done["index"],
+        "schnitt.step" | "schnitt.testPiece" | "schnitt.insertBlock" | "schnitt.copyOut" => &done["index"],
         "schnitt.layout" => {
             layout::laid_out(app, done);
             &done["artboards"][0]["index"]
@@ -208,9 +221,11 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
 }
 
 pub(crate) fn show_board(app: &mut VectorcraftApp, index: usize) {
-    if app.view().is_some() {
-        crate::menus::run_ui_command(app, "view.goToArtboard", &json!({ "index": index }));
-    }
+    // The command may have made the document, too, which has no view yet and is still behind the Home
+    // screen: Go to Artboard is off then.
+    app.sync_views();
+    crate::panels::artboards::select(app, index);
+    app.request_view(ViewRequest::Command(ViewCommands::FitArtboard), None);
 }
 
 pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
@@ -297,7 +312,7 @@ fn buttons(ui: &mut Ui, all: &[(&'static str, Value, bool)]) -> Option<Value> {
 fn copy_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     let mut set = None;
-    Text::new(tl!("Click the areas that make the piece, or drag across them. Enter copies them out.")).show(ui);
+    Text::new(tl!("Click the pieces you want, or drag across them. With Alt you take single areas, which make one piece together. Enter copies them onto a new step.")).show(ui);
     let lines = o["lines"] == true;
     if let Some(on) = Checkbox::new(Bind::given(lines)).label(tl!("Copy the Lines Inside Too")).show(ui).value().copied() {
         set = Some(json!({ "lines": on }));

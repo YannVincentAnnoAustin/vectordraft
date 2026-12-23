@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use craft_geom::{Affine, PathData, Point, Vec2};
 use schnitt_kern::allowance::keep;
-use schnitt_kern::areas::Areas;
+use schnitt_kern::areas::{Areas, CopiedOut};
 use schnitt_kern::seam::{self, Stretch};
 use schnitt_kern::split::{self, Half};
 use schnitt_kern::{Line, measure};
@@ -14,11 +14,13 @@ use serde_json::{Value, json};
 use vectorcraft_color::Paint;
 use vectorcraft_doc::{Appearance, Document, Node, NodeId, NodeKind, Scaling};
 use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of, to_cm, to_pt};
-use vectorcraft_tools::schnitt::copy::draft_lines;
+use vectorcraft_tools::schnitt::copy::{NO_AREA, draft_lines};
+use vectorcraft_tools::schnitt::draft::{DraftPiece, copyable_at};
 
 use super::super::draw2::{set_geometry, sibling_with};
 use super::super::panelcmds::{artboards_art, beside_artboards, copy_artboard};
 use super::super::{CommandSpec, bad, cmd, finite_numbers, has_doc, id_param, number_or, switch_or};
+use super::take::{self, Made};
 use super::{allowance, black, piece, point};
 use crate::{EngineError, Result, Session};
 
@@ -53,7 +55,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Copy Out Piece",
             [],
             None,
-            "{points: [[x, y] pt…], each in an area that lines of the draft enclose, lines?: bool=true (the lines on the areas come along), by?: [x, y] pt (how far the copy is moved; right of the draft by default), name?} copies the areas out as one piece: a closed outline, in a group with the lines on it. The draft stays as it is → {id: the group or path, outline, area: cm²}",
+            "{whole?: [[x, y] pt…], each on a piece of a loose draft (as schnitt.take finds them) or on a finished piece, points?: [[x, y] pt…], each in an area that lines of the draft enclose; one of the two at least, lines?: bool=true (the lines on them come along), by?: [x, y] pt (how far the copy is moved; onto a new artboard for the next step by default), name?} copies whole pieces out, each as a piece of its own, and the areas of `points` together as one piece: a closed outline, in a group with the lines on it. The draft stays as it is → {id: the first piece's group, outline, area: cm², ids: [all groups], index?: the new artboard's, warning?}",
             has_doc,
             copy_out
         ),
@@ -253,51 +255,103 @@ fn fit(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(out)
 }
 
+/// The places in `p[key]`; none when it is not given.
+fn places(p: &Value, key: &str) -> Result<Vec<Point>> {
+    let all = match p.get(key) {
+        None | Some(Value::Null) => Some(vec![]),
+        Some(v) => v.as_array().and_then(|all| all.iter().map(|v| finite_numbers::<2>(v).map(|[x, y]| Point::new(x, y))).collect()),
+    };
+    all.ok_or_else(|| bad(COPY, format!("`{key}` must be points [x, y], each in an area to copy")))
+}
+
 fn copy_out(s: &mut Session, p: &Value) -> Result<Value> {
-    let points: Vec<Point> = p
-        .get("points")
-        .and_then(Value::as_array)
-        .and_then(|all| all.iter().map(|v| finite_numbers::<2>(v).map(|[x, y]| Point::new(x, y))).collect::<Option<_>>())
-        .filter(|all: &Vec<Point>| !all.is_empty())
-        .ok_or_else(|| bad(COPY, "`points` must be points [x, y], each in an area to copy"))?;
+    let (whole, points) = (places(p, "whole")?, places(p, "points")?);
+    let first = whole.first().or(points.first()).copied().ok_or_else(|| bad(COPY, "`whole` or `points` must name an area to copy"))?;
     let with_lines = switch_or(p, "lines", true, COPY)?;
+    let name = p.get("name").and_then(Value::as_str).map(str::to_owned);
+    let st = s.doc()?;
+    let draft = copyable_at(&st.doc, st.isolation, first);
+    let mut pieces: Vec<DraftPiece> = vec![];
+    if !whole.is_empty() {
+        let at = whole.iter().map(|p| draft.piece_at(*p, 0.0)).collect::<Option<std::collections::BTreeSet<_>>>();
+        let at = at.ok_or_else(|| bad(COPY, NO_AREA))?;
+        pieces.extend(at.into_iter().filter_map(|i| draft.pieces.get(i).cloned()));
+        if !with_lines {
+            // Closed lines on a piece are its darts.
+            pieces.iter_mut().filter(|p| p.finished).for_each(|p| p.inner.retain(|(l, _)| l.closed));
+        }
+        if let Some(name) = &name {
+            pieces.iter_mut().for_each(|p| p.name = Some(name.clone()));
+        }
+    }
+    let areas = if points.is_empty() { None } else { Some(areas_out(s, &points, with_lines)?) };
+    let by = p.get("by").filter(|v| !v.is_null()).map(|_| point(p, "by", COPY)).transpose()?.map(Point::to_vec2);
+    let size = areas.as_ref().map(|(_, copy)| &copy.outline).into_iter().chain(pieces.iter().map(|p| &p.outline)).next().map(measure::area);
+    let sheet = take::sheet_of(&s.doc()?.doc, &draft);
+    let parent = s.doc()?.target_parent()?;
+    let lines = if with_lines { draft.lines.as_slice() } else { &[] };
+    let (made, index) = s.edit("Copy Out Piece", |d, sel| {
+        let (index, by) = match by {
+            Some(by) => (None, by),
+            None => {
+                let (index, by) = take::next_step(d, sheet);
+                (Some(index), by)
+            }
+        };
+        let mut made = take::write(d, parent, &pieces, lines, by)?;
+        if let Some((sources, copy)) = &areas {
+            made.push(write_areas(d, parent, sources, copy, name.unwrap_or_else(|| take::UNNAMED.into()), by)?);
+        }
+        sel.clear();
+        made.iter().for_each(|m| {
+            sel.add(m.group);
+        });
+        Ok((made, index))
+    })?;
+    let one = made.first().ok_or_else(|| bad(COPY, NO_AREA))?;
+    let mut out = json!({ "id": one.group.0, "outline": one.outline.0, "area": size, "ids": made.iter().map(|m| m.group.0).collect::<Vec<_>>() });
+    if let Some(index) = index {
+        take::activate(s, index)?;
+        out["index"] = json!(index);
+    }
+    if draft.strips > 0 && pieces.iter().any(|p| !p.finished) {
+        out["warning"] = json!(take::STRIPS);
+    }
+    Ok(out)
+}
+
+/// The areas at `points` as one piece, and the draft's lines it is made of.
+fn areas_out(s: &Session, points: &[Point], with_lines: bool) -> Result<(Vec<(NodeId, Line)>, CopiedOut)> {
     let st = s.doc()?;
     let draft = draft_lines(&st.doc, st.isolation, points.first().copied());
     let lines: Vec<Line> = draft.iter().map(|(_, l)| l.clone()).collect();
     let areas = Areas::of(&lines).map_err(|e| bad(COPY, e.to_string()))?;
-    let chosen: Vec<usize> =
-        points.iter().map(|p| areas.at(to_cm(*p))).collect::<Option<_>>().ok_or_else(|| bad(COPY, "the lines do not enclose an area here"))?;
+    let chosen: Vec<usize> = points.iter().map(|p| areas.at(to_cm(*p))).collect::<Option<_>>().ok_or_else(|| bad(COPY, NO_AREA))?;
     let mut copy = areas.copy_out(&chosen).map_err(|e| bad(COPY, e.to_string()))?;
     if !with_lines {
         copy.inner.clear();
     }
-    let by = match p.get("by").filter(|v| !v.is_null()) {
-        Some(_) => point(p, "by", COPY)?.to_vec2(),
-        None => right_of(&s.doc()?.doc, &lines, &copy.outline),
-    };
-    let name = p.get("name").and_then(Value::as_str).unwrap_or("Schnittteil").to_owned();
-    let parent = s.doc()?.target_parent()?;
-    let area = measure::area(&copy.outline);
-    let (id, outline) = s.edit("Copy Out Piece", |d, sel| {
-        let outline = d.alloc_id();
-        let mut path = Node::path(outline, PathData::single(subpath_of(&copy.outline)), Appearance::basic(Paint::None, black(), 1.0));
-        path.name = Some("Umriss".into());
-        let mut children = vec![Arc::new(path)];
-        for (line, from) in &copy.inner {
-            let Some((source, _)) = draft.get(*from) else { continue };
-            let mut n = sibling_with(d, *source, PathData::single(subpath_of(line)))?;
-            bridge::set_data(&mut n, bridge::GIVEN, None);
-            children.push(Arc::new(n));
-        }
-        let id = d.alloc_id();
-        let mut group = Node::group(id, children);
-        group.name = Some(name);
-        group.transform(Affine::translate(by), Scaling::default());
-        d.insert(parent, usize::MAX, group)?;
-        sel.set([id]);
-        Ok((id, outline))
-    })?;
-    Ok(json!({ "id": id.0, "outline": outline.0, "area": area }))
+    Ok((draft, copy))
+}
+
+/// Draw the piece `copy`, whose lines look like those of the draft they are of, moved by `by` (pt).
+fn write_areas(d: &mut Document, parent: Option<NodeId>, draft: &[(NodeId, Line)], copy: &CopiedOut, name: String, by: Vec2) -> Result<Made> {
+    let outline = d.alloc_id();
+    let mut path = Node::path(outline, PathData::single(subpath_of(&copy.outline)), Appearance::basic(Paint::None, black(), 1.0));
+    path.name = Some("Umriss".into());
+    let mut children = vec![Arc::new(path)];
+    for (line, from) in &copy.inner {
+        let Some((source, _)) = draft.get(*from) else { continue };
+        let mut n = sibling_with(d, *source, PathData::single(subpath_of(line)))?;
+        bridge::set_data(&mut n, bridge::GIVEN, None);
+        children.push(Arc::new(n));
+    }
+    let id = d.alloc_id();
+    let mut group = Node::group(id, children);
+    group.name = Some(name.clone());
+    group.transform(Affine::translate(by), Scaling::default());
+    d.insert(parent, usize::MAX, group)?;
+    Ok(Made { group: id, outline, name })
 }
 
 /// How far to move a copy so that it lies right of the whole draft, on nothing else (pt).

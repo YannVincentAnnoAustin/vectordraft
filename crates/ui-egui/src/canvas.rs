@@ -341,7 +341,15 @@ fn show_document_body(app: &mut VectorcraftApp, ui: &mut Ui, win: Win, kind: Bod
     }
     accessibility::describe_canvas(app, win, &output.response, kind == BodyKind::Live);
     let pressed = matches!(output.press.phase, PressPhase::Down { .. });
-    let Body { reply, context_at, context_key, edited, hand_pan, arc_view, pan } = body;
+    let Body { reply, context_at, context_key, mut edited, hand_pan, arc_view, pan } = body;
+    // A press on a loose pattern draft goes on on a copy of its pieces, and the view with it.
+    if kind == BodyKind::Live
+        && let Some(center) = app.canvas.draft_center.take()
+    {
+        let mut view = edited.or(reply.as_ref().and_then(|r| r.view)).or(output.view).unwrap_or(cv);
+        view.center = center;
+        edited = Some(view);
+    }
     let request = reply
         .as_ref()
         .and_then(|r| r.context.as_ref())

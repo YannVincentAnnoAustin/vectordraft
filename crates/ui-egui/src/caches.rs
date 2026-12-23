@@ -216,6 +216,13 @@ pub struct CanvasCache {
     /// The uid of the document a tab rest showed while art carried off the canvas waits over it: only its canvas takes
     /// the art, so a target closed or left by other means carries nothing (`canvas::drops`).
     pub carry_target: Option<u64>,
+    /// The loose pattern draft under the pointer, with the pieces a press on it takes.
+    pub(crate) draft: Option<crate::schnitt::draft::Known>,
+    /// Where the view goes in this pass, since a press on such a draft goes on on the copy of its pieces.
+    pub(crate) draft_center: Option<Point>,
+    /// What such a press said, until its release.
+    pub(crate) said: Option<String>,
+    pub(crate) taken: Option<crate::schnitt::draft::Taken>,
     /// The last drag the tool was sent and the screen point it was at: when the view scrolls under the held
     /// pointer, the drag goes on at that point in the scrolled view.
     pub last_drag: Option<(egui::Pos2, vectorcraft_tools::PointerEvent)>,

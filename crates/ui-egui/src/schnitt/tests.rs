@@ -227,3 +227,68 @@ fn the_sheets_are_laid_out_counted_and_saved() {
     let boards: Vec<f64> = again.active().unwrap().doc.artboards.iter().map(|a| a.rect.height() * 2.54 / 72.0).collect();
     assert!(boards.len() == 1 && (boards[0] - 118.9).abs() < 0.01, "{boards:?}");
 }
+
+/// A loose draft of lines: a panel of 20 × 30 cm with a dart in its waist, 5 cm in from the corner of
+/// the artboard, and the Cut and Turn tool.
+fn loose_draft() -> VectorcraftApp {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("file.new", json!({ "width": "50 cm", "height": "50 cm", "units": "Centimeters" })).unwrap();
+    for line in [&[(5.0, 5.0), (5.0, 35.0), (25.0, 35.0), (25.0, 5.0), (17.0, 5.0), (15.0, 15.0)][..], &[(15.0, 15.0), (13.0, 5.0), (5.0, 5.0)]] {
+        let points: Vec<String> = line.iter().map(|(x, y)| format!("{} {}", x * 72.0 / 2.54, y * 72.0 / 2.54)).collect();
+        app.run("path.create", json!({ "d": format!("M{}", points.join(" L")) })).unwrap();
+    }
+    app.run("tool.select", json!({ "tool": turn::ID })).unwrap();
+    app.sync_views();
+    app
+}
+
+fn at(x: f64, y: f64) -> craft_geom::Point {
+    craft_geom::Point::new(x * 72.0 / 2.54, y * 72.0 / 2.54)
+}
+
+fn send(app: &mut VectorcraftApp, kind: PointerKind, p: craft_geom::Point) {
+    let view = vectorcraft_engine::ViewInfo { smart_guides: false, ..app.view_info() };
+    crate::canvas::dispatch(app, &PointerEvent::new(kind, p.x, p.y).with_mods(Mods::default()), view);
+}
+
+#[test]
+fn a_press_on_a_loose_draft_goes_on_on_a_copy_of_its_pieces() {
+    let mut app = loose_draft();
+    let before = app.session.active().unwrap().doc.clone();
+    let center = app.view().unwrap().center;
+    // Hovering shows what will be taken, and changes nothing.
+    app.hover_doc = Some(at(6.0, 20.0));
+    let view = app.view_info();
+    assert_eq!(draft::overlays(&mut app, view).len(), 1);
+    // Beside the draft there is nothing to take.
+    app.hover_doc = Some(at(40.0, 20.0));
+    assert!(draft::overlays(&mut app, view).is_empty());
+    assert_eq!(app.session.active().unwrap().doc.artboards.len(), 1);
+
+    // A cut from the left side to the dart's tip, begun on the draft.
+    send(&mut app, PointerKind::Down, at(5.0, 15.0));
+    let by = app.view().unwrap().center - center;
+    let boards = &app.session.active().unwrap().doc.artboards;
+    assert_eq!(boards.len(), 2);
+    // The view went exactly as far as the copy is from the draft.
+    assert!((by - (boards[1].rect.origin() - boards[0].rect.origin())).hypot() < 1e-9 && by.x > 0.0);
+    assert_eq!(app.view().unwrap().artboard, 1);
+    send(&mut app, PointerKind::Drag, at(15.0, 15.0) + by);
+    send(&mut app, PointerKind::Up, at(15.0, 15.0) + by);
+    assert_eq!(app.session.tool_options()["cut"], true, "{}", app.ui.status);
+    assert!(app.ui.status.contains("taken from the draft"), "{}", app.ui.status);
+    // The next press belongs to the tool, and the draft stayed as it was.
+    let doc = app.session.active().unwrap().doc.clone();
+    before.walk(|n| assert!(n.path_data().is_none() || doc.node(n.id).unwrap().path_data() == n.path_data()));
+    send(&mut app, PointerKind::Down, at(40.0, 40.0));
+    assert_eq!(app.session.active().unwrap().doc.artboards.len(), 2);
+    send(&mut app, PointerKind::Up, at(40.0, 40.0));
+
+    // Undone, the view is back at the draft.
+    app.run("tool.select", json!({ "tool": "selection" })).unwrap();
+    while app.session.active().unwrap().doc.artboards.len() > 1 {
+        app.run("edit.undo", json!({})).unwrap();
+    }
+    let view = app.view().unwrap();
+    assert!((view.center - center).hypot() < 1e-9 && view.artboard == 0);
+}

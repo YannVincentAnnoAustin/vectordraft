@@ -164,6 +164,17 @@ Die Arbeitsbereiche des Originals sind nicht gelöscht. Sie stehen nur nicht meh
 | `crates/ui-egui/src/dialogs/new_document.rs`, `canvas/home.rs` | Papiergrößen A0 bis A4 in cm statt der Vorlagen für Web, Handy und Druck; Startseite ohne Lernkarten (sie stehen in der Hilfe). |
 | `crates/ui-egui/src/panels/artboards.rs`, `canvas/artboards.rs`, `chrome/status_bar.rs`, `panels/layers/model.rs` | „Artboard 1“ und „Layer 1“ erscheinen als „Zeichenfläche 1“ und „Ebene 1“. In der Datei bleibt der englische Name. |
 
+## Direkt am Grundschnitt arbeiten
+
+Die eigenen Teile sind `crates/schnitt-kern/src/draft.rs`, `crates/tools/src/schnitt/draft.rs`,
+`crates/engine/src/cmd/schnitt/take.rs` und `crates/ui-egui/src/schnitt/draft.rs`.
+
+| Datei | Was und warum |
+|---|---|
+| `crates/ui-egui/src/canvas/tool_adapter.rs` | Vor dem Drücken auf einen losen Entwurf holt das Programm die Teile; beim Darüberfahren zeigt es ihren Umriss. |
+| `crates/ui-egui/src/canvas.rs`, `caches.rs`, `app.rs` | Die Ansicht geht im selben Moment zur Kopie, damit die Maus an derselben Stelle bleibt. |
+| `crates/engine/src/cmd/object/arrange.rs` | „Alles einblenden“ lässt die Umrisse verborgen, die ein eingefügter Grundschnitt für seine Teile mitführt. |
+
 ## Ein Fehler in der Geometrie-Bibliothek
 
 Die Bibliothek `kurbo` (0.13.1, auch 0.13.2) rechnet ungenau, wo eine Gerade eine gleichmäßig

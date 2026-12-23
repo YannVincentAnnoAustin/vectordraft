@@ -1228,6 +1228,7 @@ pub(super) fn show_overlays(app: &mut VectorcraftApp, ui: &mut Ui, space: &super
     let mut extra = crate::dialogs::live_paint_gaps::overlays(app);
     // Rearrange waiting for its click shows where its artboards go.
     extra.extend(crate::dialogs::rearrange_artboards::placement_overlays(app));
+    extra.extend(crate::schnitt::draft::overlays(app, view_info));
     if app.ui.view.edges && !revolve {
         if app.ui.view.text_threads {
             extra.extend(super::marks::thread_overlays(app, space.view.zoom));
@@ -1275,6 +1276,8 @@ pub fn dispatch(app: &mut VectorcraftApp, ev: &PointerEvent, view: ViewInfo) {
     if ev.kind == PointerKind::Down && !app.session.press_lends_tool(ev, view) {
         crate::shortcuts::note_tool_use(app);
     }
+    // On a loose pattern draft the press takes the pieces first and goes on on them.
+    let ev = &crate::schnitt::draft::press(app, ev, view);
     let before = (ev.kind == PointerKind::Down).then(|| app.session.active().map(|d| (d.uid, d.selection.objects.clone()))).flatten();
     let r = app.session.pointer(ev, view);
     sync_artboard(app);
@@ -1287,6 +1290,7 @@ pub fn dispatch(app: &mut VectorcraftApp, ev: &PointerEvent, view: ViewInfo) {
         _ => {}
     }
     apply_requests(app, r);
+    crate::schnitt::draft::told(app, ev.kind);
 }
 
 /// The release of a selection tool's gesture that changed the selection, a marquee from off the artboards included,

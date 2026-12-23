@@ -4,6 +4,7 @@
 pub mod allowance;
 pub mod bridge;
 pub mod copy;
+pub mod draft;
 pub mod facing;
 pub mod label;
 pub mod marks;

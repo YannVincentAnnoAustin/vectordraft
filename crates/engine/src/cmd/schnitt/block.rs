@@ -3,18 +3,19 @@
 
 use std::sync::Arc;
 
-use craft_geom::{Affine, PathData, Point, Rect};
+use craft_geom::{Affine, Point, Rect};
+use schnitt_kern::Line;
 use schnitt_kern::block::{self, Block};
 use serde_json::{Value, json};
-use vectorcraft_color::Paint;
-use vectorcraft_doc::{Appearance, Dash, Node, NodeId, NodeKind, Scaling, TextObject};
-use vectorcraft_tools::schnitt::bridge::{PT_PER_CM, subpath_of, to_pt};
+use vectorcraft_doc::{Appearance, Node, NodeId, NodeKind, Scaling, TextObject};
+use vectorcraft_tools::schnitt::bridge::{PT_PER_CM, to_pt};
+use vectorcraft_tools::schnitt::draft::{DraftPiece, Stroked};
 
 use super::super::create::new_type_style;
 use super::super::fileio::read_file_head;
 use super::super::panelcmds::beside_artboards;
 use super::super::{CommandSpec, always, bad, cmd, str_param, switch_or};
-use super::{HAIR, MARGIN, SHEET, black, layout, parts};
+use super::{HAIR, MARGIN, SHEET, layout, parts, take};
 use crate::{Result, Session};
 
 const LIST: &str = "schnitt.blocks";
@@ -23,8 +24,6 @@ const INSERT: &str = "schnitt.insertBlock";
 const MOST_BYTES: usize = 32 << 20;
 /// The size of the names of points (pt).
 const NAMES: f64 = 9.0;
-/// The dashes of construction lines (pt).
-const DASHES: [f64; 2] = [6.0, 4.0];
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -33,7 +32,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Basic Blocks in File",
             [],
             None,
-            "{path: a pattern file (.sm2d), or data: its text} → {blocks: [{index, name, lines, points, free: whether it can be inserted (nothing in it hangs on a formula or on another object), width, height: cm}]}",
+            "{path: a pattern file (.sm2d), or data: its text} → {blocks: [{index, name, lines, pieces, points, free: whether it can be inserted (nothing in it hangs on a formula or on another object), width, height: cm}]}",
             always,
             list
         ),
@@ -42,7 +41,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Insert Basic Block",
             [],
             None,
-            "{path: a pattern file (.sm2d), or data: its text, block?: index=0, names?: whether the names of its points are written (true)} draws the lines of an independent draft block at their true size, in a group on an artboard of its own; an empty active artboard that is large enough is taken. Without an open document it makes one in centimetres first. Lines that lie twice on each other are drawn once, and ends that miss a line by less than 1 mm are moved onto it → {id: the group, index: the artboard's, doubles, moved: how many ends were moved, farthest: cm, warning?}",
+            "{path: a pattern file (.sm2d), or data: its text, block?: index=0, names?: whether the names of its points are written (true), pieces?: whether the pieces the file takes from the block are drawn, too (true)} draws the lines of an independent draft block at their true size, in a group on an artboard of its own; an empty active artboard that is large enough is taken. Without an open document it makes one in centimetres first. Lines that lie twice on each other are drawn once, and ends that miss a line by less than 1 mm are moved onto it. The pieces go onto a second artboard beside the draft, each a closed outline in a group with its darts, notches and the construction lines on it, ready to be changed → {id: the draft's group, index: the artboard to show (the pieces', if there are any), draft: the draft's artboard, pieces: [{id: the group, outline, name}], doubles, moved: how many ends were moved, farthest: cm, warning?}",
             always,
             insert
         ),
@@ -69,7 +68,7 @@ fn list(_: &mut Session, p: &Value) -> Result<Value> {
     let blocks = blocks(p, LIST)?;
     let of = |(index, b): (usize, &Block)| {
         let size = b.bounds().map(|r| r.size()).unwrap_or_default();
-        json!({ "index": index, "name": b.name, "lines": b.lines.len(), "points": b.labels.len(), "free": b.dependent == 0 && !b.lines.is_empty(), "width": size.width, "height": size.height })
+        json!({ "index": index, "name": b.name, "lines": b.lines.len(), "pieces": b.pieces.len(), "points": b.labels.len(), "free": b.dependent == 0 && !b.lines.is_empty(), "width": size.width, "height": size.height })
     };
     Ok(json!({ "blocks": blocks.iter().enumerate().map(of).collect::<Vec<_>>() }))
 }
@@ -80,6 +79,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => v.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| bad(INSERT, "`block` must be the number of a draft block"))?,
     };
     let names = switch_or(p, "names", true, INSERT)?;
+    let with_pieces = switch_or(p, "pieces", true, INSERT)?;
     let mut all = blocks(p, INSERT)?;
     if index >= all.len() {
         return Err(bad(INSERT, "the file has no such draft block"));
@@ -112,10 +112,20 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
     let corner = sheet.origin().to_vec2() / PT_PER_CM + craft_geom::Vec2::new(MARGIN, MARGIN);
     let block = block.turned(Affine::translate(corner - bounds.origin().to_vec2()));
 
+    let of = |c: &block::Cutout| DraftPiece {
+        name: Some(c.name.clone()),
+        outline: c.outline.clone(),
+        inner: c.inner.iter().map(|i| (i.line.clone(), i.dashed)).collect(),
+        notches: c.notches.clone(),
+        finished: false,
+    };
+    let untold = block.untold;
+    let pieces: Vec<DraftPiece> = block.pieces.iter().map(of).collect();
+
     let texts = if names { label_texts(s, &block)? } else { vec![] };
     let parent = s.doc()?.target_parent()?;
-    let (id, index) = s.edit("Insert Basic Block", |d, sel| {
-        let index = if taken.is_some() {
+    let (id, draft, index, made) = s.edit("Insert Basic Block", |d, sel| {
+        let draft = if taken.is_some() {
             if let Some(board) = d.artboards.get_mut(active) {
                 board.name.clone_from(&name);
             }
@@ -125,12 +135,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
         };
         let mut children = vec![];
         for drawn in &block.lines {
-            let id = d.alloc_id();
-            let mut look = Appearance::basic(Paint::None, black(), HAIR);
-            if let Some(stroke) = look.stroke_mut().filter(|_| drawn.dashed) {
-                stroke.dash = Some(Dash { pattern: DASHES.to_vec(), ..Dash::default() });
-            }
-            children.push(Arc::new(Node::path(id, PathData::single(subpath_of(&drawn.line)), look)));
+            children.push(Arc::new(take::drawn(d, &drawn.line, HAIR, drawn.dashed)));
         }
         for (text, at) in texts {
             let mut n = Node::new(d.alloc_id(), NodeKind::Text(Box::new(text)));
@@ -142,13 +147,23 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
         let mut group = Node::group(id, children);
         group.name = Some(name);
         d.insert(parent, usize::MAX, group)?;
+        let lines: Vec<Line> = block.lines.iter().map(|l| l.line.clone()).collect();
+        take::keep(d, id, &pieces, &lines)?;
         sel.clear();
-        Ok((id, index))
+        if pieces.is_empty() || !with_pieces {
+            return Ok((id, draft, draft, vec![]));
+        }
+        let (index, by) = take::next_step(d, sheet);
+        let construction: Vec<Stroked> = block.lines.iter().map(|l| (l.line.clone(), l.dashed)).collect();
+        let made = take::write(d, parent, &pieces, &construction, by)?;
+        Ok((id, draft, index, made))
     })?;
-    let st = s.doc_mut()?;
-    st.active_artboard = st.doc.artboards.get(index).map(|a| a.id);
-    let mut out = json!({ "id": id.0, "index": index, "doubles": done.doubles, "moved": done.moved, "farthest": done.farthest });
-    if done.moved > 0 {
+    take::activate(s, index)?;
+    let mut out = json!({ "id": id.0, "index": index, "draft": draft, "pieces": take::told(&made), "doubles": done.doubles, "moved": done.moved, "farthest": done.farthest });
+    if untold > 0 {
+        out["warning"] = json!("Some pieces of the file could not be read. The draft is complete");
+    } else if done.moved > 0 && made.is_empty() {
+        // The pieces are exact, however the draft's lines meet.
         out["warning"] = json!("Some lines did not quite meet and were joined");
     }
     Ok(out)

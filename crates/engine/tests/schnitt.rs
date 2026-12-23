@@ -497,9 +497,9 @@ fn areas_are_copied_out_with_and_without_the_lines() {
     let mut t = sheet();
     let (before, area) = (t.doc(), t.area());
     t.s.select_tool("schnittCopy", ViewInfo::default()).unwrap();
-    // From beside the piece over everything above the waist line, but not the square on it.
+    // With Alt single areas: from beside the piece over everything above the waist line, but not the square on it.
     let path = [cm(3.0, 5.0), cm(3.0, 15.0), cm(3.0, 24.0), cm(15.0, 30.0), cm(20.0, 23.0), cm(20.0, 10.0)];
-    t.drag(&path, Mods::default());
+    t.drag(&path, Mods { alt: true, ..Mods::default() });
     let taken = t.s.tool_options()["areas"].as_u64().unwrap();
     assert!(taken >= 3, "{taken}");
     assert_eq!(t.doc(), before);
@@ -523,13 +523,21 @@ fn areas_are_copied_out_with_and_without_the_lines() {
     // Right of the draft, which stays as it is.
     assert!(d.node(one).unwrap().geometric_bounds().unwrap().x0 > d.node(t.outline).unwrap().geometric_bounds().unwrap().x1);
     assert_eq!(d.node(t.outline), before.node(t.outline));
-    // Without the lines on it.
+    // It is on the artboard of the next step.
+    assert_eq!((d.artboards.len(), d.artboards[1].name.as_str()), (before.artboards.len() + 1, "Schritt 2"));
+    // The whole piece without the lines on it, taken by a click.
     t.option("schnittCopy", "lines", json!(false));
+    t.click(cm(3.0, 15.0));
+    t.click(cm(3.0, 15.0));
+    assert_eq!(t.s.tool_options()["areas"], 0, "a second click puts it back");
     t.click(cm(3.0, 15.0));
     t.option("schnittCopy", "do", json!("copy"));
     let d = t.doc();
     assert_eq!(copy(&d).len(), 2);
-    assert_eq!(d.node(copy(&d)[1]).unwrap().children().unwrap().len(), 1);
+    let whole = d.node(copy(&d)[1]).unwrap().children().unwrap();
+    near(t.area_of(&json!(whole[0].id.0)), area, 1e-6);
+    let open = |n: &Node| n.path_data().is_some_and(|p| p.subpaths.iter().any(|s| !s.closed));
+    assert!(!whole.iter().any(|n| open(n)), "only what is closed in it stays");
 }
 
 #[test]
@@ -1449,18 +1457,122 @@ fn a_basic_block_comes_in_at_its_true_size_and_can_be_copied_out() {
     assert_eq!(schnitt_kern::allowance::darts(&piece.piece.outline).len(), 1);
     assert_eq!(piece.lines.len(), 1);
 
+    // The copy is on an artboard of its own, for the next step.
+    assert_eq!((copy["index"].as_u64(), doc.artboards[1].name.as_str()), (Some(1), "Schritt 2"));
+
     // The next one goes onto an artboard beside it, in one step.
     let steps = s.active().unwrap().history.undo.len();
     let again = s.execute("schnitt.insertBlock", &json!({ "data": PATTERN, "names": false })).unwrap();
-    assert_eq!(again["index"], 1);
+    assert_eq!(again["index"], 2);
     assert_eq!(s.active().unwrap().history.undo.len(), steps + 1);
     s.execute("edit.undo", &json!({})).unwrap();
-    assert_eq!(s.active().unwrap().doc.artboards.len(), 1);
+    assert_eq!(s.active().unwrap().doc.artboards.len(), 2);
 
     let refused = s.execute("schnitt.insertBlock", &json!({ "data": PATTERN, "block": 1 })).unwrap_err().to_string();
     assert!(refused.contains("not independent"), "{refused}");
     assert!(s.execute("schnitt.insertBlock", &json!({ "data": PATTERN, "block": 2 })).is_err());
     assert!(s.execute("schnitt.blocks", &json!({ "data": "<svg/>" })).is_err());
+}
+
+/// [`PATTERN`] with a piece taken from it: the panel with its dart, a notch at the hip, and a pleat.
+fn pattern_with_piece() -> String {
+    let used: String =
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].iter().map(|i| format!(r#"<point id="{}" idObject="{i}" type="modeling"/>"#, 100 + i)).collect();
+    let node = |i: u32, more: &str| format!(r#"<node idObject="{}" type="NodePoint"{more}/>"#, 100 + i);
+    let side = r#"<node idObject="124" reverse="0" type="NodeSpline"/>"#;
+    let nodes = [node(1, ""), node(2, ""), node(3, ""), node(4, ""), node(5, ""), side.into(), node(6, ""), node(7, ""), node(8, r#" notch="true""#)]
+        .concat();
+    let pleat = format!(r#"<path id="130" type="2" lineType="dashLine"><nodes>{}{}</nodes></path>"#, node(3, ""), node(9, ""));
+    let modeling = format!(r#"<modeling>{used}<spline id="124" idObject="24" type="modelingSpline"/>{pleat}</modeling>"#);
+    let pieces = format!(r#"<pieces><piece id="200" name="Bahn"><nodes>{nodes}</nodes><iPaths><record path="130"/></iPaths></piece></pieces>"#);
+    PATTERN.replacen("</calculation>", &format!("</calculation>{modeling}{pieces}"), 1)
+}
+
+#[test]
+fn the_pieces_of_a_block_come_in_beside_it_ready_to_turn() {
+    use vectorcraft_tools::schnitt::bridge::{is_notch, outlines, piece_of};
+    let text = pattern_with_piece();
+    let mut s = Session::new();
+    let r = s.execute("schnitt.insertBlock", &json!({ "data": text })).unwrap();
+    assert_eq!((r["draft"].as_u64(), r["index"].as_u64(), r["pieces"].as_array().unwrap().len()), (Some(0), Some(1), 1), "{r}");
+    assert_eq!(r["pieces"][0]["name"], "Bahn");
+    let doc = s.active().unwrap().doc.clone();
+    assert_eq!(doc.artboards.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["Probe-Rock", "Schritt 2"]);
+    let outline = NodeId(r["pieces"][0]["outline"].as_u64().unwrap());
+    // The piece kept in the draft is no piece to work on.
+    assert_eq!(outlines(&doc, None), [outline]);
+    let piece = piece_of(&doc, outline).unwrap();
+    assert_eq!(schnitt_kern::allowance::darts(&piece.piece.outline).len(), 1);
+    assert_eq!(piece.lines.len(), 2, "the pleat and the hip line");
+    assert_eq!(piece.others.iter().filter(|(id, _)| is_notch(doc.node(*id).unwrap())).count(), 1);
+    assert!(doc.artboards[1].rect.contains(doc.node(outline).unwrap().geometric_bounds().unwrap().center()));
+
+    // Its dart closes.
+    let cm = |x: f64, y: f64| {
+        let o = piece.piece.outline.nodes[0].p;
+        [(o.x + x) * PT_PER_CM, (o.y + y) * PT_PER_CM]
+    };
+    let turned = s.execute("schnitt.turn", &json!({ "id": outline.0, "start": cm(20.0, 30.0), "tip": cm(9.5, 9.0), "percent": 100 })).unwrap();
+    assert_eq!(turned["closed"], true, "{turned}");
+
+    // It can be left out, and the draft still knows it: a copy taken later is the same.
+    let left_out = s.execute("schnitt.insertBlock", &json!({ "data": text, "pieces": false })).unwrap();
+    let board = left_out["index"].as_u64().unwrap() as usize;
+    assert_eq!((left_out["draft"].as_u64(), left_out["pieces"].as_array().unwrap().len()), (Some(2), 0), "{left_out}");
+    let at = s.active().unwrap().doc.artboards[board].rect.center();
+    s.execute("object.showAll", &json!({})).unwrap();
+    let taken = s.execute("schnitt.take", &json!({ "at": [at.x, at.y] })).unwrap();
+    assert_eq!((taken["index"].as_u64(), taken["pieces"][0]["name"].as_str()), (Some(3), Some("Bahn")), "{taken}");
+    let doc = &s.active().unwrap().doc;
+    let copy = piece_of(doc, NodeId(taken["pieces"][0]["outline"].as_u64().unwrap())).unwrap();
+    assert!((schnitt_kern::measure::area(&copy.piece.outline) - schnitt_kern::measure::area(&piece.piece.outline)).abs() < 1e-9);
+    assert_eq!((copy.lines.len(), copy.others.len()), (piece.lines.len(), piece.others.len()));
+    // It lies as far from the draft as is told.
+    let by = [taken["by"][0].as_f64().unwrap(), taken["by"][1].as_f64().unwrap()];
+    let moved = doc.artboards[3].rect.origin() - doc.artboards[2].rect.origin();
+    assert!((moved.x - by[0]).abs() < 1e-9 && (moved.y - by[1]).abs() < 1e-9);
+}
+
+#[test]
+fn a_draft_of_plain_lines_gives_what_they_enclose() {
+    use vectorcraft_tools::schnitt::bridge::piece_of;
+    let mut s = Session::new();
+    s.execute("file.new", &json!({ "width": "50 cm", "height": "50 cm", "units": "Centimeters" })).unwrap();
+    let cm = |x: f64, y: f64| format!("{} {}", x * PT_PER_CM, y * PT_PER_CM);
+    // A panel with a waist dart and two shoulder lines.
+    let lines: [&[(f64, f64)]; 5] = [
+        &[(5.0, 7.0), (5.0, 40.0), (25.0, 40.0), (25.0, 5.0)],
+        &[(5.0, 7.0), (25.0, 5.0)],
+        &[(5.0, 7.0), (25.0, 6.0)],
+        &[(15.0, 15.0), (16.0, 22.0), (15.0, 30.0)],
+        &[(15.0, 15.0), (14.0, 22.0), (15.0, 30.0)],
+    ];
+    for line in lines {
+        let d: Vec<String> = line.iter().map(|(x, y)| cm(*x, *y)).collect();
+        s.execute("path.create", &json!({ "d": format!("M{}", d.join(" L")) })).unwrap();
+    }
+    let at = |x: f64, y: f64| [x * PT_PER_CM, y * PT_PER_CM];
+    let taken = s.execute("schnitt.take", &json!({ "at": at(10.0, 20.0) })).unwrap();
+    assert!(taken["warning"].as_str().unwrap().contains("Narrow strips"), "{taken}");
+    assert_eq!(taken["pieces"].as_array().unwrap().len(), 1);
+    let area = |s: &Session, id: &serde_json::Value| {
+        let found = piece_of(&s.active().unwrap().doc, NodeId(id.as_u64().unwrap())).unwrap();
+        (schnitt_kern::measure::area(&found.piece.outline), found.lines.len())
+    };
+    let (size, darts) = area(&s, &taken["pieces"][0]["outline"]);
+    assert!((size - 670.0).abs() < 1e-6 && darts == 1, "{size} {darts}");
+
+    // Copy Out takes the whole piece, or single areas together; the draft stays both times.
+    let whole = s.execute("schnitt.copyOut", &json!({ "whole": [at(10.0, 20.0), at(11.0, 21.0)] })).unwrap();
+    assert_eq!((whole["ids"].as_array().unwrap().len(), whole["index"].as_u64()), (1, Some(2)), "{whole}");
+    assert!((whole["area"].as_f64().unwrap() - 670.0).abs() < 1e-6);
+    let one = s.execute("schnitt.copyOut", &json!({ "points": [at(10.0, 20.0), at(24.0, 5.5)], "lines": false })).unwrap();
+    let (size, lines) = area(&s, &one["outline"]);
+    assert!((size - 680.0).abs() < 1e-6 && lines == 0, "{size} {lines}");
+    assert!(s.execute("schnitt.copyOut", &json!({})).is_err());
+    // An empty page has nothing to take.
+    s.execute("file.new", &json!({})).unwrap();
+    assert!(s.execute("schnitt.take", &json!({ "at": at(1.0, 1.0) })).is_err());
 }
 
 /// The front of [`plain_front`] with an invented back right of it, and their armholes' numbers.

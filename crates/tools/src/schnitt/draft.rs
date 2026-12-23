@@ -1,0 +1,152 @@
+//! Loose drafts: lines that are no pieces yet, such as an inserted basic block, and the pieces that
+//! can be taken from them.
+
+use craft_geom::Point;
+use craft_geom::kurbo::Affine;
+use schnitt_kern::draft::{enclosed, off};
+use schnitt_kern::{Line, meet};
+use vectorcraft_doc::{Document, NodeId, NodeKind};
+
+use super::bridge::{self, PT_PER_CM, to_cm};
+use super::copy::draft_lines;
+
+/// A line with whether it is drawn dashed, as construction lines are.
+pub type Stroked = (Line, bool);
+
+/// A piece that a draft holds, in centimetres and at its place in the draft.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DraftPiece {
+    pub name: Option<String>,
+    pub outline: Line,
+    /// Its darts and other lines drawn on it.
+    pub inner: Vec<Stroked>,
+    pub notches: Vec<Point>,
+    /// It is a piece already, not only lines of a draft.
+    pub finished: bool,
+}
+
+impl DraftPiece {
+    /// Its outline on the page (pt).
+    pub fn path(&self) -> craft_geom::kurbo::BezPath {
+        Affine::scale(PT_PER_CM) * self.outline.to_path()
+    }
+}
+
+/// The draft on an artboard.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Draft {
+    /// The artboard it is on.
+    pub board: Option<usize>,
+    pub pieces: Vec<DraftPiece>,
+    /// How many narrow strips beside its pieces were left out, because it cannot be told whether
+    /// they belong to them. None when the draft knows its pieces.
+    pub strips: usize,
+    /// All its lines.
+    pub lines: Vec<Stroked>,
+}
+
+impl Draft {
+    /// The smallest piece that `p` (pt) is on, or else the nearest one within `reach` (pt).
+    pub fn piece_at(&self, p: Point, reach: f64) -> Option<usize> {
+        let p = to_cm(p);
+        let all = || self.pieces.iter().enumerate();
+        let size = |a: &DraftPiece| schnitt_kern::measure::area(&a.outline);
+        let on = all().filter(|(_, a)| meet::inside(&a.outline.to_path(), p)).min_by(|a, b| size(a.1).total_cmp(&size(b.1)));
+        let near = || {
+            let far = |a: &DraftPiece| a.outline.nearest(p).map_or(f64::MAX, |n| n.distance);
+            all().map(|(i, a)| (i, far(a))).filter(|(_, d)| *d * PT_PER_CM <= reach).min_by(|a, b| a.1.total_cmp(&b.1))
+        };
+        on.map(|(i, _)| i).or_else(|| near().map(|(i, _)| i))
+    }
+}
+
+/// The number of the artboard at `p`.
+pub fn board_at(doc: &Document, p: Point) -> Option<usize> {
+    doc.artboards.iter().rposition(|a| a.rect.contains(p))
+}
+
+/// Is there a piece to work on at `at` (pt), or within `reach` (pt) of it?
+pub fn on_piece(doc: &Document, isolation: Option<NodeId>, at: Point, reach: f64) -> bool {
+    let p = to_cm(at);
+    bridge::outlines(doc, isolation).into_iter().any(|id| {
+        let Some(path) = doc.node(id).and_then(|n| n.path_data()) else { return false };
+        let near = path.control_bounds().is_some_and(|b| b.inflate(reach, reach).contains(at));
+        near && path
+            .subpaths
+            .first()
+            .map(bridge::line_of)
+            .is_some_and(|l| meet::inside(&l.to_path(), p) || l.nearest(p).is_some_and(|n| n.distance * PT_PER_CM <= reach))
+    })
+}
+
+/// The draft at `at`: every visible line of its artboard that is not on a piece already, and the
+/// pieces it holds. A basic block from a file knows its pieces; otherwise they are what the solid
+/// lines enclose.
+pub fn draft_at(doc: &Document, isolation: Option<NodeId>, at: Point) -> Draft {
+    let loose = |id: NodeId| bridge::outline_of(doc, id).is_none();
+    let lines: Vec<Stroked> =
+        draft_lines(doc, isolation, Some(at)).into_iter().filter(|(id, _)| loose(*id)).map(|(id, l)| (l, is_dashed(doc, id))).collect();
+    let board = board_at(doc, at);
+    let known = known(doc, board, &lines);
+    if !known.is_empty() {
+        return Draft { board, pieces: known, strips: 0, lines };
+    }
+    let solid: Vec<Line> = lines.iter().filter(|(_, dashed)| !dashed).map(|(l, _)| l.clone()).collect();
+    let found = enclosed(&solid).unwrap_or_default();
+    let piece = |e: schnitt_kern::draft::Enclosed| DraftPiece {
+        name: None,
+        outline: e.outline,
+        inner: e.darts.into_iter().map(|d| (d, false)).collect(),
+        notches: vec![],
+        finished: false,
+    };
+    Draft { board, pieces: found.pieces.into_iter().map(piece).collect(), strips: found.strips, lines }
+}
+
+/// The pieces that the draft on artboard `board` was given, as long as all of them still fit its lines.
+fn known(doc: &Document, board: Option<usize>, lines: &[Stroked]) -> Vec<DraftPiece> {
+    let board = board.and_then(|i| doc.artboards.get(i)).map(|a| a.rect);
+    let mut groups = vec![];
+    doc.walk(|n| {
+        let there = board.is_none_or(|b| n.geometric_bounds().is_some_and(|r| b.contains(r.center())));
+        if matches!(n.kind, NodeKind::Group { .. }) && there && bridge::data(n, bridge::WHOLE).is_some() {
+            groups.push(n.id);
+        }
+    });
+    let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
+    let all: Option<Vec<DraftPiece>> = groups.into_iter().map(|id| known_piece(doc, id, &plain)).collect();
+    all.unwrap_or_default()
+}
+
+fn known_piece(doc: &Document, group: NodeId, lines: &[Line]) -> Option<DraftPiece> {
+    let n = doc.node(group)?;
+    let was: usize = bridge::data(n, bridge::WHOLE)?.parse().ok()?;
+    let found = bridge::piece_of(doc, n.children()?.first()?.id)?;
+    (off(&found.piece.outline, lines) <= was).then(|| drawn_piece(doc, found, n.name.clone()))
+}
+
+fn drawn_piece(doc: &Document, found: bridge::Found, name: Option<String>) -> DraftPiece {
+    let on = |id: NodeId| doc.node(id).filter(|n| bridge::is_notch(n))?.path_data()?.subpaths.first()?.anchors.first().map(|a| to_cm(a.p));
+    let notches = found.others.iter().filter_map(|(id, _)| on(*id)).collect();
+    let inner = found.piece.inner.into_iter().zip(found.lines.iter().map(|(id, _)| is_dashed(doc, *id))).collect();
+    DraftPiece { name, outline: found.piece.outline, inner, notches, finished: false }
+}
+
+/// [`draft_at`] with the finished pieces of the artboard, too: what can be copied from it.
+pub fn copyable_at(doc: &Document, isolation: Option<NodeId>, at: Point) -> Draft {
+    let mut draft = draft_at(doc, isolation, at);
+    let here = |id: &NodeId| doc.node(*id).and_then(|n| n.geometric_bounds()).is_some_and(|b| board_at(doc, b.center()) == draft.board);
+    let finished = bridge::outlines(doc, isolation).into_iter().filter(here).filter_map(|id| bridge::piece_of(doc, id));
+    let finished: Vec<DraftPiece> = finished
+        .map(|f| {
+            let name = bridge::name_of(doc, f.outline).map(str::to_owned);
+            DraftPiece { finished: true, ..drawn_piece(doc, f, name) }
+        })
+        .collect();
+    draft.pieces.extend(finished);
+    draft
+}
+
+fn is_dashed(doc: &Document, id: NodeId) -> bool {
+    doc.node(id).and_then(|n| n.appearance.stroke()).is_some_and(|s| s.dash.is_some())
+}

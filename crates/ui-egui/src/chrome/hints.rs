@@ -760,9 +760,11 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
         ],
         "schnittCopy" => &[
             ("Click", true),
-            (" or drag over areas of the draft to take them  |  ", false),
+            (" or drag over pieces to take them  |  ", false),
+            ("Alt+Click", true),
+            (" takes a single area  |  ", false),
             ("Enter", true),
-            (" copies them out as a piece  |  ", false),
+            (" copies them onto a new step  |  ", false),
             ("Esc", true),
             (" starts anew", false),
         ],

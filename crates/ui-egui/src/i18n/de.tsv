@@ -10760,7 +10760,7 @@ file-filter	Applications	Anwendungen
 	Remove Seam Allowance	Nahtzugabe entfernen
 	New Step	Neuer Schritt
 	Copies the artboard, so that you go on beside the step before.	Kopiert die Zeichenfläche. Du arbeitest daneben weiter, der Schritt davor bleibt stehen.
-	Click the areas that make the piece, or drag across them. Enter copies them out.	Klicke die Flächen an, die zum Teil gehören, oder ziehe darüber. Enter kopiert sie heraus.
+	Click the pieces you want, or drag across them. With Alt you take single areas, which make one piece together. Enter copies them onto a new step.	Klicke die Teile an, die du willst, oder ziehe darüber. Mit Alt nimmst du einzelne Flächen, die zusammen ein Teil werden. Enter kopiert alles auf einen neuen Schritt.
 	Copy the Lines Inside Too	Hilfslinien mitkopieren
 	Copy Out	Rauskopieren
 	Drag from edge to edge, or click a line that you drew over the piece from edge to edge.	Ziehe von Kante zu Kante. Oder klicke eine Linie an, die du von Kante zu Kante über das Teil gezeichnet hast.
@@ -10798,7 +10798,7 @@ file-filter	Applications	Anwendungen
 @msg	Click a piece or one of its seams	Klicke ein Teil oder eine seiner Nähte an
 @msg	The seam line crosses itself	Die Nahtlinie kreuzt sich selbst
 @msg	The allowances of this piece lie on each other in a way that gives no cutting line	Die Nahtzugaben liegen so übereinander, dass keine Schnittlinie entsteht
-	Copies areas that the lines of a draft enclose out as one pattern piece.	Kopiert Flächen, die von den Linien eines Entwurfs eingeschlossen sind, als ein Schnittteil heraus.
+	Copies whole pieces, or areas that the lines of a draft enclose, onto the artboard of the next step.	Kopiert ganze Teile oder Flächen, die von den Linien eines Entwurfs eingeschlossen sind, auf die Zeichenfläche des nächsten Schritts.
 	Divides a pattern piece in two along a straight or a drawn line.	Teilt ein Schnittteil an einer geraden oder gezeichneten Linie.
 	Measures two seams and makes one as long as the other.	Misst zwei Nähte und macht eine so lang wie die andere.
 	Gives every seam of a pattern piece its own allowance.	Gibt jeder Naht eines Schnittteils ihre eigene Nahtzugabe.
@@ -10855,8 +10855,9 @@ file-filter	Applications	Anwendungen
 	Gives a pattern piece a button stand with overlap, facing, buttons and buttonholes.	Gibt einem Schnittteil eine Knopfleiste mit Übertritt, Beleg, Knöpfen und Knopflöchern.
 	Set the measures, then click the straight centre front.	Stelle die Maße ein und klicke dann auf die gerade vordere Mitte.
 	Overlap (cm)	Übertritt (cm)
-	 or drag over areas of the draft to take them  |  	 oder Ziehen über Flächen des Entwurfs nimmt sie auf  |  
-	 copies them out as a piece  |  	 kopiert sie als Teil heraus  |  
+	 or drag over pieces to take them  |  	 oder Ziehen über Teile nimmt sie auf  |  
+	 copies them onto a new step  |  	 kopiert sie auf einen neuen Schritt  |  
+	 takes a single area  |  	 nimmt eine einzelne Fläche  |  
 	 starts anew	 beginnt von vorn
 	 from the edge to the tip of a dart to cut, then drag the piece to turn it  |  	 vom Rand zur Abnäherspitze schneidet, dann am Teil ziehen und drehen  |  
 	 finishes  |  	 schließt ab  |  
@@ -10917,6 +10918,11 @@ file-filter	Applications	Anwendungen
 @msg	This draft block has no lines	Dieser Entwurfsblock hat keine Linien
 @msg	This draft block is too large for an artboard	Dieser Entwurfsblock ist zu groß für eine Zeichenfläche
 @msg	Some lines did not quite meet and were joined	Einige Linien trafen sich nicht ganz und wurden verbunden
+@msg	Some pieces of the file could not be read. The draft is complete	Einige Schnittteile der Datei konnten nicht gelesen werden. Der Entwurf ist vollständig
+@msg	Narrow strips along the edge were left out. Check the outline of the pieces	Schmale Streifen am Rand wurden weggelassen. Prüfe den Umriss der Teile
+	The pieces are ready to be changed. The draft stays beside them.	Die Teile sind bereit zum Abändern. Der Entwurf bleibt daneben stehen.
+	The pieces were taken from the draft. The draft stays beside them.	Die Teile sind aus dem Entwurf geholt. Der Entwurf bleibt daneben stehen.
+	Take Pieces from Draft	Teile aus dem Entwurf holen
 	Sleeve Tool	Ärmel
 	Sleeve	Ärmel
 	Draws the set-in sleeve that belongs to a front and a back armhole.	Zeichnet den eingesetzten Ärmel, der zu einem vorderen und einem hinteren Armloch gehört.

@@ -28,6 +28,7 @@ mod placket;
 mod pocket;
 mod sleeve;
 mod spread;
+mod take;
 mod unfold;
 
 const TURN: &str = "schnitt.turn";
@@ -73,6 +74,7 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(layout::specs());
     specs.extend(marks::specs());
     specs.extend(spread::specs());
+    specs.extend(take::specs());
     specs.extend(unfold::specs());
     specs.extend(pocket::specs());
     specs.extend(placket::specs());

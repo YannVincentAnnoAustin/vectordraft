@@ -1,5 +1,6 @@
 use super::align::choice;
 use super::{Document, EngineError, Node, NodeId, NodeKind, Result, Session, Value, bad, json, object_param, ok, selected_roots};
+use vectorcraft_tools::schnitt::bridge;
 
 pub(super) enum Arrange {
     Front,
@@ -435,7 +436,9 @@ pub(super) fn hide(s: &mut Session, _: &Value) -> Result<Value> {
 }
 
 pub(super) fn show_all(s: &mut Session, p: &Value) -> Result<Value> {
-    let ids = collect_flag_in_scope(s, "object.showAll", p, |n| !n.visible)?;
+    // The pieces that a pattern draft was given are kept in it, not hidden by anyone.
+    let kept = |n: &Node| bridge::data(n, bridge::WHOLE).is_some();
+    let ids = collect_flag_in_scope(s, "object.showAll", p, |n| !n.visible && !kept(n))?;
     // With nothing hidden, the document, the selection and the undo history stay as they are.
     if ids.is_empty() {
         return Ok(json!({ "count": 0 }));

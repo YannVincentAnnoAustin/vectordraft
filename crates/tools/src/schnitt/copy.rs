@@ -1,19 +1,22 @@
-//! The Copy Out tool: takes areas that the lines of a draft enclose and copies them out as one
-//! piece, with or without the lines on them. The draft itself stays as it is.
+//! The Copy Out tool: takes whole pieces out of a loose draft, or single areas that its lines
+//! enclose, and copies them onto the next step's artboard, with or without the lines on them. The
+//! draft itself stays as it is.
 //!
-//! A click takes an area or puts it back, a drag takes every area it crosses, and Enter copies.
+//! A click takes a piece or puts it back, with Alt a single area; a drag takes all it crosses, and
+//! Enter copies. The areas together make one piece.
 
 use std::cell::RefCell;
 use std::sync::Arc;
 
 use craft_geom::Point;
-use craft_geom::kurbo::Affine;
+use craft_geom::kurbo::{Affine, BezPath};
 use schnitt_kern::Line;
 use schnitt_kern::areas::Areas;
 use serde_json::{Value, json};
 use vectorcraft_doc::{Document, NodeId, NodeKind};
 
 use super::bridge::{self, PT_PER_CM, to_cm};
+use super::draft::{Draft, DraftPiece, board_at, copyable_at};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
 pub const ID: &str = "schnittCopy";
@@ -40,67 +43,99 @@ pub fn draft_lines(doc: &Document, isolation: Option<NodeId>, at: Option<Point>)
     out
 }
 
-/// The areas of the draft under the pointer, kept while the document stays as it is.
+/// The draft under the pointer and its single areas, kept while the document stays as it is.
 struct Known {
     revision: (u64, u64),
     board: Option<usize>,
-    areas: Option<Arc<Areas>>,
+    areas: Option<Option<Arc<Areas>>>,
+    draft: Option<Arc<Draft>>,
+}
+
+/// A place taken (pt): the whole piece there, or only the area.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Place {
+    p: Point,
+    whole: bool,
+}
+
+/// What a place is on: the number of the piece or of the area.
+#[derive(Clone)]
+enum Target {
+    Piece(Arc<Draft>, usize),
+    Area(Arc<Areas>, usize),
+}
+
+impl Target {
+    fn is(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Piece(_, a), Self::Piece(_, b)) | (Self::Area(_, a), Self::Area(_, b)) => a == b,
+            _ => false,
+        }
+    }
+
+    /// Its outline on the page (pt).
+    fn path(&self) -> Option<BezPath> {
+        match self {
+            Self::Piece(draft, i) => draft.pieces.get(*i).map(DraftPiece::path),
+            Self::Area(areas, i) => areas.path(*i).map(|p| Affine::scale(PT_PER_CM) * p.clone()),
+        }
+    }
 }
 
 #[derive(Default)]
 pub struct CopyTool {
     known: RefCell<Option<Known>>,
-    hover: Option<Point>,
-    /// A place in each area taken (pt), and the draft they are on.
-    taken: Vec<Point>,
-    /// The button is held to take areas.
-    dragging: bool,
+    hover: Option<Place>,
+    /// A place in each piece or area taken, and the draft they are on.
+    taken: Vec<Place>,
+    /// The button is held to take pieces, or areas when it was pressed with Alt.
+    dragging: Option<bool>,
     without_lines: bool,
     asked: Vec<bool>,
 }
 
-fn board_at(doc: &Document, p: Point) -> Option<usize> {
-    doc.artboards.iter().rposition(|a| a.rect.contains(p))
-}
-
 impl CopyTool {
-    fn areas(&self, cx: &ToolContext, p: Point) -> Option<Arc<Areas>> {
-        let board = board_at(cx.doc, p);
+    fn target(&self, cx: &ToolContext, at: Place) -> Option<Target> {
+        let board = board_at(cx.doc, at.p);
         let mut known = self.known.borrow_mut();
-        let fresh = known.as_ref().filter(|k| k.revision == cx.revision && k.board == board).is_none();
-        if fresh {
-            let lines: Vec<Line> = draft_lines(cx.doc, cx.isolation, Some(p)).into_iter().map(|(_, l)| l).collect();
-            *known = Some(Known { revision: cx.revision, board, areas: Areas::of(&lines).ok().map(Arc::new) });
+        if known.as_ref().is_none_or(|k| k.revision != cx.revision || k.board != board) {
+            *known = Some(Known { revision: cx.revision, board, areas: None, draft: None });
         }
-        known.as_ref().and_then(|k| k.areas.clone())
+        let known = known.as_mut()?;
+        if at.whole {
+            let draft = known.draft.get_or_insert_with(|| Arc::new(copyable_at(cx.doc, cx.isolation, at.p)));
+            return draft.piece_at(at.p, 0.0).map(|i| Target::Piece(draft.clone(), i));
+        }
+        let find = || {
+            let lines: Vec<Line> = draft_lines(cx.doc, cx.isolation, Some(at.p)).into_iter().map(|(_, l)| l).collect();
+            Areas::of(&lines).ok().map(Arc::new)
+        };
+        let areas = known.areas.get_or_insert_with(find).clone()?;
+        let i = areas.at(to_cm(at.p))?;
+        Some(Target::Area(areas, i))
     }
 
-    fn area_at(&self, cx: &ToolContext, p: Point) -> Option<(Arc<Areas>, usize)> {
-        let areas = self.areas(cx, p)?;
-        let i = areas.at(to_cm(p))?;
-        Some((areas, i))
+    /// Which of the places taken is on the same piece or area as `at`.
+    fn taken_at(&self, cx: &ToolContext, at: Place) -> Option<usize> {
+        let target = self.target(cx, at)?;
+        self.taken.iter().position(|q| self.target(cx, *q).is_some_and(|t| t.is(&target)))
     }
 
-    /// Which of the places taken lies in the area at `p`.
-    fn taken_at(&self, cx: &ToolContext, p: Point) -> Option<usize> {
-        let (areas, i) = self.area_at(cx, p)?;
-        self.taken.iter().position(|q| areas.at(to_cm(*q)) == Some(i))
-    }
-
-    fn take(&mut self, cx: &ToolContext, p: Point) {
-        // The areas of another artboard's draft don't make one piece with these.
-        if self.taken.first().is_some_and(|q| board_at(cx.doc, *q) != board_at(cx.doc, p)) {
+    fn take(&mut self, cx: &ToolContext, at: Place) {
+        // What is on another artboard's draft doesn't go with this.
+        if self.taken.first().is_some_and(|q| board_at(cx.doc, q.p) != board_at(cx.doc, at.p)) {
             self.taken.clear();
         }
-        self.taken.push(p);
+        self.taken.push(at);
     }
 
     fn copy(&mut self) -> Vec<Action> {
         if self.taken.is_empty() {
             return vec![];
         }
-        let points: Vec<[f64; 2]> = std::mem::take(&mut self.taken).iter().map(|p| [p.x, p.y]).collect();
-        vec![Action::Exec(COMMAND.into(), json!({ "points": points, "lines": !self.without_lines }))]
+        let taken = std::mem::take(&mut self.taken);
+        let points = |whole: bool| taken.iter().filter(|q| q.whole == whole).map(|q| [q.p.x, q.p.y]).collect::<Vec<_>>();
+        vec![Action::Exec(COMMAND.into(), json!({ "whole": points(true), "points": points(false), "lines": !self.without_lines }))]
     }
 }
 
@@ -113,31 +148,32 @@ impl Tool for CopyTool {
         if !ev.pos.is_finite() {
             return vec![];
         }
-        self.hover = Some(ev.pos);
+        let at = Place { p: ev.pos, whole: !self.dragging.unwrap_or(ev.mods.alt) };
+        self.hover = Some(at);
         match ev.kind {
             PointerKind::Down => {
                 // A drag may begin beside the draft.
-                self.dragging = true;
-                if self.area_at(cx, ev.pos).is_none() {
+                self.dragging = Some(!at.whole);
+                if self.target(cx, at).is_none() {
                     return vec![Action::Status(NO_AREA.into())];
                 }
-                match self.taken_at(cx, ev.pos) {
+                match self.taken_at(cx, at) {
                     Some(i) => {
                         self.taken.remove(i);
-                        self.dragging = false;
+                        self.dragging = None;
                     }
-                    None => self.take(cx, ev.pos),
+                    None => self.take(cx, at),
                 }
                 vec![Action::Status(String::new())]
             }
             PointerKind::Drag => {
-                if self.dragging && self.area_at(cx, ev.pos).is_some() && self.taken_at(cx, ev.pos).is_none() {
-                    self.take(cx, ev.pos);
+                if self.dragging.is_some() && self.target(cx, at).is_some() && self.taken_at(cx, at).is_none() {
+                    self.take(cx, at);
                 }
                 vec![]
             }
             PointerKind::Up => {
-                self.dragging = false;
+                self.dragging = None;
                 vec![]
             }
             _ => vec![],
@@ -164,12 +200,11 @@ impl Tool for CopyTool {
     }
 
     fn overlays(&self, cx: &ToolContext) -> Vec<Overlay> {
-        let outline = |p: Point, color, width| {
-            let (areas, i) = self.area_at(cx, p)?;
-            let path = Affine::scale(PT_PER_CM) * areas.path(i)?.clone();
+        let outline = |at: Place, color, width| {
+            let path = self.target(cx, at)?.path()?;
             Some(Overlay::Path { path, color, width, dashed: false })
         };
-        let hover = self.hover.and_then(|p| outline(p, HOVER, 1.5));
+        let hover = self.hover.and_then(|at| outline(at, HOVER, 1.5));
         hover.into_iter().chain(self.taken.iter().filter_map(|p| outline(*p, TAKEN, 2.5))).collect()
     }
 
@@ -177,7 +212,7 @@ impl Tool for CopyTool {
         Cursor::Crosshair
     }
 
-    /// `lines`: the lines on the areas come along; `do`: `copy` or `clear`.
+    /// `lines`: the lines on the pieces come along; `do`: `copy` or `clear`.
     fn options(&self) -> Value {
         json!({ "lines": !self.without_lines, "areas": self.taken.len() })
     }

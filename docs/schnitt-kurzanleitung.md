@@ -14,9 +14,15 @@ Werkzeugen weiterzeichnen.
 Ein **Schnittteil** ist eine geschlossene Form. Linien, die mit ihr in einer Gruppe liegen
 (Taillenlinie, Hilfslinien), gehören dazu und gehen bei allem mit.
 
+**Direkt am Grundschnitt arbeiten:** Ein Grundschnitt besteht aus losen Linien. Du musst trotzdem nichts
+vorbereiten. Fahr mit einem Werkzeug darüber: Die Teile, die es nehmen wird, leuchten blau auf. Sobald du
+drückst, legt das Programm Kopien dieser Teile auf eine neue Zeichenfläche („Schritt 2“), geht mit der Ansicht
+dorthin und arbeitet unter deiner Maus gleich weiter. Der Grundschnitt bleibt unverändert stehen. ⌘Z nimmt erst
+die Änderung zurück, dann die Kopie.
+
 | Werkzeug | So geht es |
 |---|---|
-| Rauskopieren | Flächen im Entwurf anklicken oder darüberziehen, Enter. Die Hilfslinien kommen mit, wenn der Haken gesetzt ist. |
+| Rauskopieren | Ein Teil anklicken oder über mehrere ziehen, Enter. Mit ⌥-Klick nimmst du nur eine einzelne Fläche; mehrere Flächen werden zusammen ein Teil. Die Kopie liegt auf einem neuen Schritt. Die Hilfslinien kommen mit, wenn der Haken gesetzt ist. |
 | Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. Dann am Teil ziehen, oder „Ganz zu“, oder cm bzw. Prozent eintippen. |
 | Teil teilen | Von Kante zu Kante ziehen, oder eine gezeichnete Linie anklicken, die über das Teil läuft. |
 | Sperren | Eine oder mehrere Linien von Kante zu Kante ziehen. Öffnung am Anfang und am Ende eintippen, 0 ist der Drehpunkt, unter 0 schiebt übereinander. Bei zwei Linien lassen sich weitere gleichmäßig dazwischenlegen. Enter. |
@@ -29,7 +35,7 @@ Ein **Schnittteil** ist eine geschlossene Form. Linien, die mit ihr in einer Gru
 | Knopfleiste | Übertritt, Beleg und Knöpfe eintippen, dann die gerade vordere Mitte anklicken. Der Beleg ist angeschnitten und am Umbruch gespiegelt, oder ein eigenes Teil. |
 | Ärmel | Erst das vordere Armloch anklicken, dann das hintere. Das Fenster zeigt Einhalteweite, Ärmelbreite und Kugelhöhe mit den üblichen Werten, während du die Maße änderst. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche und setzt die passenden Knipse an die Armlöcher. |
 | Paspeltasche | Drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Maße stehen im Fenster. |
-| Grundschnitt einfügen … | Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe auf eine eigene Zeichenfläche, mit Hilfslinien und Punktnamen. Danach mit „Rauskopieren“ das Teil herausholen. |
+| Grundschnitt einfügen … | Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe auf eine eigene Zeichenfläche, mit Hilfslinien und Punktnamen. Hat die Datei Schnittteile, liegen sie auf der Zeichenfläche daneben, mit Abnähern, Knipsen und Hilfslinien, bereit zum Abändern. |
 | Neuer Schritt | Kopiert die Zeichenfläche nach rechts und springt dorthin. Der Schritt davor bleibt stehen. |
 | Teile auslegen | Blatt wählen: A0 bis A3 hoch oder quer, A0 Überlänge von der Rolle, eigene Größe oder Stoffbreite. Rand und Abstand sind einstellbar. Die Teile werden als Kopien auf neue Zeichenflächen gelegt. Das Fenster sagt, wie viele Blätter es sind, wie lang die Rolle wird und welche Teile auf kein Blatt passen. |
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
@@ -47,7 +53,11 @@ Ein **Schnittteil** ist eine geschlossene Form. Linien, die mit ihr in einer Gru
   an den ausgelegten Kopien gehen beim neuen Auslegen verloren, ändere also immer das Teil selbst.
 - Bei einem runden Saum ist die gespiegelte Ecke nur angenähert.
 - „Grundschnitt einfügen …“ nimmt nur Blöcke, die in Seamly mit „Block unabhängig machen“ frei gemacht
-  und gespeichert sind. Lücken unter 1 mm werden geschlossen, und das Programm sagt es dann.
+  und gespeichert sind. Lücken unter 1 mm zwischen den Linien des Entwurfs werden geschlossen.
+- Schnittteile aus der Datei kommen genau so an, wie sie in Seamly sind. Änderst du danach Linien am Entwurf,
+  nimmt das Programm beim nächsten Mal die Flächen, die die durchgezogenen Linien umschließen. Schmale Streifen am
+  Rand, etwa zwischen zwei Schulterlinien, lässt es dann weg und sagt es dir. Mit „Rauskopieren“ und ⌥-Klick
+  bestimmst du selbst, was dazugehört.
 - Der Ärmel wird aus den Armlöchern gemessen. Vorder- und Rückenteil müssen dafür aufrecht liegen, und
   jedes Armloch muss noch in einem Stück sein. Zeichne ihn also vor der Wiener Naht ins Armloch. Danach
   ist er frei. Änderst du das Armloch später, zeichne ihn einfach neu.

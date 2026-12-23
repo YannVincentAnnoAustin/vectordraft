@@ -29,6 +29,11 @@ pub const WRITTEN: &str = "schnitt-beschriftung";
 /// The object data that marks what a layout put on its sheets: [`Laid`].
 pub const LAID: &str = "schnitt-ausgelegt";
 
+/// The object data that marks a hidden group in a draft as one of its pieces: the outline as the
+/// pattern file has it, with its darts and notches. Its value is how many places of the outline
+/// lay on no line of the draft at first ([`schnitt_kern::draft::off`]).
+pub const WHOLE: &str = "schnitt-teil";
+
 /// The names that tell nothing about a piece: what the tools call one that got no other yet.
 const NO_NAMES: [&str; 3] = ["Schnittteil", "Testschnitt", "Umriss"];
 
@@ -176,10 +181,11 @@ fn has(outline: &SubPath, p: Point) -> bool {
     schnitt_kern::meet::inside(&PathData::single(outline.clone()).to_bezpath(), p)
 }
 
-/// The group that holds `id` with its other members, unless the path stands on its own.
+/// The group that holds `id` with its other members, unless the path stands on its own. The pieces
+/// that a draft was given are no part of what is drawn in it.
 fn members(doc: &Document, id: NodeId) -> Vec<&Node> {
     let group = doc.parent_of(id).and_then(|p| doc.node(p)).filter(|p| matches!(p.kind, NodeKind::Group { clip: false, .. }));
-    group.and_then(|g| g.children()).map(|c| c.iter().map(|n| &**n).collect()).unwrap_or_default()
+    group.and_then(|g| g.children()).map(|c| c.iter().map(|n| &**n).filter(|n| data(n, WHOLE).is_none()).collect()).unwrap_or_default()
 }
 
 /// The group that is the piece with outline `id`: it holds no other piece.
