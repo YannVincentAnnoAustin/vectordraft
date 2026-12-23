@@ -331,6 +331,15 @@ The rectangle, ellipse and polyline fixtures in `crates/doc/src/blend.rs`, `crat
 | `assets/icons/dc-rule-nonzero.svg` | VectorCraft contributors | Original work, drawn for VectorCraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-scale.svg` | VectorCraft contributors, revised by Auriga | Original work, drawn for VectorCraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-scallop.svg` | VectorCraft contributors | Original work, drawn for VectorCraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-allowance.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-copy.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-marks.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-pocket.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-seams.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-split.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-spread.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-turn.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-unfold.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-screen-mode.svg` | VectorCraft contributors | Original work, drawn for VectorCraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-select-by-path.svg` | VectorCraft contributors | Original work, drawn for VectorCraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-selection.svg` | VectorCraft contributors | Original work, drawn for VectorCraft | MIT OR Apache-2.0 |  |

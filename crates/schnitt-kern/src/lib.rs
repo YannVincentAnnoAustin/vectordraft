@@ -12,10 +12,13 @@ pub mod cut;
 pub mod lay;
 pub mod marks;
 pub mod measure;
+pub mod pocket;
 pub mod sample;
 pub mod seam;
 pub mod shape;
 pub mod split;
+pub mod spread;
+pub mod unfold;
 
 pub use cut::{Amount, Cut, CutError, Dart, InnerPart, Side, Turned};
 pub use shape::{Line, Node, Piece};

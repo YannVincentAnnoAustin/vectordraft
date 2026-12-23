@@ -13,10 +13,10 @@ use craft::ui::layout_components::{Row, Stack};
 use craft::ui::pickers::Select;
 use craft::ui::runtime::env::Env;
 use craft::ui::style::Variant;
-use craft::ui::text::NumberField;
+use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, marks, seams, split, turn};
+use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, marks, pocket, seams, split, spread, turn, unfold};
 
 use crate::VectorcraftApp;
 use crate::menus::{Sep, c, cp};
@@ -75,9 +75,14 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         turn::ID => turn_section(app, ui),
         copy::ID => copy_section(app, ui),
         split::ID => split_section(app, ui),
+        spread::ID => spread_section(app, ui),
+        unfold::ID => {
+            Text::new(tl!("Click the straight edge that lies on the fold: the half piece becomes a whole one.")).show(ui);
+        }
         seams::ID => seams_section(app, ui),
         allowance::ID => allowance_section(app, ui),
         marks::ID => marks_section(app, ui),
+        pocket::ID => pocket_section(app, ui),
         _ => {
             Text::new(tl!("Choose a tool.")).show(ui);
         }
@@ -182,6 +187,30 @@ fn split_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     set_options(app, split::ID, set);
 }
 
+fn spread_section(app: &mut VectorcraftApp, ui: &mut Ui) {
+    let o = app.session.tool_options();
+    let drawn = o["lines"].as_u64().unwrap_or(0);
+    Text::new(tl!("Drag a line over the piece from edge to edge. Every further drag adds a line.")).show(ui);
+    let mut set = number(ui, "Opening at the Start (cm)", o["atStart"].as_f64(), 2).map(|v| json!({ "atStart": v }));
+    set = number(ui, "Opening at the End (cm)", o["atEnd"].as_f64(), 2).map(|v| json!({ "atEnd": v })).or(set);
+    Text::new(tl!("0 is the point to turn around. Less than 0 lets the parts overlap.")).show(ui);
+    if drawn == 2 {
+        set = number(ui, "Lines, Evenly Spread", o["count"].as_f64(), 0).map(|v| json!({ "count": v })).or(set);
+    }
+    let round = Checkbox::new(Bind::given(o["round"] == true)).label(tl!("Round the Edge Across the Gaps")).show(ui).value().copied();
+    if let Some(on) = round {
+        set = Some(json!({ "round": on }));
+    }
+    let some = drawn > 0;
+    let all =
+        [("Spread", json!({ "do": "open" }), some), ("Remove Last Line", json!({ "do": "back" }), some), ("Clear", json!({ "do": "clear" }), some)];
+    set = buttons(ui, &all).or(set);
+    if some {
+        Text::new(tl!("Click the part that stays where it is. Enter opens the piece.")).show(ui);
+    }
+    set_options(app, spread::ID, set);
+}
+
 fn seams_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     let lengths: Vec<f64> = o["lengths"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
@@ -214,20 +243,64 @@ fn seams_section(app: &mut VectorcraftApp, ui: &mut Ui) {
 
 fn marks_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
-    let grain = o["kind"] == "grain";
     let mut set = None;
-    for (label, kind, on) in [("Notch", "notch", !grain), ("Grain Line", "grain", grain)] {
-        if ToggleButton::new(tl!(label), Bind::given(on)).sizing(Sizing::FillWidth).show(ui).value().is_some() {
+    for (label, kind) in [("Notch", "notch"), ("Grain Line", "grain"), ("Label", "label")] {
+        if ToggleButton::new(tl!(label), Bind::given(o["kind"] == kind)).sizing(Sizing::FillWidth).show(ui).value().is_some() {
             set = Some(json!({ "kind": kind }));
         }
     }
-    let text = if grain {
-        tl!("Click inside a piece: the grain line runs lengthwise. Drag to give it another direction.")
-    } else {
-        tl!("Click a seam to set a notch. Click a notch to take it away.")
+    let text = match o["kind"].as_str() {
+        Some("grain") => tl!("Click inside a piece: the grain line runs lengthwise. Drag to give it another direction."),
+        Some("label") => tl!("Type the label and click where it goes on the piece. The first line names the piece."),
+        _ => tl!("Click a seam to set a notch. Click a notch to take it away."),
     };
     Text::new(text).show(ui);
+    if o["kind"] == "notch" {
+        set = number(ui, "Distance from the Corner (cm)", o["distance"].as_f64(), 2).map(|v| json!({ "distance": v })).or(set);
+        Text::new(tl!("Counted from the nearer end of the seam. 0 puts the notch where you click.")).show(ui);
+    }
+    if o["kind"] == "label" {
+        let was = o["text"].as_str().unwrap_or_default();
+        let mut now = was.to_owned();
+        Field::new(tl!("Label")).show(ui, |ui, _| {
+            TextField::new(tl!("Label"), Bind::bound(&mut now)).lines(3).show(ui);
+        });
+        if now != was {
+            set = Some(json!({ "text": now }));
+        }
+        let presets = [
+            ("Cut 2, Mirrored", json!({ "text": with_line(was, tl!("Cut 2, Mirrored")) }), true),
+            ("Cut 1 on the Fold", json!({ "text": with_line(was, tl!("Cut 1 on the Fold")) }), true),
+        ];
+        set = buttons(ui, &presets).or(set);
+    }
     set_options(app, marks::ID, set);
+}
+
+fn pocket_section(app: &mut VectorcraftApp, ui: &mut Ui) {
+    let o = app.session.tool_options();
+    Text::new(tl!("Press where the opening begins and drag the way it runs. Shift keeps it straight.")).show(ui);
+    let mut set = None;
+    for (label, key) in [
+        ("Length of the Opening (cm)", "length"),
+        ("Width of a Welt (cm)", "welt"),
+        ("Depth of the Bag (cm)", "depth"),
+        ("Past the Opening (cm)", "beyond"),
+        ("Width of the Strip (cm)", "strip"),
+    ] {
+        set = number(ui, label, o[key].as_f64(), 2).map(|v| json!({ key: v })).or(set);
+    }
+    for (label, key) in [("Bag on the Other Side", "flip"), ("Draw Bag and Strip as Pieces", "pieces")] {
+        let on = Checkbox::new(Bind::given(o[key] == true)).label(tl!(label)).show(ui).value().copied();
+        set = on.map(|on| json!({ key: on })).or(set);
+    }
+    set_options(app, pocket::ID, set);
+}
+
+/// `text` with `line` as its last one.
+fn with_line(text: &str, line: &str) -> String {
+    let text = text.trim_end();
+    if text.is_empty() { line.to_owned() } else { format!("{text}\n{line}") }
 }
 
 fn allowance_section(app: &mut VectorcraftApp, ui: &mut Ui) {

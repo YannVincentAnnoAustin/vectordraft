@@ -1,0 +1,29 @@
+# Schnitt-Werkzeuge: Kurzanleitung
+
+Alles steht im Menü „Schnitt“ und im Fenster „Schnitt“. Maße sind in cm. Jeder Schritt lässt sich mit
+⌘Z zurücknehmen. Nach jeder Funktion ist das Ergebnis frei: Du kannst alles mit den normalen
+Werkzeugen weiterzeichnen.
+
+Ein **Schnittteil** ist eine geschlossene Form. Linien, die mit ihr in einer Gruppe liegen
+(Taillenlinie, Hilfslinien), gehören dazu und gehen bei allem mit.
+
+| Werkzeug | So geht es |
+|---|---|
+| Rauskopieren | Flächen im Entwurf anklicken oder darüberziehen, Enter. Die Hilfslinien kommen mit, wenn der Haken gesetzt ist. |
+| Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. Dann am Teil ziehen, oder „Ganz zu“, oder cm bzw. Prozent eintippen. |
+| Teil teilen | Von Kante zu Kante ziehen, oder eine gezeichnete Linie anklicken, die über das Teil läuft. |
+| Sperren | Eine oder mehrere Linien von Kante zu Kante ziehen. Öffnung am Anfang und am Ende eintippen, 0 ist der Drehpunkt, unter 0 schiebt übereinander. Bei zwei Linien lassen sich weitere gleichmäßig dazwischenlegen. Enter. |
+| Stoffbruch aufklappen | Gerade Kante am Stoffbruch anklicken. Aus dem halben Teil wird ein ganzes. |
+| Nähte angleichen | Erste Naht anklicken, dann die zweite. ⇧-Klick nimmt die Naht daneben dazu. Dann verlängern oder kürzen. |
+| Nahtzugabe | Teil anklicken, Breite eintippen. Einzelne Nähte anklicken und ihnen eine andere Breite geben. „Saum (wird umgeschlagen)“ spiegelt die Ecken. |
+| Knipse, Fadenlauf, Beschriftung | Art wählen und ins Teil klicken. Ein Knips kann in genauem Abstand zur Ecke sitzen. |
+| Paspeltasche | Drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Maße stehen im Fenster. |
+| Neuer Schritt | Kopiert die Zeichenfläche nach rechts, damit der Schritt davor stehen bleibt. |
+| Teile auslegen | Papier wählen (A0 bis A3, Rolle, Stoffbreite). Die Teile werden auf neue Zeichenflächen gelegt. |
+
+## Gut zu wissen
+
+- Die Schnittlinie folgt den Schnitt-Werkzeugen. Hast du einen Punkt frei verschoben, klick im
+  Werkzeug Nahtzugabe auf „Schnittlinie zeichnen“.
+- Neue Nähte bekommen erst einmal 1 cm.
+- Bei einem runden Saum ist die gespiegelte Ecke nur angenähert.

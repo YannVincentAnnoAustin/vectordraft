@@ -193,6 +193,6 @@ pub struct Piece {
 }
 
 /// Is `p` inside the closed line `path`?
-pub(crate) fn inside(path: &BezPath, p: Point) -> bool {
+pub fn inside(path: &BezPath, p: Point) -> bool {
     path.winding(p) != 0
 }

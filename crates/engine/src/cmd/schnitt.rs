@@ -21,6 +21,9 @@ mod allowance;
 mod layout;
 mod marks;
 mod parts;
+mod pocket;
+mod spread;
+mod unfold;
 
 const TURN: &str = "schnitt.turn";
 const MEASURE: &str = "schnitt.measure";
@@ -63,6 +66,9 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(allowance::specs());
     specs.extend(layout::specs());
     specs.extend(marks::specs());
+    specs.extend(spread::specs());
+    specs.extend(unfold::specs());
+    specs.extend(pocket::specs());
     specs
 }
 
@@ -217,6 +223,11 @@ fn add_line(d: &mut Document, outline: NodeId, line: &Line, name: &str) -> Resul
     let mut n = sibling_with(d, outline, PathData::single(subpath_of(line)))?;
     n.name = Some(name.into());
     hairline(&mut n);
+    add_node(d, outline, n)
+}
+
+/// Put `n` right above the outline of a piece, in the piece's group.
+fn add_node(d: &mut Document, outline: NodeId, n: Node) -> Result<NodeId> {
     let id = n.id;
     let (parent, at, _) = d.position(outline).ok_or(EngineError::NoNode(outline))?;
     let grouped = parent.and_then(|p| d.node(p)).is_some_and(|p| matches!(p.kind, NodeKind::Group { clip: false, .. }));

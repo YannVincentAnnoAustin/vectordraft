@@ -10819,6 +10819,48 @@ file-filter	Applications	Anwendungen
 	Grain Line	Fadenlauf
 	Click inside a piece: the grain line runs lengthwise. Drag to give it another direction.	Klicke in ein Teil, dann läuft der Fadenlauf längs. Ziehe, um ihm eine andere Richtung zu geben.
 	Click a seam to set a notch. Click a notch to take it away.	Klicke auf eine Naht, um einen Knips zu setzen. Ein Klick auf einen Knips entfernt ihn.
-	Sets notches on seams and the grain line on a pattern piece.	Setzt Knipse an Nähte und den Fadenlauf auf ein Schnittteil.
+	Sets notches on seams, the grain line and the label on a pattern piece.	Setzt Knipse an Nähte sowie Fadenlauf und Beschriftung auf ein Schnittteil.
 @msg	Click inside a piece	Klicke in ein Teil
 @msg	there is no room for this mark here	Hier ist kein Platz für dieses Zeichen
+	Spread Tool	Sperren
+	Spread Piece	Teil sperren
+	Spread	Sperren
+	Opens a pattern piece along lines from edge to edge, or lets its parts overlap there.	Öffnet ein Schnittteil an Linien von Kante zu Kante oder schiebt es dort übereinander.
+	Drag a line over the piece from edge to edge. Every further drag adds a line.	Zieh eine Linie von Kante zu Kante über das Teil. Jede weitere Linie kommt dazu.
+	Opening at the Start (cm)	Öffnung am Anfang (cm)
+	Opening at the End (cm)	Öffnung am Ende (cm)
+	0 is the point to turn around. Less than 0 lets the parts overlap.	0 ist der Drehpunkt. Unter 0 liegen die Teile übereinander.
+	Lines, Evenly Spread	Linien, gleichmäßig verteilt
+	Round the Edge Across the Gaps	Kante über die Lücken ausrunden
+	Remove Last Line	Letzte Linie entfernen
+	Click the part that stays where it is. Enter opens the piece.	Klick das Teil an, das liegen bleibt. Enter öffnet das Teil.
+@msg	There is no line to open	Hier ist keine Linie zum Öffnen
+@msg	Two lines cross	Zwei Linien kreuzen sich
+@msg	The amount is larger than the line allows	Das Maß ist größer, als die Linie zulässt
+	Unfold Tool	Stoffbruch aufklappen
+	Unfold Piece	Stoffbruch aufklappen
+	Label Piece	Teil beschriften
+	Mirrors a half pattern piece at its fold and makes one whole piece.	Spiegelt ein halbes Schnittteil am Stoffbruch und macht ein ganzes daraus.
+	Click the straight edge that lies on the fold: the half piece becomes a whole one.	Klick die gerade Kante am Stoffbruch an. Aus dem halben Teil wird ein ganzes.
+	Label	Beschriftung
+	Type the label and click where it goes on the piece. The first line names the piece.	Schreib den Text und klick auf die Stelle im Teil. Die erste Zeile wird der Name des Teils.
+	Cut 2, Mirrored	2 × gegengleich zuschneiden
+	Cut 1 on the Fold	1 × im Stoffbruch zuschneiden
+@msg	Click the straight edge that lies on the fold	Klick die gerade Kante am Stoffbruch an
+@msg	Type the label first	Schreib zuerst den Text
+@msg	The fold must be a straight seam	Der Stoffbruch muss eine gerade Kante sein
+@msg	The piece lies on both sides of the fold	Das Teil liegt auf beiden Seiten vom Stoffbruch
+	Distance from the Corner (cm)	Abstand zur Ecke (cm)
+	Counted from the nearer end of the seam. 0 puts the notch where you click.	Gezählt vom näheren Ende der Naht. Bei 0 sitzt der Knips, wo du klickst.
+	Welt Pocket Tool	Paspeltasche
+	Welt Pocket	Paspeltasche
+	Draws a welt pocket with your measures on a pattern piece, with its bag and strip.	Zeichnet eine Paspeltasche mit deinen Maßen auf ein Schnittteil, dazu Taschenbeutel und Paspelstreifen.
+	Press where the opening begins and drag the way it runs. Shift keeps it straight.	Drück dort, wo der Eingriff beginnt, und zieh in seine Richtung. Mit ⇧ bleibt er gerade.
+	Length of the Opening (cm)	Eingrifflänge (cm)
+	Width of a Welt (cm)	Breite einer Paspel (cm)
+	Depth of the Bag (cm)	Tiefe des Beutels (cm)
+	Past the Opening (cm)	Überstand am Eingriff (cm)
+	Width of the Strip (cm)	Breite des Streifens (cm)
+	Bag on the Other Side	Beutel auf die andere Seite
+	Draw Bag and Strip as Pieces	Beutel und Streifen als Teile zeichnen
+@msg	The measures of the pocket must be larger than 0	Die Maße der Tasche müssen größer als 0 sein

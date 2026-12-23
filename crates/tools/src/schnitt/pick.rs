@@ -21,6 +21,8 @@ pub struct AtSeam {
     pub index: usize,
     /// The pointer is nearer to its end than to its start.
     pub at_end: bool,
+    /// How far the pointer's place on the seam is from that end, along the seam (cm).
+    pub from_end: f64,
 }
 
 /// The pieces that `p` is on or near.
@@ -49,7 +51,8 @@ pub fn seam_at(cx: &ToolContext, p: Point) -> Option<AtSeam> {
     let before: f64 = (0..(place.seg + n - seam.from) % n).map(|k| segment_length(outline, (seam.from + k) % n)).sum();
     let into = outline.segment(place.seg).map_or(0.0, |s| if place.t <= 0.0 { 0.0 } else { s.subsegment(0.0..place.t).arclen(1e-4) });
     let at_end = 2.0 * (before + into) >= seam.length;
-    Some(AtSeam { found, index, at_end })
+    let from_end = if at_end { (seam.length - before - into).max(0.0) } else { before + into };
+    Some(AtSeam { found, index, at_end, from_end })
 }
 
 /// The path along `seam` on the page (pt).
@@ -68,15 +71,20 @@ pub fn path_of(outline: &Line, seam: &Seam) -> BezPath {
 
 /// The middle of the seam on the page, where its label stands (pt).
 pub fn middle_of(outline: &Line, seam: &Seam) -> Point {
+    place_on(outline, seam, 0.5 * seam.length)
+}
+
+/// The place on the page that is `cm` along the seam from its start (pt).
+pub fn place_on(outline: &Line, seam: &Seam, cm: f64) -> Point {
     use craft_geom::kurbo::PathSeg;
     let path = path_of(outline, seam);
-    let mut left = 0.5 * seam.length * PT_PER_CM;
+    let mut left = cm.max(0.0) * PT_PER_CM;
     for s in path.segments() {
-        let l = s.arclen(1e-3);
+        let l = s.arclen(1e-5);
         if left <= l {
             return match s {
                 PathSeg::Line(l2) => l2.eval(left / l.max(1e-9)),
-                s => s.eval(s.inv_arclen(left, 1e-3)),
+                s => s.eval(s.inv_arclen(left, 1e-5)),
             };
         }
         left -= l;

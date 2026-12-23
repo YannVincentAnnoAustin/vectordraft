@@ -393,7 +393,7 @@ pub(crate) fn place(outline: &mut Line, p: Point, reach: f64) -> Option<usize> {
 }
 
 /// Of the times the outline passes through point `i`, the one whose inside `towards` points into.
-fn visit_towards(outline: &Line, i: usize, towards: Vec2) -> usize {
+pub(crate) fn visit_towards(outline: &Line, i: usize, towards: Vec2) -> usize {
     let p = node(outline, i).p;
     let sense = if outline.signed_area() < 0.0 { -1.0 } else { 1.0 };
     let visits: Vec<usize> = (0..outline.nodes.len()).filter(|k| node(outline, *k).p.distance(p) < SAME).collect();
@@ -412,7 +412,7 @@ fn turn_between(a: Vec2, b: Vec2) -> f64 {
     a.cross(b).atan2(a.dot(b)).rem_euclid(TAU)
 }
 
-fn check_inside(outline: &Line, s: Point, t: Point) -> Result<(), CutError> {
+pub(crate) fn check_inside(outline: &Line, s: Point, t: Point) -> Result<(), CutError> {
     let middle = s.midpoint(t);
     if outline.nearest(middle).is_none_or(|n| n.distance < TOUCH) {
         return Err(CutError::AlongEdge);

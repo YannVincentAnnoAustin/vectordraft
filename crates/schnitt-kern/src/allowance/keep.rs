@@ -108,3 +108,20 @@ pub fn plan(given: &[Given]) -> Plan {
         .collect();
     Plan { seams: given.iter().map(|g| Width::even(g.width)).collect(), corners, ..Plan::even(&Line::default(), 0.0) }
 }
+
+/// What was given to the seams of `old`, for the seams of `new`, whose segments come from those of
+/// `old` that `from` names.
+pub fn by_segment(old: (&Line, &[Given]), new: &Line, from: &[usize]) -> Vec<Given> {
+    let (line, given) = old;
+    let was = seams(line);
+    first(new)
+        .into_iter()
+        .zip(seams(new))
+        .map(|(start, seam)| {
+            let segments = (0..new.segments()).filter(|i| holds(new, &seam, *i));
+            let longest = segments.max_by(|a, b| crate::measure::segment_length(new, *a).total_cmp(&crate::measure::segment_length(new, *b)));
+            let old = longest.and_then(|i| from.get(i)).and_then(|seg| was.iter().position(|s| holds(line, s, *seg)));
+            old.and_then(|i| given.get(i)).map_or(start, |g| Given { length: seam.length, ..*g })
+        })
+        .collect()
+}

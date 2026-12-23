@@ -734,3 +734,173 @@ fn notches_and_the_grain_line_follow_the_piece() {
     t.click(Point::new(middle.x * PT_PER_CM, middle.y * PT_PER_CM));
     assert_eq!(find(&t, is_notch).len(), 1);
 }
+
+#[test]
+fn lines_drawn_over_the_piece_open_it_as_typed() {
+    use vectorcraft_tools::schnitt::bridge::piece_of;
+    let mut t = sheet();
+    t.run("schnitt.allowance", json!({"id": t.outline.0, "all": 1.5, "seams": [{"seam": 7, "width": 4, "hem": true}]}));
+    let widths = |t: &Sheet| piece_of(&t.doc(), t.outline).unwrap().given.unwrap().iter().map(|g| g.width).collect::<Vec<_>>();
+    let (was, before, area, steps) = (widths(&t), t.doc(), t.area(), t.undo_steps());
+    assert!(was.contains(&4.0), "{was:?}");
+    t.s.select_tool("schnittSpread", ViewInfo::default()).unwrap();
+    t.option("schnittSpread", "atStart", json!(6));
+    t.option("schnittSpread", "atEnd", json!(0));
+    // From the waist to the dart's tip, which it turns around.
+    let tip = schnitt_kern::sample::TIP;
+    t.drag(&[cm(12.0, 43.0), cm(12.0, 35.0), cm(tip.x, tip.y)], Mods::default());
+    assert_eq!(t.s.tool_options()["lines"], 1);
+    assert_eq!(t.undo_steps(), steps, "nothing changes before it is opened");
+    // The part at the centre front stays.
+    t.click(cm(3.0, 15.0));
+    t.key(ToolKey::Enter);
+    assert_eq!(t.undo_steps(), steps + 1);
+    let l = tip.distance(Point::new(12.0, 43.0));
+    let gap = 3.0 * (l * l - 9.0).sqrt();
+    // Rounding the waist across the gap adds a little.
+    let now = t.area();
+    assert!(now > area + gap - 1e-6 && now < area + gap + 1.5, "{now} {area} {gap}");
+    assert_eq!(widths(&t), was, "every seam keeps its allowance");
+    let f = piece_of(&t.doc(), t.outline).unwrap();
+    assert!(f.cutting.is_some());
+    assert!(f.piece.outline.nodes.iter().any(|n| n.p.distance(Point::new(5.0, 13.0)) < 1e-9), "the centre front stayed");
+    // The bust line meets the line's end at the tip; the waist line is divided and lies on both parts.
+    assert_eq!(f.lines.len(), f.piece.inner.len());
+    t.run("edit.undo", json!({}));
+    assert_eq!(t.doc(), before);
+    t.run("edit.redo", json!({}));
+    near(t.area(), now, 1e-9);
+}
+
+#[test]
+fn lines_between_two_open_evenly_and_overlap() {
+    let mut t = sheet();
+    let area = t.area();
+    t.s.select_tool("schnittSpread", ViewInfo::default()).unwrap();
+    // From the side of the piece to the centre front, all across.
+    for (a, b) in [(28.0, 28.0), (38.0, 38.0)] {
+        let side = schnitt_kern::sample::front().0.outline.nearest(Point::new(30.0, b)).unwrap().p;
+        t.drag(&[cm(0.0, a), cm(12.0, a), cm(side.x, side.y)], Mods::default());
+    }
+    assert_eq!(t.s.tool_options()["lines"], 2);
+    for (key, v) in [("atStart", json!(1)), ("atEnd", json!(1)), ("count", json!(4))] {
+        t.option("schnittSpread", key, v);
+    }
+    let r = t.option("schnittSpread", "do", json!("open"));
+    assert_eq!(r["lines"], 0);
+    let wider = t.area() - area;
+    assert!((4.0 * 26.0..4.0 * 27.5).contains(&wider), "{wider}");
+    t.run("edit.undo", json!({}));
+    let r = t.run(
+        "schnitt.spread",
+        json!({"id": t.outline.0, "lines": [{"start": [cm(0.0, 30.0).x, cm(0.0, 30.0).y], "end": [cm(26.65, 30.0).x, cm(26.65, 30.0).y], "atStart": -2, "atEnd": -2}]}),
+    );
+    let less = r["was"].as_f64().unwrap() - r["area"].as_f64().unwrap();
+    near(less, 2.0 * 26.65, 0.6);
+}
+
+#[test]
+fn a_click_on_the_fold_makes_the_whole_piece() {
+    use vectorcraft_tools::schnitt::bridge::{is_label, is_notch, piece_of};
+    let mut t = sheet();
+    t.run("schnitt.allowance", json!({"id": t.outline.0, "all": 1.5}));
+    let side = schnitt_kern::sample::front().0.outline.nearest(Point::new(27.0, 32.0)).unwrap().p;
+    t.run("schnitt.mark", json!({"id": t.outline.0, "kind": "notch", "at": [cm(side.x, side.y).x, cm(side.x, side.y).y]}));
+    t.run("schnitt.label", json!({"id": t.outline.0, "at": [cm(18.0, 30.0).x, cm(18.0, 30.0).y], "text": "Vorderteil\n1 × im Stoffbruch"}));
+    // A second label takes the first one's place and names the piece.
+    t.run("schnitt.label", json!({"id": t.outline.0, "at": [cm(18.0, 30.0).x, cm(18.0, 30.0).y], "text": "Vorderteil Mitte\nGröße 38"}));
+    let count = |t: &Sheet, f: &dyn Fn(&vectorcraft_doc::Node) -> bool| {
+        let mut n = 0;
+        t.doc().walk(|x| n += usize::from(f(x)));
+        n
+    };
+    assert_eq!((count(&t, &is_label), count(&t, &is_notch)), (1, 1));
+    let d = t.doc();
+    assert_eq!(d.parent_of(t.outline).and_then(|g| d.node(g)).unwrap().name.as_deref(), Some("Vorderteil Mitte"));
+    let (area, steps) = (t.area(), t.undo_steps());
+    t.s.select_tool("schnittUnfold", ViewInfo::default()).unwrap();
+    // The curved neck is no fold.
+    t.click(cm(26.5, 35.0));
+    assert_eq!(t.undo_steps(), steps + 1, "the side seam is straight, too");
+    t.run("edit.undo", json!({}));
+    t.click(cm(0.0, 20.0));
+    assert_eq!(t.undo_steps(), steps + 1);
+    near(t.area(), 2.0 * area, 1e-6);
+    assert_eq!((count(&t, &is_label), count(&t, &is_notch)), (1, 2));
+    let f = piece_of(&t.doc(), t.outline).unwrap();
+    assert!(f.cutting.is_some());
+    assert_eq!(f.given.unwrap().iter().filter(|g| g.width == 1.5).count(), t.seams().len() - 4, "all but the legs of both darts");
+    t.run("edit.undo", json!({}));
+    near(t.area(), area, 1e-9);
+}
+
+#[test]
+fn the_label_is_written_where_the_click_is() {
+    use vectorcraft_tools::schnitt::bridge::{is_label, piece_of};
+    let mut t = sheet();
+    t.s.select_tool("schnittMarks", ViewInfo::default()).unwrap();
+    t.option("schnittMarks", "kind", json!("label"));
+    let steps = t.undo_steps();
+    t.click(cm(18.0, 30.0));
+    assert_eq!(t.undo_steps(), steps, "there is no text yet");
+    t.option("schnittMarks", "text", json!("Vorderteil"));
+    t.click(cm(18.0, 30.0));
+    assert_eq!(t.undo_steps(), steps + 1);
+    let f = piece_of(&t.doc(), t.outline).unwrap();
+    let d = t.doc();
+    let (_, at) = f.others.iter().find(|(id, _)| d.node(*id).is_some_and(is_label)).unwrap();
+    assert!(at.distance(Point::new(23.0, 35.0)) < 0.01, "{at:?}");
+}
+
+#[test]
+fn a_notch_lies_the_typed_distance_from_the_corner() {
+    use vectorcraft_tools::schnitt::bridge::{is_notch, line_of};
+    let mut t = sheet();
+    t.s.select_tool("schnittMarks", ViewInfo::default()).unwrap();
+    t.option("schnittMarks", "distance", json!(22));
+    // The centre front, clicked nearer to the neck: 22 cm down from there.
+    t.click(cm(0.0, 15.0));
+    let mut at = vec![];
+    t.doc().walk(|n| {
+        if is_notch(n) {
+            at.push(line_of(&n.path_data().unwrap().subpaths[0]).nodes[0].p);
+        }
+    });
+    assert_eq!(at.len(), 1);
+    assert!(at[0].distance(Point::new(5.0, 5.0 + 8.0 + 22.0)) < 1e-4, "{at:?}");
+}
+
+#[test]
+fn a_welt_pocket_has_the_typed_measures_and_goes_along_with_its_piece() {
+    use vectorcraft_tools::schnitt::bridge::{line_of, outlines, piece_of};
+    let mut t = sheet();
+    let (before, lines, area) = (t.doc(), piece_of(&t.doc(), t.outline).unwrap().piece.inner.len(), t.area());
+    t.s.select_tool("schnittPocket", ViewInfo::default()).unwrap();
+    t.option("schnittPocket", "length", json!(13.5));
+    let (steps, a) = (t.undo_steps(), cm(14.0, 28.0));
+    t.drag(&[a, a + (20.0, 30.0), a + (60.0, 80.0)], Mods::default());
+    assert_eq!(t.undo_steps(), steps + 1);
+    let d = t.doc();
+    let named = |name: &str| {
+        let mut out = vec![];
+        d.walk(|n| {
+            if n.name.as_deref() == Some(name)
+                && let Some(p) = n.path_data()
+            {
+                out.push(p.subpaths.iter().map(line_of).collect::<Vec<_>>());
+            }
+        });
+        out
+    };
+    let pocket = &named("Paspeltasche")[0];
+    let welts = schnitt_kern::measure::seams(&pocket[0]);
+    near(welts[0].length, 13.5, 1e-6);
+    near(welts[1].length, 1.0, 1e-6);
+    assert_eq!(named("Taschenbeutel").len(), 1);
+    // The bag and the strip are pieces of their own, and the front is the piece it was.
+    assert_eq!(outlines(&d, None).len(), 3);
+    near(t.area(), area, 1e-9);
+    assert_eq!(piece_of(&d, t.outline).unwrap().piece.inner.len(), lines + 5);
+    t.run("edit.undo", json!({}));
+    assert_eq!(t.doc(), before);
+}

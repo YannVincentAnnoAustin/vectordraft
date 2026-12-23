@@ -18,6 +18,7 @@ pub const CUTTING: &str = "schnitt-schnittlinie";
 pub const MARK: &str = "schnitt-zeichen";
 pub const NOTCH: &str = "knips";
 pub const GRAIN: &str = "fadenlauf";
+pub const LABEL: &str = "beschriftung";
 
 fn data<'a>(n: &'a Node, key: &str) -> Option<&'a str> {
     n.extras().attrs.as_ref()?.data.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
@@ -42,6 +43,10 @@ pub fn is_mark(n: &Node) -> bool {
 
 pub fn is_notch(n: &Node) -> bool {
     data(n, MARK) == Some(NOTCH)
+}
+
+pub fn is_label(n: &Node) -> bool {
+    data(n, MARK) == Some(LABEL)
 }
 
 pub fn is_grain(n: &Node) -> bool {

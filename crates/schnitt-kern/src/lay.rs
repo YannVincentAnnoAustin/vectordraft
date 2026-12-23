@@ -134,7 +134,7 @@ impl Squares {
                 if let Some(low) = self.rows.get_mut(y + k).and_then(|r| r.get_mut(at / 64)) {
                     *low |= w << (at % 64);
                 }
-                if at % 64 != 0
+                if !at.is_multiple_of(64)
                     && let Some(high) = self.rows.get_mut(y + k).and_then(|r| r.get_mut(at / 64 + 1))
                 {
                     *high |= w >> (64 - at % 64);

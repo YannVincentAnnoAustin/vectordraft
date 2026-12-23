@@ -6,9 +6,12 @@ pub mod bridge;
 pub mod copy;
 pub mod marks;
 pub mod pick;
+pub mod pocket;
 pub mod seams;
 pub mod split;
+pub mod spread;
 pub mod turn;
+pub mod unfold;
 
 use crate::{Tool, ToolInfo};
 
@@ -17,9 +20,12 @@ pub const TOOLS: &[ToolInfo] = &[
     ToolInfo { id: copy::ID, label: "Copy Out Tool", shortcut: None, icon: "dc-schnitt-copy" },
     ToolInfo { id: turn::ID, label: "Cut and Turn Tool", shortcut: None, icon: "dc-schnitt-turn" },
     ToolInfo { id: split::ID, label: "Divide Piece Tool", shortcut: None, icon: "dc-schnitt-split" },
+    ToolInfo { id: spread::ID, label: "Spread Tool", shortcut: None, icon: "dc-schnitt-spread" },
+    ToolInfo { id: unfold::ID, label: "Unfold Tool", shortcut: None, icon: "dc-schnitt-unfold" },
     ToolInfo { id: seams::ID, label: "Match Seams Tool", shortcut: None, icon: "dc-schnitt-seams" },
     ToolInfo { id: allowance::ID, label: "Seam Allowance Tool", shortcut: None, icon: "dc-schnitt-allowance" },
     ToolInfo { id: marks::ID, label: "Marks Tool", shortcut: None, icon: "dc-schnitt-marks" },
+    ToolInfo { id: pocket::ID, label: "Welt Pocket Tool", shortcut: None, icon: "dc-schnitt-pocket" },
 ];
 
 /// Create a pattern-cutting tool by id (None = not one of them).
@@ -28,9 +34,12 @@ pub fn create(id: &str) -> Option<Box<dyn Tool>> {
         allowance::ID => Box::new(allowance::AllowanceTool::default()),
         copy::ID => Box::new(copy::CopyTool::default()),
         marks::ID => Box::new(marks::MarkTool::default()),
+        pocket::ID => Box::new(pocket::PocketTool::default()),
         seams::ID => Box::new(seams::SeamTool::default()),
         split::ID => Box::new(split::SplitTool::default()),
+        spread::ID => Box::new(spread::SpreadTool::default()),
         turn::ID => Box::new(turn::TurnTool::default()),
+        unfold::ID => Box::new(unfold::UnfoldTool::default()),
         _ => return None,
     })
 }
