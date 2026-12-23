@@ -184,7 +184,7 @@ fn a_refusal_stands_in_the_panel_until_the_next_success() {
     assert!(!panel.shows(facing::NO_SEAM));
     click(&mut panel.app(), 12.0, 30.0);
     // Another message in the status bar does not take it away.
-    panel.app().status = "Saved".into();
+    panel.app().status("Saved");
     panel.frame();
     assert!(panel.shows(facing::NO_SEAM));
     let steps = undo_steps(&panel.app());
