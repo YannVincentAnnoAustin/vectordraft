@@ -66,7 +66,7 @@ fn legs_that_differ_a_little_leave_one_seam_with_one_allowance() {
         for start in [ARMHOLE, SIDE, Point::new(12.0, 43.0)] {
             let t = closed(&p, start);
             assert!(t.joined && t.step == 0.0, "{longer}");
-            near(t.evened, f64::from(longer).abs(), 1e-9);
+            near(t.evened, longer.abs(), 1e-9);
             let all = seams(&t.outline);
             assert!(all.iter().all(|s| s.length > 2.0), "no step is left: {all:?}");
             // The shoulder is one seam, as long as its two parts were.

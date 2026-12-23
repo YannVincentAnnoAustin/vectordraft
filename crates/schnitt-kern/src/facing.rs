@@ -142,10 +142,13 @@ fn over_darts(piece: &Piece, seam: usize, width: f64) -> Option<Facing> {
     None
 }
 
+/// Which old line or segment each new one comes from.
+type Origins = Vec<Option<usize>>;
+
 /// `piece` with the dart at `tip` closed and opened again far away, where it is not in the way of the
 /// strip `width` wide along `seam`. The place `p` stays. Also the line and the segment of `piece` that
 /// each of the new ones comes from.
-fn close(piece: &Piece, tip: Point, p: Point, (seam, width): (&Line, f64)) -> Option<(Piece, Vec<Option<usize>>, Vec<Option<usize>>)> {
+fn close(piece: &Piece, tip: Point, p: Point, (seam, width): (&Line, f64)) -> Option<(Piece, Origins, Origins)> {
     let old = &piece.outline;
     let far = |q: Point| seam.nearest(q).map_or(0.0, |n| n.distance);
     if far(tip) <= width {
