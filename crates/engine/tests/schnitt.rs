@@ -1574,8 +1574,7 @@ fn front_with_dart(t: &mut Sheet, longer: f64) -> NodeId {
     for n in &mut line.nodes[5..8] {
         *n = n.turned(Affine::translate(on));
     }
-    let path = vectorcraft_tools::schnitt::bridge::subpath_of(&line.turned(Affine::translate((5.0, 5.0))));
-    let d = craft_geom::PathData::single(path).to_svg();
+    let d = (Affine::scale(PT_PER_CM) * line.turned(Affine::translate((5.0, 5.0))).to_path()).to_svg();
     t.run("edit.undo", json!({}));
     let r = t.run("path.create", json!({ "d": d }));
     NodeId(r["id"].as_u64().or_else(|| r["ids"][0].as_u64()).unwrap())
@@ -1674,9 +1673,6 @@ fn a_sleeve_takes_the_whole_armhole_across_a_dart() {
     let notch = f.others.iter().filter_map(|(id, _)| doc.node(*id)).find(|n| is_notch(n)).unwrap();
     let on = to_cm(notch.path_data().unwrap().subpaths[0].anchors[0].p);
     assert!(f.piece.outline.nearest(on).unwrap().distance < 1e-3);
-    // An armhole much too small is drawn, but not without a word.
-    let half = json!({ "front": front.0, "frontSeam": 0, "back": back.0, "backSeam": 0 });
-    let _ = half;
 }
 
 #[test]
@@ -1684,9 +1680,9 @@ fn a_facing_over_a_dart_and_a_message_that_goes_once_the_width_works() {
     use vectorcraft_tools::schnitt::bridge::{outlines, piece_of};
     let mut t = sheet();
     t.run("edit.undo", json!({}));
-    // A sheet of 40 × 30 cm with a dart 6 cm long in its upper edge.
+    // A sheet with a dart 6 cm long in its upper edge, which is straight once the dart is closed.
     let p = |x: f64, y: f64| format!("{} {}", cm(x, y).x, cm(x, y).y);
-    let d = [(0.0, 0.0), (18.0, 0.0), (19.5, 6.0), (21.0, 0.0), (40.0, 0.0), (40.0, 30.0), (0.0, 30.0)].map(|(x, y)| p(x, y)).join("L");
+    let d = [(0.0, 0.0), (18.0, 0.0), (19.5, 6.0), (21.0, 0.0), (37.765, 8.941), (37.765, 30.0), (0.0, 30.0)].map(|(x, y)| p(x, y)).join("L");
     let r = t.run("path.create", json!({ "d": format!("M{d}Z") }));
     let id = NodeId(r["id"].as_u64().or_else(|| r["ids"][0].as_u64()).unwrap());
     t.s.select_tool("schnittFacing", ViewInfo::default()).unwrap();
@@ -1703,8 +1699,8 @@ fn a_facing_over_a_dart_and_a_message_that_goes_once_the_width_works() {
     let new = outlines(&t.doc(), None).into_iter().find(|o| *o != id).unwrap();
     let own = piece_of(&t.doc(), new).unwrap().piece.outline;
     assert!(schnitt_kern::allowance::darts(&own).is_empty());
-    // The dart is 3 cm wide at the edge: 37 cm are left.
-    assert!(schnitt_kern::measure::seams(&own).iter().any(|s| (s.length - 37.0).abs() < 0.2), "{own:?}");
+    // 18 cm before the dart and 19 cm beyond it.
+    assert!(schnitt_kern::measure::seams(&own).iter().any(|s| (s.length - 37.0).abs() < 0.01), "{own:?}");
 }
 
 #[test]
