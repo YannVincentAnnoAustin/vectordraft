@@ -1106,7 +1106,7 @@ mod tests {
     use crate::toolbar::strip_id;
 
     fn app() -> VectorcraftApp {
-        VectorcraftApp::new(Session::new(), Default::default())
+        crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()))
     }
 
     #[test]

@@ -610,6 +610,9 @@ fn closing_a_panel_flyout_unchecks_its_window_row() {
         return;
     }
     let (mut app, ctx) = settled_app();
+    // The areas have no icon column; the original's workspace has.
+    crate::workspaces::switch(&mut app, "Essentials").unwrap();
+    app_frame(&mut app, &ctx, vec![]);
     let row = app
         .menus
         .bar
@@ -621,7 +624,7 @@ fn closing_a_panel_flyout_unchecks_its_window_row() {
                     .as_str()
                     .is_some_and(|panel| crate::panel_docking::layout_of(&app.ui).opens_in_flyout(&panel.to_owned()))
         })
-        .expect("the default layout has an iconic panel's Window row")
+        .expect("the Essentials layout has an iconic panel's Window row")
         .command
         .clone();
     let checked = |app: &VectorcraftApp| app.menus.states.get(&row).and_then(CommandState::is_checked) == Some(true);

@@ -458,9 +458,21 @@ fn built_in_card(preset: &DocSettings, values: &VcNewDocument, orientation: Opti
     {
         std::mem::swap(&mut s.width, &mut s.height);
     }
-    let line = s.size_label();
+    let line = if s.units == Unit::Centimeters { paper_line(&s) } else { s.size_label() };
     let value = VcNewDocument { title: values.title.clone(), settings: s, turn: None, entry_units: None, units_chosen: false };
     DocumentCard::new(text(card_name(&preset.name)), line, value, CardSource::preset(None))
+}
+
+/// A size line in centimetres as the user's region writes numbers, `84,1 × 118,9 cm`, with at most two decimals.
+pub(crate) fn paper_line(s: &DocSettings) -> String {
+    use craft::i18n::{Digits, Format, Region};
+    let format = Format::new(&Region::system(), Digits::Latin);
+    let number = |pt: f64| {
+        let v = Unit::Centimeters.from_pt(pt);
+        let short = |digits: usize| (v - (v * 10f64.powi(digits as i32)).round() / 10f64.powi(digits as i32)).abs() < 0.005;
+        format.number_ungrouped(v, (0..2).find(|digits| short(*digits)).unwrap_or(2))
+    };
+    format!("{} × {} {}", number(s.width), number(s.height), Unit::Centimeters.suffix())
 }
 
 /// The longest size line, in characters, that a Recent card shows whole in a narrow dialog.
@@ -469,7 +481,7 @@ const CARD_LINE_CHARS: usize = 14;
 /// The size line of a Recent card: [`DocSettings::size_label`], or the same size with fewer decimals when that line is
 /// longer than [`CARD_LINE_CHARS`], down to whole numbers. B4 (ISO) in points reads `709 × 1001 pt` instead of
 /// `708.661 × 1000.63 pt`. Preset Details still shows the exact size.
-pub(crate) fn card_line(s: &DocSettings) -> String {
+fn card_line(s: &DocSettings) -> String {
     let full = s.size_label();
     if full.chars().count() <= CARD_LINE_CHARS {
         return full;
@@ -800,9 +812,9 @@ fn first_settings(app: &VectorcraftApp, category: &str) -> Option<VcNewDocument>
     Some(VcNewDocument { title: next_name(app), settings: DocSettings { units, ..first }, turn: None, entry_units, units_chosen: false })
 }
 
-/// The settings New Document opens on.
-fn offered(app: &VectorcraftApp) -> VcNewDocument {
-    first_settings(app, first_category(app)).unwrap_or_else(|| VcNewDocument {
+/// The settings New Document opens on when it starts on `category`.
+fn offered(app: &VectorcraftApp, category: &str) -> VcNewDocument {
+    first_settings(app, category).unwrap_or_else(|| VcNewDocument {
         title: next_name(app),
         settings: DocSettings { units: app.session.default_units(), ..DocSettings::default() },
         turn: None,
@@ -822,16 +834,17 @@ pub(crate) fn name_words(app: &VectorcraftApp) -> Option<WordRows> {
 /// Open New Document on the most recent settings (or an upright A0 in centimetres), with the paper sizes of
 /// [`PAPER`] as its presets.
 pub fn open(app: &mut VectorcraftApp) {
-    open_with(app, vec![PresetCategory::new(PAPER_TAB, text(tl!(PAPER_TAB)), paper())]);
+    let start = first_category(app);
+    open_with(app, vec![PresetCategory::new(PAPER_TAB, text(tl!(PAPER_TAB)), paper())], start);
 }
 
-/// [`open`] with these preset `categories` beside Recent and Saved.
-fn open_with(app: &mut VectorcraftApp, categories: Vec<PresetCategory<DocSettings>>) {
+/// [`open`] with these preset `categories` beside Recent and Saved, starting on the category `start`.
+fn open_with(app: &mut VectorcraftApp, categories: Vec<PresetCategory<DocSettings>>, start: &'static str) {
     let Some(ctx) = app.ui_ctx.clone() else {
         app.status(tl!("There is no window to show New Document in."));
         return;
     };
-    let first = offered(app);
+    let first = offered(app, start);
     let setup = Setup::of(app);
     let mut saved = PresetLibrary::new();
     for preset in &app.session.prefs.new_doc_presets {
@@ -844,8 +857,8 @@ fn open_with(app: &mut VectorcraftApp, categories: Vec<PresetCategory<DocSetting
     })
     .saved(saved)
     .recent(recent);
-    if first_category(app) != "Recent" {
-        dialog = dialog.tab(PAPER_TAB);
+    if start != "Recent" {
+        dialog = dialog.tab(start);
     }
     open_held(app, dialog, |app, answer| {
         let r = app.run("file.new", Value::Object(params(app, &answer.options)))?;
@@ -954,7 +967,7 @@ fn report_profile(app: &mut VectorcraftApp, r: &Value) {
 /// New Without Dialog (`file.newWithoutDialog`, Cmd+Alt+N): create the document [`open`] would
 /// offer, as its Create would, without showing the dialog. A dialog already open stays open.
 pub fn create_without_dialog(app: &mut VectorcraftApp) -> Result<Value, String> {
-    let p = params(app, &offered(app));
+    let p = params(app, &offered(app, first_category(app)));
     let r = app.run("file.new", Value::Object(p))?;
     report_profile(app, &r);
     Ok(r)
@@ -1015,6 +1028,42 @@ mod tests {
     use super::*;
 
     type Hosted = HostedNewDocument<VcNewDocument>;
+
+    /// New Document over the original's preset categories, which most of these tests pick their cards from. It starts
+    /// on the most recent settings, whatever their units, else on Print.
+    fn open(app: &mut VectorcraftApp) {
+        let categories: Vec<PresetCategory<DocSettings>> = newdoc::category_names()
+            .skip(2)
+            .filter_map(|name| Some(PresetCategory::new(name, text(tl!(name)), newdoc::category(&app.session, name)?)))
+            .collect();
+        let start = if app.session.prefs.recent_new_docs.is_empty() { "Print" } else { "Recent" };
+        open_with(app, categories, start);
+    }
+
+    /// VectorDraft: New Document starts on an upright A0 in centimetres and offers paper sizes alone. A most recent
+    /// document in pixels or points does not count, one in centimetres does.
+    #[test]
+    fn a_pattern_starts_on_paper_in_centimetres() {
+        let mut app = app();
+        let cm = |f: &Value, field: &str| (Unit::Centimeters.from_pt(f[field].as_f64().unwrap()) * 10.0).round() / 10.0;
+        app.run("file.new", json!({"preset": "Web 1920×1080"})).unwrap();
+        super::open(&mut app);
+        let f = fields(&app);
+        assert_eq!((&f["name"], &f["basedOn"], &f["units"]), (&json!("Pattern 1"), &json!("A0"), &json!("Centimeters")));
+        assert_eq!((cm(&f, "width"), cm(&f, "height")), (84.1, 118.9));
+        let mut panel = Panel::new(app, crate::tests::picks::dialogs);
+        panel.room(egui::vec2(1280.0, 1100.0));
+        panel.frame();
+        assert!(!panel.shows("Web") && !panel.shows("Mobile"), "no presets for screens");
+        let a3 = paper().into_iter().find(|s| s.name == "A3").unwrap();
+        panel.click(&format!("A3, {}", paper_line(&a3)));
+        panel.click("Create");
+        panel.frame();
+        assert_eq!(panel.app().session.active().unwrap().doc.units, Unit::Centimeters);
+        super::open(&mut panel.app());
+        let f = fields(&panel.app());
+        assert_eq!((&f["name"], cm(&f, "width"), cm(&f, "height")), (&json!("Pattern 2"), 29.7, 42.0), "it starts on the last paper used");
+    }
 
     /// An app with a window context, so New Document has a host to open on.
     fn app() -> VectorcraftApp {
@@ -1497,7 +1546,7 @@ mod tests {
         let mut app = app();
         open(&mut app);
         let f = fields(&app);
-        assert_eq!((&f["name"], &f["basedOn"], &f["colorMode"]), (&json!("Untitled-1"), &json!("Letter"), &json!("cmyk")));
+        assert_eq!((&f["name"], &f["basedOn"], &f["colorMode"]), (&json!("Pattern 1"), &json!("Letter"), &json!("cmyk")));
         for (k, v) in [
             ("units", json!("Pixels")),
             ("width", json!(3840.0)),
@@ -1517,9 +1566,9 @@ mod tests {
         assert_eq!(rects, [(0.0, 0.0), (3850.0, 0.0), (0.0, 2170.0), (3850.0, 2170.0)]);
         assert_eq!(st.doc.setup.background, vectorcraft_doc::Background::White);
         assert!(app.ui.view.pixel_preview, "Pixel preview mode");
-        // Next time it opens on the document just made, named after the next untitled one.
+        // Next time it opens on the document just made, with the next free name.
         open(&mut app);
-        assert_eq!(fields(&app)["name"], json!("Untitled-2"));
+        assert_eq!(fields(&app)["name"], json!("Pattern 2"));
     }
 
     /// Create with the Film & Video profile in the fields opens the document with the transparency
@@ -1904,13 +1953,13 @@ mod tests {
     #[test]
     fn the_dialog_opens_in_the_general_units_over_a_recent_entry() {
         let mut app = app();
-        app.run("file.new", json!({"units": "Points"})).unwrap();
+        app.run("file.new", json!({"units": "Inches"})).unwrap();
         general_units(&mut app, "Millimeters");
-        assert_eq!(app.session.prefs.recent_new_docs[0].units, Unit::Points);
+        assert_eq!(app.session.prefs.recent_new_docs[0].units, Unit::Inches);
         open(&mut app);
         assert_eq!(fields(&app)["units"], json!("Millimeters"));
         assert_eq!(create_units(&mut app), Unit::Millimeters, "the dialog's Create");
-        app.run("file.new", json!({"units": "Points"})).unwrap();
+        app.run("file.new", json!({"units": "Inches"})).unwrap();
         create_without_dialog(&mut app).unwrap();
         assert_eq!(app.session.active().unwrap().doc.units, Unit::Millimeters, "New Without Dialog");
         app.run("file.new", json!({"preset": "Web 1920×1080"})).unwrap();
@@ -1986,7 +2035,7 @@ mod tests {
     fn a_card_pick_keeps_the_chosen_units() {
         let mut app = app();
         general_units(&mut app, "Millimeters");
-        assert_eq!(offered(&app).settings.units, Unit::Millimeters, "the default follows the general units");
+        assert_eq!(first_settings(&app, "Print").unwrap().settings.units, Unit::Millimeters, "the default follows the general units");
         let entry = |units| DocSettings { units, name: "Custom".into(), ..DocSettings::default() };
         app.session.prefs.recent_new_docs = vec![entry(Unit::Points)];
         assert_eq!(first_settings(&app, "Recent").unwrap().settings.units, Unit::Millimeters, "a Recent entry takes the general units");

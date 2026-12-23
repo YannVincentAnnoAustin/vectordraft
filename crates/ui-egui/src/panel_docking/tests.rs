@@ -32,7 +32,7 @@ impl Harness {
     /// Create a blank document and settle the initial docking layout over three frames. The Properties panel is brought
     /// to the front of its group, where the Pattern Cutting panel is in a fresh window.
     fn new() -> Self {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         app.run("window.panel", json!({"panel": "properties"})).unwrap();
         let ctx = crate::testing::ui_context();
@@ -969,7 +969,7 @@ fn float_placement(rect: Rect) -> Placement {
 /// A float command that splits a tab from a floating window uses the tab's usual size.
 #[test]
 fn a_float_command_splits_a_tab_at_its_usual_size() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     let space = command_space(&app);
     let usual_size = space.place(space.size_of(&DragUnit::Panel("gradient".into()), None)).size();
@@ -993,7 +993,7 @@ fn a_float_command_splits_a_tab_at_its_usual_size() {
 /// Float Panel reopens and splits a closed tab at its usual size.
 #[test]
 fn a_float_command_splits_a_closed_tab_at_its_usual_size() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     let space = command_space(&app);
     let panel = "gradient";
@@ -2160,7 +2160,7 @@ fn the_docked_tools_card_keeps_its_rounded_top_corners() {
     for scheme in ["classic", "modern"] {
         for scaling in [1.0, 2.0] {
             let case = format!("{scheme} at {scaling}");
-            let mut app = VectorcraftApp::new(Session::new(), Default::default());
+            let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
             app.session.prefs.ui_color_scheme = scheme.into();
             app.session.prefs.ui_scaling = scaling;
             Arc::make_mut(&mut app.ui.dock_workspace).replace(builtin_workspace(&[], 2));
@@ -2614,7 +2614,7 @@ fn a_cut_flyout_tab_name_ends_in_an_ellipsis_and_shows_whole_on_hover() {
     use crate::tests::panel_harness::Panel;
     use craft::ui::contract::Role;
     const NAME: &str = "Transform";
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     // A fourth tab leaves the Transform, Align and Pathfinder flyout short of room.
     app.run("window.panel.dock", json!({"panel": "navigator", "onto": "align"})).unwrap();
@@ -2681,7 +2681,7 @@ fn a_discarded_stroke_link_click_opens_stroke_options() {
 #[test]
 fn the_expanded_icon_column_keeps_room_for_each_list_panel() {
     use craft::ui::docking::{ColumnBar, group_rects, stacked_height};
-    let app = VectorcraftApp::new(Session::new(), Default::default());
+    let app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     let specs = Specs::of(&app, false);
     let spec = |panel: &String| specs.spec(panel);
     let groups = crate::state::ICON_PANEL_GROUPS.iter().map(|group| Group::new(group.iter().map(|panel| (*panel).to_owned()).collect(), 0));

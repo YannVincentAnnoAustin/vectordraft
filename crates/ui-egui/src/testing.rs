@@ -26,6 +26,13 @@ pub(crate) fn windowed(app: crate::VectorcraftApp) -> crate::VectorcraftApp {
     windowed_in(app, &window_context())
 }
 
+/// `app` in the original's Essentials workspace: the Basic toolbar with its flyout groups in one column, and the panels'
+/// icon column. VectorDraft starts in Drafting, which has neither, so a test of one of those asks for it.
+pub(crate) fn essentials(mut app: crate::VectorcraftApp) -> crate::VectorcraftApp {
+    assert!(crate::workspaces::switch(&mut app, "Essentials").is_ok(), "Essentials is built in");
+    app
+}
+
 /// The context of a window [`windowed`] shows an app in, with the access tree on. A test that makes a new app for each
 /// item can show each one in the same window with [`windowed_in`].
 pub(crate) fn window_context() -> egui::Context {

@@ -1067,7 +1067,7 @@ fn cancelling_an_open_opens_nothing() {
 /// nothing, so the status bar does not stay at "Opening" (#11312).
 #[test]
 fn a_file_opened_while_a_panel_shows_in_its_flyout_opens() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Services::default()));
+    let mut app = crate::testing::windowed(crate::testing::essentials(VectorcraftApp::new(Session::new(), Services::default())));
     app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
     let ctx = app.ui_ctx.clone().expect("a window");
     let mut time = 0.0;
@@ -1103,6 +1103,8 @@ pub(crate) fn with_panel_in_flyout() -> (VectorcraftApp, impl FnMut(&mut Vectorc
 /// app and a runner of whole app frames.
 pub(crate) fn panel_in_flyout(app: VectorcraftApp) -> (VectorcraftApp, impl FnMut(&mut VectorcraftApp)) {
     let mut app = if app.ui_ctx.is_some() { app } else { crate::testing::windowed(app) };
+    // The areas have no icon column; the original's workspace has.
+    crate::workspaces::switch(&mut app, "Essentials").unwrap();
     let ctx = app.ui_ctx.clone().expect("a window");
     let mut time = 0.0;
     let mut frame = move |app: &mut VectorcraftApp| {

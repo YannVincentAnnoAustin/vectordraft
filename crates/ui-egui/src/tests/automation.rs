@@ -1683,7 +1683,8 @@ fn ui_inspect_keeps_two_hidden_libraries_with_one_file_name_apart() {
     let ui = &r["result"]["ui"];
     let ids: Vec<_> = ui["library_panels"].as_array().unwrap().iter().map(|p| p["id"].clone()).collect();
     assert_eq!(ids, [json!("loaded/b.svg"), json!("loaded/b.svg (2)")], "{r}");
-    assert_eq!(hidden_panels(ui), ["library:swatches:loaded/b.svg", "library:swatches:loaded/b.svg (2)"], "no entry is dropped: {r}");
+    let hidden: Vec<_> = hidden_panels(ui).into_iter().filter(|panel| panel.starts_with("library:")).collect();
+    assert_eq!(hidden, ["library:swatches:loaded/b.svg", "library:swatches:loaded/b.svg (2)"], "no entry is dropped: {r}");
     assert_eq!(ui["color_guide_limit"], "loaded/b.svg (2)", "the same id everywhere");
     let _ = std::fs::remove_dir_all(base);
 }

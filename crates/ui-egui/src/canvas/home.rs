@@ -24,7 +24,7 @@ pub(super) fn home(app: &mut VectorcraftApp, ui: &mut Ui, rect: egui::Rect) {
         .collect();
     let mut templates: Vec<Template> = new_document::paper()
         .into_iter()
-        .map(|s| Template::new(s.name.clone(), s.name.clone(), new_document::card_line(&s)).page(s.width, s.height))
+        .map(|s| Template::new(s.name.clone(), s.name.clone(), new_document::paper_line(&s)).page(s.width, s.height))
         .collect();
     // The card shows an upright page, as the papers do; the dialog it opens sets the size.
     templates.push(Template::new(NEW_DIALOG_CARD, tl!("More Settings"), tl!("Custom size and units")).page(612.0, 792.0));

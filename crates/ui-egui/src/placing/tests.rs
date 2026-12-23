@@ -3474,7 +3474,7 @@ fn a_restored_selection_keeps_new_art_on_a_locked_artboard() {
 /// asks nothing, so the read does not wait for it to close and the status bar does not stay at "Placing" (#10738).
 #[test]
 fn a_file_dropped_while_a_panel_shows_in_its_flyout_is_placed() {
-    let mut app = app(true);
+    let mut app = crate::testing::essentials(app(true));
     let ctx = app.ui_ctx.clone().expect("a window");
     let mut time = 0.0;
     let mut frame = move |app: &mut VectorcraftApp| {

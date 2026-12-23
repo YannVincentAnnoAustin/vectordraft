@@ -4400,7 +4400,7 @@ fn select_a_stop(app: &mut VectorcraftApp) {
 /// in `lang`, with the catalog strings `names` as `lang` shows them. The Gradient Fill box is always asked for, so a
 /// docked panel is found by it.
 fn shown(lang: &str, place: Place, setup: fn(&mut VectorcraftApp), names: &[&str]) -> Shown {
-    let mut app = super::super::tests_appearance::app_with_rect();
+    let mut app = crate::testing::essentials(super::super::tests_appearance::app_with_rect());
     setup(&mut app);
     let asked: Vec<&str> = names.iter().copied().chain(["Gradient Fill"]).collect();
     floated(app, "gradient", lang, place, &asked)

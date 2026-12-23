@@ -2270,6 +2270,9 @@ mod tests {
         let mut window = Window::on(Session::new());
         let app = &mut window.app;
         let home = |app: &VectorcraftApp, id: &str| home_of(app, id);
+        // The areas' toolbars have one button per tool; the original's groups them.
+        assert_eq!(home(app, "tool:groupSelection"), "All Tools");
+        crate::workspaces::switch(app, "Essentials").unwrap();
         assert_eq!(home(app, "tool:groupSelection"), "Toolbar, in the Direct Selection Tool group");
         assert_eq!(home(app, "tool:directSelection"), "Toolbar");
         app.select_tool("groupSelection");

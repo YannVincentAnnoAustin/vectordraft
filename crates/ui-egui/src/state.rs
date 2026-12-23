@@ -1744,7 +1744,8 @@ impl Default for UiState {
             toolbar_compact: false,
             toolbar_advanced: false,
             toolbar_area: Some(Area::Drafting),
-            task_bar: true,
+            // The areas have none (`Builtin::area`): its buttons are for illustration.
+            task_bar: false,
             task_bar_place: Default::default(),
             task_bar_hidden_actions: Default::default(),
             quick_pen_bar: true,

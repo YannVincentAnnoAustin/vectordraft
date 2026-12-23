@@ -850,7 +850,7 @@ fn the_stroke_well_is_a_ring_as_in_the_tools_proxy() {
 #[test]
 fn an_open_color_or_gradient_pop_out_runs_one_pass_a_frame() {
     for panel in ["color", "gradient"] {
-        let mut app = app();
+        let mut app = crate::testing::essentials(app());
         app.run("window.panel", json!({"panel": panel})).unwrap();
         let ctx = crate::testing::ui_context();
         let mut time = 0.0;

@@ -480,7 +480,7 @@ fn e_with_the_extend_path_tool_cycles_its_shape_without_a_drag() {
 /// A tool bound to a key that types nothing, a panel and a command, and a held Cmd+= zooms on.
 #[test]
 fn shortcuts_run_tools_panels_and_commands() {
-    let mut app = new_app();
+    let mut app = crate::testing::essentials(new_app());
     app.session.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
     app.session.execute("shape.rectangle", &json!({"x": 20, "y": 0, "width": 10, "height": 10})).unwrap();
     app.session.execute("select.set", &json!({"ids": []})).unwrap();

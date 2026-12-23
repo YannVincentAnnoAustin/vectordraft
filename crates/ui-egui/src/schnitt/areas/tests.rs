@@ -133,8 +133,9 @@ fn the_switch_picks_an_area_by_mouse_and_by_keyboard() {
     panel.click("Pattern Pieces");
     assert_eq!(current(&panel), "Pattern Pieces");
     panel.click("Layout");
+    panel.focus("Layout");
     panel.key(egui::Key::ArrowLeft, egui::Modifiers::NONE);
-    panel.key(egui::Key::Space, egui::Modifiers::NONE);
+    panel.key(egui::Key::Enter, egui::Modifiers::NONE);
     assert_eq!(current(&panel), "Pattern Pieces");
     let read = panel.read_out().join("\n");
     assert!(["Drafting", "Pattern Pieces", "Layout"].iter().all(|name| read.contains(name)), "{read}");

@@ -28,7 +28,7 @@ fn a_custom_polygon_slot_keeps_its_saved_star_selection() {
 
 /// A fresh app with a document `width` by `height` points.
 fn app_with(width: u32, height: u32) -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": width, "height": height})).unwrap();
     app
 }
@@ -759,7 +759,7 @@ fn row_sizes(rects: &[egui::Rect]) -> Vec<usize> {
 /// its buttons out in the columns chosen, Advanced too.
 #[test]
 fn the_columns_command_toggles_or_sets_the_toolbar_columns() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     let ctx = reader();
     // 700 pt: too short for the single column, which scrolls instead of turning into two. The buttons it shows whole.
     let laid_out = |app: &mut VectorcraftApp, t0: f64| {
@@ -789,7 +789,7 @@ fn strip_rect(app: &VectorcraftApp, first: &str) -> Option<egui::Rect> {
 
 #[test]
 fn showing_tools_keeps_an_already_open_strip_floating() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     let owner = Owner::Tools;
     let strip = strip_id(&owner, "circle");
     app.run("window.floatTools", json!({"tool": "circle", "floating": true})).unwrap();
@@ -808,7 +808,7 @@ fn showing_tools_keeps_an_already_open_strip_floating() {
 /// toolbar's Type group starts with Area Type, and no group of the Advanced toolbar does.
 #[test]
 fn showing_tools_leaves_closed_a_strip_whose_group_has_gone() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     let strip = strip_id(&Owner::Tools, "areaType");
     let open = |app: &VectorcraftApp| crate::panel_docking::layout_of(&app.ui).contains(&strip);
     assert_eq!(app.run("window.floatTools", json!({"tool": "areaType", "floating": true})).unwrap(), json!(true));
@@ -827,7 +827,7 @@ fn showing_tools_leaves_closed_a_strip_whose_group_has_gone() {
 /// A strip hidden with the Tools panel whose group Edit Toolbar left with one tool still opens when Tools shows again.
 #[test]
 fn showing_tools_reopens_a_one_tool_strip() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     let owner = Owner::Tools;
     let strip = strip_id(&owner, "ellipse");
     let open = |app: &VectorcraftApp| crate::panel_docking::layout_of(&app.ui).contains(&strip);
@@ -855,7 +855,7 @@ fn showing_tools_reopens_a_one_tool_strip() {
 #[test]
 fn showing_a_toolbar_leaves_closed_a_strip_whose_group_has_gone() {
     for (case, removed) in [("group removed", json!({"tool": "pen", "group": true})), ("Pen left alone", json!({"tool": "curvature"}))] {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
         app.run("window.toolbar.new", json!({"name": "Mine"})).unwrap();
         app.run("toolbar.addTool", json!({"tool": "pen", "toolbar": "Mine"})).unwrap();
         app.run("toolbar.addTool", json!({"tool": "curvature", "toolbar": "Mine", "slot": 0, "place": "group"})).unwrap();
@@ -881,7 +881,7 @@ fn showing_a_toolbar_leaves_closed_a_strip_whose_group_has_gone() {
 /// it as floating.
 #[test]
 fn a_one_tool_tools_strip_counts_as_floating() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     let strip = strip_id(&Owner::Tools, "ellipse");
     app.ui.toolbar_edits = serde_json::from_value(json!({
         "version": 0,
@@ -903,7 +903,7 @@ fn a_one_tool_tools_strip_counts_as_floating() {
 #[test]
 fn window_float_tools_puts_back_a_one_tool_tools_strip() {
     for close in [json!({"tool": "ellipse", "floating": false}), json!({"tool": "ellipse"})] {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
         let strip = strip_id(&Owner::Tools, "ellipse");
         app.ui.toolbar_edits = serde_json::from_value(json!({
             "version": 0,
@@ -929,7 +929,7 @@ fn window_float_tools_puts_back_a_one_tool_tools_strip() {
 #[test]
 fn an_open_toolbar_strip_closes_when_its_group_has_gone() {
     for (case, removed) in [("group removed", json!({"tool": "pen", "group": true})), ("Pen left alone", json!({"tool": "curvature"}))] {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
         app.run("window.toolbar.new", json!({"name": "Mine"})).unwrap();
         app.run("toolbar.addTool", json!({"tool": "pen", "toolbar": "Mine"})).unwrap();
         app.run("toolbar.addTool", json!({"tool": "curvature", "toolbar": "Mine", "slot": 0, "place": "group"})).unwrap();
@@ -958,7 +958,7 @@ fn an_open_tools_strip_closes_when_an_edit_takes_its_group_away() {
         ("Pen moved into the Selection group", json!({"tool": "pen", "slot": 0, "place": "group"}), "toolbar.addTool"),
     ];
     for (case, params, id) in cases {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
         let strip = strip_id(&Owner::Tools, "pen");
         let open = |app: &VectorcraftApp| crate::panel_docking::layout_of(&app.ui).contains(&strip);
         assert_eq!(app.run("window.floatTools", json!({"tool": "pen", "floating": true})).unwrap(), json!(true));
@@ -976,7 +976,7 @@ fn an_open_tools_strip_closes_when_an_edit_takes_its_group_away() {
 /// it was.
 #[test]
 fn a_toolbar_edit_announces_an_automatic_strip_closure() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("toolbar.addTool", json!({"tool": "star", "slot": 0, "place": "after"})).unwrap();
     app.run("toolbar.addTool", json!({"tool": "spiral", "slot": 1, "place": "group"})).unwrap();
     app.run("window.floatTools", json!({"tool": "star", "floating": true})).unwrap();
@@ -993,7 +993,7 @@ fn a_toolbar_edit_announces_an_automatic_strip_closure() {
 /// one whose group it has.
 #[test]
 fn resetting_the_tools_panel_closes_a_strip_whose_group_has_gone() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     let (star, pen) = (strip_id(&Owner::Tools, "star"), strip_id(&Owner::Tools, "pen"));
     let open = |app: &VectorcraftApp, strip: &String| crate::panel_docking::layout_of(&app.ui).contains(strip);
     app.run("toolbar.addTool", json!({"tool": "star", "slot": 0, "place": "after"})).unwrap();
@@ -1013,7 +1013,7 @@ fn resetting_the_tools_panel_closes_a_strip_whose_group_has_gone() {
 /// workspace can leave.
 #[test]
 fn an_edit_that_changes_nothing_keeps_the_open_tools_strips() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     let star = strip_id(&Owner::Tools, "star");
     let open = |app: &VectorcraftApp| crate::panel_docking::layout_of(&app.ui).contains(&star);
     let toolbar = |slots: serde_json::Value| serde_json::from_value(json!([{"name": "Shapes", "slots": slots}])).unwrap();
@@ -1042,7 +1042,7 @@ fn an_edit_that_changes_nothing_keeps_the_open_tools_strips() {
 #[test]
 fn switching_to_advanced_closes_a_strip_whose_group_has_gone() {
     for params in [json!({"advanced": true}), json!({})] {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
         let (area, pen) = (strip_id(&Owner::Tools, "areaType"), strip_id(&Owner::Tools, "pen"));
         let open = |app: &VectorcraftApp, strip: &String| crate::panel_docking::layout_of(&app.ui).contains(strip);
         app.run("window.floatTools", json!({"tool": "areaType", "floating": true})).unwrap();
@@ -1058,7 +1058,7 @@ fn switching_to_advanced_closes_a_strip_whose_group_has_gone() {
 
 #[test]
 fn window_float_tools_floats_and_puts_back_a_group() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     let check = |app: &VectorcraftApp| crate::menus::checked(app, "window.floatTools", &json!({"tool": "star"}));
     assert_eq!(app.run("window.floatTools", json!({"tool": "star"})).unwrap(), json!(true));
     // The Basic toolbar's Shapes group, named by its first tool.
@@ -1084,7 +1084,7 @@ fn window_float_tools_floats_and_puts_back_a_group() {
 #[test]
 fn a_strip_floated_before_a_view_is_laid_out_opens_beside_the_tools_rail() {
     for (case, document) in [("document just opened", true), ("no document", false)] {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
         let ctx = crate::testing::ui_context();
         settled(&mut app, &ctx, 0.0, 900.0);
         if document {
@@ -1106,7 +1106,7 @@ fn a_strip_floated_before_a_view_is_laid_out_opens_beside_the_tools_rail() {
 /// A floated group is a panel of the workspace's layout: a saved workspace brings it back, the built-in ones have none.
 #[test]
 fn workspaces_keep_floating_flyouts_and_reset_puts_them_back() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("window.floatTools", json!({"tool": "pen"})).unwrap();
     app.run("window.workspace.new", json!({"name": "Strips"})).unwrap();
     app.run("window.workspace", json!({"name": "Essentials"})).unwrap();
@@ -2137,7 +2137,7 @@ fn idle_and_canvas_hover_frames_replay_the_controls_under_the_tools() {
 /// document turns the others on.
 #[test]
 fn with_no_document_the_paint_controls_under_the_tools_are_dimmed() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     let ctx = reader();
     app.run("window.toolbarColumns", json!({ "double": true })).unwrap();
     let nodes = settled(&mut app, &ctx, 0.0, TALL);
@@ -2178,7 +2178,7 @@ fn with_no_document_the_paint_controls_under_the_tools_are_dimmed() {
 /// document; a tool without options shows nothing.
 #[test]
 fn a_double_click_shows_why_a_tools_options_do_not_open() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     assert!(app.run("tool.options", json!({ "tool": "pen" })).is_err(), "the Pen tool has no options");
     double_click_options(&mut app, "pen");
     assert_eq!(app.ui.status, "", "a tool without options shows nothing");

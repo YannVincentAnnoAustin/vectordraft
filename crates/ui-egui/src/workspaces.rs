@@ -1001,8 +1001,10 @@ mod tests {
     use super::*;
     use crate::i18n::LangExt;
 
+    /// An app in Essentials, whose panels and toolbar these tests rearrange. The areas' own tests are in
+    /// `schnitt/areas/tests.rs`.
     fn app() -> VectorcraftApp {
-        VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default())
+        crate::testing::essentials(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()))
     }
 
     #[test]
@@ -1343,14 +1345,14 @@ mod tests {
 
     /// Switching from another workspace to Essentials Classic hides the rulers when Essentials Classic has no
     /// remembered state.
-    /// The test switches from Layout, which shows them, so the change is visible. Rulers turned on
+    /// The test switches from Painting with the rulers on, so the change is visible. Rulers turned on
     /// in Essentials Classic stay on when it is left and switched back to. Reset hides them again
     /// and forgets how it was left.
     #[test]
     fn essentials_classic_hides_the_rulers_when_first_switched_to_and_reset() {
         let mut app = app();
-        switch(&mut app, "Layout").unwrap();
-        assert!(app.ui.view.rulers, "Layout shows the rulers");
+        switch(&mut app, "Painting").unwrap();
+        app.ui.view.rulers = true;
         switch(&mut app, "Essentials Classic").unwrap();
         assert!(!app.ui.view.rulers, "a fresh Essentials Classic hides the rulers");
         app.ui.view.rulers = true;
@@ -1465,7 +1467,7 @@ mod tests {
     }
 
     /// Painting lays the Tools panel out in two columns and Window › Toolbars › Double Column reads
-    /// checked; every other built-in workspace has one column. Switching back to Essentials brings
+    /// checked, as in Drafting; every other built-in workspace has one column. Switching back to Essentials brings
     /// back its own column count, as it was left, and Reset Painting gives two columns again.
     #[test]
     fn painting_shows_tools_in_two_columns_and_essentials_keeps_its_own() {
@@ -1477,9 +1479,10 @@ mod tests {
         assert_eq!((steps(&app), double(&app)), (Some(1), Some(false)), "Essentials starts with one column");
         for b in builtins() {
             switch(&mut app, b.name).unwrap();
-            let painting = b.name == "Painting";
-            assert_eq!(steps(&app), Some(if painting { 2 } else { 1 }), "{}", b.name);
-            assert_eq!(double(&app), Some(painting), "Double Column in {}", b.name);
+            // Drafting's many tools take two columns as well.
+            let two = b.name == "Painting" || b.record.toolbar_area.is_some_and(|area| area.columns() == 2);
+            assert_eq!(steps(&app), Some(if two { 2 } else { 1 }), "{}", b.name);
+            assert_eq!(double(&app), Some(two), "Double Column in {}", b.name);
         }
         switch(&mut app, ESSENTIALS).unwrap();
         assert_eq!((steps(&app), double(&app)), (Some(1), Some(false)), "Essentials has one column again");

@@ -12,7 +12,7 @@ use super::*;
 
 /// The Type tool editing `text` in a new document.
 fn editing(text: &str, vertical: bool) -> (VectorcraftApp, Value) {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
     app.run("file.new", json!({"width": 400, "height": 200})).unwrap();
     app.session.select_tool("type", Default::default()).unwrap();
     let id = app.run("text.create", json!({"x": 120, "y": 80, "text": text, "vertical": vertical})).unwrap()["id"].clone();

@@ -94,7 +94,7 @@ fn selection_properties_focus_accepts_keyboard_input_and_discards_stale_requests
 fn selection_properties_focus_cancels_when_properties_is_hidden() {
     for (hide, params) in [
         ("window.panel.close", json!({"panel": "properties"})),
-        ("window.panel.activate", json!({"panel": "layers"})),
+        ("window.panel.activate", json!({"panel": "schnitt"})),
         ("window.collapseDock", json!({"collapsed": true})),
         ("view.presentation", json!({})),
     ] {
@@ -4023,7 +4023,7 @@ fn a_pending_liquify_draft_requires_a_visible_tool_options_section() {
 
         let (command, params) = match change {
             "close" => ("window.panel.close", json!({"panel": "properties"})),
-            "tab" => ("window.panel.activate", json!({"panel": "layers"})),
+            "tab" => ("window.panel.activate", json!({"panel": "schnitt"})),
             "minimize" => ("window.panel.collapse", json!({"panel": "properties", "collapsed": true})),
             "presentation" => ("view.presentation", json!({})),
             "art" => ("select.set", json!({"ids": [id]})),

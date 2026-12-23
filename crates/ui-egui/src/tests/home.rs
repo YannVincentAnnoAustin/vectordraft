@@ -497,6 +497,13 @@ fn home_heads_the_recent_files_recent_files() {
     assert!(home.shows(heading), "German shows {heading}");
 }
 
+/// The accessible name of the card of the paper `name`: its name, then its size as the region writes numbers.
+fn paper(name: &str) -> String {
+    use crate::dialogs::new_document;
+    let size = new_document::paper().into_iter().find(|s| s.name == name).unwrap();
+    format!("{name}, {}", new_document::paper_line(&size))
+}
+
 /// The accessible name of the More Settings card: its name, then the line under it.
 const MORE_SETTINGS: &str = "More Settings, Custom size and units";
 
@@ -521,7 +528,7 @@ fn set_and_confirm(app: &mut VectorcraftApp, ctx: &egui::Context, fields: serde_
 #[test]
 fn home_quick_start_ends_with_more_settings_which_opens_new_document() {
     let mut home = home_screen(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
-    let (last, more) = (home.rect("A4, 21 × 29.7 cm"), home.rect(MORE_SETTINGS));
+    let (last, more) = (home.rect(&paper("A4")), home.rect(MORE_SETTINGS));
     let same_row = (more.center().y - last.center().y).abs() < last.height() / 2.0;
     assert!(more.top() >= last.bottom() || (same_row && more.left() >= last.right()), "More Settings follows the last preset: {last:?} {more:?}");
     home.click(MORE_SETTINGS);
@@ -544,7 +551,7 @@ fn home_quick_start_ends_with_more_settings_which_opens_new_document() {
 fn home_more_settings_shows_an_upright_page() {
     let mut home = home_screen(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
     let (shapes, _) = home.paint_at(1.0);
-    for name in ["A0, 84.1 × 118.9 cm", MORE_SETTINGS] {
+    for name in [paper("A0").as_str(), MORE_SETTINGS] {
         let card = home.rect(name);
         // The page stands inside the card, so it is narrower than the card's own background.
         let upright = shapes.iter().any(|shape| match shape {
@@ -576,7 +583,7 @@ fn home_makes_a_pattern_document_on_the_paper_clicked() {
     use vectorcraft_doc::Unit;
     let mut home = home_screen(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
     assert!(!home.shows("Learn"), "the lessons, which teach illustration, are in Help alone");
-    home.click("A3, 29.7 × 42 cm");
+    home.click(&paper("A3"));
     let app = home.app();
     let doc = &app.session.active().expect("a document").doc;
     let page = doc.artboards[0].rect;

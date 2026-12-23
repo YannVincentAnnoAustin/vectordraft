@@ -72,7 +72,7 @@ fn rest(app: &mut VectorcraftApp, ctx: &egui::Context, time: f64, pos: Pos2) {
 /// Verify the rest over a tab, editable placement, source and clipboard preservation, and target Undo/Redo.
 #[test]
 fn dragging_artwork_over_a_tab_switches_then_copies_on_drop() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 400, "height": 300, "name": "Logo"})).unwrap();
     let id = app.run("shape.rectangle", json!({"x": 50, "y": 50, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
     let source = app.session.active().unwrap().doc.clone();
@@ -126,7 +126,7 @@ fn drag_fixture() -> (VectorcraftApp, egui::Context, Pos2, Vec<egui::Rect>) {
 
 /// Create three document tabs and start dragging source artwork with the supplied modifiers.
 fn drag_fixture_modifiers(modifiers: egui::Modifiers) -> (VectorcraftApp, egui::Context, Pos2, Vec<egui::Rect>) {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width":400,"height":300,"name":"Source"})).unwrap();
     app.run("shape.rectangle", json!({"x":50,"y":50,"width":100,"height":100})).unwrap();
     app.run("file.new", json!({"width":400,"height":300,"name":"Target"})).unwrap();
@@ -158,7 +158,7 @@ fn drag_fixture_modifiers(modifiers: egui::Modifiers) -> (VectorcraftApp, egui::
 /// the merge is applied, and its drag carries the artwork over another tab.
 #[test]
 fn a_cmd_drag_held_during_a_merge_activates_another_tab() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width":800,"height":200,"name":"Source"})).unwrap();
     for k in 0..40 {
         app.run("shape.rectangle", json!({"x": k * 10, "y": 0, "width": 20, "height": 20})).unwrap();
@@ -295,7 +295,7 @@ fn hovering_back_to_a_source_whose_type_is_measured_again_resumes_move() {
             "parts": {"kanji": {"font": "Source Sans 3"}, "roman": {"font": "JetBrains Mono", "size": roman}},
         })
     };
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width":400,"height":300,"name":"Source"})).unwrap();
     app.run("type.compositeFonts.set", json!({"fonts": [font(100)]})).unwrap();
     app.run("text.create", json!({"x": 200, "y": 250, "text": "Ab12", "size": 20, "font": "CF Tab Drag"})).unwrap();
@@ -418,7 +418,7 @@ fn a_drop_on_a_document_with_other_assigned_profiles_copies_the_artwork() {
         );
         return;
     }
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width":400,"height":300,"name":"Source"})).unwrap();
     app.run("shape.rectangle", json!({"x":50,"y":50,"width":100,"height":100})).unwrap();
     app.run("file.new", json!({"width":400,"height":300,"name":"Target"})).unwrap();
@@ -452,7 +452,7 @@ fn a_drop_on_a_document_with_other_assigned_profiles_copies_the_artwork() {
 /// that view, and a drop there moves it.
 #[test]
 fn dragging_artwork_over_another_views_tab_switches_to_that_view() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(VectorcraftApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 400, "height": 300, "name": "Logo"})).unwrap();
     let id = app.run("shape.rectangle", json!({"x": 50, "y": 50, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
     app.run("window.newWindow", json!({})).unwrap();
