@@ -132,7 +132,7 @@ pub(crate) fn button(id: &str) -> Option<&'static str> {
 /// The rail button that runs the command `id`; `None` when `id` is no command with a button.
 pub(crate) fn command_button(id: &str) -> Option<RailTool<String>> {
     let (id, icon) = COMMANDS.iter().find(|c| c.0 == id)?;
-    Some(RailTool::new((*id).to_owned(), CommandRef::new(*id)).icon(IconSpec::svg(IconId::new(*icon))))
+    Some(RailTool::new((*id).to_owned(), CommandRef::new(*id)).icon(IconSpec::svg(IconId::new(icon))))
 }
 
 /// The slot number of the command `id`'s button, above every tool's and below `SlotId::MAX`, which

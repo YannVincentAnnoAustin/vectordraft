@@ -979,11 +979,11 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "window.workspace",
         "Workspace",
         "",
-        "{name} switch workspace (Essentials, Essentials Classic, Painting, …): the one left keeps its layout changes, and the one switched to comes back as it was left (as saved if never changed)",
+        "{name} switch workspace (Drafting, Pattern Pieces or Layout, or one of the user's; also Essentials, Painting, …, which no menu lists): the one left keeps its layout changes, and the one switched to comes back as it was left (as saved if never changed)",
     ),
     (
         "window.workspace.reset",
-        "Reset Essentials",
+        "Reset Workspace",
         "",
         "{} reset the current workspace to the way it was saved, dropping the layout changes made in it",
     ),
