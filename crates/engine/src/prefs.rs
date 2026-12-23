@@ -525,7 +525,7 @@ pub struct Prefs {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub screen_export_presets: Vec<cmd::fileio::ScreenExportPreset>,
     // File Handling (continued)
-    /// Where Save as Template and New from Template start ("" = `Documents/VectorCraft Templates`).
+    /// Where Save as Template and New from Template start ("" = `Documents/VectorDraft Templates`).
     pub templates_folder: String,
     /// File Handling → Use System Defaults for Edit Original (#5236): Links panel › Edit Original
     /// opens a linked file in the system's default app for it; off, in the app that made it

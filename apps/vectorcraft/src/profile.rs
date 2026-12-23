@@ -6,11 +6,11 @@
 //!    single-instance records then follows, with no legacy migration.
 //! 1. `VECTORCRAFT_CONFIG_DIR`, when set (tests, agents, custom setups).
 //! 2. **Portable mode** (#1366), as in PhotoCraft: a marker file ([`PORTABLE_MARKERS`]) in the
-//!    install folder puts the settings in `VectorCraftData` beside it, so a portable copy leaves
+//!    install folder puts the settings in `VectorDraftData` beside it, so a portable copy leaves
 //!    nothing in `%APPDATA%`. The install folder is the executable's; on macOS the one holding
 //!    `VectorCraft.app` (nothing is written inside a signed bundle), for an AppImage the one holding
 //!    the `.AppImage` file (`$APPIMAGE`; the executable runs from a read-only mount). The Windows
-//!    portable zip ships with `portable.txt`; the MSI doesn't. The first time `VectorCraftData` is
+//!    portable zip ships with `portable.txt`; the MSI doesn't. The first time `VectorDraftData` is
 //!    created, the settings in the user's profile are copied into it, so a portable zip that gains
 //!    the marker keeps its users' settings. If the folder can't be written (read-only medium,
 //!    Program Files), a warning is logged and the platform folder is used. A portable copy never
@@ -23,9 +23,9 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// Files in the install folder that switch on portable mode (either one; contents are ignored).
-pub const PORTABLE_MARKERS: [&str; 2] = ["portable.txt", "VectorCraft.portable"];
+pub const PORTABLE_MARKERS: [&str; 2] = ["portable.txt", "VectorDraft.portable"];
 /// The settings folder created in the install folder in portable mode.
-pub const PORTABLE_DATA_DIR: &str = "VectorCraftData";
+pub const PORTABLE_DATA_DIR: &str = "VectorDraftData";
 
 /// The profile root this process was launched with, if any: a nightly launch's private folder.
 static DATA_ROOT: OnceLock<PathBuf> = OnceLock::new();
@@ -107,7 +107,7 @@ fn selected_platform_dir_with(
 
 /// The platform's settings folder of VectorCraft, or of DrawCraft (`legacy`).
 fn platform_dir(os: &str, legacy: bool, env: &impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    let (name, lower) = if legacy { ("DrawCraft", "drawcraft") } else { ("VectorCraft", "vectorcraft") };
+    let (name, lower) = if legacy { ("DrawCraft", "drawcraft") } else { ("VectorDraft", "vectordraft") };
     match os {
         "macos" => env("HOME").map(|p| PathBuf::from(p).join("Library/Application Support").join(name)),
         "windows" => env("APPDATA").map(|p| PathBuf::from(p).join(name)),
@@ -158,7 +158,7 @@ fn app_bundle_parent(exe_dir: &Path) -> Option<&Path> {
     bundle.extension().filter(|ext| *ext == "app").and(bundle.parent())
 }
 
-/// `<install_dir>/VectorCraftData` when a portable marker sits in `install_dir`, created if missing;
+/// `<install_dir>/VectorDraftData` when a portable marker sits in `install_dir`, created if missing;
 /// `None` without a marker, and the warning to log when there is one but that folder can't be
 /// written. The first time the folder is created, the settings in `previous` (the user's profile
 /// folder, when it exists) are copied into it, so a portable zip that gains the marker keeps its
@@ -297,12 +297,12 @@ mod tests {
 
     #[test]
     fn only_a_launch_that_selected_the_platform_folder_reports_it() {
-        let platform = "/user/Library/Application Support/VectorCraft";
+        let platform = "/user/Library/Application Support/VectorDraft";
         assert_eq!(selected_platform_dir_with("macos", environment, installed, None), Some(platform.into()));
         // An override that names the platform's own folder is still an override.
         let env = |key: &str| if key == "VECTORCRAFT_CONFIG_DIR" { Some(platform.into()) } else { environment(key) };
         assert_eq!(selected_platform_dir_with("macos", env, installed, None), None);
-        let portable = || Some(PathBuf::from("/usb/VectorCraft/VectorCraftData"));
+        let portable = || Some(PathBuf::from("/usb/VectorDraft/VectorDraftData"));
         assert_eq!(selected_platform_dir_with("macos", environment, portable, None), None);
         assert_eq!(selected_platform_dir_with("macos", environment, installed, Some(Path::new(platform))), None);
     }
@@ -316,10 +316,10 @@ mod tests {
 
     #[test]
     fn unset_override_keeps_platform_paths_and_legacy_migration() {
-        assert_eq!(prefs_dir_with("macos", false, environment, installed, None), Some("/user/Library/Application Support/VectorCraft".into()));
+        assert_eq!(prefs_dir_with("macos", false, environment, installed, None), Some("/user/Library/Application Support/VectorDraft".into()));
         assert_eq!(prefs_dir_with("macos", true, environment, installed, None), Some("/user/Library/Application Support/DrawCraft".into()));
-        assert_eq!(prefs_dir_with("windows", false, environment, installed, None), Some("/roaming/VectorCraft".into()));
-        assert_eq!(prefs_dir_with("linux", false, environment, installed, None), Some("/xdg-config/vectorcraft".into()));
+        assert_eq!(prefs_dir_with("windows", false, environment, installed, None), Some("/roaming/VectorDraft".into()));
+        assert_eq!(prefs_dir_with("linux", false, environment, installed, None), Some("/xdg-config/vectordraft".into()));
         assert_eq!(
             prefs_dir_with("linux", true, |key| if key == "HOME" { environment(key) } else { None }, installed, None),
             Some("/user/.config/drawcraft".into())
@@ -328,9 +328,9 @@ mod tests {
 
     #[test]
     fn portable_mode_keeps_the_settings_beside_the_executable_and_skips_the_drawcraft_profile() {
-        let portable = || Some(PathBuf::from("/usb/VectorCraft/VectorCraftData"));
+        let portable = || Some(PathBuf::from("/usb/VectorDraft/VectorDraftData"));
         for os in ["macos", "windows", "linux"] {
-            assert_eq!(prefs_dir_with(os, false, environment, portable, None), Some("/usb/VectorCraft/VectorCraftData".into()), "{os}");
+            assert_eq!(prefs_dir_with(os, false, environment, portable, None), Some("/usb/VectorDraft/VectorDraftData".into()), "{os}");
             // A portable copy is self-contained: the one-time read of DrawCraft's old settings is skipped.
             assert_eq!(prefs_dir_with(os, true, environment, portable, None), None, "{os}");
         }
@@ -348,7 +348,7 @@ mod tests {
     fn a_run_without_preferences_never_looks_for_the_portable_folder() {
         let env = |key: &str| if key == "VECTORCRAFT_NO_PREFS" { Some("1".into()) } else { environment(key) };
         let portable = || -> Option<PathBuf> { panic!("the portable folder is not looked for under VECTORCRAFT_NO_PREFS") };
-        assert_eq!(prefs_dir_with("windows", false, env, portable, None), Some("/roaming/VectorCraft".into()));
+        assert_eq!(prefs_dir_with("windows", false, env, portable, None), Some("/roaming/VectorDraft".into()));
         assert_eq!(prefs_dir_with("windows", true, env, portable, None), Some("/roaming/DrawCraft".into()));
     }
 

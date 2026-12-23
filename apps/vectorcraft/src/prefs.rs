@@ -14,10 +14,10 @@ use super::{VectorcraftApp, prefs_dir};
 /// The file the settings were kept in before `config.toml`.
 const LEGACY_FILE: &str = "ui.json";
 
-/// The DrawCraft folder (the project's former name), read once if there are no VectorCraft
-/// preferences yet, so settings survive the rename.
+/// The DrawCraft folder (VectorCraft's former name). VectorDraft shares no settings with an installed
+/// VectorCraft, so it is never read.
 fn legacy_dir() -> Option<PathBuf> {
-    prefs_dir::profile::prefs_dir(true)
+    None
 }
 
 /// Parses the one `ui.json` slot of a legacy import: its bytes, or why it could not be read.
@@ -41,7 +41,7 @@ pub(crate) fn prefs_enabled() -> bool {
 
 /// The saved window placement (the framework's `window.json`) of a launch without a nightly
 /// profile: beside `config.toml` in `profile.rs`'s folder, so a portable copy keeps it in its
-/// `VectorCraftData` folder. A run without preferences keeps it in memory.
+/// `VectorDraftData` folder. A run without preferences keeps it in memory.
 pub(crate) fn placement_store() -> Store {
     let dir = prefs_dir::prefs_dir().filter(|_| prefs_enabled());
     let old = dir.as_deref().and_then(|dir| old_placement_file(dir, prefs_dir::profile::selected_platform_prefs_dir().as_deref()));
@@ -49,11 +49,11 @@ pub(crate) fn placement_store() -> Store {
 }
 
 /// Where earlier builds kept the window placement of the platform's settings folder `dir`: in a
-/// `vectorcraft` folder in the same parent. `platform` is that folder only when this launch selected
+/// `vectordraft` folder in the same parent. `platform` is that folder only when this launch selected
 /// it, so `None` for any other folder (portable, `VECTORCRAFT_CONFIG_DIR`, even one naming the same
 /// path), whose placement was already kept in it, and when the two names are one folder (Linux).
 fn old_placement_file(dir: &Path, platform: Option<&Path>) -> Option<PathBuf> {
-    let old = dir.with_file_name("vectorcraft");
+    let old = dir.with_file_name("vectordraft");
     (platform == Some(dir) && old != dir).then(|| old.join(PLACEMENT_FILE))
 }
 
@@ -1096,7 +1096,7 @@ mod tests {
     }
 
     /// The window placement is kept in the preferences folder it is given, a portable copy's
-    /// `VectorCraftData` included, and not in the platform's settings folder (#11249).
+    /// `VectorDraftData` included, and not in the platform's settings folder (#11249).
     #[test]
     fn the_window_placement_is_kept_in_the_preferences_folder() {
         let dir = temp();
@@ -1119,14 +1119,14 @@ mod tests {
     }
 
     /// Only the platform's own settings folder looks for an earlier build's placement, beside it in
-    /// `vectorcraft`; a portable or `VECTORCRAFT_CONFIG_DIR` folder does not, even one named `VectorCraft`.
+    /// `vectordraft`; a portable or `VECTORCRAFT_CONFIG_DIR` folder does not, even one named `VectorDraft`.
     #[test]
     fn only_the_platform_folder_looks_for_the_old_placement() {
-        let platform = Path::new("/home/Application Support/VectorCraft");
-        assert_eq!(old_placement_file(platform, Some(platform)), Some(PathBuf::from("/home/Application Support/vectorcraft").join(PLACEMENT_FILE)));
-        let chosen = Path::new("/elsewhere/VectorCraft");
+        let platform = Path::new("/home/Application Support/VectorDraft");
+        assert_eq!(old_placement_file(platform, Some(platform)), Some(PathBuf::from("/home/Application Support/vectordraft").join(PLACEMENT_FILE)));
+        let chosen = Path::new("/elsewhere/VectorDraft");
         assert_eq!(old_placement_file(chosen, Some(platform)), None);
-        let linux = Path::new("/home/.config/vectorcraft");
+        let linux = Path::new("/home/.config/vectordraft");
         assert_eq!(old_placement_file(linux, Some(linux)), None, "one folder");
     }
 

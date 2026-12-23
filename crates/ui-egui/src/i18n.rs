@@ -31,6 +31,7 @@
 // PLAN: crates/ui-egui/Cargo.toml needs `craft-i18n = { workspace = true }`; the manifest is not in
 // this set's Files table.
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::io::Read as _;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -414,19 +415,71 @@ pub fn colon(label: &str) -> String {
     format!("{label}{}", t(":"))
 }
 
-/// Translate an English UI string; unknown strings come back unchanged.
+/// The original's name in the English strings and the catalogs. They keep it, so later VectorCraft
+/// versions merge cleanly; what the window shows says [`crate::os_window::APP_NAME`] instead.
+const ORIGINAL_NAME: &str = "VectorCraft";
+
+/// Strings that mean the original program itself, by their English text: links to it, its credits
+/// and the versions of its file format.
+const NAMES_THE_ORIGINAL: &[&str] = &[
+    "VectorCraft on GitHub",
+    "Fonts: Source Sans 3, Inter, JetBrains Mono (OFL). Icons: Lucide (ISC) + VectorCraft.",
+    "VectorCraft {release} and later (version {n})",
+];
+
+/// `text` with this app's name for the original's, or `None` when it stays as it is. In a `message`,
+/// which carries paths, file names and quoted values, a name that is part of one of those stays.
+fn own_name(text: &str, message: bool) -> Option<String> {
+    let mut out = String::new();
+    let mut done = 0;
+    for (at, name) in text.match_indices(ORIGINAL_NAME) {
+        let (before, after) = (text[..at].chars().next_back(), &text[at + name.len()..]);
+        let mut next = after.chars();
+        let (first, second) = (next.next(), next.next());
+        let file_name = matches!(first, Some('/' | '\\' | '_')) || (first == Some('.') && second.is_some_and(char::is_alphanumeric));
+        let in_value = message && before.is_some_and(|c| c.is_alphanumeric() || matches!(c, '/' | '\\' | '_' | '.' | '-' | '"' | '“' | '\'' | '`'));
+        if !file_name && !in_value {
+            out.push_str(&text[done..at]);
+            out.push_str(crate::os_window::APP_NAME);
+            done = at + name.len();
+        }
+    }
+    (done > 0).then(|| out + &text[done..])
+}
+
+/// The translation `shown` of the English `source`, with this app's name in it. A changed string is
+/// made once and kept for the rest of the run: there are only as many as the catalogs have rows.
+fn branded<'a>(source: &str, shown: &'a str) -> &'a str {
+    /// Far more than the rows of every catalog, so text that is no row can't fill the memory.
+    const MOST: usize = 4096;
+    static SHOWN: Mutex<BTreeMap<String, &'static str>> = Mutex::new(BTreeMap::new());
+    if !shown.contains(ORIGINAL_NAME) || NAMES_THE_ORIGINAL.contains(&source) {
+        return shown;
+    }
+    let mut kept = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(&own) = kept.get(shown) {
+        return own;
+    }
+    let Some(own) = own_name(shown, false).filter(|_| kept.len() < MOST) else { return shown };
+    let own: &'static str = Box::leak(own.into_boxed_str());
+    kept.insert(shown.to_owned(), own);
+    own
+}
+
+/// Translate an English UI string; unknown strings come back unchanged. The original's name reads
+/// as this app's ([`branded`]), here and in the lookups below.
 pub fn tr(lang: Lang, s: &str) -> &str {
-    i18n().t(lang, s)
+    branded(s, i18n().t(lang, s))
 }
 
 /// Like [`tr`], for an English string that needs a disambiguating `context`.
 pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
-    i18n().tc(lang, context, s)
+    branded(s, i18n().tc(lang, context, s))
 }
 
 /// The translation of `s` in `lang`'s `context` rows alone, or `None` when it has no such row.
 pub fn tr_ctx_row<'a>(lang: Lang, context: &str, s: &'a str) -> Option<&'a str> {
-    i18n().get(lang, context, s)
+    i18n().get(lang, context, s).map(|shown| branded(s, shown))
 }
 
 /// A name the app gives something (a default swatch's), translated where the current language has
@@ -437,7 +490,7 @@ pub fn t_name<'a>(context: &str, name: &'a str) -> &'a str {
 
 /// A string keyed by its command id, falling back to the translation of the English `label`.
 pub fn tr_id<'a>(lang: Lang, id: &str, label: &'a str) -> &'a str {
-    i18n().tid(lang, id, label)
+    branded(label, i18n().tid(lang, id, label))
 }
 
 /// [`tr_id`] in the current language.
@@ -481,7 +534,8 @@ pub fn fmt(template: &str, args: &[(&str, &str)]) -> String {
 /// A plural-aware message: `one`/`other` are the English forms (with `{n}` where the count goes).
 /// The count is written in plain digits.
 pub fn trn(lang: Lang, n: u64, one: &str, other: &str) -> String {
-    i18n().trn_plain(lang, n, one, other)
+    let shown = i18n().trn_plain(lang, n, one, other);
+    own_name(&shown, false).unwrap_or(shown)
 }
 
 /// An entry of a list that mixes interface labels with names (user, file or system data) as
@@ -521,7 +575,8 @@ pub fn numbered_label(lang: Lang, s: &str) -> Cow<'_, str> {
 /// `[x, y] (two numbers)`, or when it fits a template that starts with `[` and an index of digits,
 /// such as an effect's refusal ``[0] `id`: {why}``.
 pub fn message(lang: Lang, s: &str) -> String {
-    message_in(i18n(), lang, s)
+    let shown = message_in(i18n(), lang, s);
+    own_name(&shown, true).unwrap_or(shown)
 }
 
 fn message_in(catalog: &I18n, lang: Lang, s: &str) -> String {

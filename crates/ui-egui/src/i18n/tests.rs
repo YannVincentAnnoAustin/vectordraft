@@ -186,6 +186,22 @@ fn rows_use_the_terms_of_their_language() {
     assert!(wrong.is_empty(), "{} rows use the wrong term:\n{}", wrong.len(), wrong.join("\n"));
 }
 
+/// What the window shows carries this app's name in every language; the original's stays where the
+/// text means the original, and in the paths, file names and quoted values of a message.
+#[test]
+fn shown_strings_carry_this_apps_name() {
+    assert_eq!(tr(Lang::EN, "About VectorCraft"), "About VectorDraft");
+    assert_eq!(tr(lang("de"), "Welcome to VectorCraft"), "Willkommen bei VectorDraft");
+    assert_eq!(tr_ctx(Lang::EN, "file-filter", "VectorCraft Template"), "VectorDraft Template");
+    for kept in super::NAMES_THE_ORIGINAL {
+        assert_eq!(tr(Lang::EN, kept), *kept);
+    }
+    assert_eq!(message(Lang::EN, "not an image VectorCraft reads"), "not an image VectorDraft reads");
+    for kept in ["saved /art/VectorCraft/a.svg", "saved VectorCraft.svg", "can't open `VectorCraft drawing`"] {
+        assert_eq!(message(Lang::EN, kept), kept);
+    }
+}
+
 /// Strings of the features' dialogs and panels by family; every language but English has a row for
 /// each, so no feature ships with a gap in one catalog. [`untranslated_report`] lists the rest.
 const UI_STRINGS: &[(&str, &[&str])] = &[
@@ -651,7 +667,7 @@ fn language_command_sets_the_preference() {
     // bar has no Language menu).
     crate::menus::model::refresh(&mut app, &crate::testing::ui_context());
     let layout = craft::menu::mac_layout(&app.menus.bar, &crate::menus::native::options());
-    let app_menu = layout.bar.menus.into_iter().find(|m| m.title == "VectorCraft").expect("App menu");
+    let app_menu = layout.bar.menus.into_iter().find(|m| m.title == crate::os_window::APP_NAME).expect("App menu");
     fn items(nodes: &[crate::menus::Node], out: &mut Vec<String>) {
         for n in nodes {
             match n {

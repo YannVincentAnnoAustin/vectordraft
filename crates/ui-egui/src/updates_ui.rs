@@ -11,13 +11,19 @@ use craft::update::stack_dialogs::{CheckChoice, UpdateCheckDialog, UpdatePromptD
 #[cfg(not(target_arch = "wasm32"))]
 use craft::update::updater::{Action, Status, Updater};
 
+/// Whether there are releases of this app to look for. VectorDraft has none, and the updater knows
+/// only VectorCraft's, which must never be offered or installed here; so nothing asks for a release.
+/// The tests, which give the updater a server of their own, keep it on.
+#[cfg(not(target_arch = "wasm32"))]
+const HAS_RELEASES: bool = cfg!(test);
+
 /// Whether this build checks for, downloads and installs VectorCraft's releases itself. A nightly
 /// does not: ArtCraft Launcher manages its updates, and the updater keeps its records, downloads
 /// and logs in the stable app's folders (`%LOCALAPPDATA%\VectorCraft` on Windows), which the
 /// profile fence refuses.
 #[cfg(not(target_arch = "wasm32"))]
 const fn app_updates_allowed_for(identity: crate::os_window::LaunchIdentity) -> bool {
-    crate::os_window::stable_services_for(identity)
+    HAS_RELEASES && crate::os_window::stable_services_for(identity)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -117,14 +123,13 @@ pub(crate) fn check(app: &mut VectorcraftApp) -> Result<Value, String> {
         let at_start = app.updates_rt.startup_wait.take().is_some();
         app.updates_rt.startup_done = true;
         let Some(updater) = app.updates_rt.updater() else {
-            // A nightly's updates are the Launcher's: say so, rather than offer a stable release
-            // that would install over the profile this build has to stay inside.
+            // No release of the original is offered: it would not be an update of this app.
             dialogs.with(|h| {
                 // One notice is enough: a second Check while it is open shows nothing new.
                 if !h.is_open::<HostedAlert>() {
                     h.open(HostedAlert::new(Alert::new(
                         tl!("VectorCraft Updates").to_string(),
-                        tl!("VectorCraft Nightly's updates come from ArtCraft Launcher.").to_string(),
+                        tl!("This app does not look for updates.").to_string(),
                     )));
                 }
             });
@@ -650,7 +655,7 @@ mod tests {
         assert!(app.updates_rt.updater().is_some(), "a use builds the updater");
     }
 
-    /// A nightly keeps no updater: its check points at ArtCraft Launcher, and no frame or exit
+    /// A nightly keeps no updater: its check only says so, and no frame or exit
     /// hook starts a check, a download or an install.
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
@@ -675,9 +680,9 @@ mod tests {
         app.start_pending_update();
         let opened = app.dialogs().expect("the dialog host").with(|h| h.open_dialogs().len());
         assert_eq!(opened, 0, "a nightly opens no update dialog on its own");
-        // Asked to check, it says who manages its updates instead of asking about a release.
+        // Asked to check, it says that it looks for none instead of asking about a release.
         check(&mut app).unwrap();
-        assert!(app.dialogs().unwrap().with(|h| h.is_open::<HostedAlert>()), "the check names ArtCraft Launcher");
+        assert!(app.dialogs().unwrap().with(|h| h.is_open::<HostedAlert>()), "the check says that there is none");
     }
 
     #[test]

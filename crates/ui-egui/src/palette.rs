@@ -199,6 +199,7 @@ pub(crate) fn listed_engine_commands() -> impl Iterator<Item = &'static vectorcr
         !vectorcraft_engine::cmd::is_alias(c.id)
             && !WRAPPED.iter().any(|(engine, _)| *engine == c.id)
             && !ui_ids.contains(c.id)
+            && !crate::community::NOT_SHOWN.contains(&c.id)
             && (!crate::shortcut_editor::needs_a_value(c.id) || PICK_RUNS.contains(&c.id))
     })
 }
@@ -217,7 +218,7 @@ fn drafts() -> Vec<Draft> {
     // script of the Scripts folder runs from File › Scripts, by its path. The palette's own toggle
     // is no result ([`PALETTE_TOGGLE`]). A UI command that wraps an engine command, or has an
     // engine command's id, takes that command's menu path, so a search for the path still finds it.
-    let skipped = ["plugin.dialog", crate::scripts_menu::COMMAND, PALETTE_TOGGLE];
+    let skipped = ["plugin.dialog", crate::scripts_menu::COMMAND, PALETTE_TOGGLE, "help.checkForUpdates"];
     for c in menus::UI_COMMANDS.iter().filter(|c| !skipped.contains(&c.0)) {
         let engine = WRAPPED.iter().find(|(_, ui)| *ui == c.0).map_or(c.0, |(engine, _)| *engine);
         let engine = vectorcraft_engine::find_command(engine);
@@ -1943,7 +1944,7 @@ mod tests {
         for (engine, ui) in WRAPPED {
             assert!(ids.contains(*ui) && !ids.contains(*engine), "{ui} listed, {engine} not");
         }
-        let skipped = ["plugin.dialog", crate::scripts_menu::COMMAND, PALETTE_TOGGLE];
+        let skipped = ["plugin.dialog", crate::scripts_menu::COMMAND, PALETTE_TOGGLE, "help.checkForUpdates"];
         assert!(menus::UI_COMMANDS.iter().filter(|c| !skipped.contains(&c.0)).all(|c| ids.contains(c.0)));
     }
 

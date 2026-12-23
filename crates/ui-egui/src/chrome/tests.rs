@@ -480,7 +480,7 @@ fn hint_strings_leave_out_keys_that_stay_as_they_are() {
 }
 
 /// As the window narrows, the app bar gives up its right-hand controls one at a time, each before the one after it:
-/// Discord, the search and last the workspace switcher; each keeps its whole width until it goes. Whatever shows lies inside the window. Safe Mode's rows are in `tests/safe_mode.rs`, whose
+/// the search and last the workspace switcher; each keeps its whole width until it goes. Whatever shows lies inside the window. Safe Mode's rows are in `tests/safe_mode.rs`, whose
 /// process owns the Safe Mode switch.
 #[test]
 fn the_app_bar_gives_up_its_right_hand_controls_in_order() {
@@ -489,7 +489,7 @@ fn the_app_bar_gives_up_its_right_hand_controls_in_order() {
     // The bar is the shell's title bar, which only the whole window's frame draws.
     let mut bar = Shown::new(app, egui::vec2(1600.0, 600.0), |app, ui| app.ui(ui));
     // In the order the bar gives them up; the search's name goes on with its chord.
-    let controls = ["Discord", "Search commands", "Choose a workspace"];
+    let controls = ["Search commands", "Choose a workspace"];
     let mut before: Option<Vec<bool>> = None;
     let mut search_widths = vec![];
     for width in (30..=160).rev().map(|w| w as f32 * 10.0) {
@@ -507,7 +507,7 @@ fn the_app_bar_gives_up_its_right_hand_controls_in_order() {
         if let Some(before) = &before {
             assert!(on.iter().zip(before).all(|(now, was)| !now || *was), "{width}: a control came back as the window narrowed: {on:?}");
         }
-        if let Some(search) = shown[1] {
+        if let Some(search) = shown[0] {
             search_widths.push(search.rect.width());
         }
         before = Some(on);
@@ -517,7 +517,7 @@ fn the_app_bar_gives_up_its_right_hand_controls_in_order() {
 }
 
 #[test]
-fn home_keeps_discord_and_leaves_secondary_community_links_to_help_and_about() {
+fn community_links_are_gone_and_help_and_about_name_the_original() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
     let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
     app.ui.recent_files.push("/art/Recent sample.vectorcraft".to_owned());
@@ -525,11 +525,11 @@ fn home_keeps_discord_and_leaves_secondary_community_links_to_help_and_about() {
     let mut window = Shown::new(app, egui::vec2(1000.0, 2400.0), crate::canvas::show);
     window.fixture.os(craft::window::policy::Os::Windows);
     window.settle();
-    for name in ["Welcome to VectorCraft", "New file", "Open", "Recent sample.vectorcraft", "Quick skill guide", "Join our Discord"] {
+    for name in ["Welcome to VectorDraft", "New file", "Open", "Recent sample.vectorcraft", "Quick skill guide"] {
         assert!(window.shows(name), "Home keeps {name:?}");
     }
-    for name in ["ArtCraft website", "VectorCraft on getartcraft.com", "Source code on GitHub"] {
-        assert!(!window.shows(name), "Home no longer lists {name:?}");
+    for name in ["Join our Discord", "ArtCraft website", "VectorCraft on getartcraft.com", "VectorCraft on GitHub"] {
+        assert!(!window.shows(name), "Home does not list {name:?}");
     }
 
     // Mount the production title slot so its fitted bar can make the menu narrower than
@@ -542,13 +542,17 @@ fn home_keeps_discord_and_leaves_secondary_community_links_to_help_and_about() {
         .room(egui::vec2(1600.0, 1000.0))
         .settle();
     assert!(crate::menus::home_showing(&window.app()));
-    let links = ["Join Our Discord", "ArtCraft Website", "VectorCraft on getartcraft.com", "VectorCraft on GitHub"];
+    let links = ["VectorCraft on GitHub"];
+    let gone = ["Join Our Discord", "ArtCraft Website", "VectorCraft on getartcraft.com", "Check for Updates…"];
     let help = window.app_bar_control("Help").expect("Help is visible in the wide Home bar");
     window.click_on(&help).settle();
     for name in links {
         assert!(window.find(name).is_some(), "wide Help exposes {name:?}");
     }
-    assert!(window.find("About VectorCraft").is_some());
+    for name in gone {
+        assert!(window.find(name).is_none(), "wide Help leaves out {name:?}");
+    }
+    assert!(window.find("About VectorDraft").is_some());
     window.key(egui::Key::Escape).settle();
 
     // Keep the supported 800-point desktop window, and vary UI Scaling as the host does.
@@ -573,20 +577,16 @@ fn home_keeps_discord_and_leaves_secondary_community_links_to_help_and_about() {
     for name in links {
         assert!(window.find(name).is_some(), "overflow Help exposes {name:?}");
     }
-    window.click("About VectorCraft");
+    window.click("About VectorDraft");
     window.app().session.prefs.ui_scaling = 1.0;
     window.fixture.ctx().set_zoom_factor(1.0);
     window.room(egui::vec2(1600.0, 1000.0)).settle();
-    for name in ["ArtCraft website", "VectorCraft on getartcraft.com", "Source code on GitHub"] {
-        assert!(window.find(name).is_some(), "About exposes {name:?}");
-    }
+    assert!(window.find("VectorCraft on GitHub").is_some(), "About links the original");
 
     let about = crate::credits::about_info(&mut window.app());
-    assert_eq!(about.community.as_ref().map(|link| link.url.as_str()), Some("https://discord.gg/artcraft"));
-    assert_eq!(
-        about.links.iter().map(|link| link.url.as_str()).collect::<Vec<_>>(),
-        ["https://getartcraft.com", "https://getartcraft.com/apps/vectorcraft", "https://github.com/storytold/vectorcraft"]
-    );
+    assert!(about.community.is_none());
+    assert_eq!(about.links.iter().map(|link| link.url.as_str()).collect::<Vec<_>>(), ["https://github.com/storytold/vectorcraft"]);
+    assert!(format!("{:?}", about.built_with).contains("Based on VectorCraft "), "{:?}", about.built_with);
 }
 
 /// A click on the title bar's Close caption button asks the window to close, and the close reaches the app's close guard
@@ -656,7 +656,7 @@ fn the_app_bar_keeps_its_right_hand_controls_an_item_gap_apart() {
     });
     bar.frame(Vec::new()).frame(Vec::new());
     assert!(gap.get() > 0.0, "the item gap is read from the theme");
-    let controls = ["Discord", "Search commands", "Choose a workspace"];
+    let controls = ["Search commands", "Choose a workspace"];
     let rects: Vec<egui::Rect> = controls.iter().map(|c| bar.app_bar_control(c).unwrap_or_else(|| panic!("{c} shows")).rect).collect();
     for pair in rects.windows(2) {
         let between = pair[1].left() - pair[0].right();
@@ -2521,7 +2521,7 @@ fn the_zoom_hint_follows_animated_zoom() {
 fn window_title_with_no_document_is_the_app_name() {
     let app = crate::VectorcraftApp::new(Session::new(), Default::default());
     let title = super::window_title(&app);
-    assert!(title.contains("VectorCraft"), "{title}");
+    assert!(title.contains("VectorDraft"), "{title}");
 }
 
 /// The window's title names the active file and the app, and unsaved changes mark it.
@@ -2530,11 +2530,11 @@ fn window_title_follows_the_active_file() {
     let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 100, "height": 100, "name": "foo.svg"})).unwrap();
     let saved = super::window_title(&app);
-    assert!(saved.contains("foo.svg") && saved.contains("VectorCraft"), "{saved}");
+    assert!(saved.contains("foo.svg") && saved.contains("VectorDraft"), "{saved}");
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
     let modified = super::window_title(&app);
     assert!(
-        modified != saved && modified.contains("foo.svg") && modified.contains("VectorCraft"),
+        modified != saved && modified.contains("foo.svg") && modified.contains("VectorDraft"),
         "an edit marks the title: {saved} then {modified}"
     );
 }

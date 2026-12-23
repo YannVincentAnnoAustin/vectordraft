@@ -16,8 +16,8 @@ pub struct AppSettings {
 }
 
 impl Settings for AppSettings {
-    const APP_ID: &'static str = "vectorcraft";
-    const FOLDER_NAME: &'static str = "VectorCraft";
+    const APP_ID: &'static str = "vectordraft";
+    const FOLDER_NAME: &'static str = "VectorDraft";
     const SCHEMA_VERSION: u32 = 1;
 }
 

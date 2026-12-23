@@ -34,11 +34,12 @@ use crate::backend::Backend;
 use crate::headless::Headless;
 
 /// The id the ArtCraft Launcher's app list names VectorCraft by (its catalog id).
-pub const LAUNCHER_APP_ID: &str = "vectorcraft";
-/// The app's name in messages and its default agent folder (`Documents/ArtCraft/Agents/VectorCraft`).
-pub const APP_NAME: &str = "VectorCraft";
-/// The desktop app's file name beside the CLI (without `.exe`).
-pub const APP_EXE: &str = "vectorcraft";
+pub const LAUNCHER_APP_ID: &str = "vectordraft";
+/// The app's name in messages and its default agent folder (`Documents/ArtCraft/Agents/VectorDraft`).
+pub const APP_NAME: &str = "VectorDraft";
+/// The desktop app's file name beside the CLI (without `.exe`): in the macOS bundle it carries the
+/// app's name.
+pub const APP_EXE: &str = if cfg!(target_os = "macos") { "VectorDraft" } else { "vectorcraft" };
 /// The method the `agent_folders` tool calls: the folders this session's file commands may use.
 pub const FOLDERS_METHOD: &str = "agent.folders";
 /// What a tool that needs the window says in a session without one.

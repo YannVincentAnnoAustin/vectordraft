@@ -720,6 +720,20 @@ fn log_startup(nightly: bool) {
     }
 }
 
+/// Keeps the themes and the appearance the user chooses in this app's own settings folder. The
+/// framework's default is a folder that every ArtCraft program shares, an installed VectorCraft
+/// included. A value set outside wins. Call before the app starts any thread.
+#[allow(unsafe_code)]
+fn own_theme_folder() {
+    const THEMES_ENV: &str = "CRAFT_SUITE_DIR";
+    if std::env::var_os(THEMES_ENV).is_none() {
+        // Without a settings folder an empty value keeps them in memory.
+        let dir = prefs_dir::prefs_dir().map(|dir| dir.join("themes")).unwrap_or_default();
+        // SAFETY: called at the top of `main`, before the app starts any thread.
+        unsafe { std::env::set_var(THEMES_ENV, dir) };
+    }
+}
+
 /// Windows: the update helper is a copy of this program started with `--finish-update`. Nightly is
 /// updated by the Launcher, so it never starts one (`build_flavor` keeps its updater off).
 #[cfg(windows)]
@@ -761,10 +775,11 @@ fn main() -> std::process::ExitCode {
     vectorcraft_engine::dwg::use_own_worker();
     let nightly = launch_profile::current().is_nightly();
     #[cfg(windows)]
-    finish_pending_update(nightly);
+    finish_pending_update(true); // VectorDraft has no updates of its own to finish.
     // Before any thread starts: the pointer must find a cursor theme on Wayland (#2450).
     #[cfg(target_os = "linux")]
     cursor_theme::apply();
+    own_theme_folder();
     // Validate roots before logging, font scans, preferences or the window: a missing value
     // must not clear an environment root and start the control channel without confinement.
     let mut control = automation_args::ControlArg::default();
@@ -1129,9 +1144,8 @@ fn main() -> std::process::ExitCode {
                 let wayland_pen = wayland_reader.map(|reader| reader.start(ctx));
                 app.host = Arc::new(host);
                 app.adopt_context(&cc.egui_ctx);
-                // A nightly is updated by the Launcher: it never checks for a stable release, which
-                // would install this program's own updater over the nightly build.
-                app.set_startup_update_check(!nightly);
+                // VectorDraft never looks for releases: the updater knows only VectorCraft's.
+                app.set_startup_update_check(false);
                 safe_mode::after_start(&mut app, stopped);
                 // Loads started later (a preference change, the end of Safe Mode) are waited for,
                 // after the launch's own.

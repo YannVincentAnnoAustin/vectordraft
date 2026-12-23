@@ -26,7 +26,8 @@ use crate::i18n::LangExt as _;
 use crate::icons::ToolIcons;
 use crate::{UiState, VectorcraftApp};
 
-/// The application's name in the application menu and in the layout's own rows.
+/// The application menu's key in the menu tree and the name in the catalogs' rows for the layout's
+/// own rows (`Hide VectorCraft`). What the menus show is [`crate::os_window::APP_NAME`].
 pub(crate) const APP_NAME: &str = "VectorCraft";
 
 /// The English labels of the rows a Mac layout writes itself, which the catalogs translate.
@@ -232,7 +233,7 @@ fn refresh_shortcuts(app: &mut VectorcraftApp, target: Target) {
 
 /// Lays `app.menus.bar` out for `target` into `app.menus.laid`, which is edited only when the laid-out bar differs.
 fn lay_out(app: &mut VectorcraftApp, target: Target) {
-    let options = LayoutOptions::new(APP_NAME).label(&translate_label);
+    let options = LayoutOptions::new(crate::os_window::APP_NAME).label(&translate_label);
     let laid = layout(&app.menus.bar, target, &options).bar;
     if *app.menus.laid != laid {
         app.menus.laid.edit(|l| *l = laid);

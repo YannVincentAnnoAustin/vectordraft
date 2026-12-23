@@ -115,7 +115,7 @@ impl MenuBarItems {
             out.add_all(nodes, &mut vec![title.to_string()]);
         }
         let bar = MenuBar::new(menus.into_iter().map(|(title, nodes)| Menu::new(title, nodes).role(menus::model::role(title))).collect());
-        for menu in layout(&bar, target, &LayoutOptions::new(menus::model::APP_NAME)).bar.menus {
+        for menu in layout(&bar, target, &LayoutOptions::new(crate::os_window::APP_NAME)).bar.menus {
             let rows = rows_of(&menu.children, &out.by_command);
             if !rows.is_empty() {
                 out.rows.push(Row::Menu(menu.title, rows));
