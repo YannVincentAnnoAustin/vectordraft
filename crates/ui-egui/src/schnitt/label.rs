@@ -25,6 +25,8 @@ pub fn label_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let labelled = o["label"] == true;
     let hint = if labelled {
         tl!("What you change here changes this label. Drag the label to move it. A click beside the piece lets go of it.")
+    } else if o["piece"] == true {
+        tl!("Choose a name for the piece. Then the label goes where you clicked.")
     } else {
         tl!("Click into a piece to label it. Click a piece that has a label to change it.")
     };

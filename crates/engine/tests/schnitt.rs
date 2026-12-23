@@ -939,6 +939,35 @@ fn the_next_piece_gets_its_own_name_and_the_values_typed_last() {
 }
 
 #[test]
+fn a_label_goes_along_when_its_piece_is_turned_and_split() {
+    use craft_geom::kurbo::Shape as _;
+    let mut t = sheet();
+    let inside = |t: &Sheet, id: NodeId, at: Point| {
+        let d = t.doc();
+        vectorcraft_tools::schnitt::bridge::line_of(&d.node(id).unwrap().path_data().unwrap().subpaths[0]).to_path().contains(at)
+    };
+    // High in the shoulder, next to the armhole: that is the part a turn moves.
+    let at = [cm(23.0, 7.0).x, cm(23.0, 7.0).y];
+    t.run("schnitt.label", json!({"id": t.outline.0, "at": at, "name": "V", "count": 0, "height": 0.3}));
+    let (id, _, before) = label_on(&t, t.outline).unwrap();
+    assert!(inside(&t, t.outline, before), "{before:?}");
+    t.turn("percent", 100.0);
+    let (same, _, turned) = label_on(&t, t.outline).unwrap();
+    assert_eq!(same, id);
+    assert!(inside(&t, t.outline, turned) && turned.distance(before) > 0.5, "{before:?} {turned:?}");
+    // Divided below it, the upper part keeps it and the lower one has none.
+    let (from, d) = (cm(0.0, 28.0), t.doc());
+    let line = vectorcraft_tools::schnitt::bridge::line_of(&d.node(t.outline).unwrap().path_data().unwrap().subpaths[0]);
+    let to = line.nearest(to_cm(cm(30.0, 30.0))).unwrap().p;
+    let ends = json!({"id": t.outline.0, "start": [from.x, from.y], "end": [to.x * PT_PER_CM, to.y * PT_PER_CM]});
+    let r = t.run("schnitt.split", ends);
+    let parts: Vec<NodeId> = r["ids"].as_array().unwrap().iter().map(|i| NodeId(i.as_u64().unwrap())).collect();
+    let with: Vec<_> = parts.iter().filter_map(|p| label_on(&t, *p).map(|l| (*p, l.2))).collect();
+    assert_eq!((parts.len(), with.len()), (2, 1));
+    assert!(inside(&t, with[0].0, with[0].1), "{with:?}");
+}
+
+#[test]
 fn a_label_changed_by_hand_is_read_and_keeps_its_look() {
     use vectorcraft_doc::NodeKind;
     let mut t = sheet();

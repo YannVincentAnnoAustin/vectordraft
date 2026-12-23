@@ -10967,6 +10967,7 @@ file-filter	Applications	Anwendungen
 @msg	Lay the pieces out first	Leg zuerst die Teile aus
 	Label Tool	Beschriften
 	Writes a pattern piece's name, cutting instructions, size and model on it.	Schreibt Name, Zuschnitt, Größe und Modell auf ein Schnittteil.
+	Choose a name for the piece. Then the label goes where you clicked.	Wähle einen Namen für das Teil. Dann steht die Beschriftung dort, wo du geklickt hast.
 	Click into a piece to label it. Click a piece that has a label to change it.	Klicke in ein Teil, um es zu beschriften. Hat es schon eine Beschriftung, kannst du sie dann ändern.
 	What you change here changes this label. Drag the label to move it. A click beside the piece lets go of it.	Was du hier änderst, ändert diese Beschriftung. Du kannst sie mit der Maus verschieben. Ein Klick neben das Teil lässt sie los.
 	Name of the Piece	Name
