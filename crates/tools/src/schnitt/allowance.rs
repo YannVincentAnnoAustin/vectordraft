@@ -1,6 +1,7 @@
 //! The Seam Allowance tool: gives every seam of a piece its own width. A click in a piece takes the
 //! piece, a click on a seam takes that seam (with Shift, more of them); the panel's widths then go
-//! to the seams taken, or to all of them. Each seam shows its width.
+//! to the seams taken, or to all of them, and so does a width typed on the canvas and confirmed with
+//! Enter. Each seam shows its width.
 
 use std::cell::RefCell;
 
@@ -12,6 +13,7 @@ use vectorcraft_doc::NodeId;
 
 use super::bridge::{self, Found, to_cm};
 use super::pick::{middle_of, path_of, pieces_at, seam_at};
+use crate::value_box::ValueCell;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
 pub const ID: &str = "schnittAllowance";
@@ -19,6 +21,10 @@ pub const COMMAND: &str = "schnitt.allowance";
 
 const PIECE: [u8; 3] = [0, 120, 215];
 const TAKEN: [u8; 3] = [230, 90, 20];
+/// The most characters a typed width has.
+const MAX_CHARS: usize = 6;
+/// The greatest width (cm).
+const WIDEST: f64 = 100.0;
 pub const NO_PIECE: &str = "Click a piece or one of its seams";
 
 /// The piece taken, as it is in the document of `revision`.
@@ -47,6 +53,8 @@ pub struct AllowanceTool {
     state: RefCell<State>,
     hover: Option<(NodeId, usize)>,
     asked: Vec<Ask>,
+    /// The width typed on the canvas, not confirmed yet.
+    typed: String,
 }
 
 /// What the seams of the piece are given now.
@@ -90,6 +98,7 @@ impl AllowanceTool {
     }
 
     fn click(&mut self, cx: &ToolContext, p: Point, add: bool) -> Vec<Action> {
+        self.typed.clear();
         let on_seam = seam_at(cx, p);
         let piece = on_seam.as_ref().map(|s| s.found.clone()).or_else(|| {
             let has = |f: &Found| {
@@ -116,6 +125,25 @@ impl AllowanceTool {
         *state =
             State { revision: cx.revision, outline: Some(f.outline), seams: taken, given: given(&f), usual: usual(&f), drawn: f.cutting.is_some() };
         vec![Action::Status(String::new())]
+    }
+
+    /// Is there something Escape takes back?
+    fn ends(&self) -> bool {
+        !self.typed.is_empty() || !self.state.borrow().seams.is_empty()
+    }
+
+    /// The typed width, once it reads as one.
+    fn typed_width(&self) -> Option<f64> {
+        self.typed.replace(',', ".").parse().ok().filter(|w| (0.0..=WIDEST).contains(w))
+    }
+
+    /// Give the typed width to the seams taken; a hem stays one.
+    fn confirm(&mut self) -> Vec<Action> {
+        let Some(width) = self.typed_width() else { return vec![] };
+        self.typed.clear();
+        let state = self.state.get_mut();
+        let hem = !state.seams.is_empty() && state.seams.iter().all(|i| state.given.get(*i).is_some_and(|g| g.hem));
+        self.apply(Ask::Width(width, hem))
     }
 
     fn apply(&mut self, asked: Ask) -> Vec<Action> {
@@ -164,19 +192,46 @@ impl Tool for AllowanceTool {
         }
     }
 
-    fn key(&mut self, _cx: &ToolContext, key: ToolKey, _mods: Mods) -> Vec<Action> {
-        if key == ToolKey::Escape {
-            self.state.get_mut().seams.clear();
+    fn key(&mut self, cx: &ToolContext, key: ToolKey, _mods: Mods) -> Vec<Action> {
+        match key {
+            ToolKey::Enter => return self.confirm(),
+            ToolKey::Backspace | ToolKey::Delete => {
+                self.typed.pop();
+            }
+            ToolKey::Escape if !self.typed.is_empty() => self.typed.clear(),
+            ToolKey::Escape => self.state.get_mut().seams.clear(),
+            ToolKey::Digit(d) => return self.text_input(cx, &d.to_string()),
+            _ => {}
+        }
+        vec![]
+    }
+
+    fn value_box_open(&self) -> bool {
+        self.state.borrow().outline.is_some()
+    }
+
+    fn value_box_takes(&self, text: &str) -> bool {
+        self.value_box_open() && text.chars().any(|c| c.is_ascii_digit() || (matches!(c, ',' | '.') && !self.typed.is_empty()))
+    }
+
+    fn text_input(&mut self, _cx: &ToolContext, text: &str) -> Vec<Action> {
+        if self.value_box_open() {
+            let room = MAX_CHARS.saturating_sub(self.typed.len());
+            self.typed.extend(text.chars().filter(|c| c.is_ascii_digit() || matches!(c, ',' | '.')).take(room));
         }
         vec![]
     }
 
     fn claims_key(&self, _cx: &ToolContext, key: ToolKey) -> bool {
-        key == ToolKey::Escape && !self.state.borrow().seams.is_empty()
+        match key {
+            ToolKey::Escape => self.ends(),
+            ToolKey::Enter | ToolKey::Backspace | ToolKey::Delete => !self.typed.is_empty(),
+            _ => false,
+        }
     }
 
     fn ends_on_escape(&self, _cx: &ToolContext) -> bool {
-        !self.state.borrow().seams.is_empty()
+        self.ends()
     }
 
     fn overlays(&self, cx: &ToolContext) -> Vec<Overlay> {
@@ -199,6 +254,14 @@ impl Tool for AllowanceTool {
             }
             out.push(Overlay::Label { p: middle_of(line, s), text: cm(g.width), color: if taken { TAKEN } else { PIECE } });
         }
+        if !self.typed.is_empty()
+            && let Some(s) = seams(line).get(state.seams.last().copied().unwrap_or(0))
+        {
+            let invalid = self.typed_width().is_none();
+            let cell = ValueCell { name: "Width (cm)", text: self.typed.replace(',', "."), typed: true, active: true, selected: false, invalid };
+            let at = middle_of(line, s);
+            out.push(Overlay::ValueBox { cells: vec![cell], from: at, to: at, room: None });
+        }
         out
     }
 
@@ -219,7 +282,7 @@ impl Tool for AllowanceTool {
 
     fn check_option(&self, key: &str, value: &Value) -> Result<(), String> {
         match key {
-            "width" | "hemWidth" => crate::option_check::number(key, value, 0.0, 100.0),
+            "width" | "hemWidth" => crate::option_check::number(key, value, 0.0, WIDEST),
             "do" if matches!(value.as_str(), Some("draw" | "remove")) => Ok(()),
             "do" => Err("`do` must be \"draw\" or \"remove\"".into()),
             _ => Err(crate::option_check::unknown(key)),

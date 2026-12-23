@@ -418,6 +418,9 @@ impl VectorcraftApp {
     fn execute_engine_command(&mut self, id: &str, params: &Value, for_download: bool) -> Result<Value, String> {
         let at = self.session.journal.len();
         let result = crate::print::execute_listing_printers(self, id, params);
+        if let Ok(done) = &result {
+            crate::schnitt::follow(self, id, done);
+        }
         // Remove the provisional entry before counting recorded steps.
         if for_download && result.is_ok() {
             let _ = self.session.take_back_journaled(at, id);

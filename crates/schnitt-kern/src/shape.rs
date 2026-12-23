@@ -1,6 +1,6 @@
 //! The shapes: a point of a line, a line, and a pattern piece.
 
-use kurbo::{Affine, BezPath, CubicBez, ParamCurve, ParamCurveNearest, Point, Shape};
+use kurbo::{Affine, BezPath, CubicBez, ParamCurve, ParamCurveArclen, ParamCurveNearest, Point, Shape};
 
 /// Two points nearer than this are the same point (cm).
 pub const SAME: f64 = 1e-5;
@@ -104,7 +104,6 @@ impl Line {
         path
     }
 
-    /// The area with its sign: positive when the line turns from x to y.
     /// The line with points that lie on each other, or nearly, made one: such a pair is no edge, but
     /// would count as a corner. The point keeps the handle on either side of the pair.
     pub fn without_doubles(mut self) -> Self {
@@ -126,6 +125,7 @@ impl Line {
         self
     }
 
+    /// The area with its sign: positive when the line turns from x to y.
     pub fn signed_area(&self) -> f64 {
         self.to_path().area()
     }
@@ -154,6 +154,15 @@ impl Line {
             }
         }
         best
+    }
+
+    /// How far `at` is along its segment from the segment's start (cm).
+    pub fn into_segment(&self, at: &Place) -> f64 {
+        let Some(s) = self.segment(at.seg) else { return 0.0 };
+        if s.p1 == s.p0 && s.p2 == s.p3 {
+            return at.p.distance(s.p0);
+        }
+        if at.t <= 0.0 { 0.0 } else { s.subsegment(0.0..at.t).arclen(1e-7) }
     }
 
     /// Put a point at `t` of segment `seg` without changing the line, and return where it is among

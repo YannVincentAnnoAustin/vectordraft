@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use vectorcraft_doc::NodeId;
 
 use super::bridge::{self, Found, to_pt};
-use super::pick::{middle_of, path_of, seam_at};
+use super::pick::{path_of, place_on, seam_at};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
 pub const ID: &str = "schnittSeams";
@@ -207,7 +207,8 @@ impl Tool for SeamTool {
         {
             out.push(Overlay::Path { path: path_of(&f.piece.outline, s), color: FIRST, width: 1.5, dashed: false });
         }
-        for (t, color) in state.taken.iter().zip([FIRST, SECOND]) {
+        // The lengths stand apart, also where the two seams lie side by side.
+        for (t, (color, share)) in state.taken.iter().zip([(FIRST, 0.35), (SECOND, 0.65)]) {
             let Some(f) = found(cx, t.outline) else { continue };
             let line = &f.piece.outline;
             let all = seams(line);
@@ -217,7 +218,7 @@ impl Tool for SeamTool {
             let end = to_pt(if t.at_end { t.ends[1] } else { t.ends[0] });
             out.push(Overlay::Anchor { p: end, color, filled: true, size: 9.0 });
             if let Some(s) = row(&all, t.first, t.count).max_by(|a, b| a.length.total_cmp(&b.length)) {
-                out.push(Overlay::Measure { p: middle_of(line, s), text: cm(t.length) });
+                out.push(Overlay::Measure { p: place_on(line, s, share * s.length), text: cm(t.length) });
             }
         }
         out

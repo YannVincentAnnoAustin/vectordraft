@@ -188,7 +188,7 @@ fn a_file_from_before_the_shared_dock_converts_and_remembered_changes_too() {
 
     let (changed, _) = legacy_layout(&saved["workspace_changes"][0], &tab_order(&saved));
     let columns = dock(&changed, DockEdge::End);
-    assert_eq!(groups(&columns[0]), [vec!["properties", "layers", "libraries"]]);
+    assert_eq!(groups(&columns[0]), [vec!["schnitt", "properties", "layers", "libraries"]]);
     assert_eq!(columns[0].groups[0].active, 1);
     assert!(!columns[0].iconic);
     assert!(groups(&columns[1]).contains(&vec!["symbols", "patternOptions"]));

@@ -40,6 +40,7 @@ pub(super) fn show(app: &VectorcraftApp, ui: &mut egui::Ui, space: &CanvasSpace,
     let quiet = in_gesture || tool_adapter::view_tool_held(app);
     let overlays = visible_grid_marks(overlays, app.session.prefs.alignment_guides);
     let extra = visible_grid_marks(extra, app.session.prefs.alignment_guides);
+    let overlays = crate::schnitt::localized(ui, overlays.as_ref());
     let (overlays, extra) = (overlays.as_ref(), extra.as_ref());
     announce_grid_snap(ui, overlays, in_gesture);
     let lists = [extra, overlays];

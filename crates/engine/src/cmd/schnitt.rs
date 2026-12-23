@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use craft_geom::{PathData, Point};
+use craft_geom::{PathData, Point, Rect};
 use schnitt_kern::allowance::keep;
 use schnitt_kern::{Amount, Cut, InnerPart, Line, Side, Turned, measure};
 use serde_json::{Value, json};
@@ -14,6 +14,7 @@ use vectorcraft_doc::{Appearance, Document, Node, NodeId, NodeKind, Scaling};
 use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of, to_cm, to_pt};
 
 use super::draw2::{set_geometry, sibling_with};
+use super::panelcmds::beside_artboards;
 use super::{CommandSpec, always, bad, cmd, finite_numbers, has_doc, id_param, number_or, str_param};
 use crate::{EngineError, Result, Session};
 
@@ -57,7 +58,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Insert Test Piece",
             [],
             None,
-            "{at?: [x, y] pt, where its neck point at the centre front starts} draws an invented front piece with a shoulder dart, bust and waist line and a control square of 10 × 10 cm. Without an open document it makes one in centimetres first → {id: the group, outline}",
+            "{at?: [x, y] pt, where its neck point at the centre front starts} draws an invented front piece with a shoulder dart, bust and waist line and a control square of 10 × 10 cm. Without an open document it makes one in centimetres first; without `at`, an active artboard with art on it stays as it is and the piece goes onto a new one → {id: the group, outline, index: the artboard's, when one was added}",
             always,
             test_piece
         ),
@@ -256,22 +257,39 @@ fn measure_piece(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// How far the test piece stays off the artboard's corner (cm).
 const MARGIN: f64 = 5.0;
+/// The size of the test piece's artboard: 50 × 60 cm (pt).
+const SHEET: (f64, f64) = (50.0 * PT_PER_CM, 60.0 * PT_PER_CM);
 
 fn test_piece(s: &mut Session, p: &Value) -> Result<Value> {
-    if s.active().is_none() {
+    let fresh = s.active().is_none();
+    if fresh {
         s.execute("file.new", &json!({ "name": "Testschnitt", "width": "50 cm", "height": "60 cm", "units": "Centimeters" }))?;
     }
+    let index = parts::active_artboard(s.doc()?);
+    let mut beside = None;
     let at = match p.get("at") {
         Some(v) if !v.is_null() => to_cm(point(p, "at", "schnitt.testPiece")?),
         _ => {
-            let corner = s.doc()?.doc.artboards.first().map_or(Point::ZERO, |a| a.rect.origin());
+            let d = &s.doc()?.doc;
+            let mut corner = d.artboards.get(index).map_or(Point::ZERO, |a| a.rect.origin());
+            if let Some(board) = d.artboards.get(index).filter(|a| parts::has_art(d, a.rect)) {
+                corner += beside_artboards(d, board.rect);
+                beside = Some(Rect::from_origin_size(corner, SHEET));
+            }
             to_cm(corner) + (MARGIN, MARGIN)
         }
     };
     let parent = s.doc()?.target_parent()?;
     let (piece, names) = schnitt_kern::sample::front();
     let to = craft_geom::Affine::translate(at.to_vec2());
-    let (group, outline) = s.edit("Insert Test Piece", |d, sel| {
+    let (group, outline, added) = s.edit("Insert Test Piece", |d, sel| {
+        if let Some(board) = d.artboards.first_mut().filter(|_| fresh) {
+            board.name = "Schritt 1".into();
+        }
+        let added = beside.map(|rect| {
+            let name = parts::step_name(d);
+            layout::add_artboard(d, name, rect)
+        });
         let mut path = |line: &Line, name: &str, width: f64| {
             let id = d.alloc_id();
             let mut n = Node::path(id, PathData::single(subpath_of(&line.turned(to))), Appearance::basic(Paint::None, black(), width));
@@ -286,7 +304,13 @@ fn test_piece(s: &mut Session, p: &Value) -> Result<Value> {
         group.name = Some("Testschnitt".into());
         d.insert(parent, usize::MAX, group)?;
         sel.clear();
-        Ok((id, outline))
+        Ok((id, outline, added))
     })?;
-    Ok(json!({ "id": group.0, "outline": outline.0 }))
+    let mut out = json!({ "id": group.0, "outline": outline.0 });
+    if let Some(index) = added {
+        out["index"] = json!(index);
+        let st = s.doc_mut()?;
+        st.active_artboard = st.doc.artboards.get(index).map(|a| a.id);
+    }
+    Ok(out)
 }

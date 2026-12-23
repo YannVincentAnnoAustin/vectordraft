@@ -744,7 +744,7 @@ fn lines_drawn_over_the_piece_open_it_as_typed() {
     let (was, before, area, steps) = (widths(&t), t.doc(), t.area(), t.undo_steps());
     assert!(was.contains(&4.0), "{was:?}");
     t.s.select_tool("schnittSpread", ViewInfo::default()).unwrap();
-    t.option("schnittSpread", "atStart", json!(6));
+    t.option("schnittSpread", "atStart", json!(3));
     t.option("schnittSpread", "atEnd", json!(0));
     // From the waist to the dart's tip, which it turns around.
     let tip = schnitt_kern::sample::TIP;
@@ -756,7 +756,7 @@ fn lines_drawn_over_the_piece_open_it_as_typed() {
     t.key(ToolKey::Enter);
     assert_eq!(t.undo_steps(), steps + 1);
     let l = tip.distance(Point::new(12.0, 43.0));
-    let gap = 3.0 * (l * l - 9.0).sqrt();
+    let gap = 1.5 * (l * l - 2.25).sqrt();
     // Rounding the waist across the gap adds a little.
     let now = t.area();
     assert!(now > area + gap - 1e-6 && now < area + gap + 1.5, "{now} {area} {gap}");
@@ -868,6 +868,23 @@ fn a_notch_lies_the_typed_distance_from_the_corner() {
     });
     assert_eq!(at.len(), 1);
     assert!(at[0].distance(Point::new(5.0, 5.0 + 8.0 + 22.0)) < 1e-4, "{at:?}");
+}
+
+#[test]
+fn a_notch_lies_where_the_click_is() {
+    use vectorcraft_tools::schnitt::bridge::{is_notch, line_of};
+    let mut t = sheet();
+    t.s.select_tool("schnittMarks", ViewInfo::default()).unwrap();
+    // On a straight seam, away from its middle.
+    t.click(cm(0.0, 35.0));
+    let mut at = vec![];
+    t.doc().walk(|n| {
+        if is_notch(n) {
+            at.push(line_of(&n.path_data().unwrap().subpaths[0]).nodes[0].p);
+        }
+    });
+    assert_eq!(at.len(), 1);
+    assert!(at[0].distance(Point::new(5.0, 40.0)) < 1e-4, "{at:?}");
 }
 
 #[test]
@@ -999,7 +1016,8 @@ fn on_cloth_the_grain_line_runs_lengthwise() {
 fn what_was_left_out_or_is_gone_is_said() {
     use vectorcraft_tools::schnitt::bridge::piece_of;
     let mut t = sheet();
-    t.run("path.create", json!({"d": "M1500 100L1700 100L1700 400L1500 400Z"}));
+    t.run("path.create", json!({"d": "M1100 1300L1300 1300L1300 1600L1100 1600Z"}));
+    t.run("select.none", json!({}));
     let r = t.run("schnitt.layout", json!({"sheet": "A3"}));
     assert_eq!((r["pieces"].clone(), r["warning"].as_str().is_some()), (json!(1), true), "{r}");
     t.run("edit.undo", json!({}));
@@ -1041,4 +1059,49 @@ fn widths_come_back_after_none() {
         let given = piece_of(&t.doc(), t.outline).unwrap().given.unwrap();
         assert_eq!(given.iter().filter(|g| g.width > 0.0).count(), n);
     }
+}
+
+#[test]
+fn a_width_typed_on_the_canvas_goes_to_the_seam_on_enter() {
+    use vectorcraft_tools::schnitt::bridge::piece_of;
+    let mut t = sheet();
+    t.s.select_tool("schnittAllowance", ViewInfo::default()).unwrap();
+    // The waist.
+    t.click(cm(6.0, 43.0));
+    let (steps, view) = (t.undo_steps(), t.view());
+    t.s.tool_typed_text("2,5", view).unwrap();
+    assert_eq!(t.undo_steps(), steps, "nothing changes while typing");
+    t.key(ToolKey::Backspace);
+    t.s.tool_typed_text("25", view).unwrap();
+    t.key(ToolKey::Enter);
+    assert_eq!(t.undo_steps(), steps + 1);
+    let f = piece_of(&t.doc(), t.outline).unwrap();
+    let widths: Vec<f64> = f.given.unwrap().iter().map(|g| g.width).collect();
+    assert_eq!(widths.iter().filter(|w| **w == 2.25).count(), 1, "{widths:?}");
+    // The cutting line is that far below the waist.
+    let low = t.doc().node(f.cutting.unwrap()).unwrap().path_data().unwrap().control_bounds().unwrap().y1;
+    assert!((low / vectorcraft_tools::schnitt::bridge::PT_PER_CM - 5.0 - 43.0 - 2.25).abs() < 1e-3);
+    // Escape takes back what is typed, then the seam.
+    t.s.tool_typed_text("9", view).unwrap();
+    t.key(ToolKey::Escape);
+    t.key(ToolKey::Enter);
+    assert_eq!(t.undo_steps(), steps + 1);
+}
+
+#[test]
+fn a_second_test_piece_gets_an_artboard_of_its_own() {
+    use vectorcraft_tools::schnitt::bridge::piece_of;
+    let mut t = sheet();
+    let r = t.run("schnitt.testPiece", json!({}));
+    assert_eq!(r["index"], 1);
+    let d = t.doc();
+    assert_eq!(d.artboards[1].name, "Schritt 2");
+    assert!(d.artboards[0].rect.intersect(d.artboards[1].rect).area() <= 0.0);
+    let b = d.node(NodeId(r["outline"].as_u64().unwrap())).unwrap().path_data().unwrap().control_bounds().unwrap();
+    assert!(d.artboards[1].rect.contains(b.center()), "{b:?}");
+    assert!((b.x0 - d.artboards[1].rect.x0 - cm(0.0, 0.0).x).abs() < 1e-6);
+    assert!(piece_of(&d, t.outline).is_some());
+    // The next step is taken from it.
+    assert_eq!(t.run("schnitt.step", json!({}))["name"], "Schritt 3");
+    assert_eq!(t.doc().artboards[2].rect.width(), t.doc().artboards[1].rect.width());
 }

@@ -8,7 +8,7 @@ use schnitt_kern::spread::{self, Opening, Spread, SpreadError};
 use schnitt_kern::{Piece, shape};
 use serde_json::{Value, json};
 
-use super::bridge::{self, Found, PT_PER_CM, to_cm, to_pt};
+use super::bridge::{Found, PT_PER_CM, to_cm, to_pt};
 use super::pick::pieces_at;
 use super::turn::{Catch, START_AT_EDGE, catch_on, piece_at};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};

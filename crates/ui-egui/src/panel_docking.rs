@@ -194,7 +194,7 @@ fn rail_owner_among(toolbars: impl Iterator<Item = u32>, id: &str) -> Option<Own
 }
 
 /// The workspace a fresh window starts with: the Tools rail one column wide at the start edge, the
-/// canvas, and at the end edge the Properties · Layers · Libraries column and the icon column.
+/// canvas, and at the end edge the Pattern Cutting · Properties · Layers · Libraries column and the icon column.
 /// Each of `fronts` comes to the front of the group that holds it.
 pub(crate) fn default_workspace(fronts: &[&str]) -> Workspace<String> {
     builtin_workspace(fronts, 1)
@@ -210,7 +210,8 @@ pub(crate) fn builtin_workspace(fronts: &[&str], tools_steps: u16) -> Workspace<
         let active = fresh.iter().position(|p| fronts.contains(&p.as_str())).unwrap_or(0);
         (!fresh.is_empty()).then(|| Group::new(fresh, active))
     };
-    let main: Vec<&str> = DockTab::ALL.iter().map(|tab| tab.info().0).collect();
+    // VectorDraft: the Pattern Cutting panel is the first tab, in front from the start.
+    let main: Vec<&str> = std::iter::once(crate::schnitt::ID).chain(DockTab::ALL.iter().map(|tab| tab.info().0)).collect();
     let mut columns: Vec<Column<String>> = group(main.as_slice()).into_iter().map(|g| Column::new(vec![g])).collect();
     let icons: Vec<Group<String>> = ICON_PANEL_GROUPS.iter().filter_map(|row| group(row)).collect();
     if !icons.is_empty() {

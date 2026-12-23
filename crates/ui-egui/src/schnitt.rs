@@ -2,6 +2,8 @@
 //! chooses the tools and holds the active one's values and buttons. Values go to the tool through
 //! `tool.setOption`; the tool turns the piece at once.
 
+use std::borrow::Cow;
+
 use craft::behavior::IconId;
 use craft::menu::Node;
 use craft::ui::buttons::{Button, ToggleButton};
@@ -16,6 +18,7 @@ use craft::ui::style::Variant;
 use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
 use serde_json::{Value, json};
+use vectorcraft_tools::Overlay;
 use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, marks, pocket, seams, split, spread, turn, unfold};
 
 use crate::VectorcraftApp;
@@ -55,6 +58,18 @@ pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 fn run(app: &mut VectorcraftApp, id: &str, p: Value) {
     if let Err(e) = app.run(id, p) {
         app.status(e);
+    }
+}
+
+/// Show the artboard that command `id` made: the next step, the first sheet laid out, or a test piece's.
+pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
+    let index = match id {
+        "schnitt.step" | "schnitt.testPiece" => &done["index"],
+        "schnitt.layout" => &done["artboards"][0]["index"],
+        _ => return,
+    };
+    if index.is_u64() && app.view().is_some() {
+        crate::menus::run_ui_command(app, "view.goToArtboard", &json!({ "index": index }));
     }
 }
 
@@ -176,7 +191,7 @@ fn copy_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         set = Some(json!({ "lines": on }));
     }
     let some = o["areas"].as_u64().unwrap_or(0) > 0;
-    set = buttons(ui, &[("Copy Out", json!({ "do": "copy" }), some), ("Clear", json!({ "do": "clear" }), some)]).or(set);
+    set = buttons(ui, &[("Copy Out", json!({ "do": "copy" }), some), ("Clear Selection", json!({ "do": "clear" }), some)]).or(set);
     set_options(app, copy::ID, set);
 }
 
@@ -202,8 +217,11 @@ fn spread_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         set = Some(json!({ "round": on }));
     }
     let some = drawn > 0;
-    let all =
-        [("Spread", json!({ "do": "open" }), some), ("Remove Last Line", json!({ "do": "back" }), some), ("Clear", json!({ "do": "clear" }), some)];
+    let all = [
+        ("Spread", json!({ "do": "open" }), some),
+        ("Remove Last Line", json!({ "do": "back" }), some),
+        ("Clear Selection", json!({ "do": "clear" }), some),
+    ];
     set = buttons(ui, &all).or(set);
     if some {
         Text::new(tl!("Click the part that stays where it is. Enter opens the piece.")).show(ui);
@@ -235,7 +253,7 @@ fn seams_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         set = number(ui, "New Length (cm)", Some(*a), 2).map(|v| json!({ "length": v }));
     }
     if !lengths.is_empty() {
-        set = buttons(ui, &[("Move the Other End", json!({ "do": "flip" }), true), ("Clear", json!({ "do": "clear" }), true)]).or(set);
+        set = buttons(ui, &[("Move the Other End", json!({ "do": "flip" }), true), ("Clear Selection", json!({ "do": "clear" }), true)]).or(set);
         Text::new(tl!("The square marks the end that moves.")).show(ui);
     }
     set_options(app, seams::ID, set);
@@ -384,6 +402,31 @@ fn turn_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         Text::new(line).show(ui);
     }
     set_options(app, turn::ID, set);
+}
+
+/// `overlays` with the lengths our tools write on the canvas as the interface language writes numbers.
+pub(crate) fn localized<'a>(ui: &Ui, overlays: &'a [Overlay]) -> Cow<'a, [Overlay]> {
+    let written = |text: &str| {
+        let number = text.strip_suffix(" cm").filter(|n| n.contains('.'))?;
+        let digits = number.rsplit('.').next().map_or(0, str::len);
+        Some(format!("{} cm", decimal(ui, number.parse().ok()?, digits)))
+    };
+    let of = |o: &Overlay| match o {
+        Overlay::Measure { text, .. } | Overlay::Label { text, .. } => written(text),
+        _ => None,
+    };
+    if !overlays.iter().any(|o| of(o).is_some()) {
+        return Cow::Borrowed(overlays);
+    }
+    let changed = overlays.iter().cloned().map(|mut o| {
+        if let Some(new) = of(&o)
+            && let Overlay::Measure { text, .. } | Overlay::Label { text, .. } = &mut o
+        {
+            *text = new;
+        }
+        o
+    });
+    Cow::Owned(changed.collect())
 }
 
 /// `v` with `digits` decimals, as the interface language writes numbers.

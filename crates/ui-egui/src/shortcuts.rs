@@ -24,6 +24,10 @@ use presentation::{escape_resets_rotation, rotation_escape, take_rotation_escape
 /// with the Artboard tool selects artboards, Paste types in an open value box, and every other command runs as its menu
 /// item does.
 pub(crate) fn run_fired(app: &mut VectorcraftApp, ctx: &egui::Context, fired: &Fired) {
+    // The framework's RAW workspace is never open here, yet its number keys fire: they are no commands of this app.
+    if fired.command.id.starts_with("rawDevelop.") {
+        return;
+    }
     // Paste while a drawing tool's on-canvas value box has the keys types in its value instead of pasting objects
     // ([`crate::canvas::value_box::paste_command`]).
     if crate::canvas::value_box::paste_command(app, ctx, fired) {

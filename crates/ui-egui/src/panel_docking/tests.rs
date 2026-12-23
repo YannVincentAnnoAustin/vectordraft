@@ -246,7 +246,7 @@ fn the_default_layout_is_the_canvas_beside_the_main_column_and_the_icon_column()
     let layout = h.layout();
     assert!(layout.contains(&CANVAS.to_string()), "the canvas is in the layout");
     let columns = dock_columns(&layout);
-    assert_eq!(main_panels(&layout), ["properties", "layers", "libraries"]);
+    assert_eq!(main_panels(&layout), ["schnitt", "properties", "layers", "libraries"]);
     let icons = columns.get(1).expect("an icon column");
     assert!(icons.iconic && !columns[0].iconic);
     assert_eq!(icons.groups.len(), ICON_PANEL_GROUPS.len());
@@ -314,7 +314,7 @@ fn checked(h: &Harness, params: &Value) -> Option<bool> {
 }
 
 fn group_hidden_all(h: &Harness) -> bool {
-    ["properties", "layers", "libraries"].iter().all(|panel| !h.layout().contains(&panel.to_string()))
+    ["schnitt", "properties", "layers", "libraries"].iter().all(|panel| !h.layout().contains(&panel.to_string()))
 }
 
 type Case = (&'static str, fn(&mut Harness));
@@ -425,7 +425,7 @@ fn panel_commands_give_the_placement_the_old_tests_checked() {
             let columns = end_columns(&layout);
             assert_eq!(columns.len(), before + 2);
             assert_eq!(columns.last().unwrap().groups[0].panels, vec!["layers".to_string()]);
-            assert_eq!(main_panels(&layout), ["properties", "libraries"]);
+            assert_eq!(main_panels(&layout), ["schnitt", "properties", "libraries"]);
         }),
         ("dock icon puts a panel in the icon column", |h| {
             h.app.run("window.panel.dock", json!({"panel": "layers", "icon": true})).unwrap();
@@ -464,7 +464,7 @@ fn panel_commands_give_the_placement_the_old_tests_checked() {
             assert!(columns[2].contains(&"layers".to_string()), "{columns:?}");
             h.app.run("window.panel.dock", json!({"panel": "swatches", "column": 1})).unwrap();
             let columns = column_panels(&h.layout());
-            assert_eq!(columns[..2], [vec!["properties".to_string()], vec!["libraries".to_string()]]);
+            assert_eq!(columns[..2], [vec!["schnitt".to_string(), "properties".to_string()], vec!["libraries".to_string()]]);
             assert_eq!(columns[3], ["swatches"], "next to the icon column: {columns:?}");
 
             // No icon column: `icon` makes one.
@@ -488,7 +488,7 @@ fn panel_commands_give_the_placement_the_old_tests_checked() {
             assert!(h.hidden("layers"));
             h.f7();
             assert!(showing(&h.app.ui, "layers"), "the next press restores it");
-            assert_eq!(main_panels(&h.layout()), ["properties", "layers", "libraries"]);
+            assert_eq!(main_panels(&h.layout()), ["schnitt", "properties", "layers", "libraries"]);
 
             h.app.run("window.panel.collapse", json!({"panel": "layers", "collapsed": true})).unwrap();
             let group_minimized = |h: &Harness| {
@@ -519,11 +519,11 @@ fn panel_commands_give_the_placement_the_old_tests_checked() {
             h.f7();
             assert!(group_hidden_all(h));
             h.f7();
-            assert_eq!(group_of(&h.layout(), &"layers".into()), ["properties", "layers", "libraries"]);
+            assert_eq!(group_of(&h.layout(), &"layers".into()), ["schnitt", "properties", "layers", "libraries"]);
             assert!(showing(&h.app.ui, "layers"));
             h.f7();
             h.app.run("window.panel", json!({"panel": "properties", "toggle": true})).unwrap();
-            assert_eq!(group_of(&h.layout(), &"properties".into()), ["properties", "layers", "libraries"]);
+            assert_eq!(group_of(&h.layout(), &"properties".into()), ["schnitt", "properties", "layers", "libraries"]);
             assert!(showing(&h.app.ui, "properties"));
         }),
         ("a tool's panel request shows the panel and a second keeps it shown", |h| {
@@ -563,26 +563,26 @@ fn panel_commands_give_the_placement_the_old_tests_checked() {
             h.frames(1);
             let before = h.layout();
             let rect = floating_window(&before, "layers").unwrap().rect;
-            assert_eq!(group_of(&before, &"layers".into()), ["properties", "layers", "libraries"]);
+            assert_eq!(group_of(&before, &"layers".into()), ["schnitt", "properties", "layers", "libraries"]);
             h.f7();
             assert!(floating_window(&h.layout(), "layers").is_none());
             assert!(group_hidden_all(h));
             h.f7();
             assert_eq!(floating_window(&h.layout(), "layers").unwrap().rect, rect);
-            assert_eq!(group_of(&h.layout(), &"layers".into()), ["properties", "layers", "libraries"]);
+            assert_eq!(group_of(&h.layout(), &"layers".into()), ["schnitt", "properties", "layers", "libraries"]);
             assert!(showing(&h.app.ui, "layers"));
         }),
         ("F7 toggles a multi-tab icon flyout", |h| {
             h.app.run("window.collapseDock", json!({"collapsed": true})).unwrap();
             h.frames(1);
             assert!(in_iconic_column(&h.layout(), "layers"));
-            assert_eq!(group_of(&h.layout(), &"layers".into()), ["properties", "layers", "libraries"]);
+            assert_eq!(group_of(&h.layout(), &"layers".into()), ["schnitt", "properties", "layers", "libraries"]);
             h.f7();
             assert_eq!(h.app.ui.open_panel.as_deref(), Some("layers"));
             h.f7();
             assert_eq!(h.app.ui.open_panel, None);
             assert!(in_iconic_column(&h.layout(), "layers"));
-            assert_eq!(group_of(&h.layout(), &"layers".into()), ["properties", "layers", "libraries"]);
+            assert_eq!(group_of(&h.layout(), &"layers".into()), ["schnitt", "properties", "layers", "libraries"]);
         }),
         ("panel function keys toggle icon flyouts and floating groups", |h| {
             h.press(egui::Key::F5, egui::Modifiers::NONE);
@@ -851,20 +851,20 @@ fn front_of_group(layout: &Layout<String>, panel: &str) -> Option<String> {
 #[test]
 fn a_panel_that_opens_floating_leaves_the_docked_tabs_as_they_were() {
     let mut h = Harness::new();
-    assert_eq!(front_of_group(&h.layout(), "properties").as_deref(), Some("properties"));
+    assert_eq!(front_of_group(&h.layout(), "properties").as_deref(), Some("schnitt"));
     for panel in ["openType", "docInfo", "attributes", "imageTrace"] {
         h.app.run("window.panel", json!({"panel": panel})).unwrap();
         h.frame(vec![]);
         let layout = h.layout();
         assert!(floating_window(&layout, panel).is_some(), "{panel} floats");
-        assert_eq!(main_panels(&layout), ["properties", "layers", "libraries"], "after {panel}");
-        assert_eq!(front_of_group(&layout, "properties").as_deref(), Some("properties"), "Properties stays in front after {panel}");
+        assert_eq!(main_panels(&layout), ["schnitt", "properties", "layers", "libraries"], "after {panel}");
+        assert_eq!(front_of_group(&layout, "properties").as_deref(), Some("schnitt"), "Pattern Cutting stays in front after {panel}");
     }
     // A panel placed in a window of its own at a point leaves them as well.
     place_floating(&mut h.app, "magicWand", pos2(200.0, 200.0), 0.0).unwrap();
     let layout = h.layout();
     assert!(floating_window(&layout, "magicWand").is_some());
-    assert_eq!(front_of_group(&layout, "properties").as_deref(), Some("properties"), "Properties stays in front after a placed panel");
+    assert_eq!(front_of_group(&layout, "properties").as_deref(), Some("schnitt"), "Pattern Cutting stays in front after a placed panel");
 }
 
 #[test]
@@ -876,7 +876,7 @@ fn f7_restores_only_tabs_hidden_with_the_group() {
     h.f7();
     assert!(["properties", "layers"].iter().all(|panel| h.hidden(panel)));
     h.f7();
-    assert_eq!(group_of(&h.layout(), &"layers".into()), ["properties", "layers"]);
+    assert_eq!(group_of(&h.layout(), &"layers".into()), ["schnitt", "properties", "layers"]);
     assert!(!h.layout().contains(&"libraries".to_string()));
     assert!(showing(&h.app.ui, "layers"));
 }
@@ -887,7 +887,7 @@ fn independently_reopened_tab_is_not_restored_by_the_group_key() {
     h.f7();
     assert!(showing(&h.app.ui, "layers"));
     h.f7();
-    assert!(["properties", "layers", "libraries"].iter().all(|panel| h.hidden(panel)));
+    assert!(["schnitt", "properties", "layers", "libraries"].iter().all(|panel| h.hidden(panel)));
     assert!(group_hidden_all(&h));
     h.app.run("window.panel.activate", json!({"panel": "libraries"})).unwrap();
     assert!(h.layout().contains(&"libraries".to_string()));
@@ -897,7 +897,7 @@ fn independently_reopened_tab_is_not_restored_by_the_group_key() {
     assert!(h.hidden("libraries"));
     assert!(!h.layout().contains(&"libraries".to_string()));
     h.f7();
-    assert_eq!(group_of(&h.layout(), &"layers".into()), ["properties", "layers"]);
+    assert_eq!(group_of(&h.layout(), &"layers".into()), ["schnitt", "properties", "layers"]);
     assert!(!h.layout().contains(&"libraries".to_string()));
     assert!(showing(&h.app.ui, "layers"));
 }
@@ -1498,7 +1498,7 @@ fn showing_a_hidden_floating_group_returns_its_window_panels() {
     h.f7();
     assert!(floating_window(&h.layout(), "layers").is_none());
     let reply = h.app.run("window.panel", json!({"panel": "layers"})).unwrap();
-    assert_eq!(reply, json!({"floating": ["properties", "layers", "libraries"]}), "only the restored window's panels");
+    assert_eq!(reply, json!({"floating": ["schnitt", "properties", "layers", "libraries"]}), "only the restored window's panels");
 }
 
 /// Presentation Mode hides every panel: no panel is checked, `window.panel` fails and changes

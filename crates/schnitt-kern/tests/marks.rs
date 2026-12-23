@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use kurbo::{Point, Vec2};
+use kurbo::{ParamCurve, Point, Vec2};
 use schnitt_kern::allowance::{Plan, allowance};
 use schnitt_kern::{Line, marks, sample};
 
@@ -55,5 +55,21 @@ fn a_notch_at_a_dart_goes_to_the_seam_beside_it() {
         let mouth = outline.nodes.iter().map(|n| n.p).find(|q| q.distance((16.646, 2.416).into()) < 0.01).unwrap();
         let n = marks::notch(&outline, Some(&cut), mouth).unwrap();
         assert!((0.99..1.1).contains(&schnitt_kern::measure::length(&n)), "{n:?}");
+    }
+}
+
+/// The distance shown along a seam is the one to the place itself, on straight edges and on curves.
+#[test]
+fn a_place_is_as_far_along_its_edge_as_measured() {
+    let (p, _) = sample::front();
+    let line = &p.outline;
+    for (i, s) in line.iter_segments().enumerate() {
+        let path = |k: usize| s.eval(k as f64 / 400.0);
+        for k in [40, 130, 200, 310] {
+            let at = line.nearest(path(k)).unwrap();
+            let walked: f64 = (0..k).map(|j| path(j).distance(path(j + 1))).sum();
+            assert_eq!(at.seg, i);
+            assert!((line.into_segment(&at) - walked).abs() < 1e-3, "{i} {k}: {} {walked}", line.into_segment(&at));
+        }
     }
 }

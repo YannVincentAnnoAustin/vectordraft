@@ -49,7 +49,7 @@ pub fn seam_at(cx: &ToolContext, p: Point) -> Option<AtSeam> {
     let seam = all.get(index)?;
     let n = outline.nodes.len();
     let before: f64 = (0..(place.seg + n - seam.from) % n).map(|k| segment_length(outline, (seam.from + k) % n)).sum();
-    let into = outline.segment(place.seg).map_or(0.0, |s| if place.t <= 0.0 { 0.0 } else { s.subsegment(0.0..place.t).arclen(1e-4) });
+    let into = outline.into_segment(&place);
     let at_end = 2.0 * (before + into) >= seam.length;
     let from_end = if at_end { (seam.length - before - into).max(0.0) } else { before + into };
     Some(AtSeam { found, index, at_end, from_end })

@@ -325,6 +325,22 @@ fn right_of(doc: &Document, draft: &[Line], copy: &Line) -> Vec2 {
     Vec2::new(x - own.x0, 0.0)
 }
 
+/// Is there anything on the page within `rect`?
+pub(super) fn has_art(doc: &Document, rect: craft_geom::Rect) -> bool {
+    let mut on = false;
+    doc.walk(|n| {
+        on |= !matches!(n.kind, NodeKind::Layer { .. } | NodeKind::Group { .. })
+            && n.geometric_bounds().is_some_and(|b| b.x0 < rect.x1 && b.x1 > rect.x0 && b.y0 < rect.y1 && b.y1 > rect.y0);
+    });
+    on
+}
+
+/// The name of the next step's artboard: "Schritt" with a number no other has.
+pub(super) fn step_name(d: &Document) -> String {
+    let taken = |name: &str| d.artboards.iter().any(|a| a.name == name);
+    (d.artboards.len().max(1)..).map(|n| format!("Schritt {n}")).find(|name| !taken(name)).unwrap_or_default()
+}
+
 /// The index of the view's active artboard, else of the one the document opened on, else the first.
 pub(super) fn active_artboard(st: &crate::DocState) -> usize {
     let at = |id: Option<u32>| id.and_then(|id| st.doc.artboards.iter().position(|a| a.id == id));
@@ -335,11 +351,14 @@ fn step(s: &mut Session, _p: &Value) -> Result<Value> {
     let index = active_artboard(s.doc()?);
     let art = artboards_art(s, &[index], true, true, false)?.into_iter().flat_map(|(_, art)| art).collect::<Vec<_>>();
     let (new, name, id) = s.edit("New Step", |d, sel| {
+        // The step before gets its name, too, unless it was given one.
+        if let Some(board) = d.artboards.get_mut(index).filter(|a| a.name.starts_with("Artboard")) {
+            board.name = format!("Schritt {}", index + 1);
+        }
         let rect = d.artboards.get(index).map(|a| a.rect).ok_or_else(|| EngineError::Other("there is no artboard".into()))?;
         let by = beside_artboards(d, rect);
         let (new, _) = copy_artboard(d, index, by, &art, Scaling::default())?;
-        let taken = |name: &str| d.artboards.iter().any(|a| a.name == name);
-        let name = (d.artboards.len()..).map(|n| format!("Schritt {n}")).find(|name| !taken(name)).unwrap_or_default();
+        let name = step_name(d);
         let board = d.artboards.get_mut(new).ok_or_else(|| EngineError::Other("the artboard was not copied".into()))?;
         board.name.clone_from(&name);
         sel.clear();

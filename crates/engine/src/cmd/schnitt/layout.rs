@@ -51,6 +51,24 @@ fn sheet(p: &Value) -> Result<(Sheet, &'static str)> {
     Ok((Sheet { width, length: Some(length), margin, gap }, name))
 }
 
+/// Add an artboard and return its index.
+pub(super) fn add_artboard(d: &mut Document, name: String, rect: Rect) -> usize {
+    let id = d.next_artboard_id();
+    d.artboards.push(Artboard {
+        id,
+        name,
+        rect,
+        locked: false,
+        show_center_mark: false,
+        show_cross_hairs: false,
+        show_video_safe_areas: false,
+        video_ruler_pixel_aspect_ratio: 1.0,
+        color: None,
+        guide_label: None,
+    });
+    d.artboards.len() - 1
+}
+
 /// A piece to lay out.
 struct Piece {
     /// The group it is; or every path and object of it, when it is alone or shares its group.
@@ -176,20 +194,7 @@ fn add_boards(d: &mut Document, sheet: &Sheet, laid: &Layout, size: &str) -> Vec
         let taken = |name: &str| d.artboards.iter().any(|a| a.name == name);
         let of = if size.is_empty() { String::new() } else { format!(" {size}") };
         let name = (1..).map(|n| format!("{NAME}{of} {n}")).find(|name| !taken(name)).unwrap_or_default();
-        let id = d.next_artboard_id();
-        d.artboards.push(Artboard {
-            id,
-            name,
-            rect,
-            locked: false,
-            show_center_mark: false,
-            show_cross_hairs: false,
-            show_video_safe_areas: false,
-            video_ruler_pixel_aspect_ratio: 1.0,
-            color: None,
-            guide_label: None,
-        });
-        out.push(d.artboards.len() - 1);
+        out.push(add_artboard(d, name, rect));
     }
     out
 }

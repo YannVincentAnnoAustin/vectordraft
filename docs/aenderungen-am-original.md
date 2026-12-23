@@ -134,5 +134,10 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/ui-egui/src/menus/tree.rs`, `menus/run.rs`, `menus/ui_commands.rs`, `menus/tests.rs` | Das Menü „Schnitt“ und sein Befehl. |
 | `crates/ui-egui/src/custom_toolbars/items.rs` | Die Werkzeuge für eigene Werkzeugleisten. |
 | `crates/ui-egui/src/icon_data.rs` | Ihre Symbole. |
+| `crates/ui-egui/src/panel_docking.rs`, `panel_docking/tests.rs`, `layout_migration/tests.rs` | „Schnitt“ ist rechts von Anfang an der erste Reiter. |
+| `crates/ui-egui/src/app/commands.rs` | Die Ansicht springt zum neuen Schritt und zum ersten ausgelegten Bogen. |
+| `crates/ui-egui/src/canvas/overlays.rs` | Maße auf der Fläche mit Komma. |
+| `crates/ui-egui/src/shortcuts.rs` | Zifferntasten lösen keine Befehle des Foto-Fensters mehr aus, das es hier nicht gibt. |
+| `ASSETS.md` | Die Herkunft der eigenen Symbole. |
 | `crates/ui-egui/src/i18n/de.tsv` | Ihre deutschen Texte. |
 | `crates/mcp/src/ui_catalog.rs` | Wird mit `cargo xtask ui-commands` erzeugt. |
