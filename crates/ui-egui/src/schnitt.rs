@@ -4,18 +4,19 @@
 
 use craft::behavior::IconId;
 use craft::menu::Node;
-use craft::ui::buttons::{Button, ToggleButton, Variant};
+use craft::ui::buttons::{Button, ToggleButton};
+use craft::ui::choice::Checkbox;
 use craft::ui::contract::{Bind, Entry, Props as _, Scroll, Show as _, ShowContainer as _, Sizing, clicked};
 use craft::ui::display::{Divider, Text};
-use craft::ui::choice::Checkbox;
 use craft::ui::form::Field;
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::pickers::Select;
 use craft::ui::runtime::env::Env;
+use craft::ui::style::Variant;
 use craft::ui::text::NumberField;
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, seams, split, turn};
+use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, marks, seams, split, turn};
 
 use crate::VectorcraftApp;
 use crate::menus::{Sep, c, cp};
@@ -30,7 +31,14 @@ pub const COMMAND: &str = "schnitt.tool";
 /// The Pattern Cutting menu.
 pub fn menu() -> Vec<Node> {
     let mut items: Vec<Node> = TOOLS.iter().map(|t| cp(t.label, COMMAND, json!({ "tool": t.id }))).collect();
-    items.extend([Sep, c("New Step", "schnitt.step"), c("Lay Out Pieces", "schnitt.layout"), c("Insert Test Piece", "schnitt.testPiece"), Sep, cp("Pattern Cutting Panel", "window.panel", json!({ "panel": ID }))]);
+    items.extend([
+        Sep,
+        c("New Step", "schnitt.step"),
+        c("Lay Out Pieces", "schnitt.layout"),
+        c("Insert Test Piece", "schnitt.testPiece"),
+        Sep,
+        cp("Pattern Cutting Panel", "window.panel", json!({ "panel": ID })),
+    ]);
     items
 }
 
@@ -69,6 +77,7 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         split::ID => split_section(app, ui),
         seams::ID => seams_section(app, ui),
         allowance::ID => allowance_section(app, ui),
+        marks::ID => marks_section(app, ui),
         _ => {
             Text::new(tl!("Choose a tool.")).show(ui);
         }
@@ -94,7 +103,7 @@ struct Paper {
 }
 
 fn layout_section(app: &mut VectorcraftApp, ui: &mut Ui) {
-    let id = egui::Id::new("schnitt.paper");
+    let id = egui::Id::unique("schnitt.paper");
     let before = ui.data(|d| d.get_temp(id)).unwrap_or(Paper { sheet: 0, width: 84.1 });
     let mut paper = before;
     let entries: Vec<Entry<usize>> = SHEETS
@@ -191,10 +200,7 @@ fn seams_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         // The one that changes is named by what happens to it.
         let (longer, shorter) = if a > b { ("first", "second") } else { ("second", "first") };
         let differ = (a - b).abs() > 1e-6;
-        let all = [
-            ("Lengthen the Shorter Seam", json!({ "do": shorter }), differ),
-            ("Shorten the Longer Seam", json!({ "do": longer }), differ),
-        ];
+        let all = [("Lengthen the Shorter Seam", json!({ "do": shorter }), differ), ("Shorten the Longer Seam", json!({ "do": longer }), differ)];
         set = buttons(ui, &all);
     } else if let Some(a) = lengths.first() {
         set = number(ui, "New Length (cm)", Some(*a), 2).map(|v| json!({ "length": v }));
@@ -204,6 +210,24 @@ fn seams_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         Text::new(tl!("The square marks the end that moves.")).show(ui);
     }
     set_options(app, seams::ID, set);
+}
+
+fn marks_section(app: &mut VectorcraftApp, ui: &mut Ui) {
+    let o = app.session.tool_options();
+    let grain = o["kind"] == "grain";
+    let mut set = None;
+    for (label, kind, on) in [("Notch", "notch", !grain), ("Grain Line", "grain", grain)] {
+        if ToggleButton::new(tl!(label), Bind::given(on)).sizing(Sizing::FillWidth).show(ui).value().is_some() {
+            set = Some(json!({ "kind": kind }));
+        }
+    }
+    let text = if grain {
+        tl!("Click inside a piece: the grain line runs lengthwise. Drag to give it another direction.")
+    } else {
+        tl!("Click a seam to set a notch. Click a notch to take it away.")
+    };
+    Text::new(text).show(ui);
+    set_options(app, marks::ID, set);
 }
 
 fn allowance_section(app: &mut VectorcraftApp, ui: &mut Ui) {

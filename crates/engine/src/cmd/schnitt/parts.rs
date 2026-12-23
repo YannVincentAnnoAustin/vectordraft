@@ -84,7 +84,8 @@ fn dividing_line(s: &Session, p: &Value, found: &Found, reach: f64) -> Result<(L
         Some([only]) if !only.closed => bridge::line_of(only),
         _ => return Err(bad(SPLIT, "`line` must be an open path in one part")),
     };
-    let line = split::trimmed(&found.piece.outline, &drawn, reach).ok_or_else(|| bad(SPLIT, "the line does not run over the piece from edge to edge"))?;
+    let line =
+        split::trimmed(&found.piece.outline, &drawn, reach).ok_or_else(|| bad(SPLIT, "the line does not run over the piece from edge to edge"))?;
     Ok((line, Some(id)))
 }
 
@@ -98,7 +99,8 @@ fn divide(s: &mut Session, p: &Value) -> Result<Value> {
     let (line, drawn) = dividing_line(s, p, &found, reach)?;
     // The drawn line becomes an edge of both parts.
     if let Some(id) = drawn {
-        let (inner, lines) = std::mem::take(&mut found.piece.inner).into_iter().zip(std::mem::take(&mut found.lines)).filter(|(_, l)| l.0 != id).unzip();
+        let (inner, lines) =
+            std::mem::take(&mut found.piece.inner).into_iter().zip(std::mem::take(&mut found.lines)).filter(|(_, l)| l.0 != id).unzip();
         (found.piece.inner, found.lines) = (inner, lines);
     }
     let halves = split::split(&found.piece, &line, reach).map_err(|e| bad(SPLIT, e.to_string()))?;

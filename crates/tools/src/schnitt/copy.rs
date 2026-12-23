@@ -24,7 +24,8 @@ const TAKEN: [u8; 3] = [230, 90, 20];
 pub const NO_AREA: &str = "The lines do not enclose an area here";
 
 /// The lines of the draft that `at` is on: every visible path of its artboard, locked ones too, in
-/// centimetres, each with the path it is of. Cutting lines and guides are no lines of a draft.
+/// centimetres, each with the path it is of. Cutting lines, marks and guides
+/// are no lines of a draft.
 pub fn draft_lines(doc: &Document, isolation: Option<NodeId>, at: Option<Point>) -> Vec<(NodeId, Line)> {
     let board = at.and_then(|p| doc.artboards.iter().rev().find(|a| a.rect.contains(p))).map(|a| a.rect);
     let root = crate::ordinary_isolation(doc, isolation);
@@ -32,7 +33,7 @@ pub fn draft_lines(doc: &Document, isolation: Option<NodeId>, at: Option<Point>)
     doc.walk(|n| {
         let NodeKind::Path { path, guide: false, clipping: false, .. } = &n.kind else { return };
         let on_board = board.is_none_or(|b| path.control_bounds().is_some_and(|r| b.x0 <= r.x1 && r.x0 <= b.x1 && b.y0 <= r.y1 && r.y0 <= b.y1));
-        if on_board && !bridge::is_cutting_line(n) && doc.is_visible(n.id) && crate::in_isolation(doc, root, n.id) {
+        if on_board && !bridge::is_cutting_line(n) && !bridge::is_mark(n) && doc.is_visible(n.id) && crate::in_isolation(doc, root, n.id) {
             out.extend(path.subpaths.iter().map(|sp| (n.id, bridge::line_of(sp))));
         }
     });

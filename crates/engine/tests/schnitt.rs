@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use vectorcraft_tools::schnitt::bridge::{PT_PER_CM, to_cm};
 use vectorcraft_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 
-use vectorcraft_doc::NodeId;
+use vectorcraft_doc::{Node, NodeId};
 use vectorcraft_engine::*;
 
 /// 0.1 mm.
@@ -140,7 +140,16 @@ fn a_turn_keeps_every_measure_and_is_one_undo_step() {
     assert_eq!(after.iter().filter(|v| (**v - cut).abs() < 1e-6).count(), 2, "two equal legs: {after:?}");
     let turned = t.doc();
     // The closed dart left one line in the piece's group, which can be deleted.
-    let old = turned.parent_of(t.outline).and_then(|g| turned.node(g)).unwrap().children().unwrap().iter().find(|n| n.name.as_deref() == Some("Alter Abnäher")).unwrap().id;
+    let old = turned
+        .parent_of(t.outline)
+        .and_then(|g| turned.node(g))
+        .unwrap()
+        .children()
+        .unwrap()
+        .iter()
+        .find(|n| n.name.as_deref() == Some("Alter Abnäher"))
+        .unwrap()
+        .id;
     t.s.execute("edit.undo", &json!({})).unwrap();
     assert_eq!(t.doc(), before);
     t.s.execute("edit.redo", &json!({})).unwrap();
@@ -403,7 +412,8 @@ fn a_drag_from_edge_to_edge_divides_the_piece() {
     let sum: f64 = outlines.iter().map(|id| t.area_of(id)).sum();
     near(sum, area, 1e-6);
     // The square was above the line or below it, and is whole in one of them.
-    let names: Vec<&str> = outlines.iter().map(|id| d.parent_of(NodeId(id.as_u64().unwrap())).and_then(|g| d.node(g)).unwrap().name.as_deref().unwrap()).collect();
+    let names: Vec<&str> =
+        outlines.iter().map(|id| d.parent_of(NodeId(id.as_u64().unwrap())).and_then(|g| d.node(g)).unwrap().name.as_deref().unwrap()).collect();
     assert_eq!(names, ["Testschnitt 1", "Testschnitt 2"]);
     // They lie 2 cm apart.
     let bounds: Vec<_> = outlines.iter().map(|id| d.node(NodeId(id.as_u64().unwrap())).unwrap().geometric_bounds().unwrap()).collect();
@@ -474,8 +484,8 @@ fn areas_are_copied_out_with_and_without_the_lines() {
     let mut t = sheet();
     let (before, area) = (t.doc(), t.area());
     t.s.select_tool("schnittCopy", ViewInfo::default()).unwrap();
-    // Everything above the waist line, across the bust line.
-    let path = [cm(3.0, 5.0), cm(3.0, 15.0), cm(3.0, 24.0), cm(3.0, 27.0), cm(20.0, 23.0), cm(20.0, 10.0)];
+    // From beside the piece over everything above the waist line, but not the square on it.
+    let path = [cm(3.0, 5.0), cm(3.0, 15.0), cm(3.0, 24.0), cm(15.0, 30.0), cm(20.0, 23.0), cm(20.0, 10.0)];
     t.drag(&path, Mods::default());
     let taken = t.s.tool_options()["areas"].as_u64().unwrap();
     assert!(taken >= 3, "{taken}");
@@ -584,9 +594,12 @@ fn a_new_step_copies_the_artboard_and_leaves_the_old_one() {
 fn ten_centimetres_stay_ten_centimetres_in_svg_and_pdf() {
     let mut t = sheet();
     t.turn("percent", 100.0);
-    let square = t.measure()["lines"].as_array().unwrap().iter().map(|l| l["id"].as_u64().unwrap()).find(|id| {
-        t.doc().node(NodeId(*id)).unwrap().name.as_deref().is_some_and(|n| n.starts_with("Quadrat"))
-    });
+    let square = t.measure()["lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l["id"].as_u64().unwrap())
+        .find(|id| t.doc().node(NodeId(*id)).unwrap().name.as_deref().is_some_and(|n| n.starts_with("Quadrat")));
     assert!(square.is_some());
     for format in ["svg", "pdf"] {
         let data = t.run("document.export", json!({"format": format}));
@@ -666,4 +679,58 @@ fn a_seam_with_a_new_length_leaves_every_allowance_as_it_was() {
         // Bring the numbering back for the next round.
         t.run("edit.undo", json!({}));
     }
+}
+
+#[test]
+fn notches_and_the_grain_line_follow_the_piece() {
+    use vectorcraft_tools::schnitt::bridge::{is_grain, is_notch, line_of, piece_of};
+    let mut t = sheet();
+    let find = |t: &Sheet, which: fn(&Node) -> bool| {
+        let mut all = vec![];
+        t.doc().walk(|n| {
+            if which(n) {
+                all.push((n.id, line_of(&n.path_data().unwrap().subpaths[0])));
+            }
+        });
+        all
+    };
+    let on = |x: f64, y: f64| {
+        let q = schnitt_kern::sample::front().0.outline.nearest(Point::new(x, y)).unwrap().p;
+        cm(q.x, q.y)
+    };
+    t.run("schnitt.allowance", json!({"id": t.outline.0, "all": 1.5}));
+    t.s.select_tool("schnittMarks", ViewInfo::default()).unwrap();
+    // One on the side seam, and one on the armhole's part that turns along.
+    t.click(on(26.0, 33.0));
+    let upper = on(22.6, 9.0);
+    t.click(upper);
+    t.option("schnittMarks", "kind", json!("grain"));
+    t.click(cm(8.0, 30.0));
+    t.click(cm(9.0, 32.0));
+    assert_eq!((find(&t, is_notch).len(), find(&t, is_grain).len()), (2, 1), "one grain line only");
+    let length = |l: &schnitt_kern::Line| schnitt_kern::measure::length(l);
+    for (_, l) in find(&t, is_notch) {
+        near(length(&l), 1.5, TENTH);
+    }
+    // Turned, both still run from the seam line to the cutting line.
+    let before = find(&t, is_notch);
+    t.turn("percent", 100.0);
+    let after = find(&t, is_notch);
+    assert_eq!(after.iter().filter(|a| before.iter().any(|b| b == *a)).count(), 1, "one turned along, one stayed");
+    let check = |t: &Sheet, width: f64| {
+        let f = piece_of(&t.doc(), t.outline).unwrap();
+        for (_, l) in find(t, is_notch) {
+            assert!(f.piece.outline.nearest(l.nodes[0].p).unwrap().distance < 1e-6);
+            near(length(&l), width, TENTH);
+        }
+    };
+    check(&t, 1.5);
+    t.run("schnitt.allowance", json!({"id": t.outline.0, "all": 2}));
+    check(&t, 2.0);
+    // A click on a notch takes it away.
+    t.option("schnittMarks", "kind", json!("notch"));
+    let l = find(&t, is_notch)[0].1.clone();
+    let middle = l.nodes[0].p.midpoint(l.nodes[1].p);
+    t.click(Point::new(middle.x * PT_PER_CM, middle.y * PT_PER_CM));
+    assert_eq!(find(&t, is_notch).len(), 1);
 }

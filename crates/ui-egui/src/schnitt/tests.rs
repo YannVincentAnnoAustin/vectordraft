@@ -27,14 +27,14 @@ fn undo_steps(app: &VectorcraftApp) -> usize {
 #[test]
 fn the_buttons_turn_the_part_and_keep_it_as_one_step() {
     let mut panel = Panel::new(app(), body);
-    let before = undo_steps(panel.app());
+    let before = undo_steps(&panel.app());
     panel.click_role("Close Completely", Role::BUTTON);
     assert_eq!(panel.app().session.tool_options()["closed"], true);
     panel.click_role("Other Side", Role::BUTTON);
     assert_eq!(panel.app().session.tool_options()["side"], "large");
     panel.click_role("Done", Role::BUTTON);
     assert_eq!(panel.app().session.tool_options()["cut"], false);
-    assert_eq!(undo_steps(panel.app()), before + 1);
+    assert_eq!(undo_steps(&panel.app()), before + 1);
 }
 
 #[test]

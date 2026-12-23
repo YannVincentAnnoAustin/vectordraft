@@ -10812,3 +10812,13 @@ file-filter	Applications	Anwendungen
 @msg	there is no pattern piece to lay out	Hier ist kein Schnittteil zum Auslegen
 @msg	no piece fits on a sheet of this size	Auf diesen Bogen passt keines der Teile
 @msg	The sheet is too small, or a measure of it is not a length	Der Bogen ist zu klein oder ein Maß stimmt nicht
+	Marks Tool	Knipse und Fadenlauf
+	Mark Piece	Zeichen setzen
+	Remove Mark	Zeichen entfernen
+	Notch	Knips
+	Grain Line	Fadenlauf
+	Click inside a piece: the grain line runs lengthwise. Drag to give it another direction.	Klicke in ein Teil, dann läuft der Fadenlauf längs. Ziehe, um ihm eine andere Richtung zu geben.
+	Click a seam to set a notch. Click a notch to take it away.	Klicke auf eine Naht, um einen Knips zu setzen. Ein Klick auf einen Knips entfernt ihn.
+	Sets notches on seams and the grain line on a pattern piece.	Setzt Knipse an Nähte und den Fadenlauf auf ein Schnittteil.
+@msg	Click inside a piece	Klicke in ein Teil
+@msg	there is no room for this mark here	Hier ist kein Platz für dieses Zeichen

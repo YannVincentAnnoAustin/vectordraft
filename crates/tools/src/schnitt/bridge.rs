@@ -14,6 +14,11 @@ pub const GIVEN: &str = "schnitt-naht";
 /// The object data that marks a path as the cutting line of the piece it is grouped with.
 pub const CUTTING: &str = "schnitt-schnittlinie";
 
+/// The object data that marks a path as a notch or a grain line.
+pub const MARK: &str = "schnitt-zeichen";
+pub const NOTCH: &str = "knips";
+pub const GRAIN: &str = "fadenlauf";
+
 fn data<'a>(n: &'a Node, key: &str) -> Option<&'a str> {
     n.extras().attrs.as_ref()?.data.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
 }
@@ -29,6 +34,30 @@ pub fn set_data(n: &mut Node, key: &str, value: Option<String>) {
 /// Is `n` the cutting line of a piece?
 pub fn is_cutting_line(n: &Node) -> bool {
     data(n, CUTTING).is_some()
+}
+
+pub fn is_mark(n: &Node) -> bool {
+    data(n, MARK).is_some()
+}
+
+pub fn is_notch(n: &Node) -> bool {
+    data(n, MARK) == Some(NOTCH)
+}
+
+pub fn is_grain(n: &Node) -> bool {
+    data(n, MARK) == Some(GRAIN)
+}
+
+/// A place on the piece that tells which part of it mark `n` belongs to: just inside the seam for a
+/// notch, the middle of a grain line.
+fn place_of_mark(outline: &SubPath, n: &Node) -> Option<Point> {
+    if !is_notch(n) {
+        return n.geometric_bounds().map(|b| b.center());
+    }
+    let anchors = &n.path_data()?.subpaths.first()?.anchors;
+    let (on, end) = (anchors.first()?.p, anchors.last()?.p);
+    let step = (end - on).normalize() * (0.02 * PT_PER_CM);
+    [on - step, on + step].into_iter().find(|p| has(outline, *p))
 }
 
 /// What the seams of outline `n` were given: `width hem length` for each, in centimetres.
@@ -61,7 +90,8 @@ pub struct Found {
     pub piece: Piece,
     /// The path and subpath each inner line of `piece` comes from.
     pub lines: Vec<(NodeId, usize)>,
-    /// The other objects on the piece (type, images, groups), each with its centre (cm).
+    /// The other objects on the piece (marks, type, images, groups), each with a place on the piece
+    /// that tells which part of it they belong to (cm).
     pub others: Vec<(NodeId, Point)>,
     /// What its seams are given, once it has seam allowances.
     pub given: Option<Vec<Given>>,
@@ -151,6 +181,7 @@ pub fn piece_of(doc: &Document, id: NodeId) -> Option<Found> {
         }
         match &n.kind {
             NodeKind::Path { .. } if is_cutting_line(n) => found.cutting = Some(n.id),
+            NodeKind::Path { .. } if is_mark(n) => found.others.extend(place_of_mark(sp, n).map(|p| (n.id, to_cm(p)))),
             NodeKind::Path { path, guide: false, .. } => {
                 // A path belongs to the piece when any of it lies on it.
                 let on = |sp: &SubPath, other: &SubPath| {

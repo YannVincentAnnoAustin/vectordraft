@@ -4,7 +4,7 @@ use craft_geom::Point;
 use craft_geom::kurbo::{Affine, BezPath, ParamCurve, ParamCurveArclen};
 use schnitt_kern::Line;
 use schnitt_kern::allowance::keep::holds;
-use schnitt_kern::measure::{Seam, segment_length, seams};
+use schnitt_kern::measure::{Seam, seams, segment_length};
 use vectorcraft_doc::NodeId;
 
 use super::bridge::{self, Found, PT_PER_CM, to_cm};

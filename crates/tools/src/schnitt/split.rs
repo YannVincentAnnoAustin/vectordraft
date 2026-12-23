@@ -144,9 +144,8 @@ impl Tool for SplitTool {
             }
             PointerKind::Down => {
                 self.drawn = drawn_at(cx, ev.pos);
-                self.drawing = piece_at(cx, ev.pos).map(|(found, at)| {
-                    Box::new(Drawing { found, start: at.p, end: at.p, snapped: true, problem: None, moved: false })
-                });
+                self.drawing = piece_at(cx, ev.pos)
+                    .map(|(found, at)| Box::new(Drawing { found, start: at.p, end: at.p, snapped: true, problem: None, moved: false }));
                 self.hover = None;
                 if self.drawing.is_none() && self.drawn.is_none() { vec![Action::Status(START_AT_EDGE.into())] } else { vec![] }
             }

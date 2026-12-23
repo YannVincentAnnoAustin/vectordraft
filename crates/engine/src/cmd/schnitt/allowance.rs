@@ -46,6 +46,7 @@ pub(super) fn renew(
         if let Some(old) = old {
             d.remove(old)?;
         }
+        super::marks::renew(d, id, outline, None)?;
         return Ok(None);
     };
     let line = match old {
@@ -62,6 +63,7 @@ pub(super) fn renew(
             line
         }
     };
+    super::marks::renew(d, id, outline, Some(&made.cut_line))?;
     Ok(Some((line, made.notes)))
 }
 
@@ -79,6 +81,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some(n) = d.node_mut(found.outline) {
                 bridge::set_data(n, GIVEN, None);
             }
+            super::marks::renew(d, found.outline, outline, None)?;
             sel.prune(d);
             Ok(())
         })?;

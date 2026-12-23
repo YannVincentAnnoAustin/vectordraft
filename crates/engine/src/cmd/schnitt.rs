@@ -19,6 +19,7 @@ use crate::{EngineError, Result, Session};
 
 mod allowance;
 mod layout;
+mod marks;
 mod parts;
 
 const TURN: &str = "schnitt.turn";
@@ -61,6 +62,7 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(parts::specs());
     specs.extend(allowance::specs());
     specs.extend(layout::specs());
+    specs.extend(marks::specs());
     specs
 }
 
@@ -165,12 +167,6 @@ fn write(d: &mut Document, found: &Found, turned: Turned, moves: impl Fn(Point) 
             ids.extend(write_lines(d, id, parts)?);
         }
     }
-    if let Some(given) = &found.given {
-        let old = &found.piece.outline;
-        let back = |p: Point| if old.nearest(p).is_some_and(|n| n.distance < 1e-4) { p } else { turned.by.inverse() * p };
-        let given = keep::moved((old, given), &turned.outline, 0.0, back);
-        allowance::renew(d, found.outline, found.cutting, &turned.outline, &given)?;
-    }
     let turn = craft_geom::Affine::scale(PT_PER_CM) * turned.by * craft_geom::Affine::scale(1.0 / PT_PER_CM);
     for (id, centre) in &found.others {
         if moves(*centre)
@@ -179,6 +175,12 @@ fn write(d: &mut Document, found: &Found, turned: Turned, moves: impl Fn(Point) 
             n.transform(turn, Scaling::default());
             ids.push(*id);
         }
+    }
+    if let Some(given) = &found.given {
+        let old = &found.piece.outline;
+        let back = |p: Point| if old.nearest(p).is_some_and(|n| n.distance < 1e-4) { p } else { turned.by.inverse() * p };
+        let given = keep::moved((old, given), &turned.outline, 0.0, back);
+        allowance::renew(d, found.outline, found.cutting, &turned.outline, &given)?;
     }
     for line in old {
         ids.push(add_line(d, found.outline, &line, OLD_DART)?);
@@ -232,8 +234,7 @@ fn measure_piece(s: &mut Session, p: &Value) -> Result<Value> {
     let found = piece(s, p, MEASURE)?;
     let xy = |p: Point| [to_pt(p).x, to_pt(p).y];
     let outline = &found.piece.outline;
-    let seams: Vec<Value> =
-        measure::seams(outline).iter().map(|s| json!({ "from": xy(s.start), "to": xy(s.end), "length": s.length })).collect();
+    let seams: Vec<Value> = measure::seams(outline).iter().map(|s| json!({ "from": xy(s.start), "to": xy(s.end), "length": s.length })).collect();
     let lines: Vec<Value> =
         found.piece.inner.iter().zip(&found.lines).map(|(l, (id, _))| json!({ "id": id.0, "length": measure::length(l) })).collect();
     Ok(json!({ "id": found.outline.0, "area": measure::area(outline), "length": measure::length(outline), "seams": seams, "lines": lines }))

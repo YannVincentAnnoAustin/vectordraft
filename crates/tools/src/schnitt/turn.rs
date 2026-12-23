@@ -83,7 +83,14 @@ enum State {
     #[default]
     Idle,
     /// The cut is being drawn from `start` on the piece's edge to the pointer.
-    Drawing { found: Box<Found>, start: Point, end: Point, snapped: bool, problem: Option<CutError>, moved: bool },
+    Drawing {
+        found: Box<Found>,
+        start: Point,
+        end: Point,
+        snapped: bool,
+        problem: Option<CutError>,
+        moved: bool,
+    },
     Open(Box<Open>),
 }
 
@@ -123,9 +130,7 @@ pub(super) fn piece_at(cx: &ToolContext, p: Point) -> Option<(Found, Catch)> {
         bounds.is_some_and(|b| b.inflate(reach, reach).contains(p))
     };
     let found = bridge::outlines(cx.doc, cx.isolation).into_iter().filter(near).filter_map(|id| bridge::piece_of(cx.doc, id));
-    found
-        .filter_map(|f| catch_on(&f, p, cx).map(|c| (f, c)))
-        .min_by(|a, b| to_pt(a.1.p).distance(p).total_cmp(&to_pt(b.1.p).distance(p)))
+    found.filter_map(|f| catch_on(&f, p, cx).map(|c| (f, c))).min_by(|a, b| to_pt(a.1.p).distance(p).total_cmp(&to_pt(b.1.p).distance(p)))
 }
 
 impl Open {
