@@ -115,7 +115,7 @@ fn crossings(a: &Line, b: &Line) -> Vec<Point> {
 }
 
 /// Where two segments meet. A straight one is met exactly; two curves are divided until they are.
-fn meet(a: kurbo::CubicBez, b: kurbo::CubicBez) -> Vec<Point> {
+pub(crate) fn meet(a: kurbo::CubicBez, b: kurbo::CubicBez) -> Vec<Point> {
     let straight = |s: &kurbo::CubicBez| s.p1 == s.p0 && s.p2 == s.p3;
     let with_line = |curve: kurbo::CubicBez, line: kurbo::CubicBez| {
         let line = kurbo::Line::new(line.p0, line.p3);
@@ -151,7 +151,7 @@ fn curves_meet(a: kurbo::CubicBez, b: kurbo::CubicBez, depth: usize, out: &mut V
     }
 }
 
-fn hull(s: &kurbo::CubicBez) -> kurbo::Rect {
+pub(crate) fn hull(s: &kurbo::CubicBez) -> kurbo::Rect {
     kurbo::Rect::from_points(s.p0, s.p3).union_pt(s.p1).union_pt(s.p2)
 }
 
