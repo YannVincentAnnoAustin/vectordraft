@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::panel_docking::FloatRect;
+use crate::schnitt::areas::Area;
 use crate::theme::Brightness;
 
 /// Reads each floating panel record independently, drops those with no usable rect and treats a non-object field as empty.
@@ -684,6 +685,10 @@ pub struct UiState {
     /// Advanced toolbar (every tool group) instead of the categorized Basic toolbar.
     #[serde(default)]
     pub toolbar_advanced: bool,
+    /// The area whose tools the toolbar shows while it is not the Advanced one; `None`: the Basic toolbar, as in a
+    /// workspace saved before there were areas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toolbar_area: Option<Area>,
     #[serde(default = "yes")]
     pub task_bar: bool,
     /// Where the Contextual Task Bar was dragged or pinned, and the document it was moved in. Not
@@ -1538,6 +1543,9 @@ pub struct ToolbarEdits {
     pub basic: Option<Vec<ToolbarCategory>>,
     #[serde(default)]
     pub advanced: Option<Vec<ToolbarCategory>>,
+    /// The toolbars of the areas ([`Area`]); one as it ships has no entry.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub areas: BTreeMap<Area, Vec<ToolbarCategory>>,
     /// The saved layout version. An omitted field defaults to 0 for legacy migration.
     /// An invalid value uses the current version and skips the legacy rewrite.
     #[serde(default, deserialize_with = "deserialize_toolbar_edits_version")]
@@ -1552,7 +1560,7 @@ fn deserialize_toolbar_edits_version<'de, D: serde::Deserializer<'de>>(d: D) -> 
 
 impl Default for ToolbarEdits {
     fn default() -> Self {
-        Self { basic: None, advanced: None, version: crate::edit_toolbar::EDITS_VERSION }
+        Self { basic: None, advanced: None, areas: BTreeMap::new(), version: crate::edit_toolbar::EDITS_VERSION }
     }
 }
 
@@ -1560,7 +1568,7 @@ impl Default for ToolbarEdits {
 /// as having split its old Ellipse group, so [`crate::edit_toolbar::move_circle_strip`] can check
 /// whether to migrate a torn-off strip.
 fn missing_toolbar_edits() -> ToolbarEdits {
-    ToolbarEdits { basic: None, advanced: None, version: 0 }
+    ToolbarEdits { basic: None, advanced: None, areas: BTreeMap::new(), version: 0 }
 }
 
 /// A group of panels dragged out of the dock, as files from before the canvas joined the panel
@@ -1630,6 +1638,7 @@ impl UiState {
         // `read_preferences` converted the file's older layouts already; this covers a state read
         // any other way. What it reports lost was dropped there.
         let _ = crate::layout_migration::migrate_ui(&mut self);
+        crate::workspaces::enter_areas(&mut self);
         crate::panel_docking::reconcile(&mut self.dock_workspace);
         self.workspaces.sanitize();
         if split_circle_group.contains(&true) {
@@ -1689,7 +1698,7 @@ impl Default for UiState {
             legacy_language: None,
             legacy_window: None,
             brightness: Brightness::MediumDark,
-            dock_workspace: std::sync::Arc::new(crate::panel_docking::default_workspace(&[])),
+            dock_workspace: std::sync::Arc::new(crate::panel_docking::area_workspace(Area::Drafting)),
             float_rects: Default::default(),
             tools_last_used: Default::default(),
             strips_hidden_with: Default::default(),
@@ -1734,6 +1743,7 @@ impl Default for UiState {
             control_bar_hidden_groups: Default::default(),
             toolbar_compact: false,
             toolbar_advanced: false,
+            toolbar_area: Some(Area::Drafting),
             task_bar: true,
             task_bar_place: Default::default(),
             task_bar_hidden_actions: Default::default(),

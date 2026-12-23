@@ -17,13 +17,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use craft::behavior::Mixed;
 use craft::behavior::dock::{NamedWorkspace, Workspace as DockWorkspace, WorkspaceChrome, WorkspaceError, WorkspaceKeeps, WorkspaceSet};
 use craft::host::{FileFilter, PickRequest, Picked};
-use craft::keymap::CommandRef;
+use craft::ui::choice::{Segmented, SegmentedLayout};
+use craft::ui::contract::{Bind, Entry, Show as _};
 use craft::ui::dialog::{DialogResult, dialog_id};
-use craft::ui::patterns::dock::{HostedNewWorkspace, NewWorkspace, WorkspaceSwitcher};
+use craft::ui::patterns::dock::{HostedNewWorkspace, NewWorkspace};
 use craft::ui::patterns::form_dialogs::{ActionEnabled, HostedListManager, ListManagerAction, ListManagerChoice, ListManagerEntry};
-use craft::ui::pickers::SelectLook;
 use craft::ui::rails::LastUsed;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -34,6 +35,7 @@ use crate::edit_toolbar;
 use crate::file_asks::{self, Owner};
 use crate::io::save::{WriteContext, write_named_in};
 use crate::layout_migration::Outcome;
+use crate::schnitt::areas::Area;
 use crate::state::{CustomToolbar, DockTab, UiState};
 
 /// The most workspaces whose changes are remembered; the oldest go first.
@@ -63,6 +65,9 @@ pub struct WorkspaceRecord {
     /// Compact main Tools spacing (built-in and older workspaces: regular).
     pub toolbar_compact: bool,
     pub toolbar_advanced: bool,
+    /// The area whose tools the toolbar shows (the areas' workspaces, and those saved from one).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub toolbar_area: Option<Area>,
     pub task_bar: bool,
     /// The Contextual Task Bar's actions and chips its Bar Actions has off (built-in workspaces, and
     /// workspaces saved without this field: none).
@@ -100,6 +105,7 @@ impl Default for WorkspaceRecord {
             rulers: false,
             toolbar_compact: false,
             toolbar_advanced: false,
+            toolbar_area: None,
             task_bar: true,
             task_bar_hidden_actions: BTreeSet::new(),
             status_bar: true,
@@ -126,24 +132,30 @@ pub struct Workspaces {
     pub edited: BTreeMap<String, WorkspaceRecord>,
     /// The ids in `edited`, the one left longest ago first.
     pub edit_order: Vec<String>,
+    /// [`AREAS_VERSION`] when the state was saved; 0 in one from before the areas ([`enter_areas`]).
+    #[serde(default)]
+    pub version: u32,
 }
+
+/// The version of [`Workspaces`]: 1 brought the areas.
+const AREAS_VERSION: u32 = 1;
 
 impl Default for Workspaces {
     fn default() -> Self {
         let mut set = WorkspaceSet::new(builtin_set());
-        set.current = ESSENTIALS_ID.into();
-        Self { set, records: BTreeMap::new(), edited: BTreeMap::new(), edit_order: Vec::new() }
+        set.current = builtin_id(START.name());
+        Self { set, records: BTreeMap::new(), edited: BTreeMap::new(), edit_order: Vec::new(), version: AREAS_VERSION }
     }
 }
 
 impl Workspaces {
     /// Make a state read from a file consistent: the built-ins (code, not stored) are supplied
     /// again, only workspaces that exist keep records and remembered changes, no more than
-    /// [`MAX_REMEMBERED`] are remembered, and an unknown current workspace becomes Essentials.
+    /// [`MAX_REMEMBERED`] are remembered, and an unknown current workspace becomes the area to start in.
     pub fn sanitize(&mut self) {
         self.set.builtin = builtin_set();
         if self.set.find(&self.set.current).is_none() {
-            self.set.current = ESSENTIALS_ID.into();
+            self.set.current = builtin_id(START.name());
         }
         let set = &self.set;
         self.records.retain(|id, _| set.saved.iter().any(|w| w.id == *id));
@@ -218,16 +230,17 @@ impl Workspaces {
             out.remember(&id, record);
         }
         let current = saved.get("workspace").and_then(Value::as_str).and_then(|n| resolve(&out.set, n)).map(|w| w.id.clone());
-        out.set.current = current.unwrap_or_else(|| ESSENTIALS_ID.into());
+        out.set.current = current.unwrap_or_else(|| builtin_id(START.name()));
         (out, outcome)
     }
 }
 
+/// The area a first start opens in.
+const START: Area = Area::Drafting;
+/// The first of the illustration workspaces ([`Builtin::offered`]).
 pub const ESSENTIALS: &str = "Essentials";
 /// Touch workspace (Window → Workspace → Touch; Preferences › Devices › Enable Touch Workspace).
 pub const TOUCH: &str = "Touch";
-/// The id of [`ESSENTIALS`].
-const ESSENTIALS_ID: &str = "essentials";
 
 /// A built-in workspace: its name, the panels it brings to the front of their groups, the number
 /// of columns its Tools panel lays the tools out in, and its record.
@@ -239,6 +252,18 @@ pub struct Builtin {
 }
 
 impl Builtin {
+    /// The workspace of an area.
+    fn area(area: Area) -> Self {
+        let record = WorkspaceRecord { toolbar_area: Some(area), task_bar: false, ..WorkspaceRecord::default() };
+        Self { name: area.name(), fronts: &[], tools_steps: area.columns(), record }
+    }
+
+    /// Whether the switch, the Window menu and Manage Workspaces offer it: the areas. The workspaces for
+    /// illustration are reached by their names only, from a command, and Touch by its preference.
+    fn offered(&self) -> bool {
+        self.record.toolbar_area.is_some()
+    }
+
     /// The workspace with its Tools panel in two columns (Window › Toolbars › Double Column on).
     fn double_tools(mut self) -> Self {
         self.tools_steps = 2;
@@ -251,14 +276,15 @@ fn builtin_id(name: &str) -> String {
     name.to_lowercase().replace(' ', "-")
 }
 
-/// Built-in workspaces, in menu order (Essentials first).
+/// Built-in workspaces: the areas in menu order, then those for illustration.
 pub fn builtins() -> Vec<Builtin> {
     let w = |name: &'static str, fronts: &'static [&'static str], f: &dyn Fn(&mut WorkspaceRecord)| {
         let mut record = WorkspaceRecord::default();
         f(&mut record);
         Builtin { name, fronts, tools_steps: 1, record }
     };
-    vec![
+    let mut all: Vec<Builtin> = Area::ALL.map(Builtin::area).into();
+    all.extend([
         w(ESSENTIALS, &[], &|_| {}),
         w("Essentials Classic", &["color"], &|x| {
             x.control_bar = true;
@@ -270,12 +296,6 @@ pub fn builtins() -> Vec<Builtin> {
             x.control_bar = true;
             x.toolbar_advanced = true;
             x.open_panel = Some("actions".into());
-        }),
-        w("Layout", &["layers", "align"], &|x| {
-            x.control_bar = true;
-            x.rulers = true;
-            x.toolbar_advanced = true;
-            x.open_panel = Some("align".into());
         }),
         w("Painting", &["brushes"], &|x| {
             x.control_bar = true;
@@ -312,15 +332,56 @@ pub fn builtins() -> Vec<Builtin> {
             x.task_bar = true;
             x.open_panel = Some("align".into());
         }),
-    ]
+    ]);
+    all
 }
 
 /// The built-ins as the framework's named workspaces.
 fn builtin_set() -> Vec<NamedWorkspace<String>> {
     builtins()
         .into_iter()
-        .map(|b| NamedWorkspace::new(builtin_id(b.name), b.name, crate::panel_docking::builtin_workspace(b.fronts, b.tools_steps)))
+        .map(|b| {
+            let layout = match b.record.toolbar_area {
+                Some(area) => crate::panel_docking::area_workspace(area),
+                None => crate::panel_docking::builtin_workspace(b.fronts, b.tools_steps),
+            };
+            NamedWorkspace::new(builtin_id(b.name), b.name, layout)
+        })
         .collect()
+}
+
+/// Open a state saved before there were areas in the first of them, unless it was left in a workspace of the
+/// user's own, which stays as it is. The changes made in the workspaces for illustration go: one of them had the
+/// name an area has now. The rulers and bars the user turned on or off stay so.
+pub(crate) fn enter_areas(ui: &mut UiState) {
+    if ui.workspaces.version >= AREAS_VERSION {
+        return;
+    }
+    let w = &mut ui.workspaces;
+    w.version = AREAS_VERSION;
+    let set = &w.set;
+    let own = |id: &String| set.saved.iter().any(|saved| saved.id == *id);
+    let keeps = own(&set.current);
+    w.edited.retain(|id, _| own(id));
+    w.edit_order.retain(own);
+    let kept: BTreeSet<String> = w.edited.keys().cloned().collect();
+    w.set.edited.retain(|id, _| kept.contains(id));
+    if keeps {
+        return;
+    }
+    let id = builtin_id(START.name());
+    let left = record(ui);
+    let start = WorkspaceRecord {
+        rulers: left.rulers,
+        status_bar: left.status_bar,
+        help_bar: left.help_bar,
+        toolbars: left.toolbars,
+        units: left.units,
+        ..saved_record(&ui.workspaces, &id)
+    };
+    ui.workspaces.set.current = id;
+    Arc::make_mut(&mut ui.dock_workspace).replace(crate::panel_docking::area_workspace(START));
+    apply_record(ui, &start);
 }
 
 /// The chrome the set stores beside a layout, from `record`. Never read back: the record is the truth.
@@ -358,8 +419,8 @@ pub fn sync_touch_workspace(app: &mut VectorcraftApp, touch_screen: bool) {
             let _ = switch(app, TOUCH);
         }
     } else if app.ui.touch_workspace_restore.is_some() && is_current(&app.ui, TOUCH) {
-        let back = app.ui.touch_workspace_restore.take().filter(|n| find(&app.ui, n).is_some()).unwrap_or_else(|| ESSENTIALS.to_string());
-        // `back` names a workspace that exists (or Essentials), so the switch finds it.
+        let back = app.ui.touch_workspace_restore.take().filter(|n| find(&app.ui, n).is_some()).unwrap_or_else(|| START.name().to_string());
+        // `back` names a workspace that exists (or the first area), so the switch finds it.
         let _ = switch(app, &back);
     } else if !auto {
         app.ui.touch_workspace_restore = None;
@@ -390,12 +451,12 @@ pub fn is_current(ui: &UiState, key: &str) -> bool {
 
 /// The current workspace's name.
 pub fn current_name(ui: &UiState) -> &str {
-    ui.workspaces.set.current().map_or(ESSENTIALS, |w| w.name.as_str())
+    ui.workspaces.set.current().map_or(START.name(), |w| w.name.as_str())
 }
 
-/// Every workspace name: built-ins then user workspaces.
+/// The name of every workspace offered: the areas, then the user's.
 pub fn names(ui: &UiState) -> Vec<String> {
-    ui.workspaces.set.builtin.iter().chain(&ui.workspaces.set.saved).map(|w| w.name.clone()).collect()
+    Area::ALL.iter().map(|a| a.name().to_owned()).chain(ui.workspaces.set.saved.iter().map(|w| w.name.clone())).collect()
 }
 
 /// Snapshot the bar flags of `ui` as a workspace record.
@@ -409,6 +470,7 @@ pub fn record(ui: &UiState) -> WorkspaceRecord {
         rulers: ui.view.rulers,
         toolbar_compact: ui.toolbar_compact,
         toolbar_advanced: ui.toolbar_advanced,
+        toolbar_area: ui.toolbar_area,
         task_bar: ui.task_bar,
         task_bar_hidden_actions: ui.task_bar_hidden_actions.clone(),
         status_bar: ui.status_bar,
@@ -442,6 +504,7 @@ fn apply_record(ui: &mut UiState, w: &WorkspaceRecord) {
     ui.view.rulers = w.rulers;
     ui.toolbar_compact = w.toolbar_compact;
     ui.toolbar_advanced = w.toolbar_advanced;
+    ui.toolbar_area = w.toolbar_area;
     ui.task_bar = w.task_bar;
     ui.task_bar_hidden_actions = w.task_bar_hidden_actions.clone();
     ui.status_bar = w.status_bar;
@@ -745,30 +808,33 @@ pub fn rename(ui: &mut UiState, from: &str, to: &str) -> Result<(), String> {
 
 // ---------- the menu ----------
 
-/// Window → Workspace submenu items: the built-in workspaces, the saved ones (`saved`) and the
+/// Window → Workspace submenu items: the areas, the saved workspaces (`saved`) and the
 /// workspace commands.
 pub fn menu_items(saved: &[String]) -> Vec<crate::menus::Node> {
     use crate::menus::{Node, Sep, c, named};
-    let mut v: Vec<Node> = builtins().into_iter().map(|b| named(b.name, "window.workspace", json!({"name": b.name}))).collect();
+    let mut v: Vec<Node> =
+        builtins().into_iter().filter(Builtin::offered).map(|b| named(b.name, "window.workspace", json!({"name": b.name}))).collect();
     if !saved.is_empty() {
         v.push(Sep);
         v.extend(saved.iter().map(|n| named(n.as_str(), "window.workspace", json!({"name": n}))));
     }
     v.push(Sep);
-    v.push(c("Reset Essentials", "window.workspace.reset"));
+    v.push(c("Reset Workspace", "window.workspace.reset"));
     v.push(c("New Workspace…", "window.workspace.new"));
     v.push(c("Manage Workspaces…", "window.workspace.manage"));
     v.push(c("Workspace Options…", "window.workspace.options"));
     v
 }
 
-/// The app bar's workspace switcher. Its list rows are the commands Reset, New Workspace… and
-/// Manage Workspaces…; picking a workspace runs `window.workspace`.
+/// The app bar's switch between the areas; picking one runs `window.workspace`. In a workspace of the user's own,
+/// none is picked. The other workspace commands are in Window → Workspace.
 pub fn switcher(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
-    let rows = ["window.workspace.reset", "window.workspace.new", "window.workspace.manage"].map(CommandRef::new).to_vec();
-    let shown = WorkspaceSwitcher::new(&app.ui.workspaces.set).commands(rows).look(SelectLook::Quiet).show(ui);
-    if let Some(id) = shown.switched {
-        crate::menus::invoke(app, "window.workspace", json!({"name": id}));
+    let current = Area::ALL.into_iter().find(|area| is_current(&app.ui, area.name()));
+    let entries = Area::ALL.map(|area| Entry::new(area, tl!(area.name())));
+    let shown =
+        Segmented::new(tl!("Workspace"), Bind::given(current.map_or(Mixed::Mixed, Mixed::Same)), &entries).layout(SegmentedLayout::Row).show(ui);
+    if let Some(area) = shown.events.committed() {
+        crate::menus::invoke(app, "window.workspace", json!({"name": area.name()}));
     }
 }
 
@@ -791,7 +857,8 @@ fn manage_entries(ui: &UiState) -> Vec<ListManagerEntry> {
     let row = |w: &NamedWorkspace<String>, kind: u32| {
         ListManagerEntry::new(w.id.clone(), crate::panels::label_or_name(&w.name, kind == BUILTIN).to_string()).kind(kind)
     };
-    set.builtin.iter().map(|w| row(w, BUILTIN)).chain(set.saved.iter().map(|w| row(w, SAVED))).collect()
+    let offered = |w: &&NamedWorkspace<String>| Area::ALL.iter().any(|area| area.name() == w.name);
+    set.builtin.iter().filter(offered).map(|w| row(w, BUILTIN)).chain(set.saved.iter().map(|w| row(w, SAVED))).collect()
 }
 
 /// Open Manage Workspaces; the dialog is left as it is when it is already open.

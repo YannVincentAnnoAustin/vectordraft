@@ -78,6 +78,11 @@ const UNITS: [Unit; 10] = [
 const BACKGROUNDS: [(Background, &str); 2] = [(Background::Transparent, "Transparent (Default)"), (Background::White, "White")];
 const COLOR_MODES: [(ColorMode, &str); 2] = [(ColorMode::Rgb, "RGB Color"), (ColorMode::Cmyk, "CMYK Color")];
 /// The name settings take once a field of Preset Details was edited: no preset any more.
+/// VectorDraft: the paper a pattern is drawn and printed on, in centimetres: name, width and height, upright.
+const PAPER: [(&str, f64, f64); 5] = [("A0", 84.1, 118.9), ("A1", 59.4, 84.1), ("A2", 42.0, 59.4), ("A3", 29.7, 42.0), ("A4", 21.0, 29.7)];
+/// The category of [`PAPER`].
+const PAPER_TAB: &str = "Paper";
+
 const CUSTOM: &str = "Custom";
 /// The ids of the Manage Profiles buttons' actions, followed by `:` and the profile's name.
 const RESET_PROFILE: &str = "profile.reset";
@@ -170,7 +175,7 @@ impl<'de> Deserialize<'de> for VcNewDocument {
 /// What the dialog is set up with besides the cards.
 #[derive(Clone, Default)]
 pub(crate) struct Setup {
-    /// The name of the next untitled document.
+    /// The name offered for the next document.
     untitled: String,
     /// The New Document profiles, each with what is at its file.
     profiles: Vec<(&'static str, ProfileFile)>,
@@ -184,7 +189,7 @@ impl Setup {
     /// The setup the app's session gives now.
     fn of(app: &VectorcraftApp) -> Self {
         Self {
-            untitled: app.session.peek_untitled().to_string(),
+            untitled: next_name(app),
             profiles: newdoc::profile_names().map(|name| (name, app.session.new_doc_profile_file(name))).collect(),
             has_profile_folder: app.session.new_doc_profile_dir().is_some(),
             bare_points: app.session.prefs.numbers_without_units_are_points,
@@ -280,7 +285,7 @@ impl DocumentSettings for VcNewDocument {
                 let from = cx.values.entry_units.unwrap_or(now.units);
                 let chosen = (s.name.as_str(), s.width, s.height, s.units) == (now.name.as_str(), now.width, now.height, from);
                 let shown = DocSettings { units: if chosen { now.units } else { s.units }, ..s.clone() };
-                DocumentCard::new(text(card_name(&s.name)), card_line(&shown), recent.clone(), CardSource::Recent)
+                DocumentCard::new(text(paper_name(s).unwrap_or_else(|| card_name(&s.name))), card_line(&shown), recent.clone(), CardSource::Recent)
             })
             .collect()
     }
@@ -749,9 +754,37 @@ fn manage_profiles(ui: &mut egui::Ui, setup: &Setup, action: &mut Option<String>
 /// The columns of Manage Profiles' rows: the profile's name, Edit and Reset.
 const PROFILE_COLUMNS: [ColumnWidth; 3] = [ColumnWidth::Content, ColumnWidth::Content, ColumnWidth::Content];
 
-/// The category of the settings New Document opens on: the most recent, else Print.
+/// [`PAPER`] as the dialog's presets. The first is the one a new document starts on.
+fn paper() -> Vec<DocSettings> {
+    let of = |&(name, w, h): &(&str, f64, f64)| DocSettings {
+        name: name.to_owned(),
+        width: Unit::Centimeters.to_pt(w),
+        height: Unit::Centimeters.to_pt(h),
+        units: Unit::Centimeters,
+        ..DocSettings::default()
+    };
+    PAPER.iter().map(of).collect()
+}
+
+/// The paper `s` has the size of, upright or turned, when no preset named it.
+fn paper_name(s: &DocSettings) -> Option<&'static str> {
+    let same = |a: f64, b: f64| (a - Unit::Centimeters.to_pt(b)).abs() < 0.01;
+    let fits = |w: f64, h: f64| (same(s.width, w) && same(s.height, h)) || (same(s.width, h) && same(s.height, w));
+    PAPER.iter().find(|(_, w, h)| s.name == CUSTOM && fits(*w, *h)).map(|(name, ..)| *name)
+}
+
+/// The category of the settings New Document opens on: the most recent, else the paper sizes. A pattern is never
+/// measured in pixels or points, so a most recent document in those does not count.
 fn first_category(app: &VectorcraftApp) -> &'static str {
-    if app.session.prefs.recent_new_docs.is_empty() { "Print" } else { "Recent" }
+    let recent = app.session.prefs.recent_new_docs.first();
+    if recent.is_some_and(|recent| !matches!(recent.units, Unit::Pixels | Unit::Points | Unit::Picas)) { "Recent" } else { PAPER_TAB }
+}
+
+/// The document name New Document offers: the first "Pattern N" that no open document has.
+fn next_name(app: &VectorcraftApp) -> String {
+    let name = |n: usize| crate::i18n::fmt(tl!("Pattern {n}"), &[("n", &n.to_string())]);
+    let open = app.session.documents();
+    (1..=open.len() + 1).map(name).find(|name| open.iter().all(|d| d.doc.title != *name)).unwrap_or_else(|| app.session.peek_untitled())
 }
 
 /// The settings of the first preset of `category`, as opening the dialog starts on them; None when
@@ -759,25 +792,19 @@ fn first_category(app: &VectorcraftApp) -> &'static str {
 /// General, as the built-in presets do, unless it is in pixels or it is a saved preset in the units
 /// it was saved in.
 fn first_settings(app: &VectorcraftApp, category: &str) -> Option<VcNewDocument> {
-    let first = newdoc::category(&app.session, category)?.into_iter().next()?;
+    let first = if category == PAPER_TAB { paper() } else { newdoc::category(&app.session, category)? }.into_iter().next()?;
     // `file.new` reads a named preset in its own units, and names the entry Custom in others.
     let as_saved = newdoc::find(&app.session, &first.name).is_some_and(|p| p.units == first.units);
     let own = !category.eq_ignore_ascii_case("Recent") || first.units == Unit::Pixels || as_saved;
     let units = if own { first.units } else { app.session.default_units() };
     let entry_units = Some(first.units);
-    Some(VcNewDocument {
-        title: app.session.peek_untitled().to_string(),
-        settings: DocSettings { units, ..first },
-        turn: None,
-        entry_units,
-        units_chosen: false,
-    })
+    Some(VcNewDocument { title: next_name(app), settings: DocSettings { units, ..first }, turn: None, entry_units, units_chosen: false })
 }
 
 /// The settings New Document opens on.
 fn offered(app: &VectorcraftApp) -> VcNewDocument {
     first_settings(app, first_category(app)).unwrap_or_else(|| VcNewDocument {
-        title: app.session.peek_untitled().to_string(),
+        title: next_name(app),
         settings: DocSettings { units: app.session.default_units(), ..DocSettings::default() },
         turn: None,
         entry_units: None,
@@ -793,18 +820,19 @@ pub(crate) fn name_words(app: &VectorcraftApp) -> Option<WordRows> {
     open.then(|| WordRows::new().row(craft::i18n::Word::keyed("newDocument.name", "Name"), tl!("Document Name")))
 }
 
-/// Open New Document on the most recent settings (or Letter), named after the next untitled
-/// document, in Preferences › Units › General.
+/// Open New Document on the most recent settings (or an upright A0 in centimetres), with the paper sizes of
+/// [`PAPER`] as its presets.
 pub fn open(app: &mut VectorcraftApp) {
+    open_with(app, vec![PresetCategory::new(PAPER_TAB, text(tl!(PAPER_TAB)), paper())]);
+}
+
+/// [`open`] with these preset `categories` beside Recent and Saved.
+fn open_with(app: &mut VectorcraftApp, categories: Vec<PresetCategory<DocSettings>>) {
     let Some(ctx) = app.ui_ctx.clone() else {
         app.status(tl!("There is no window to show New Document in."));
         return;
     };
     let first = offered(app);
-    let categories: Vec<PresetCategory<DocSettings>> = newdoc::category_names()
-        .skip(2)
-        .filter_map(|name| Some(PresetCategory::new(name, text(tl!(name)), newdoc::category(&app.session, name)?)))
-        .collect();
     let setup = Setup::of(app);
     let mut saved = PresetLibrary::new();
     for preset in &app.session.prefs.new_doc_presets {
@@ -817,8 +845,8 @@ pub fn open(app: &mut VectorcraftApp) {
     })
     .saved(saved)
     .recent(recent);
-    if app.session.prefs.recent_new_docs.is_empty() {
-        dialog = dialog.tab("Print");
+    if first_category(app) != "Recent" {
+        dialog = dialog.tab(PAPER_TAB);
     }
     open_held(app, dialog, |app, answer| {
         let r = app.run("file.new", Value::Object(params(app, &answer.options)))?;
@@ -937,8 +965,9 @@ pub fn create_without_dialog(app: &mut VectorcraftApp) -> Result<Value, String> 
 fn params(app: &VectorcraftApp, doc: &VcNewDocument) -> Map<String, Value> {
     let Value::Object(fields) = doc.value() else { return Map::new() };
     let mut p: Map<String, Value> = PARAMS.iter().filter_map(|k| Some((k.to_string(), fields.get(*k)?.clone()))).collect();
-    // Only a preset `file.new` knows keeps its name; Custom and Recent entries made from none don't.
-    if newdoc::find(&app.session, &doc.settings.name).is_some() {
+    // Only a preset `file.new` knows keeps its name; Custom and Recent entries made from none don't. A paper size of
+    // ours that shares its name with one of the engine's Print presets is not that preset: it has no profile.
+    if newdoc::find(&app.session, &doc.settings.name).is_some_and(|known| known.profile == doc.settings.profile) {
         p.insert("preset".into(), json!(doc.settings.name));
     }
     p

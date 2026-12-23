@@ -1,6 +1,8 @@
-//! Pattern cutting in the interface: the Pattern Cutting menu and the panel of the same name, which
-//! chooses the tools and holds the active one's values and buttons. Values go to the tool through
-//! `tool.setOption`; the tool turns the piece at once.
+//! Pattern cutting in the interface: the three areas of the work ([`areas`]), the Pattern Cutting
+//! menu and the panel of the same name, which holds the active tool's values and buttons. Values go
+//! to the tool through `tool.setOption`; the tool turns the piece at once.
+
+pub mod areas;
 
 use std::borrow::Cow;
 
@@ -10,18 +12,20 @@ use craft::menu::Node;
 use craft::ui::buttons::{Button, ToggleButton};
 use craft::ui::choice::Checkbox;
 use craft::ui::contract::{Bind, Entry, Props as _, Scroll, Show as _, ShowContainer as _, Sizing, clicked};
-use craft::ui::display::{Divider, Text};
+use craft::ui::display::{Divider, Icon, Text};
 use craft::ui::form::Field;
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::pickers::Select;
+use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Env;
-use craft::ui::style::Variant;
+use craft::ui::style::{TypeRole, Variant};
 use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
 use serde_json::{Value, json};
 use vectorcraft_tools::Overlay;
 use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, facing, marks, placket, pocket, seams, sleeve, split, spread, turn, unfold};
 
+use self::areas::Area;
 use crate::VectorcraftApp;
 use crate::file_asks::{self, Owner};
 use crate::menus::{Sep, c, cp};
@@ -119,8 +123,22 @@ fn blocks_of(app: &mut VectorcraftApp, file: String, source: Value) -> Result<Va
             }
         });
     }
+    if !only {
+        show_blocks(app)?;
+    }
     crate::panel_docking::reveal_panel(app, ID)?;
     if only { app.run("schnitt.insertBlock", source) } else { Ok(listed) }
+}
+
+/// Make the panel show the list of blocks: it is in Drafting, while no pattern-cutting tool is chosen.
+fn show_blocks(app: &mut VectorcraftApp) -> Result<(), String> {
+    if app.ui.toolbar_area.is_some_and(|area| area != Area::Drafting) {
+        crate::workspaces::switch(app, Area::Drafting.name())?;
+    }
+    if TOOLS.iter().any(|t| t.id == app.session.tool_id()) {
+        app.try_select_tool("selection")?;
+    }
+    Ok(())
 }
 
 /// The blocks of the file chosen last, each with a button that inserts it.
@@ -192,13 +210,11 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
 
 fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
     let active = app.session.tool_id().to_owned();
-    for t in TOOLS {
-        let button = ToggleButton::new(tl!(t.label), Bind::given(active == t.id)).icon(IconId::new(t.icon)).sizing(Sizing::FillWidth);
-        if button.show(ui).value().is_some() {
-            run(app, "tool.select", json!({ "tool": t.id }));
-        }
-    }
-    Divider::horizontal().show(ui);
+    let Some(tool) = TOOLS.iter().find(|t| t.id == active) else { return area_section(app, ui) };
+    Row::new().show(ui, |ui, _| {
+        Icon::new(IconSpec::svg(IconId::new(tool.icon))).show(ui);
+        Text::new(tl!(tool.label)).role(TypeRole::BodyStrong).show(ui);
+    });
     match active.as_str() {
         turn::ID => turn_section(app, ui),
         copy::ID => copy_section(app, ui),
@@ -214,19 +230,32 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         placket::ID => placket_section(app, ui),
         sleeve::ID => sleeve_section(app, ui),
         pocket::ID => pocket_section(app, ui),
-        _ => {
-            Text::new(tl!("Choose a tool.")).show(ui);
+        _ => {}
+    }
+}
+
+/// What the panel shows while no pattern-cutting tool is chosen: what comes next in the area. In a
+/// workspace of the user's own, which has no area, everything.
+fn area_section(app: &mut VectorcraftApp, ui: &mut Ui) {
+    let area = app.ui.toolbar_area;
+    if area == Some(Area::Pieces) {
+        Text::new(tl!("Choose a tool on the left. Its settings show here.")).show(ui);
+        return;
+    }
+    if area != Some(Area::Layout) {
+        blocks_section(app, ui);
+        Divider::horizontal().show(ui);
+        if clicked(&Button::new(tl!("New Step")).show(ui)) {
+            run(app, "schnitt.step", json!({}));
         }
+        Text::new(tl!("Copies the artboard, so that you go on beside the step before.")).show(ui);
     }
-    Divider::horizontal().show(ui);
-    blocks_section(app, ui);
-    Divider::horizontal().show(ui);
-    if clicked(&Button::new(tl!("New Step")).show(ui)) {
-        run(app, "schnitt.step", json!({}));
+    if area.is_none() {
+        Divider::horizontal().show(ui);
     }
-    Text::new(tl!("Copies the artboard, so that you go on beside the step before.")).show(ui);
-    Divider::horizontal().show(ui);
-    layout_section(app, ui);
+    if area != Some(Area::Drafting) {
+        layout_section(app, ui);
+    }
 }
 
 /// The sheets to lay pieces out on; the last two take the width typed.

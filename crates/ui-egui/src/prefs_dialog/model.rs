@@ -214,9 +214,9 @@ fn counted(unit: &str) -> Option<UnitKind> {
     }
 }
 
-/// Preferences nothing reads yet. The window does not show them and its Reset Section leaves them alone; they stay
+/// Preferences nothing reads yet, or no longer: `trackpadRotateView` (see [`crate::app::view::navigation`]). The window does not show them and its Reset Section leaves them alone; they stay
 /// stored, and prefs.set, prefs.get, prefs.import and Reset All Preferences still take them.
-const UNREAD: [&str; 4] = ["scratchPrimary", "scratchSecondary", "copyAicb", "aicbMode"];
+const UNREAD: [&str; 5] = ["scratchPrimary", "scratchSecondary", "copyAicb", "aicbMode", "trackpadRotateView"];
 
 /// The note under a setting the desktop app reads once, when it starts.
 fn applies_at_start() -> String {

@@ -429,7 +429,8 @@ fn show_artboards(p: &mut ArtboardNavigator<'_>, ui: &mut Ui) {
             p.picked.send(NavigationPick::Artboard(json!(to)));
         }
     }
-    let boards: Vec<Entry<usize>> = p.artboards.iter().enumerate().map(|(i, name)| Entry::new(i, format!("{}  {}", i + 1, name))).collect();
+    let boards: Vec<Entry<usize>> =
+        p.artboards.iter().enumerate().map(|(i, name)| Entry::new(i, format!("{}  {}", i + 1, crate::panels::artboards::shown_name(name)))).collect();
     let mut go = None;
     Field::new(tl!("Artboard")).side(SideLabel::new().kind(LabelKind::Hidden)).show(ui, |ui, _| {
         // With no document the navigator shows a dash, as the info readout does.
@@ -1272,7 +1273,7 @@ pub(super) fn info_text(app: &VectorcraftApp, held: &vectorcraft_tools::Mods) ->
         StatusBarShow::ArtboardName => {
             let name = st.and_then(|d| {
                 let n = d.doc.artboards.len();
-                d.doc.artboards.get(crate::panels::artboards::selected(app, n)).map(|a| a.name.clone())
+                d.doc.artboards.get(crate::panels::artboards::selected(app, n)).map(|a| crate::panels::artboards::shown_name(&a.name))
             });
             (name.unwrap_or_default(), None)
         }

@@ -62,7 +62,7 @@ pub(super) fn frames(app: &VectorcraftApp, st: &vectorcraft_engine::DocState, vi
         .map(|(i, ab)| {
             let mut frame = PageFrame::new(ab.rect).active(i == view.artboard).renames(!ab.locked);
             if named {
-                frame = frame.name(format!("{:02} - {}", i + 1, ab.name));
+                frame = frame.name(format!("{:02} - {}", i + 1, crate::panels::artboards::shown_name(&ab.name)));
             }
             if outline {
                 frame.fill(DataColor::new(Color32::WHITE))
@@ -242,7 +242,7 @@ pub(super) fn commit_artboard_name(app: &mut VectorcraftApp, index: usize, text:
         return;
     }
     let current = app.session.active().and_then(|st| st.doc.artboards.get(index).map(|a| a.name.clone()));
-    if current.as_deref() == Some(trimmed) {
+    if current.is_some_and(|name| name == trimmed || crate::panels::artboards::shown_name(&name) == trimmed) {
         return;
     }
     // A refusal is reported by the command; the label just closes.

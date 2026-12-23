@@ -11,7 +11,7 @@
 //! is open, and the ones already in the toolbar show dimmed in it).
 //!
 //! Each toolbar (Basic, Advanced) keeps its own edits in `UiState::toolbar_edits`, saved with the
-//! preferences; `toolbar.addTool`, `toolbar.removeTool` and `toolbar.reset` make them. With their
+//! preferences, and so does the toolbar of each area ([`Area`]); `toolbar.addTool`, `toolbar.removeTool` and `toolbar.reset` make them. With their
 //! `toolbar` param they edit a toolbar made with New Toolbar instead (`custom_toolbars`), whose •••
 //! button opens the drawer beside it.
 
@@ -37,7 +37,8 @@ use vectorcraft_tools::{TOOL_GROUPS, ToolInfo, tool_info};
 
 use crate::VectorcraftApp;
 use crate::panels::learn::locate::{self, Home};
-use crate::state::{ToolbarCategory, ToolbarEdits};
+use crate::schnitt::areas::{self, Area};
+use crate::state::{ToolbarCategory, ToolbarEdits, UiState};
 
 /// Where a tool dropped on a toolbar slot goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -76,39 +77,80 @@ impl Place {
 
 // ---------- the model ----------
 
-/// A toolbar as it ships: the Basic toolbar's categories, or the Advanced toolbar's tool groups.
-fn shipped(advanced: bool) -> Vec<ToolbarCategory> {
-    let strings = |s: &[&str]| s.iter().map(|id| id.to_string()).collect::<Vec<_>>();
-    if advanced {
-        let slots = TOOL_GROUPS.iter().map(|g| g.iter().map(|t| t.id.to_string()).collect()).collect();
-        vec![ToolbarCategory { name: None, slots }]
-    } else {
-        crate::toolbar::BASIC
-            .iter()
-            .map(|(cat, slots)| ToolbarCategory { name: Some(cat.to_string()), slots: slots.iter().map(|s| strings(s)).collect() })
-            .collect()
+/// The toolbars the Tools panel can show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Toolbar {
+    Basic,
+    Advanced,
+    Area(Area),
+}
+
+impl Toolbar {
+    /// The one the Tools panel shows now.
+    fn current(ui: &UiState) -> Self {
+        match ui.toolbar_area {
+            _ if ui.toolbar_advanced => Self::Advanced,
+            Some(area) => Self::Area(area),
+            None => Self::Basic,
+        }
+    }
+
+    /// Its categories as Edit Toolbar left them; `None` while it is as it ships.
+    fn edited(self, edits: &ToolbarEdits) -> Option<&Vec<ToolbarCategory>> {
+        match self {
+            Self::Basic => edits.basic.as_ref(),
+            Self::Advanced => edits.advanced.as_ref(),
+            Self::Area(area) => edits.areas.get(&area),
+        }
+    }
+
+    fn set_edited(self, edits: &mut ToolbarEdits, cats: Option<Vec<ToolbarCategory>>) {
+        match (self, cats) {
+            (Self::Basic, cats) => edits.basic = cats,
+            (Self::Advanced, cats) => edits.advanced = cats,
+            (Self::Area(area), Some(cats)) => drop(edits.areas.insert(area, cats)),
+            (Self::Area(area), None) => drop(edits.areas.remove(&area)),
+        }
+    }
+
+    /// The toolbar as it ships: the categories of the Basic toolbar or an area's, or the Advanced
+    /// toolbar's tool groups.
+    fn shipped(self) -> Vec<ToolbarCategory> {
+        let strings = |s: &[&str]| s.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+        match self {
+            Self::Advanced => {
+                let slots = TOOL_GROUPS.iter().map(|g| g.iter().map(|t| t.id.to_string()).collect()).collect();
+                vec![ToolbarCategory { name: None, slots }]
+            }
+            Self::Basic => crate::toolbar::BASIC
+                .iter()
+                .map(|(cat, slots)| ToolbarCategory { name: Some(cat.to_string()), slots: slots.iter().map(|s| strings(s)).collect() })
+                .collect(),
+            Self::Area(area) => area
+                .groups()
+                .iter()
+                .map(|(cat, ids)| ToolbarCategory {
+                    name: Some(cat.to_string()),
+                    slots: ids.iter().filter_map(|id| areas::button(id)).map(|id| vec![id.to_string()]).collect(),
+                })
+                .collect(),
+        }
     }
 }
 
-fn current(edits: &mut ToolbarEdits, advanced: bool) -> &mut Option<Vec<ToolbarCategory>> {
-    if advanced { &mut edits.advanced } else { &mut edits.basic }
-}
-
-/// The Basic toolbar category named `name`.
+/// The category named `name` of the Basic toolbar or an area's.
 fn category(name: &str) -> Option<&'static str> {
-    crate::toolbar::BASIC.iter().map(|(c, _)| *c).find(|c| *c == name)
+    crate::toolbar::BASIC.iter().map(|(c, _)| *c).find(|c| *c == name).or_else(|| areas::caption(name))
 }
 
 /// The current toolbar's slots as Edit Toolbar left them, laid out as `toolbar::slots` lays them
 /// out (the category name on each category's first slot); `None` while it is as it ships.
 pub(crate) fn edited_slots(app: &VectorcraftApp) -> Option<Vec<(Option<&'static str>, Vec<&'static str>)>> {
-    let edits = &app.ui.toolbar_edits;
-    let cats = if app.ui.toolbar_advanced { &edits.advanced } else { &edits.basic };
     let mut out = vec![];
-    for c in cats.as_ref()? {
+    for c in Toolbar::current(&app.ui).edited(&app.ui.toolbar_edits)? {
         let mut name = c.name.as_deref().and_then(category);
         for s in &c.slots {
-            let tools: Vec<&'static str> = s.iter().filter_map(|id| tool_info(id).map(|t| t.id)).collect();
+            let tools: Vec<&'static str> = s.iter().filter_map(|id| areas::button(id)).collect();
             if !tools.is_empty() {
                 out.push((name.take(), tools));
             }
@@ -161,8 +203,8 @@ fn slot_led_by<'a>(cats: &'a [ToolbarCategory], first: &str) -> Option<&'a [Stri
 
 /// The Basic or Advanced toolbar's categories: the edited ones, else the shipped ones.
 fn effective_categories(edits: &ToolbarEdits, advanced: bool) -> Cow<'_, [ToolbarCategory]> {
-    let cats = if advanced { &edits.advanced } else { &edits.basic };
-    cats.as_deref().map_or_else(|| Cow::Owned(shipped(advanced)), Cow::Borrowed)
+    let toolbar = if advanced { Toolbar::Advanced } else { Toolbar::Basic };
+    toolbar.edited(edits).map_or_else(|| Cow::Owned(toolbar.shipped()), |cats| Cow::Borrowed(cats.as_slice()))
 }
 
 /// The strip to rename and its new name, in a layout saved before the split: the Ellipse strip to
@@ -267,12 +309,12 @@ pub(crate) fn sanitize(edits: &mut ToolbarEdits) -> [bool; 2] {
                 .map_or(!advanced, |cats| slot_led_by(cats, "ellipse").is_some_and(|slot| slot.iter().any(|id| id == vectorcraft_tools::circle::ID)))
     });
     upgrade(edits);
-    for cats in [&mut edits.basic, &mut edits.advanced].into_iter().flatten() {
+    for cats in [&mut edits.basic, &mut edits.advanced].into_iter().flatten().chain(edits.areas.values_mut()) {
         let mut seen = BTreeSet::new();
         for c in cats.iter_mut() {
             c.name = c.name.as_deref().and_then(category).map(str::to_string);
             for s in &mut c.slots {
-                s.retain(|id| tool_info(id).is_some() && seen.insert(id.clone()));
+                s.retain(|id| areas::button(id).is_some() && seen.insert(id.clone()));
             }
         }
         prune(cats);
@@ -284,14 +326,13 @@ pub(crate) fn sanitize(edits: &mut ToolbarEdits) -> [bool; 2] {
 /// the edits. An edit that changes the toolbar closes the strips torn off the Tools panel whose
 /// group it took away ([`crate::toolbar::close_gone_strips`]). Returns the toolbar's slots.
 fn edit(app: &mut VectorcraftApp, f: impl FnOnce(&mut Vec<ToolbarCategory>) -> Result<(), String>) -> Result<Value, String> {
-    let advanced = app.ui.toolbar_advanced;
-    let slot = current(&mut app.ui.toolbar_edits, advanced);
-    let before = slot.clone().unwrap_or_else(|| shipped(advanced));
+    let toolbar = Toolbar::current(&app.ui);
+    let before = toolbar.edited(&app.ui.toolbar_edits).cloned().unwrap_or_else(|| toolbar.shipped());
     let mut cats = before.clone();
     f(&mut cats)?;
     prune(&mut cats);
     let changed = cats != before;
-    *slot = (cats != shipped(advanced)).then_some(cats);
+    toolbar.set_edited(&mut app.ui.toolbar_edits, (cats != toolbar.shipped()).then_some(cats));
     if changed {
         crate::toolbar::close_gone_strips(app, &crate::toolbar::Owner::Tools);
     }
@@ -392,10 +433,11 @@ fn remove(cats: &mut [ToolbarCategory], tool: &str, group: bool) {
     }
 }
 
-/// A known tool's id from the `tool` param.
+/// A known tool's id from the `tool` param. For the Tools panel, the id of a command that has a button there too.
 fn tool_param(p: &Value) -> Result<&'static str, String> {
     let tool = p.get("tool").and_then(Value::as_str).ok_or("tool (a tool id) is required")?;
-    tool_info(tool).map(|t| t.id).ok_or_else(|| format!("unknown tool `{tool}`"))
+    let known = if p.get("toolbar").is_none_or(Value::is_null) { areas::button(tool) } else { tool_info(tool).map(|t| t.id) };
+    known.ok_or_else(|| format!("unknown tool `{tool}`"))
 }
 
 /// The Edit Toolbar commands; `None` for other ids.
@@ -464,9 +506,9 @@ pub(crate) fn command(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<R
                     Ok(())
                 });
             }
-            let advanced = app.ui.toolbar_advanced;
+            let toolbar = Toolbar::current(&app.ui);
             edit(app, |cats| {
-                *cats = shipped(advanced);
+                *cats = toolbar.shipped();
                 Ok(())
             })
         })(),
@@ -631,8 +673,10 @@ pub(crate) fn drawer(app: &mut VectorcraftApp, ui: &mut Ui, rail_out: &ToolRailO
     // Show: the controls under the Tools panel's tools; a toolbar made with New Toolbar has none.
     let mut toggled = None;
     let shown = &app.ui.toolbar_show;
+    let with_controls = !crate::toolbar::plain(&app.ui);
     let out = drawer.show_with(ui, |ui| {
-        if target.is_some() {
+        // An area's toolbar has none of them either.
+        if target.is_some() || !with_controls {
             return;
         }
         // The toggles are labeled "Show:", as production's were, so the row says what its icons turn on and off.

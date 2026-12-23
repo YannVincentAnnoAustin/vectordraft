@@ -35,7 +35,7 @@ use vectorcraft_tools::{Mods, TOOL_GROUPS, ToolInfo, ToolKey, tool_info};
 use crate::VectorcraftApp;
 use crate::paint_preview::well_paint;
 use crate::panels::learn::locate::{self, Home};
-use crate::state::{CustomToolbar, UiState};
+use crate::state::{CustomToolbar, ToolbarShow, UiState};
 
 /// The Tools panel's key in the dock layout.
 pub(crate) const TOOLS: &str = "tools";
@@ -220,6 +220,12 @@ pub(crate) fn tip(ctx: &egui::Context, t: &ToolInfo) -> String {
     }
 }
 
+/// Whether the Tools panel shows an area's toolbar, which has only its buttons and Edit Toolbar under them: no paint
+/// chips, drawing modes or screen mode, which a pattern does not need. They stay in the menus and panels.
+pub(crate) fn plain(ui: &UiState) -> bool {
+    ui.toolbar_area.is_some() && !ui.toolbar_advanced
+}
+
 /// Slots of the current layout, as Edit Toolbar left it: (category label for the first slot of a
 /// category, tool ids).
 pub(crate) fn slots(app: &VectorcraftApp) -> Vec<(Option<&'static str>, Vec<&'static str>)> {
@@ -227,6 +233,8 @@ pub(crate) fn slots(app: &VectorcraftApp) -> Vec<(Option<&'static str>, Vec<&'st
         edited
     } else if app.ui.toolbar_advanced {
         TOOL_GROUPS.iter().map(|g| (None, g.iter().map(|t| t.id).collect())).collect()
+    } else if let Some(area) = app.ui.toolbar_area {
+        area.slots()
     } else {
         BASIC.iter().flat_map(|(cat, ss)| ss.iter().enumerate().map(move |(i, s)| (if i == 0 { Some(*cat) } else { None }, s.to_vec()))).collect()
     }
@@ -256,14 +264,17 @@ pub(crate) fn saved_slot_id(first: &str) -> Option<SlotId> {
     ids.get(first).copied()
 }
 
-/// [`saved_slot_id`], or `SlotId::MAX` for an id that names no tool.
+/// [`saved_slot_id`], the slot of a command with a button in an area's toolbar, or `SlotId::MAX` for any other id.
 pub(crate) fn slot_id(first: &str) -> SlotId {
-    saved_slot_id(first).unwrap_or(SlotId::MAX)
+    saved_slot_id(first).or_else(|| crate::schnitt::areas::command_slot(first)).unwrap_or(SlotId::MAX)
 }
 
 /// A rail tool that selects `id`: the tool's command in the catalog, which gives the button its name, its icon and
-/// its shortcut.
+/// its shortcut. The id of a command with a button in an area's toolbar gives that button.
 pub(crate) fn rail_tool(id: &str) -> RailTool<String> {
+    if let Some(button) = crate::schnitt::areas::command_button(id) {
+        return button;
+    }
     RailTool::new(id.to_string(), crate::keymap::command_of(&format!("tool:{id}")))
 }
 
@@ -480,7 +491,7 @@ pub(crate) fn rail_version(app: &VectorcraftApp, ctx: &egui::Context, owner: &Ow
     inputs.key(&mut key);
     match owner {
         Owner::Tools => {
-            let show = app.ui.toolbar_show;
+            let show = if plain(&app.ui) { ToolbarShow { fill_stroke: false, coloring: false, ..app.ui.toolbar_show } } else { app.ui.toolbar_show };
             if show.fill_stroke {
                 key.write(&crate::panels::proxy_key(app, ctx).to_le_bytes());
             }
@@ -699,9 +710,18 @@ fn show_rail(app: &mut VectorcraftApp, ui: &mut Ui, owner: Owner, at: GroupAt, m
         // The native footer opener follows the same drawer, focus and customization path.
         out.edit_toolbar = tools_edit;
     }
-    if let Some(tool) = out.select.as_deref().filter(|tool| *tool != app.session.tool_id()) {
-        // Not an error to report: a tool the command refuses stays unselected.
-        app.run("tool.select", json!({ "tool": tool })).ok();
+    // A command's button has run it already.
+    if let Some(tool) = out.select.as_deref().and_then(tool_info).map(|t| t.id) {
+        if tool != app.session.tool_id() {
+            // Not an error to report: a tool the command refuses stays unselected.
+            app.run("tool.select", json!({ "tool": tool })).ok();
+        }
+        // A pattern-cutting tool's values are in the panel of the same name, which comes to the front.
+        if vectorcraft_tools::schnitt::TOOLS.iter().any(|t| t.id == tool)
+            && let Err(e) = crate::panel_docking::reveal_panel(app, crate::schnitt::ID)
+        {
+            app.status(e);
+        }
     }
     // A refusal, such as the one while the Home screen covers the document, is shown in the status bar.
     if let Some(tool) = &out.double_clicked {
@@ -1155,6 +1175,9 @@ fn quad_bounds(quad: &[Point; 4]) -> craft_geom::Rect {
 /// in a short rail. With no document open the paint chips and the drawing mode buttons are dimmed, and an error a
 /// click gets goes to the status line.
 fn bottom_controls(app: &mut VectorcraftApp, ui: &mut Ui, footer: RailFooter) {
+    if plain(&app.ui) {
+        return;
+    }
     let show = app.ui.toolbar_show;
     // What the controls read of the app is in `rail_version` too.
     // Each part is replayed while what it reads holds still and nothing reaches it (`MemoView`), so frames that change
@@ -1361,7 +1384,7 @@ pub(crate) mod card;
 /// Search and Edit Toolbar share a row in a wide rail. A one-column rail shows Edit Toolbar alone, so the default
 /// rail still fits a 1000 pt window; Search Commands stays in the title bar, the Help menu and on its shortcut.
 fn search_and_edit_buttons(app: &VectorcraftApp, ui: &mut Ui, footer: RailFooter) -> Option<egui::Response> {
-    let wide = footer.columns > 1;
+    let wide = footer.columns > 1 && !plain(&app.ui);
     let mut edit = None;
     let buttons = |ui: &mut Ui, _: &mut BodyCx<'_>| {
         if wide {

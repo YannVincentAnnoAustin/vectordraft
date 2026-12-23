@@ -517,10 +517,21 @@ fn select_copies(app: &mut VectorcraftApp, all: &[usize], r: &Value) {
     }
 }
 
+/// An artboard's name as shown: the name a new one gets, "Artboard 1", in the interface language, any other as it is.
+pub(crate) fn shown_name(name: &str) -> String {
+    match name.strip_prefix("Artboard ") {
+        Some(n) if n.parse::<u32>().is_ok() => format!("{} {n}", tl!("Artboard")),
+        _ => name.to_owned(),
+    }
+}
+
 /// Draw the artboard list and its commands, filling the space above a sized panel's footer.
 pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
-    let rows: Vec<PageListRow> =
-        app.session.active().map(|d| d.doc.artboards.iter().map(|a| PageListRow::new(a.name.clone()).locked(a.locked)).collect()).unwrap_or_default();
+    let rows: Vec<PageListRow> = app
+        .session
+        .active()
+        .map(|d| d.doc.artboards.iter().map(|a| PageListRow::new(shown_name(&a.name)).locked(a.locked)).collect())
+        .unwrap_or_default();
     if rows.is_empty() {
         super::empty_state(ui, "dc-artboards", tl!("No document"), tl!("Open a document to see its artboards."));
         return;

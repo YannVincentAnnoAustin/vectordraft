@@ -76,7 +76,7 @@ fn every_text_has_a_german_translation() {
     }
 }
 
-/// Every tool's part of the panel opens without a document and with one.
+/// Every tool's part of the panel is headed by its name and shows no other tool, nor what belongs to no tool.
 #[test]
 fn every_tool_has_its_part_of_the_panel() {
     for t in TOOLS {
@@ -85,9 +85,37 @@ fn every_tool_has_its_part_of_the_panel() {
         app.run("tool.select", json!({ "tool": t.id })).unwrap();
         let mut panel = Panel::new(app, body);
         panel.frame();
-        panel.click_role("New Step", Role::BUTTON);
-        assert_eq!(panel.app().session.active().unwrap().doc.artboards.len(), 2, "{}", t.id);
+        assert!(panel.shows(t.label), "{}", t.id);
+        assert!(TOOLS.iter().all(|other| other.id == t.id || !panel.shows(other.label)), "{}", t.id);
+        assert!(!panel.shows("New Step") && !panel.shows("Insert Basic Block…"), "{}", t.id);
     }
+}
+
+#[test]
+fn new_step_copies_the_artboard() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    let mut panel = Panel::new(app, body);
+    panel.click_role("New Step", Role::BUTTON);
+    assert_eq!(panel.app().session.active().unwrap().doc.artboards.len(), 2);
+}
+
+/// The list of blocks shows although a tool was chosen and another area was in use.
+#[test]
+fn choosing_a_file_shows_its_blocks_in_drafting() {
+    let dir = std::env::temp_dir().join(format!("schnitt-areas-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("rock.sm2d");
+    std::fs::write(&path, PATTERN).unwrap();
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("window.workspace", json!({ "name": "Layout" })).unwrap();
+    app.run("tool.select", json!({ "tool": turn::ID })).unwrap();
+    let mut panel = Panel::new(app, body);
+    panel.app().run(CHOOSE_BLOCK, json!({ "path": path.to_string_lossy() })).unwrap();
+    panel.frame();
+    assert!(panel.shows("Hinten"));
+    assert_eq!(crate::workspaces::current_name(&panel.app().ui), "Drafting");
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// Two independent draft blocks and one that still hangs on a formula.

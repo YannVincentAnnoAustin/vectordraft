@@ -10724,7 +10724,6 @@ file-filter	Applications	Anwendungen
 	Cut and Turn	Schneiden und Drehen
 	Insert Test Piece	Testschnitt einfügen
 	Measure Pattern Piece	Schnittteil messen
-	Choose a tool.	Wähle ein Werkzeug.
 	Drag a line from the edge of the piece to the tip of the dart.	Ziehe eine Linie vom Rand des Teils zur Abnäherspitze.
 	Without a dart, drag it to the opposite edge: the piece turns around its end.	Ohne Abnäher: Ziehe sie bis zur anderen Kante. Um ihr Ende dreht sich das Teil.
 	Opening (cm)	Öffnung (cm)
@@ -10949,3 +10948,20 @@ file-filter	Applications	Anwendungen
 @msg	With these measures there is no sleeve	Mit diesen Maßen ergibt sich kein Ärmel
 @msg	The hem is too wide for an elbow dart: make it narrower or leave the dart out	Der Saum ist zu weit für einen Ellenbogenabnäher: mach ihn enger oder lass den Abnäher weg
 @msg	The sleeve is too short to be drawn: draw it longer and cut it off	Der Ärmel ist zu kurz zum Zeichnen: Zeichne ihn länger und schneide ihn mit „Teil teilen“ ab
+	Drafting	Entwurf
+	Pattern Pieces	Schnittmuster
+	Layout	Layout
+	Reset Workspace	Arbeitsbereich zurücksetzen
+	Choose a tool on the left. Its settings show here.	Wähle links ein Werkzeug. Hier stehen dann seine Einstellungen.
+	Paper	Papier
+	Pattern {n}	Schnitt {n}
+	New Document	Neues Dokument
+	Preset Details	Einstellungen
+	Your Recent Items ({n})	Zuletzt verwendet ({n})
+	Blank Document Presets ({n})	Papiergrößen ({n})
+	Blank Document Presets	Papiergrößen
+	Preset Categories	Auswahl
+	Saved Presets	Gespeicherte Vorgaben
+	No saved presets yet.	Noch keine Vorgaben gespeichert.
+	Saved {n}	Gespeichert {n}
+	Manage Profiles	Profile verwalten

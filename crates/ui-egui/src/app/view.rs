@@ -15,7 +15,9 @@ pub(crate) fn navigation(p: &Prefs) -> NavigationOptions {
     options.animated_zoom = crate::canvas::animated_zoom(p);
     options.eased_wheel_zoom = p.zoom_with_mouse_wheel && options.animated_zoom;
     options.scrubby_zoom = options.animated_zoom;
-    options.trackpad_rotate = p.trackpad_rotate_view;
+    // VectorDraft: a two-finger turn on a trackpad never turns the canvas. It happened by accident while
+    // zooming, by too little to notice, and a straight grain line then stood askew. The Rotate View tool and menu do it.
+    options.trackpad_rotate = false;
     options.touch_gestures = p.touch_gestures;
     options.overscroll = true;
     options.flick_panning = false;

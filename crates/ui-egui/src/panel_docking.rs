@@ -43,6 +43,7 @@ use serde_json::{Value, json};
 
 use crate::VectorcraftApp;
 use crate::i18n::LangExt as _;
+use crate::schnitt::areas::Area;
 use crate::state::{DockTab, ICON_PANEL_GROUPS, UiState};
 use crate::toolbar::Owner;
 
@@ -223,10 +224,38 @@ pub(crate) fn builtin_workspace(fronts: &[&str], tools_steps: u16) -> Workspace<
     Workspace::new(Layout::new(Some(root), Vec::new()))
 }
 
+/// The workspace of an area: its Tools panel at the start edge, the canvas, and at the end edge one column
+/// with Pattern Cutting and Properties above Layers. Every other panel is closed and comes back, from the Window
+/// menu, as a tab beside Properties.
+pub(crate) fn area_workspace(area: Area) -> Workspace<String> {
+    let owned = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+    let closed: Vec<String> = DockTab::ALL
+        .iter()
+        .map(|tab| tab.info().0)
+        .chain(ICON_PANEL_GROUPS.iter().flat_map(|group| group.iter().copied()))
+        .filter(|id| registered(id) && !AREA_PANELS.contains(id))
+        .map(str::to_owned)
+        .collect();
+    let mut tabs = owned(&[crate::schnitt::ID, "properties"]);
+    tabs.extend(closed.iter().cloned());
+    let panels = Column::new(vec![Group::new(tabs, 0), Group::new(owned(&["layers"]), 0)]);
+    let tools = Column::new(vec![Group::new(owned(&[crate::toolbar::TOOLS]), 0)]).with_steps(area.columns());
+    let centre = Node::split(Axis::X, BESIDE_DOCK, Node::tabs(owned(&[CANVAS]), 0), Node::dock(DockEdge::End, vec![panels]));
+    let root = Node::split(Axis::X, BESIDE_DOCK, Node::dock(DockEdge::Start, vec![tools]), centre);
+    let mut workspace = Workspace::new(Layout::new(Some(root), Vec::new()));
+    // Closing them, instead of leaving them out, records the place each one comes back to. A refusal would only
+    // leave them open.
+    let _ = workspace.apply_all(closed.into_iter().map(Action::close), false, |p: &String| permissions(p));
+    workspace
+}
+
+/// The panels an area shows beside the canvas.
+const AREA_PANELS: [&str; 3] = [crate::schnitt::ID, "properties", "layers"];
+
 /// Fits a loaded or switched-to workspace to the panels the app knows now ([`registered`]):
 /// unknown panels go back to hidden, missing default panels come back, the canvas always shows.
 pub(crate) fn reconcile(ws: &mut Arc<Workspace<String>>) {
-    Arc::make_mut(ws).reconcile(|p: &String| registered(p), |p: &String| permissions(p), &default_workspace(&[]));
+    Arc::make_mut(ws).reconcile(|p: &String| registered(p), |p: &String| permissions(p), &area_workspace(Area::Drafting));
 }
 
 /// Changes the workspace by `actions`, all or none. While a dock pass runs on `ctx` (a panel body
