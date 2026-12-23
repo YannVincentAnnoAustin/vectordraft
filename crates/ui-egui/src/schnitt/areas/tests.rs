@@ -174,14 +174,17 @@ fn the_switch_works_in_the_title_bar_and_brings_hidden_panels_back() {
     assert_eq!(current(&window), "Layout");
 
     let ctx = window.ctx().clone();
-    craft::ui::runtime::frame::request_chrome_toggle(&ctx, egui::ViewportId::ROOT, craft::ui::runtime::frame::ChromeToggle::Panels);
-    window.frame();
-    window.frame();
-    assert!(!window.shows("Layers"), "Tab hides the panels");
-    window.click("Drafting");
-    window.frame();
-    window.frame();
-    assert!(window.shows("Layers"), "the area's panels show");
+    // Another area, then the one already chosen.
+    for area in ["Drafting", "Drafting"] {
+        craft::ui::runtime::frame::request_chrome_toggle(&ctx, egui::ViewportId::ROOT, craft::ui::runtime::frame::ChromeToggle::Panels);
+        window.frame();
+        window.frame();
+        assert!(!window.shows("Layers"), "Tab hides the panels");
+        window.click(area);
+        window.frame();
+        window.frame();
+        assert!(window.shows("Layers"), "the area's panels show");
+    }
 }
 
 /// What the panel shows without a tool chosen follows the area.

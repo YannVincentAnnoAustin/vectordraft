@@ -92,7 +92,7 @@ pub(crate) fn status_version(app: &VectorcraftApp, ctx: &egui::Context) -> Optio
             // The readouts show in their own rooms (`status_readouts`), so a new time or pointer position replays the
             // bar. The interface language they named stays in.
             lang,
-            super::control_bar::SnapChecks::of(app),
+            (shows_timings(app), super::control_bar::SnapChecks::of(app)),
             app.ui.status_bar_show,
             info_text(app, &held).0,
             app.session.script_running(),
@@ -113,11 +113,19 @@ fn timings_room() -> LiveRoom {
     LiveRoom::new("status-bar-timings")
 }
 
+/// Whether the status bar shows how long drawing takes. The areas for making patterns leave that out: it tells
+/// someone who draws a pattern nothing. The original's workspaces keep it.
+fn shows_timings(app: &VectorcraftApp) -> bool {
+    app.ui.toolbar_area.is_none()
+}
+
 /// Shows the status bar's pointer position readout and timings in the rooms the bar left for them in this pass. Call
 /// it after the window's shell, outside the status slot, so the slot replays while only these readouts change.
 pub fn status_readouts(app: &VectorcraftApp, ui: &mut Ui) {
     pointer_room().show(ui, |ui| pointer_content(app, ui));
-    timings_room().show(ui, |ui| timings_content(app, ui));
+    if shows_timings(app) {
+        timings_room().show(ui, |ui| timings_content(app, ui));
+    }
 }
 
 /// The pointer position readout in its room.
@@ -176,9 +184,11 @@ pub fn status_bar(app: &mut VectorcraftApp, ui: &mut Ui) {
         Row::new().gap(Gap::Item).fit_rank(4).show(ui, |ui, _| {
             let _ = pointer_room().reserve(ui, |ui| pointer_content(shown, ui));
         });
-        Row::new().gap(Gap::Item).fit_rank(3).show(ui, |ui, _| {
-            let _ = timings_room().reserve(ui, |ui| timings_content(shown, ui));
-        });
+        if shows_timings(shown) {
+            Row::new().gap(Gap::Item).fit_rank(3).show(ui, |ui, _| {
+                let _ = timings_room().reserve(ui, |ui| timings_content(shown, ui));
+            });
+        }
         Row::new().gap(Gap::Item).fit_rank(1).show(ui, |ui, _| {
             let toggles = Snapping { checks, lang, picked: Outbox::new(&mut snapping) };
             let _ = MemoView::new("status-bar-snap-toggles", toggles, show_snap_toggles).show(ui);
@@ -715,7 +725,8 @@ mod tests {
 
     /// A status bar over a new 300 by 200 point document, settled.
     fn settled_status_bar() -> Panel {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        // The timings show in the original's workspaces.
+        let mut app = crate::testing::essentials(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         app.view_mut().unwrap().rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0));
         let mut panel = Panel::new(app, shell_status_bar);
@@ -837,6 +848,25 @@ mod tests {
             left_out += usize::from(!panel.texts().iter().any(|(text, _)| text.ends_with(" fps")));
         }
         assert!((1..6).contains(&left_out), "some of the widths leave the timings out: {left_out}");
+    }
+
+    /// An area for making patterns shows where the pointer is, but not how long drawing takes; the bar follows a
+    /// change of the workspace.
+    #[test]
+    fn an_area_leaves_the_timings_out() {
+        let mut panel = settled_status_bar();
+        panel.app().hover_doc = Some(craft_geom::Point::new(7.0, 5.0));
+        let timed = |panel: &mut Panel, workspace: &str| {
+            crate::workspaces::switch(&mut panel.app(), workspace).unwrap();
+            panel.frame();
+            panel.frame();
+            let texts = panel.texts();
+            assert!(texts.iter().any(|(text, _)| text.starts_with("X: ")), "{workspace}");
+            texts.iter().any(|(text, _)| text.ends_with(" ms") || text.ends_with(" fps"))
+        };
+        assert!(!timed(&mut panel, "Drafting"));
+        assert!(timed(&mut panel, "Essentials"));
+        assert!(!timed(&mut panel, "Layout"));
     }
 
     /// The readouts stand where the bar drew them when they were drawn inside it: their tops on the top of the

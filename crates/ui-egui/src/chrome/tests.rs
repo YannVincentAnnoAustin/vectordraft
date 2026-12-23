@@ -768,7 +768,7 @@ fn status_shown(app: crate::VectorcraftApp) -> Shown {
 /// An English test document with a status message, its status bar shown in a window 1400 points wide.
 fn status_readout_app() -> Shown {
     crate::i18n::set_current(crate::i18n::Lang::EN);
-    let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = crate::testing::essentials(crate::VectorcraftApp::new(Session::new(), Default::default()));
     app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
     app.ui.status = "Saved recovery data for Untitled-1".to_owned();
     let mut bar = status_shown(app);
