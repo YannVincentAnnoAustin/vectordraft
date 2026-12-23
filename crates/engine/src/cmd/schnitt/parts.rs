@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use craft_geom::kurbo::Shape as _;
 use craft_geom::{Affine, PathData, Point, Vec2};
 use schnitt_kern::allowance::keep;
 use schnitt_kern::areas::Areas;
@@ -19,6 +20,7 @@ use vectorcraft_tools::schnitt::copy::draft_lines;
 use super::super::draw2::{set_geometry, sibling_with};
 use super::super::panelcmds::{artboards_art, beside_artboards, copy_artboard};
 use super::super::{CommandSpec, bad, cmd, finite_numbers, has_doc, id_param, number_or, switch_or};
+use super::room::{Room, skin};
 use super::{allowance, black, piece, point};
 use crate::{EngineError, Result, Session};
 
@@ -27,6 +29,13 @@ const FIT: &str = "schnitt.fit";
 const COPY: &str = "schnitt.copyOut";
 /// How far a new part is put from the one it comes from when nothing else is said (cm).
 const GAP: f64 = 2.0;
+/// How far the two parts of a divided piece are apart at least when nothing else is said (cm).
+const APART: f64 = 4.0;
+/// A dividing line that comes nearer than this to both tips of a dart runs through it (cm).
+const NEAR_TIP: f64 = 0.3;
+/// How far a line that was drawn to divide a piece may stick out of it (cm). One that reaches farther
+/// belongs to the draft.
+const STICKS_OUT: f64 = 5.0;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -35,7 +44,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Divide Piece",
             [],
             None,
-            "{id: the outline of a pattern piece, start and end: [x, y] pt on its edge, or line: the id of an open path drawn over it from edge to edge (what sticks out is left off, and the path goes: it is an edge of both parts then), gap?: cm=2 (how far the smaller part moves away), reach?: pt=3 (how far the line's ends may be off the edge)} divides the piece in two. Both get the line as a seam of the same shape and length; lines and objects on the piece go with the part they lie on → {ids: [the outlines, the larger part's first], length: cm of the new seam, areas: [cm²]}",
+            "{id: the outline of a pattern piece, start and end: [x, y] pt on its edge, or points: [[x, y] pt…] from edge to edge, or line: the id of an open path drawn over it from edge to edge (what sticks out is left off, and the path goes, unless it belongs to a draft or reaches far beyond the piece), gap?: cm=4 (how far the smaller part moves away at least; farther when allowances or other parts are in the way, not at all for 0), reach?: pt=3 (how far the line's ends may be off the edge)} divides the piece in two. Both get the line as a seam; where it runs through the tips of a dart drawn on the piece, each part gets the leg on its side and the cloth between falls away. Lines and objects on the piece go with the part they lie on → {ids: [the outlines, the larger part's first], id: the new outline, seams: [{id, from, to: [x, y] pt, length: cm}], length: cm of the larger part's new seam, areas: [cm²]}",
             has_doc,
             divide
         ),
@@ -74,8 +83,13 @@ fn cm_param(p: &Value, key: &str, default: f64, c: &str) -> Result<f64> {
     if v.is_finite() { Ok(v) } else { Err(bad(c, format!("`{key}` must be a finite number"))) }
 }
 
-/// The line to divide along: straight between two points, or a drawn one.
+/// The line to divide along: straight from point to point, or a drawn one.
 fn dividing_line(s: &Session, p: &Value, found: &Found, reach: f64) -> Result<(Line, Option<NodeId>)> {
+    if let Some(points) = p.get("points").filter(|v| !v.is_null()) {
+        let all = points.as_array().and_then(|all| all.iter().map(|v| finite_numbers::<2>(v).map(|[x, y]| to_cm(Point::new(x, y)))).collect());
+        let all: Vec<Point> = all.filter(|a: &Vec<Point>| a.len() > 1).ok_or_else(|| bad(SPLIT, "`points` must be two points [x, y] or more"))?;
+        return Ok((Line::polyline(all), None));
+    }
     let Some(id) = id_param(p, "line") else {
         return Ok((Line::polyline([to_cm(point(p, "start", SPLIT)?), to_cm(point(p, "end", SPLIT)?)]), None));
     };
@@ -86,7 +100,27 @@ fn dividing_line(s: &Session, p: &Value, found: &Found, reach: f64) -> Result<(L
     };
     let line =
         split::trimmed(&found.piece.outline, &drawn, reach).ok_or_else(|| bad(SPLIT, "the line does not run over the piece from edge to edge"))?;
-    Ok((line, Some(id)))
+    let gone = goes(&s.doc()?.doc, found, id, &drawn);
+    Ok((line, gone.then_some(id)))
+}
+
+/// Does the drawn line `id` go once the piece is divided along it? One in the piece's own group does, and
+/// one drawn just for this. A line of the draft, in a group of its own or far longer than the piece, stays.
+fn goes(d: &Document, found: &Found, id: NodeId, drawn: &Line) -> bool {
+    if found.lines.iter().any(|l| l.0 == id) {
+        return true;
+    }
+    let grouped = d.parent_of(id).and_then(|p| d.node(p)).is_some_and(|p| !matches!(p.kind, NodeKind::Layer { .. }));
+    let region = found.piece.outline.to_path();
+    let out = |p: Point| !schnitt_kern::meet::inside(&region, p) && found.piece.outline.nearest(p).is_none_or(|n| n.distance > STICKS_OUT);
+    !grouped && !drawn.nodes.iter().any(|n| out(n.p))
+}
+
+/// What the seams of both halves are given: both parts keep what the piece had, and the new seam gets the
+/// usual width.
+fn given_to(found: &Found, half: &Half) -> Option<Vec<keep::Given>> {
+    let given = found.given.as_deref()?;
+    Some(keep::moved((&found.piece.outline, given), &half.piece.outline, keep::USUAL, |p| p))
 }
 
 fn divide(s: &mut Session, p: &Value) -> Result<Value> {
@@ -94,32 +128,50 @@ fn divide(s: &mut Session, p: &Value) -> Result<Value> {
     if !s.doc()?.doc.is_editable(found.outline) {
         return Err(bad(SPLIT, "the piece is locked or hidden"));
     }
-    let gap = cm_param(p, "gap", GAP, SPLIT)?.clamp(0.0, 1_000.0);
+    let gap = cm_param(p, "gap", APART, SPLIT)?.clamp(0.0, 1_000.0);
     let reach = number_or(p, "reach", 3.0, SPLIT)?.clamp(0.0, 100.0) / PT_PER_CM;
     let (line, drawn) = dividing_line(s, p, &found, reach)?;
+    let darts = split::darts(&found.piece);
     // The drawn line becomes an edge of both parts.
     if let Some(id) = drawn {
         let (inner, lines) =
             std::mem::take(&mut found.piece.inner).into_iter().zip(std::mem::take(&mut found.lines)).filter(|(_, l)| l.0 != id).unzip();
         (found.piece.inner, found.lines) = (inner, lines);
     }
-    let halves = split::split(&found.piece, &line, reach).map_err(|e| bad(SPLIT, e.to_string()))?;
+    let halves = split::split_at_darts(&found.piece, &line, reach, &darts, NEAR_TIP).map_err(|e| bad(SPLIT, e.to_string()))?;
     let area = |h: &Half| measure::area(&h.piece.outline);
     let [a, b] = halves;
     let (large, small) = if area(&a) >= area(&b) { (a, b) } else { (b, a) };
-    let by = to_pt((away(&small, &line) * gap).to_point()).to_vec2();
+    let given = [&large, &small].map(|h| given_to(&found, h));
+    let [stays, goes] = [(&large, &given[0]), (&small, &given[1])].map(|(h, g)| skin(&h.piece.outline, g.as_deref()));
+    let mut room = Room::beside(&s.doc()?.doc, found.outline, &skin(&found.piece.outline, found.given.as_deref()));
+    let by = if gap > 0.0 {
+        room.add(&stays);
+        let on = away(&small, &line);
+        let sides = Room::sides(&goes, stays.to_path().bounding_box(), gap);
+        room.place(&goes, &std::iter::once((on * gap, on)).chain(sides).collect::<Vec<_>>())
+    } else {
+        Vec2::ZERO
+    };
     let new = s.edit("Divide Piece", |d, sel| {
-        let new = write_halves(d, &found, &large, &small, by)?;
+        let new = write_halves(d, &found, [&large, &small], &given, to_pt(by.to_point()).to_vec2())?;
         if let Some(id) = drawn {
             d.remove(id)?;
         }
+        room.grow(d, &goes.turned(Affine::translate(by)));
         sel.prune(d);
         if sel.contains(found.outline) {
             sel.select_path_whole(found.outline);
         }
         Ok(new)
     })?;
-    let mut out = json!({ "ids": [found.outline.0, new.0], "length": measure::length(&line), "areas": [area(&large), area(&small)] });
+    let seam = |id: NodeId, half: &Half, by: Vec2| {
+        let at = |i: usize| half.piece.outline.nodes.get(i % half.piece.outline.nodes.len().max(1)).map(|n| to_pt(n.p + by)).map(|p| [p.x, p.y]);
+        json!({ "id": id.0, "from": at(half.seam.from), "to": at(half.seam.to), "length": seam::length(&half.piece.outline, half.seam) })
+    };
+    let seams = [seam(found.outline, &large, Vec2::ZERO), seam(new, &small, by)];
+    let length = seams[0]["length"].clone();
+    let mut out = json!({ "ids": [found.outline.0, new.0], "id": new.0, "seams": seams, "length": length, "areas": [area(&large), area(&small)] });
     allowance::warn(s, found.outline, &mut out);
     allowance::warn(s, new, &mut out);
     Ok(out)
@@ -127,7 +179,6 @@ fn divide(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// The direction away from the other part: square to the line between the seam's ends.
 fn away(half: &Half, line: &Line) -> Vec2 {
-    use craft_geom::kurbo::Shape;
     let (Some(a), Some(b)) = (line.nodes.first(), line.nodes.last()) else { return Vec2::ZERO };
     let along = b.p - a.p;
     let square = Vec2::new(-along.y, along.x).normalize();
@@ -147,9 +198,9 @@ fn by_path(found: &Found, half: &Half) -> BTreeMap<NodeId, PathData> {
     out
 }
 
-/// Write the two parts: the piece itself becomes the larger one, and the smaller one is new, moved by
-/// `by`. Returns the new outline.
-fn write_halves(d: &mut Document, found: &Found, large: &Half, small: &Half, by: Vec2) -> Result<NodeId> {
+/// Write the two parts, the larger one first, with what their seams are given: the piece itself becomes the
+/// larger one, and the smaller one is new, moved by `by`. Returns the new outline.
+fn write_halves(d: &mut Document, found: &Found, [large, small]: [&Half; 2], given: &[Option<Vec<keep::Given>>; 2], by: Vec2) -> Result<NodeId> {
     let mut outline = sibling_with(d, found.outline, PathData::single(subpath_of(&small.piece.outline)))?;
     let new = outline.id;
     let (stay, go) = (by_path(found, large), by_path(found, small));
@@ -193,13 +244,10 @@ fn write_halves(d: &mut Document, found: &Found, large: &Half, small: &Half, by:
     }
     node.transform(Affine::translate(by), Scaling::default());
     d.insert(parent, at + 1, node)?;
-    if let Some(given) = &found.given {
-        let old = (&found.piece.outline, given.as_slice());
-        let stays = keep::moved(old, &large.piece.outline, keep::USUAL, |p| p);
-        allowance::renew(d, found.outline, found.cutting, &large.piece.outline, &stays)?;
-        let goes = keep::moved(old, &small.piece.outline, keep::USUAL, |p| p);
+    if let [Some(stays), Some(goes)] = given {
+        allowance::renew(d, found.outline, found.cutting, &large.piece.outline, stays)?;
         let there = small.piece.outline.turned(Affine::translate(to_cm(by.to_point()).to_vec2()));
-        allowance::renew(d, new, None, &there, &goes)?;
+        allowance::renew(d, new, None, &there, goes)?;
     }
     Ok(new)
 }
@@ -302,7 +350,6 @@ fn copy_out(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// How far to move a copy so that it lies right of the whole draft, on nothing else (pt).
 pub(super) fn right_of(doc: &Document, draft: &[Line], copy: &Line) -> Vec2 {
-    use craft_geom::kurbo::Shape;
     let own = Affine::scale(PT_PER_CM) * copy.to_path();
     let own = own.bounding_box();
     let right = draft.iter().map(|l| l.to_path().bounding_box().x1).fold(f64::MIN, f64::max) * PT_PER_CM;

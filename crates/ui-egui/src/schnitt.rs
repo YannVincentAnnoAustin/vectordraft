@@ -310,8 +310,69 @@ fn copy_section(app: &mut VectorcraftApp, ui: &mut Ui) {
 fn split_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     Text::new(tl!("Drag from edge to edge, or click a line that you drew over the piece from edge to edge.")).show(ui);
-    let set = number(ui, "Distance Apart (cm)", o["gap"].as_f64(), 2).map(|v| json!({ "gap": v }));
+    Text::new(tl!("Let go inside the piece to go on: every click adds a corner, the edge or Enter ends the line. Shift keeps it straight.")).show(ui);
+    Text::new(tl!("Through the tips of a waist dart, each part gets its own leg as its edge.")).show(ui);
+    let mut set = number(ui, "Distance Apart (cm)", o["gap"].as_f64(), 2).map(|v| json!({ "gap": v }));
+    let sewn = o["sewn"].as_array().cloned().unwrap_or_default();
+    if let [a, b] = sewn.as_slice() {
+        set = sewn_section(app, ui, &o, [a, b]).or(set);
+    }
     set_options(app, split::ID, set);
+}
+
+/// The two seams a division made: how long they are, and what comes next.
+fn sewn_section(app: &mut VectorcraftApp, ui: &mut Ui, o: &Value, sewn: [&Value; 2]) -> Option<Value> {
+    Divider::horizontal().show(ui);
+    Text::new(tl!("New Seams")).role(TypeRole::BodyStrong).show(ui);
+    let mut lengths = [0.0; 2];
+    for ((seam, length), text) in sewn
+        .iter()
+        .zip(&mut lengths)
+        .zip([[tl!("Part 1: {n} cm"), tl!("Part 1: {n} cm, before {m} cm")], [tl!("Part 2: {n} cm"), tl!("Part 2: {n} cm, before {m} cm")]])
+    {
+        *length = seam["length"].as_f64().unwrap_or_default();
+        let was = seam["was"].as_f64();
+        let [now, both] = text;
+        let values = [("n", decimal(ui, *length, 2)), ("m", decimal(ui, was.unwrap_or_default(), 2))];
+        let line = crate::i18n::fmt(if was.is_some() { both } else { now }, &values.each_ref().map(|(k, v)| (*k, v.as_str())));
+        Text::new(line).show(ui);
+    }
+    let apart = (lengths[0] - lengths[1]).abs();
+    let text = crate::i18n::fmt(tl!("Difference: {n} cm"), &[("n", &decimal(ui, apart, 2))]);
+    Text::new(text).show(ui);
+    if clicked(&Button::new(tl!("Go On to Match Seams")).show(ui)) {
+        match_seams(app, sewn);
+        return None;
+    }
+    let mut set = number(ui, "Round Corners by (cm)", o["round"].as_f64(), 2).map(|v| json!({ "round": v }));
+    let some = |i: usize| sewn.get(i).is_some_and(|s| s["corners"].as_u64().unwrap_or(0) > 0);
+    let all = [("Round Part 1", json!({ "do": "round1" }), some(0)), ("Round Part 2", json!({ "do": "round2" }), some(1))];
+    set = buttons(ui, &all).or(set);
+    Text::new(tl!("Or click a single corner of a new seam.")).show(ui);
+    set
+}
+
+/// Choose the Match Seams tool with both new seams taken, as clicks on them take them.
+fn match_seams(app: &mut VectorcraftApp, sewn: [&Value; 2]) {
+    let places: Vec<Vec<craft_geom::Point>> = sewn
+        .iter()
+        .map(|s| {
+            let all = s["clicks"].as_array().into_iter().flatten();
+            all.filter_map(|p| Some(craft_geom::Point::new(p[0].as_f64()?, p[1].as_f64()?))).collect()
+        })
+        .collect();
+    if let Err(e) = app.try_select_tool(seams::ID) {
+        return app.status(e);
+    }
+    let view = app.view_info();
+    for (i, p) in places.iter().flat_map(|all| all.iter().enumerate()) {
+        let mods = vectorcraft_tools::Mods { shift: i > 0, ..Default::default() };
+        for kind in [vectorcraft_tools::PointerKind::Down, vectorcraft_tools::PointerKind::Up] {
+            let ev = vectorcraft_tools::PointerEvent::new(kind, p.x, p.y).with_mods(mods);
+            let done = app.session.pointer(&ev, view).map_err(|e| e.to_string());
+            crate::canvas::apply_requests(app, done);
+        }
+    }
 }
 
 fn spread_section(app: &mut VectorcraftApp, ui: &mut Ui) {

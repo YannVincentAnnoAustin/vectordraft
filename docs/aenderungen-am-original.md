@@ -140,7 +140,7 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/ui-egui/src/chrome/hints.rs` | Ihre Hilfezeile am unteren Rand. |
 | `crates/ui-egui/src/panel_docking.rs`, `panel_docking/tests.rs`, `layout_migration/tests.rs` | „Schnitt“ ist rechts von Anfang an der erste Reiter. |
 | `crates/ui-egui/src/app/commands.rs` | Die Ansicht springt zum neuen Schritt und zum ersten ausgelegten Bogen. |
-| `crates/ui-egui/src/canvas/overlays.rs` | Maße auf der Fläche mit Komma. |
+| `crates/ui-egui/src/canvas/overlays.rs` | Maße auf der Fläche mit Komma; zwei, die sich überdecken würden, stehen untereinander. |
 | `crates/ui-egui/src/shortcuts.rs` | Zifferntasten lösen keine Befehle des Foto-Fensters mehr aus, das es hier nicht gibt. |
 | `ASSETS.md` | Die Herkunft der eigenen Symbole. |
 | `crates/ui-egui/src/i18n/de.tsv` | Ihre deutschen Texte. |

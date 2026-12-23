@@ -23,6 +23,10 @@ const DRAG: f64 = 12.0;
 const NEAR: f64 = 6.0;
 pub const NO_SEAM: &str = "Click a seam of a piece";
 pub const NO_PIECE: &str = "Click inside a piece";
+/// How near a corner or drawn point of the edge, or the end of a line on it, catches a notch (screen pixels).
+const POINT: f64 = 9.0;
+/// How far a line may end off the edge to end on it (cm).
+const ON_EDGE: f64 = 0.02;
 /// The kinds of marks, as the option `kind` names them.
 const KINDS: [&str; 2] = ["notch", "grain"];
 
@@ -67,6 +71,18 @@ fn notch_at(cx: &ToolContext, p: Point) -> Option<(NodeId, Line)> {
     bridge::outlines(cx.doc, cx.isolation).into_iter().filter_map(|id| bridge::piece_of(cx.doc, id)).find_map(near)
 }
 
+/// The point of a piece's edge that a click at `p` means.
+fn point_near(cx: &ToolContext, p: Point) -> Option<Point> {
+    let f = seam_at(cx, p)?.found;
+    let outline = &f.piece.outline;
+    let at = to_cm(p);
+    let ends = f.piece.inner.iter().filter(|l| !l.closed).flat_map(|l| [l.nodes.first(), l.nodes.last()]).flatten().map(|n| n.p);
+    let ends = ends.filter_map(|q| outline.nearest(q)).filter(|n| n.distance < ON_EDGE).map(|n| n.p);
+    let all = outline.nodes.iter().map(|n| n.p).chain(ends);
+    let nearest = all.min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)))?;
+    (nearest.distance(at) * PT_PER_CM <= cx.tol(POINT)).then(|| bridge::to_pt(nearest))
+}
+
 impl Default for MarkTool {
     fn default() -> Self {
         Self { kind: KINDS[0], distance: 0.0, would: None, from: None }
@@ -87,11 +103,15 @@ impl MarkTool {
         if let Some((id, line)) = notch_at(cx, p) {
             return Some(Would { path: on_page(&line), away: true, params: json!({ "remove": id.0 }), distance: None });
         }
-        let at = seam_at(cx, p)?;
+        // Without a typed distance a point near the click catches the notch: a corner, a point drawn on
+        // the edge, or where a line like the waist ends on it.
+        let caught = if self.distance > 0.0 { None } else { point_near(cx, p) };
+        let at = seam_at(cx, caught.unwrap_or(p))?;
         let all = seams(&at.found.piece.outline);
         let seam = all.get(at.index)?;
         let distance = if self.distance > 0.0 { self.distance.min(seam.length) } else { at.from_end };
-        let p = place_on(&at.found.piece.outline, seam, if at.at_end { seam.length - distance } else { distance });
+        let on_seam = || place_on(&at.found.piece.outline, seam, if at.at_end { seam.length - distance } else { distance });
+        let p = caught.unwrap_or_else(on_seam);
         let f = at.found;
         let line = marks::notch(&f.piece.outline, cutting_line(cx, &f).as_ref(), to_cm(p))?;
         Some(Would {

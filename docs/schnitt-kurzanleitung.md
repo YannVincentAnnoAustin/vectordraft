@@ -18,9 +18,9 @@ Ein **Schnittteil** ist eine geschlossene Form. Linien, die mit ihr in einer Gru
 |---|---|
 | Rauskopieren | Flächen im Entwurf anklicken oder darüberziehen, Enter. Die Hilfslinien kommen mit, wenn der Haken gesetzt ist. |
 | Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. Dann am Teil ziehen, oder „Ganz zu“, oder cm bzw. Prozent eintippen. |
-| Teil teilen | Von Kante zu Kante ziehen, oder eine gezeichnete Linie anklicken, die über das Teil läuft. |
+| Teil teilen | Von Kante zu Kante ziehen, oder eine gezeichnete Linie anklicken, die über das Teil läuft. Lässt du mitten im Teil los, geht die Linie mit jedem Klick weiter; am Rand oder mit Enter ist sie fertig, ⌫ nimmt die letzte Ecke zurück, Esc verwirft sie. ⇧ hält sie senkrecht, waagerecht oder in 45°. Danach stehen beide neuen Nähte mit Länge und Unterschied im Fenster. |
 | Sperren | Eine oder mehrere Linien von Kante zu Kante ziehen. Öffnung am Anfang und am Ende eintippen, 0 ist der Drehpunkt, unter 0 schiebt übereinander. Bei zwei Linien lassen sich weitere gleichmäßig dazwischenlegen. Enter. |
-| Stoffbruch aufklappen | Gerade Kante am Stoffbruch anklicken. Aus dem halben Teil wird ein ganzes. |
+| Stoffbruch aufklappen | Gerade Kante am Stoffbruch anklicken. Aus dem halben Teil wird ein ganzes, die Mittellinie bleibt stehen. |
 | Nähte angleichen | Erste Naht anklicken, dann die zweite. ⇧-Klick nimmt die Naht daneben dazu. Dann verlängern oder kürzen. |
 | Nahtzugabe | Teil anklicken, Breite tippen, Enter. Einzelne Nähte anklicken und ihnen genauso eine andere Breite geben. „Saum (wird umgeschlagen)“ spiegelt die Ecken. Treffen sich zwei Säume, etwa Saum und Schlitz, entsteht eine Briefecke. |
 | Markierungen | Knips oder Fadenlauf. Art wählen, dann eine Naht oder ins Teil klicken. Ein Knips kann in genauem Abstand zur Ecke sitzen. |
@@ -35,7 +35,22 @@ Ein **Schnittteil** ist eine geschlossene Form. Linien, die mit ihr in einer Gru
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
 | Drucken … | Öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. Ist ein Blatt größer als dein Papier, kommt es in Teilen, die sich zum Kleben 1 cm überlappen. |
 
+## Wiener Naht
+
+1. „Teil teilen“ wählen. Von der Spitze des oberen Abnähers (oder vom Armloch) durch den Taillenabnäher bis zum Saum
+   ziehen. In der Nähe der Abnäherspitzen rastet die Linie ein. Jedes Teil bekommt seinen Schenkel des
+   Taillenabnähers als Kante, der Stoff dazwischen fällt weg.
+2. Das Fenster zeigt beide Nahtlängen und den Unterschied.
+3. Ecken weicher machen: Maß bei „Ecke runden (cm)“ eintippen, dann eine Ecke der neuen Naht anklicken oder alle
+   Ecken eines Teils mit einem Knopf runden. Die Länge vorher steht daneben.
+4. „Weiter zu ‚Nähte angleichen‘“ nimmt beide Nähte gleich mit. Dort verlängern oder kürzen.
+
 ## Gut zu wissen
+
+- Neue Teile legen sich an einen freien Platz. Reicht die Zeichenfläche nicht, wird sie größer.
+- Teilst du entlang einer Linie aus dem Entwurf, bleibt diese Linie stehen. Eine Linie, die du nur zum Teilen
+  gezeichnet hast, wird zur Kante beider Teile.
+- Ein Knips rastet an Ecken, an gezeichneten Punkten und dort ein, wo eine Linie wie die Taille den Rand trifft.
 
 - Die Schnittlinie folgt den Schnitt-Werkzeugen. Hast du einen Punkt frei verschoben, klick im
   Werkzeug Nahtzugabe auf „Schnittlinie zeichnen“.

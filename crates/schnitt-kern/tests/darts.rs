@@ -81,13 +81,8 @@ fn each_part_gets_its_own_leg_and_the_cloth_between_falls_away() {
 
 #[test]
 fn darts_in_a_row_and_curved_ones_fall_away_together() {
-    let curved = Line {
-        nodes: vec![
-            Node::new((20.0, 45.0), (22.0, 55.0), (18.0, 55.0)),
-            Node::new((20.0, 75.0), (18.0, 65.0), (22.0, 65.0)),
-        ],
-        closed: true,
-    };
+    let curved =
+        Line { nodes: vec![Node::new((20.0, 45.0), (22.0, 55.0), (18.0, 55.0)), Node::new((20.0, 75.0), (18.0, 65.0), (22.0, 65.0))], closed: true };
     let bow = area(&curved);
     let mut small = diamond(22.0);
     small.iter_mut().skip(1).for_each(|p| p.1 = 22.0 + 0.6 * (p.1 - 22.0));

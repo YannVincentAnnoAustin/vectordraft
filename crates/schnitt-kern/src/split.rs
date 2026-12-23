@@ -90,11 +90,8 @@ pub fn split_at_darts(piece: &Piece, line: &Line, reach: f64, darts: &[Dart], ne
     let Course { middle, sides, cloth } = course(line, darts, &outline, near);
     let middle = on_edge(&mut outline, middle, reach)?;
     let [one, two] = sides;
-    let (one, two) = if cloth.is_empty() {
-        (middle.clone(), middle.clone())
-    } else {
-        (on_edge(&mut outline, one, reach)?, on_edge(&mut outline, two, reach)?)
-    };
+    let (one, two) =
+        if cloth.is_empty() { (middle.clone(), middle.clone()) } else { (on_edge(&mut outline, one, reach)?, on_edge(&mut outline, two, reach)?) };
     check(&outline, &middle)?;
     let region = half(&outline, &middle, true).ok_or(SplitError::NoLine)?.piece.outline.to_path();
     // The first piece has the leg that lies on it.
