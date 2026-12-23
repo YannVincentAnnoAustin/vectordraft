@@ -325,12 +325,11 @@ fn home_screen_without_documents_follows_its_preference() {
 }
 
 /// Cmd+Alt+N, pressed through the shortcut handler, makes a document with the settings New
-/// Document opens on (the Print category's first preset while Recent is empty, then the first
+/// Document opens on (the first paper size while Recent is empty, then the first
 /// Recent entry), named as the dialog names it, and does not open the dialog.
 #[test]
 fn cmd_alt_n_makes_a_document_without_the_new_document_dialog() {
-    use vectorcraft_doc::ColorMode;
-    use vectorcraft_engine::cmd::newdoc;
+    use vectorcraft_doc::{ColorMode, Unit};
     let ctx = crate::testing::ui_context();
     let press = |app: &mut VectorcraftApp| {
         // The first frame of a context builds the keymap the key stage reads.
@@ -347,19 +346,19 @@ fn cmd_alt_n_makes_a_document_without_the_new_document_dialog() {
     };
     let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
     assert!(app.session.active().is_none());
-    let first = newdoc::category(&app.session, "Print").and_then(|presets| presets.into_iter().next()).expect("a Print preset");
-    let name = app.session.peek_untitled();
     press(&mut app);
     assert_eq!(app.session.documents().len(), 1);
     assert!(!dialogs_open(&mut app, &ctx), "the New Document dialog does not open");
-    assert_eq!(made(&app), (name, first.width, first.height, ColorMode::Cmyk, 300.0), "the Print category's first preset, as New Document opens on");
-    // Then the first Recent entry, the 400 × 300 pt document's settings.
-    app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
-    let name = app.session.peek_untitled();
+    // VectorDraft: the first paper, not the Print category's first preset.
+    let (name, width, height, ..) = made(&app);
+    assert_eq!(name, "Pattern 1");
+    assert!((Unit::Centimeters.from_pt(width) - 84.1).abs() < 0.001 && (Unit::Centimeters.from_pt(height) - 118.9).abs() < 0.001, "an upright A0");
+    // Then the first Recent entry, the 400 × 300 pt document's settings, in the centimetres it was made in.
+    app.run("file.new", json!({"width": 400, "height": 300, "units": "Centimeters"})).unwrap();
     press(&mut app);
     assert_eq!(app.session.documents().len(), 3);
     assert!(!dialogs_open(&mut app, &ctx));
-    assert_eq!(made(&app), (name, 400.0, 300.0, ColorMode::Rgb, 72.0));
+    assert_eq!(made(&app), ("Pattern 2".to_owned(), 400.0, 300.0, ColorMode::Rgb, 72.0));
     // Run as a command while a dialog is open, it leaves that dialog open.
     app.run("file.newDialog", json!({})).unwrap();
     assert!(dialogs_open(&mut app, &ctx), "file.newDialog puts its dialog on the host");
@@ -368,7 +367,7 @@ fn cmd_alt_n_makes_a_document_without_the_new_document_dialog() {
     assert!(dialogs_open(&mut app, &ctx));
 }
 
-/// The Home screen of `app` in a window tall enough for its Learn section.
+/// The Home screen of `app` in a tall window.
 fn home_screen(app: VectorcraftApp) -> Panel {
     let mut home = Panel::new(app, canvas::show);
     home.room(egui::vec2(1000.0, 2400.0));
@@ -410,14 +409,14 @@ fn home_title_moved_by_a_wheel(size: egui::Vec2) -> f32 {
 }
 
 /// At the app's default window size, Home's column fits the canvas view, so the page has no room to scroll and shows no
-/// scroll bar beside the docks: a wheel leaves the title where it is. In a smaller window, where the Learn cards stand
-/// two by two and the column is taller than the view, the page scrolls.
+/// scroll bar beside the docks: a wheel leaves the title where it is. In a much smaller window, whose view is less high
+/// than the column, the page scrolls.
 #[test]
 fn home_scrolls_only_when_its_column_is_taller_than_the_window() {
     let moved = home_title_moved_by_a_wheel(egui::vec2(1440.0, 900.0));
     assert!(moved.abs() < 0.5, "at 1440 by 900 the column fits, so the page does not scroll: moved {moved}");
-    let moved = home_title_moved_by_a_wheel(egui::vec2(1280.0, 800.0));
-    assert!(moved < -1.0, "at 1280 by 800 the column is taller than the view, so the page scrolls: moved {moved}");
+    let moved = home_title_moved_by_a_wheel(egui::vec2(800.0, 420.0));
+    assert!(moved < -1.0, "at 800 by 420 the column is taller than the view, so the page scrolls: moved {moved}");
 }
 
 /// Home's Open while a file dialog is still open (a window the system may have placed out of sight)
@@ -522,7 +521,7 @@ fn set_and_confirm(app: &mut VectorcraftApp, ctx: &egui::Context, fields: serde_
 #[test]
 fn home_quick_start_ends_with_more_settings_which_opens_new_document() {
     let mut home = home_screen(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
-    let (last, more) = (home.rect("Social Square Post 1080×1080, 1080 × 1080 px"), home.rect(MORE_SETTINGS));
+    let (last, more) = (home.rect("A4, 21 × 29.7 cm"), home.rect(MORE_SETTINGS));
     let same_row = (more.center().y - last.center().y).abs() < last.height() / 2.0;
     assert!(more.top() >= last.bottom() || (same_row && more.left() >= last.right()), "More Settings follows the last preset: {last:?} {more:?}");
     home.click(MORE_SETTINGS);
@@ -540,12 +539,12 @@ fn home_quick_start_ends_with_more_settings_which_opens_new_document() {
     assert_eq!((doc.units, r.width(), r.height()), (vectorcraft_doc::Unit::Inches, 360.0, 504.0), "5 by 7 in");
 }
 
-/// More Settings shows an upright page like the Letter preset's, not a landscape box.
+/// More Settings shows an upright page like the papers, not a landscape box.
 #[test]
 fn home_more_settings_shows_an_upright_page() {
     let mut home = home_screen(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
     let (shapes, _) = home.paint_at(1.0);
-    for name in ["Letter, 612 × 792 pt", MORE_SETTINGS] {
+    for name in ["A0, 84.1 × 118.9 cm", MORE_SETTINGS] {
         let card = home.rect(name);
         // The page stands inside the card, so it is narrower than the card's own background.
         let upright = shapes.iter().any(|shape| match shape {
@@ -570,48 +569,20 @@ fn home_more_settings_opens_new_document_from_the_keyboard() {
     assert!(dialogs_open(&mut app, &ctx), "Enter on More Settings opens the New Document dialog");
 }
 
-/// The Home screen has a Learn section: every tutorial of the Learn panel under its skill. A
-/// tutorial shows the Learn panel at its steps and no document is opened; the Quick skill guide
-/// shows its list of skills.
+/// VectorDraft: Home offers the paper sizes a pattern is drawn on. A click makes a document of that size in
+/// centimetres, with a name of its own.
 #[test]
-fn home_has_a_learn_section_that_opens_the_learn_panel() {
-    use crate::panels::learn::{self, Tab, View, catalog};
+fn home_makes_a_pattern_document_on_the_paper_clicked() {
+    use vectorcraft_doc::Unit;
     let mut home = home_screen(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
-    assert!(home.shows("Learn"));
-    for skill in catalog::SKILLS {
-        assert!(home.shows(skill.title), "{} is shown", skill.title);
-        for tutorial in skill.tutorials {
-            assert!(home.shows(tutorial.title), "{} is shown", tutorial.title);
-        }
-    }
-    assert!(!learn::visible(&home.app()), "the panel is not shown before a choice");
-    home.click("Draw paths with the Pen");
+    assert!(!home.shows("Learn"), "the lessons, which teach illustration, are in Help alone");
+    home.click("A3, 29.7 × 42 cm");
     let app = home.app();
-    assert!(learn::visible(&app), "a tutorial shows the Learn panel");
-    assert_eq!(app.ui.learn, View { tab: Tab::Skills, skill: Some("draw"), tutorial: Some("pen-paths") });
-    assert!(app.session.documents().is_empty(), "no document is opened");
-    assert!(crate::menus::home_showing(&app), "Home stays");
-    drop(app);
-    home.click("Quick skill guide");
-    assert_eq!(home.app().ui.learn, View { tab: Tab::Skills, skill: None, tutorial: None }, "the guide shows the list of skills");
-}
-
-/// Home shown over open documents has the Learn section too; a tutorial chosen there leaves the
-/// documents and the active one as they are.
-#[test]
-fn home_learn_section_over_open_documents_leaves_them_as_they_are() {
-    use crate::panels::learn::{self, Tab, View};
-    let mut app = app_with_doc();
-    app.run("file.new", json!({})).unwrap();
-    app.run("document.activate", json!({"index": 0})).unwrap();
-    app.run("app.home", json!({})).unwrap();
-    let mut home = home_screen(app);
-    home.click("Add a gradient");
-    let app = home.app();
-    assert!(learn::visible(&app));
-    assert_eq!(app.ui.learn, View { tab: Tab::Skills, skill: Some("color"), tutorial: Some("gradient") });
-    assert_eq!((app.session.documents().len(), app.session.active_index()), (2, Some(0)), "the documents stay as they are");
-    assert!(crate::menus::home_showing(&app), "Home stays over the documents");
+    let doc = &app.session.active().expect("a document").doc;
+    let page = doc.artboards[0].rect;
+    assert_eq!(doc.units, Unit::Centimeters);
+    assert!((Unit::Centimeters.from_pt(page.width()) - 29.7).abs() < 0.001 && (Unit::Centimeters.from_pt(page.height()) - 42.0).abs() < 0.001);
+    assert_eq!(doc.title, "Pattern 1");
 }
 
 /// A file that is already open is not opened again, however it is asked for: Home › Recent Files,

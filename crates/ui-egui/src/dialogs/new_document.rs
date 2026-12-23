@@ -77,12 +77,11 @@ const UNITS: [Unit; 10] = [
 ];
 const BACKGROUNDS: [(Background, &str); 2] = [(Background::Transparent, "Transparent (Default)"), (Background::White, "White")];
 const COLOR_MODES: [(ColorMode, &str); 2] = [(ColorMode::Rgb, "RGB Color"), (ColorMode::Cmyk, "CMYK Color")];
-/// The name settings take once a field of Preset Details was edited: no preset any more.
 /// VectorDraft: the paper a pattern is drawn and printed on, in centimetres: name, width and height, upright.
 const PAPER: [(&str, f64, f64); 5] = [("A0", 84.1, 118.9), ("A1", 59.4, 84.1), ("A2", 42.0, 59.4), ("A3", 29.7, 42.0), ("A4", 21.0, 29.7)];
 /// The category of [`PAPER`].
 const PAPER_TAB: &str = "Paper";
-
+/// The name settings take once a field of Preset Details was edited: no preset any more.
 const CUSTOM: &str = "Custom";
 /// The ids of the Manage Profiles buttons' actions, followed by `:` and the profile's name.
 const RESET_PROFILE: &str = "profile.reset";
@@ -470,7 +469,7 @@ const CARD_LINE_CHARS: usize = 14;
 /// The size line of a Recent card: [`DocSettings::size_label`], or the same size with fewer decimals when that line is
 /// longer than [`CARD_LINE_CHARS`], down to whole numbers. B4 (ISO) in points reads `709 × 1001 pt` instead of
 /// `708.661 × 1000.63 pt`. Preset Details still shows the exact size.
-fn card_line(s: &DocSettings) -> String {
+pub(crate) fn card_line(s: &DocSettings) -> String {
     let full = s.size_label();
     if full.chars().count() <= CARD_LINE_CHARS {
         return full;
@@ -755,7 +754,7 @@ fn manage_profiles(ui: &mut egui::Ui, setup: &Setup, action: &mut Option<String>
 const PROFILE_COLUMNS: [ColumnWidth; 3] = [ColumnWidth::Content, ColumnWidth::Content, ColumnWidth::Content];
 
 /// [`PAPER`] as the dialog's presets. The first is the one a new document starts on.
-fn paper() -> Vec<DocSettings> {
+pub(crate) fn paper() -> Vec<DocSettings> {
     let of = |&(name, w, h): &(&str, f64, f64)| DocSettings {
         name: name.to_owned(),
         width: Unit::Centimeters.to_pt(w),
@@ -959,6 +958,13 @@ pub fn create_without_dialog(app: &mut VectorcraftApp) -> Result<Value, String> 
     let r = app.run("file.new", Value::Object(p))?;
     report_profile(app, &r);
     Ok(r)
+}
+
+/// Create a document on the paper `name` of [`PAPER`], as New Document would, for the Home screen's cards.
+pub(crate) fn create_paper(app: &mut VectorcraftApp, name: &str) -> Result<Value, String> {
+    let settings = paper().into_iter().find(|s| s.name == name).ok_or_else(|| format!("no paper size {name}"))?;
+    let doc = VcNewDocument { title: next_name(app), ..VcNewDocument::of(settings) };
+    app.run("file.new", Value::Object(params(app, &doc)))
 }
 
 /// The `file.new` params of `doc`.

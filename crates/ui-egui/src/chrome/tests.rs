@@ -521,11 +521,11 @@ fn community_links_are_gone_and_help_and_about_name_the_original() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
     let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
     app.ui.recent_files.push("/art/Recent sample.vectorcraft".to_owned());
-    // Draw Home through the canvas in a room tall enough to show both Recent and Learn.
+    // Draw Home through the canvas in a room tall enough to show Recent.
     let mut window = Shown::new(app, egui::vec2(1000.0, 2400.0), crate::canvas::show);
     window.fixture.os(craft::window::policy::Os::Windows);
     window.settle();
-    for name in ["Welcome to VectorDraft", "New file", "Open", "Recent sample.vectorcraft", "Quick skill guide"] {
+    for name in ["Welcome to VectorDraft", "New file", "Open", "Recent sample.vectorcraft"] {
         assert!(window.shows(name), "Home keeps {name:?}");
     }
     for name in ["Join our Discord", "ArtCraft website", "VectorCraft on getartcraft.com", "VectorCraft on GitHub"] {

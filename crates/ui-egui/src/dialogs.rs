@@ -89,7 +89,7 @@ pub mod missing_links;
 pub mod navigator_panel_options;
 pub mod new_brush;
 pub mod new_color_group;
-mod new_document;
+pub(crate) mod new_document;
 pub mod new_swatch;
 pub mod new_text_style;
 pub(crate) mod object_dialogs;

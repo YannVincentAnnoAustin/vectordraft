@@ -70,13 +70,14 @@ pub(super) fn label_of(color: LayerColor) -> Option<LabelColor> {
     LABEL_LAYER_COLORS.iter().find(|(_, n)| n == name).map(|(label, _)| *label)
 }
 
-/// The name painted for a row in `lang`: generated `<Kind>` and EPS page names are translated, otherwise it is
+/// The name painted for a row in `lang`: generated `<Kind>` names and the name a new layer gets, "Layer 1", are
+/// translated (VectorDraft: whoever gave that name, since a new document's first layer has it too), otherwise it is
 /// user data (an unnamed text object shows its text, which can look like `<Path>`; only an empty
 /// one is called `<Text>`).
 pub(super) fn painted_name(n: &Node, name: &str, lang: crate::i18n::Lang) -> String {
-    if let Some(number) = n.extras().auto_layer_name
+    if n.is_layer()
         && let Some(stored) = n.name.as_deref()
-        && stored == format!("Layer {number}")
+        && stored.strip_prefix("Layer ").is_some_and(|number| number.parse::<u32>().is_ok())
     {
         return crate::i18n::numbered_label(lang, stored).into_owned();
     }

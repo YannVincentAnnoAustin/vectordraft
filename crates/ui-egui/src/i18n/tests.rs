@@ -1214,22 +1214,12 @@ fn runtime_choice_names() -> std::collections::BTreeSet<&'static str> {
 const KEEPS_MENU_NAMES: [&str; 20] =
     ["cs", "de", "el", "es", "fr", "hi", "hu", "it", "ja", "ka", "ko", "pl", "pt-br", "ru", "sv", "uk", "vi", "fi", "tr", "ca"];
 
-/// Menu labels the menu-complete catalogs (Czech, German, Spanish, Italian, Japanese, Brazilian Portuguese) show as they are: the product name, a format name, the built-in workspace
-/// names and the perspective grid presets (names, shown untranslated wherever else they appear).
+/// Menu labels the menu-complete catalogs (Czech, German, Spanish, Italian, Japanese, Brazilian Portuguese) show as they are: the product name, a format name
+/// and the perspective grid presets (names, shown untranslated wherever else they appear).
 /// Each language's own name in the Language menu is left alone too.
 const MENU_KEEP_AS_IS: &[&str] = &[
     "VectorCraft",
     "OpenType",
-    "Essentials",
-    "Essentials Classic",
-    "Automation",
-    "Layout",
-    "Painting",
-    "Printing and Proofing",
-    "Tracing",
-    "Touch",
-    "Typography",
-    "Web",
     "[1P-Normal View]",
     "[1P-Low View]",
     "[1P-High View]",

@@ -1,6 +1,13 @@
 # Schnitt-Werkzeuge: Kurzanleitung
 
-Alles steht im Menü „Schnitt“ und im Fenster „Schnitt“. Maße sind in cm. Jeder Schritt lässt sich mit
+Oben rechts wählst du, woran du gerade arbeitest:
+
+- **Entwurf**: Grundschnitt einfügen, zeichnen, abwandeln.
+- **Schnittmuster**: Nahtzugabe, Markierungen, Beschriftung.
+- **Layout**: Teile auslegen, als PDF speichern, drucken.
+
+Links stehen die Werkzeuge dafür, rechts im Fenster „Schnitt“ die Einstellungen des gewählten Werkzeugs.
+Umschalten ändert nie etwas an deiner Datei. Alles steht auch im Menü „Schnitt“. Maße sind in cm. Jeder Schritt lässt sich mit
 ⌘Z zurücknehmen. Nach jeder Funktion ist das Ergebnis frei: Du kannst alles mit den normalen
 Werkzeugen weiterzeichnen.
 

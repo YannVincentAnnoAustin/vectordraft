@@ -1,5 +1,11 @@
-//! Window → Workspace: saved panel/bar layouts (Essentials, Essentials Classic, Painting, …),
-//! Reset, New Workspace…, Manage Workspaces…. A workspace is a panel layout kept by the
+//! Window → Workspace: saved panel/bar layouts, Reset, New Workspace…, Manage Workspaces….
+//!
+//! VectorDraft offers its three areas ([`Area`]: Drafting, Pattern Pieces, Layout) and the
+//! user's own workspaces. The original's (Essentials, Painting, …) are kept, but only the
+//! `window.workspace` command reaches them. A profile saved with one of them opens in Drafting
+//! (`enter_areas`).
+//!
+//! A workspace is a panel layout kept by the
 //! framework's [`WorkspaceSet`] plus a [`WorkspaceRecord`] of the bar flags the layout does not
 //! hold; UI brightness and everything else is untouched when switching.
 //!

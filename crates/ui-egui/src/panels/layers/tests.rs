@@ -32,14 +32,14 @@ fn only_generated_names_are_translated() {
 }
 
 #[test]
-fn only_automatic_eps_page_names_are_localized() {
+fn only_the_names_new_layers_get_are_localized() {
     let fr = crate::i18n::Lang::from_code("fr").unwrap();
     let mut doc = Document::new(100.0, 100.0);
     let page = doc.alloc_id();
     let authored = doc.alloc_id();
     let mut generated = Node::layer(page, "Layer 1", vectorcraft_doc::LayerColor::Preset(0));
     generated.extras_mut().auto_layer_name = Some(1);
-    doc.layers = vec![Arc::new(Node::layer(authored, "Layer 1", vectorcraft_doc::LayerColor::Preset(0))), Arc::new(generated)];
+    doc.layers = vec![Arc::new(Node::layer(authored, "Layer one", vectorcraft_doc::LayerColor::Preset(0))), Arc::new(generated)];
     let bytes = vectorcraft_format::save_file(&doc);
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
     crate::io::open_bytes(&mut app, "layers.vectorcraft", &bytes, None).unwrap();
@@ -48,12 +48,12 @@ fn only_automatic_eps_page_names_are_localized() {
         model::painted_name(node, &node.display_name(), fr)
     };
     assert_eq!(shown(&app, page), "Calque 1");
-    assert_eq!(shown(&app, authored), "Layer 1");
+    assert_eq!(shown(&app, authored), "Layer one");
     app.run("layer.setProps", json!({"ids": [page.0], "visible": false, "preview": false})).unwrap();
     assert_eq!(shown(&app, page), "Calque 1");
-    app.run("layer.setProps", json!({"ids": [page.0], "name": "Layer 1"})).unwrap();
-    assert_eq!(shown(&app, page), "Layer 1");
-    assert_eq!(shown(&app, authored), "Layer 1");
+    app.run("layer.setProps", json!({"ids": [page.0], "name": "Bodice"})).unwrap();
+    assert_eq!(shown(&app, page), "Bodice");
+    assert_eq!(shown(&app, authored), "Layer one");
     assert!(app.session.active().unwrap().doc.node(page).unwrap().extras().auto_layer_name.is_none());
 }
 

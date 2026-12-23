@@ -148,6 +148,20 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/ui-egui/src/edit_toolbar/tests.rs` | Test kennt die Schnitt-Werkzeuge in der Liste aller Werkzeuge. |
 | `crates/ui-egui/src/panels/learn/catalog.rs` | Überschrift ohne den Namen des Originals. |
 
+## Die drei Bereiche: Entwurf, Schnittmuster, Layout
+
+Welche Werkzeuge ein Bereich zeigt, steht in der eigenen Datei `crates/ui-egui/src/schnitt/areas.rs`.
+Die Arbeitsbereiche des Originals sind nicht gelöscht. Sie stehen nur nicht mehr in der Auswahl.
+
+| Datei | Was und warum |
+|---|---|
+| `crates/ui-egui/src/workspaces.rs` | Der Umschalter oben rechts und das Menü zeigen die drei Bereiche und eigene Arbeitsbereiche. Alte Einstellungen öffnen im Entwurf. |
+| `crates/ui-egui/src/toolbar.rs`, `edit_toolbar.rs` | Jeder Bereich hat seine eigene Werkzeugleiste, auch mit Knöpfen für Befehle. |
+| `crates/ui-egui/src/panel_docking.rs`, `state.rs` | Rechts stehen nur „Schnitt“, „Eigenschaften“ und „Ebenen“. |
+| `crates/ui-egui/src/app/view.rs`, `prefs_dialog/model.rs` | Drehen mit zwei Fingern auf dem Trackpad dreht die Fläche nicht mehr. |
+| `crates/ui-egui/src/dialogs/new_document.rs`, `canvas/home.rs` | Papiergrößen A0 bis A4 in cm statt der Vorlagen für Web, Handy und Druck; Startseite ohne Lernkarten (sie stehen in der Hilfe). |
+| `crates/ui-egui/src/panels/artboards.rs`, `canvas/artboards.rs`, `chrome/status_bar.rs`, `panels/layers/model.rs` | „Artboard 1“ und „Layer 1“ erscheinen als „Zeichenfläche 1“ und „Ebene 1“. In der Datei bleibt der englische Name. |
+
 ## Ein Fehler in der Geometrie-Bibliothek
 
 Die Bibliothek `kurbo` (0.13.1, auch 0.13.2) rechnet ungenau, wo eine Gerade eine gleichmäßig
