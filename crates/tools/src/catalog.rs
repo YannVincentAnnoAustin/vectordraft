@@ -168,6 +168,11 @@ pub fn tool_info(id: &str) -> Option<&'static ToolInfo> {
 /// One sentence on what each tool does, by tool id, for the tool card that General › Show Tool Cards
 /// shows on hover.
 const DESCRIPTIONS: &[(&str, &str)] = &[
+    (crate::schnitt::turn::ID, "Cuts a pattern piece to a dart's tip and turns one part, so the dart moves there."),
+    (crate::schnitt::copy::ID, "Copies areas that the lines of a draft enclose out as one pattern piece."),
+    (crate::schnitt::split::ID, "Divides a pattern piece in two along a straight or a drawn line."),
+    (crate::schnitt::seams::ID, "Measures two seams and makes one as long as the other."),
+    (crate::schnitt::allowance::ID, "Gives every seam of a pattern piece its own allowance."),
     ("selection", "Selects whole objects and groups to move, resize or rotate them."),
     ("selectByPath", "Selects objects touched along a path you drag across them."),
     ("directSelection", "Selects anchor points and path segments to reshape a path."),

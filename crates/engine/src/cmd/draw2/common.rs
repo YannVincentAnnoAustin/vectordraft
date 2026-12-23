@@ -480,7 +480,7 @@ pub(in super::super) fn set_geometry(d: &mut Document, id: NodeId, pd: PathData)
 }
 
 /// A copy of path or compound path node `id` (fresh ids, no live shape) with geometry `pd`.
-pub(super) fn sibling_with(d: &mut Document, id: NodeId, pd: PathData) -> Result<Node> {
+pub(in super::super) fn sibling_with(d: &mut Document, id: NodeId, pd: PathData) -> Result<Node> {
     let mut n = d.node(id).ok_or(EngineError::NoNode(id))?.clone();
     n.id = d.alloc_id();
     match &mut n.kind {

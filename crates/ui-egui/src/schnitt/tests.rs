@@ -1,0 +1,91 @@
+use super::*;
+use crate::tests::panel_harness::Panel;
+use craft::ui::contract::Role;
+use vectorcraft_tools::{Mods, PointerEvent, PointerKind};
+
+/// The test piece with a cut from its armhole to the dart's tip.
+fn app() -> VectorcraftApp {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("tool.select", json!({ "tool": turn::ID })).unwrap();
+    let piece = schnitt_kern::sample::front().0;
+    let armhole = piece.outline.nearest((24.0, 14.0).into()).unwrap().p;
+    let view = vectorcraft_engine::ViewInfo { smart_guides: false, ..Default::default() };
+    let pt = |p: craft_geom::Point| (p + (5.0, 5.0)).to_vec2() * (72.0 / 2.54);
+    let (a, b) = (pt(armhole), pt(schnitt_kern::sample::TIP));
+    for (kind, p) in [(PointerKind::Down, a), (PointerKind::Drag, b), (PointerKind::Up, b)] {
+        app.session.pointer(&PointerEvent::new(kind, p.x, p.y).with_mods(Mods::default()), view).unwrap();
+    }
+    assert_eq!(app.session.tool_options()["cut"], true);
+    app
+}
+
+fn undo_steps(app: &VectorcraftApp) -> usize {
+    app.session.active().unwrap().history.undo.len()
+}
+
+#[test]
+fn the_buttons_turn_the_part_and_keep_it_as_one_step() {
+    let mut panel = Panel::new(app(), body);
+    let before = undo_steps(panel.app());
+    panel.click_role("Close Completely", Role::BUTTON);
+    assert_eq!(panel.app().session.tool_options()["closed"], true);
+    panel.click_role("Other Side", Role::BUTTON);
+    assert_eq!(panel.app().session.tool_options()["side"], "large");
+    panel.click_role("Done", Role::BUTTON);
+    assert_eq!(panel.app().session.tool_options()["cut"], false);
+    assert_eq!(undo_steps(panel.app()), before + 1);
+}
+
+#[test]
+fn typed_centimetres_open_the_new_dart() {
+    let mut panel = Panel::new(app(), body);
+    let doc = panel.app().session.active().unwrap().doc.clone();
+    panel.click_role("Opening (cm)", Role::SPIN_BUTTON);
+    panel.key(egui::Key::A, egui::Modifiers::COMMAND);
+    panel.type_text(&crate::tests::regional_text("2.5"));
+    panel.key(egui::Key::Enter, egui::Modifiers::NONE);
+    panel.frame();
+    assert!((panel.app().session.tool_options()["opening"].as_f64().unwrap() - 2.5).abs() < 1e-9);
+    panel.click_role("Cancel", Role::BUTTON);
+    assert_eq!(panel.app().session.active().unwrap().doc, doc);
+}
+
+#[test]
+fn the_menu_chooses_the_tool_and_shows_the_panel() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run(COMMAND, json!({ "tool": turn::ID })).unwrap();
+    assert_eq!(app.session.tool_id(), turn::ID);
+    assert!(app.run(COMMAND, json!({ "tool": "pen" })).is_err());
+}
+
+#[test]
+fn every_text_has_a_german_translation() {
+    let de = include_str!("../i18n/de.tsv");
+    let source = include_str!("../schnitt.rs");
+    // Every text of the panel, in `tl!(…)` or in a list of buttons, and every tool's and menu item's name.
+    let mut texts: Vec<&str> = source.split("tl!(\"").skip(1).filter_map(|s| s.split('"').next()).collect();
+    texts.extend(source.split("(\"").skip(1).filter(|s| s.contains(", json!") || s.contains(", width(")).filter_map(|s| s.split('"').next()));
+    texts.retain(|t| t.contains(' ') || t.starts_with(char::is_uppercase));
+    texts.extend(TOOLS.iter().map(|t| t.label));
+    texts.extend(["Insert Test Piece", "New Step", "Pattern Cutting Panel", "Pattern Cutting"]);
+    assert!(texts.len() > 40, "{texts:?}");
+    for text in texts {
+        assert!(de.contains(&format!("\t{text}\t")), "{text}");
+    }
+}
+
+/// Every tool's part of the panel opens without a document and with one.
+#[test]
+fn every_tool_has_its_part_of_the_panel() {
+    for t in TOOLS {
+        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        app.run("schnitt.testPiece", json!({})).unwrap();
+        app.run("tool.select", json!({ "tool": t.id })).unwrap();
+        let mut panel = Panel::new(app, body);
+        panel.frame();
+        panel.click_role("New Step", Role::BUTTON);
+        assert_eq!(panel.app().session.active().unwrap().doc.artboards.len(), 2, "{}", t.id);
+    }
+}

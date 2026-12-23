@@ -1,0 +1,324 @@
+//! Pieces made of others: dividing one along a line, copying one out of a draft, making a seam as
+//! long as another, and the steps of a draft.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use craft_geom::{Affine, PathData, Point, Vec2};
+use schnitt_kern::allowance::keep;
+use schnitt_kern::areas::Areas;
+use schnitt_kern::seam::{self, Stretch};
+use schnitt_kern::split::{self, Half};
+use schnitt_kern::{Line, measure};
+use serde_json::{Value, json};
+use vectorcraft_color::Paint;
+use vectorcraft_doc::{Appearance, Document, Node, NodeId, NodeKind, Scaling};
+use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of, to_cm, to_pt};
+use vectorcraft_tools::schnitt::copy::draft_lines;
+
+use super::super::draw2::{set_geometry, sibling_with};
+use super::super::panelcmds::{artboards_art, beside_artboards, copy_artboard};
+use super::super::{CommandSpec, bad, cmd, finite_numbers, has_doc, id_param, number_or, switch_or};
+use super::{allowance, black, piece, point};
+use crate::{EngineError, Result, Session};
+
+const SPLIT: &str = "schnitt.split";
+const FIT: &str = "schnitt.fit";
+const COPY: &str = "schnitt.copyOut";
+/// How far a new part is put from the one it comes from when nothing else is said (cm).
+const GAP: f64 = 2.0;
+
+pub fn specs() -> Vec<CommandSpec> {
+    vec![
+        cmd!(
+            "schnitt.split",
+            "Divide Piece",
+            [],
+            None,
+            "{id: the outline of a pattern piece, start and end: [x, y] pt on its edge, or line: the id of an open path drawn over it from edge to edge (what sticks out is left off, and the path goes: it is an edge of both parts then), gap?: cm=2 (how far the smaller part moves away), reach?: pt=3 (how far the line's ends may be off the edge)} divides the piece in two. Both get the line as a seam of the same shape and length; lines and objects on the piece go with the part they lie on → {ids: [the outlines, the larger part's first], length: cm of the new seam, areas: [cm²]}",
+            has_doc,
+            divide
+        ),
+        cmd!(
+            "schnitt.fit",
+            "Match Seam Length",
+            [],
+            None,
+            "{id: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, count?: 1 (so many seams from there on, as one), length: cm, atEnd?: bool=true (the seam's end moves, otherwise its start)} makes the seam that long: a longer one goes on straight, a shorter one stops earlier, and the edge beside it runs to its new end → {length: cm, was: cm}",
+            has_doc,
+            fit
+        ),
+        cmd!(
+            "schnitt.copyOut",
+            "Copy Out Piece",
+            [],
+            None,
+            "{points: [[x, y] pt…], each in an area that lines of the draft enclose, lines?: bool=true (the lines on the areas come along), by?: [x, y] pt (how far the copy is moved; right of the draft by default), name?} copies the areas out as one piece: a closed outline, in a group with the lines on it. The draft stays as it is → {id: the group or path, outline, area: cm²}",
+            has_doc,
+            copy_out
+        ),
+        cmd!(
+            "schnitt.step",
+            "New Step",
+            [],
+            None,
+            "{} copies the active artboard with everything on it to the right of all others, as the next step of the draft (`Schritt 2`…), and makes the copy the active artboard. The step before stays as it is → {index, name}",
+            has_doc,
+            step
+        ),
+    ]
+}
+
+fn cm_param(p: &Value, key: &str, default: f64, c: &str) -> Result<f64> {
+    let v = number_or(p, key, default, c)?;
+    if v.is_finite() { Ok(v) } else { Err(bad(c, format!("`{key}` must be a finite number"))) }
+}
+
+/// The line to divide along: straight between two points, or a drawn one.
+fn dividing_line(s: &Session, p: &Value, found: &Found, reach: f64) -> Result<(Line, Option<NodeId>)> {
+    let Some(id) = id_param(p, "line") else {
+        return Ok((Line::polyline([to_cm(point(p, "start", SPLIT)?), to_cm(point(p, "end", SPLIT)?)]), None));
+    };
+    let n = s.doc()?.doc.node(id).ok_or(EngineError::NoNode(id))?;
+    let drawn = match n.path_data().map(|d| d.subpaths.as_slice()) {
+        Some([only]) if !only.closed => bridge::line_of(only),
+        _ => return Err(bad(SPLIT, "`line` must be an open path in one part")),
+    };
+    let line = split::trimmed(&found.piece.outline, &drawn, reach).ok_or_else(|| bad(SPLIT, "the line does not run over the piece from edge to edge"))?;
+    Ok((line, Some(id)))
+}
+
+fn divide(s: &mut Session, p: &Value) -> Result<Value> {
+    let mut found = piece(s, p, SPLIT)?;
+    if !s.doc()?.doc.is_editable(found.outline) {
+        return Err(bad(SPLIT, "the piece is locked or hidden"));
+    }
+    let gap = cm_param(p, "gap", GAP, SPLIT)?.clamp(0.0, 1_000.0);
+    let reach = number_or(p, "reach", 3.0, SPLIT)?.clamp(0.0, 100.0) / PT_PER_CM;
+    let (line, drawn) = dividing_line(s, p, &found, reach)?;
+    // The drawn line becomes an edge of both parts.
+    if let Some(id) = drawn {
+        let (inner, lines) = std::mem::take(&mut found.piece.inner).into_iter().zip(std::mem::take(&mut found.lines)).filter(|(_, l)| l.0 != id).unzip();
+        (found.piece.inner, found.lines) = (inner, lines);
+    }
+    let halves = split::split(&found.piece, &line, reach).map_err(|e| bad(SPLIT, e.to_string()))?;
+    let area = |h: &Half| measure::area(&h.piece.outline);
+    let [a, b] = halves;
+    let (large, small) = if area(&a) >= area(&b) { (a, b) } else { (b, a) };
+    let by = to_pt((away(&small, &line) * gap).to_point()).to_vec2();
+    let new = s.edit("Divide Piece", |d, sel| {
+        let new = write_halves(d, &found, &large, &small, by)?;
+        if let Some(id) = drawn {
+            d.remove(id)?;
+        }
+        sel.prune(d);
+        if sel.contains(found.outline) {
+            sel.select_path_whole(found.outline);
+        }
+        Ok(new)
+    })?;
+    Ok(json!({ "ids": [found.outline.0, new.0], "length": measure::length(&line), "areas": [area(&large), area(&small)] }))
+}
+
+/// The direction away from the other part: square to the line between the seam's ends.
+fn away(half: &Half, line: &Line) -> Vec2 {
+    use craft_geom::kurbo::Shape;
+    let (Some(a), Some(b)) = (line.nodes.first(), line.nodes.last()) else { return Vec2::ZERO };
+    let along = b.p - a.p;
+    let square = Vec2::new(-along.y, along.x).normalize();
+    // The middle of the part is on its own side of the line.
+    let middle = half.piece.outline.to_path().bounding_box().center();
+    if (middle - a.p.midpoint(b.p)).dot(square) < 0.0 { -square } else { square }
+}
+
+/// The paths of a half's lines, by the path each comes from.
+fn by_path(found: &Found, half: &Half) -> BTreeMap<NodeId, PathData> {
+    let mut out: BTreeMap<NodeId, PathData> = BTreeMap::new();
+    for (line, from) in half.piece.inner.iter().zip(&half.from) {
+        if let Some((id, _)) = found.lines.get(*from) {
+            out.entry(*id).or_default().subpaths.push(subpath_of(line));
+        }
+    }
+    out
+}
+
+/// Write the two parts: the piece itself becomes the larger one, and the smaller one is new, moved by
+/// `by`. Returns the new outline.
+fn write_halves(d: &mut Document, found: &Found, large: &Half, small: &Half, by: Vec2) -> Result<NodeId> {
+    let mut outline = sibling_with(d, found.outline, PathData::single(subpath_of(&small.piece.outline)))?;
+    let new = outline.id;
+    let (stay, go) = (by_path(found, large), by_path(found, small));
+    let mut children = vec![];
+    for (id, path) in go {
+        children.push(Arc::new(sibling_with(d, id, path)?));
+    }
+    // Objects that are no paths go with the part their centre lies on.
+    let region = small.piece.outline.to_path();
+    let own_group = d.parent_of(found.outline).filter(|p| d.node(*p).is_some_and(|n| matches!(n.kind, NodeKind::Group { clip: false, .. })));
+    for (id, centre) in &found.others {
+        use craft_geom::kurbo::Shape;
+        if region.winding(*centre) != 0 {
+            children.push(d.remove(*id)?);
+        }
+    }
+    for id in found.lines.iter().map(|(id, _)| *id).collect::<std::collections::BTreeSet<_>>() {
+        match stay.get(&id) {
+            Some(path) => set_geometry(d, id, path.clone())?,
+            None => {
+                d.remove(id)?;
+            }
+        }
+    }
+    set_geometry(d, found.outline, PathData::single(subpath_of(&large.piece.outline)))?;
+    bridge::set_data(&mut outline, bridge::GIVEN, None);
+    let beside = own_group.unwrap_or(found.outline);
+    let name = d.node(beside).and_then(|n| n.name.clone());
+    let (parent, at, _) = d.position(beside).ok_or(EngineError::NoNode(beside))?;
+    let mut node = if own_group.is_some() {
+        children.insert(0, Arc::new(outline));
+        let id = d.alloc_id();
+        Node::group(id, children)
+    } else {
+        outline
+    };
+    if let Some(name) = name {
+        node.name = Some(format!("{name} 2"));
+        if let Some(n) = d.node_mut(beside) {
+            n.name = Some(format!("{name} 1"));
+        }
+    }
+    node.transform(Affine::translate(by), Scaling::default());
+    d.insert(parent, at + 1, node)?;
+    if let Some(given) = &found.given {
+        let old = (&found.piece.outline, given.as_slice());
+        let stays = keep::moved(old, &large.piece.outline, keep::USUAL, |p| p);
+        allowance::renew(d, found.outline, found.cutting, &large.piece.outline, &stays)?;
+        let goes = keep::moved(old, &small.piece.outline, keep::USUAL, |p| p);
+        let there = small.piece.outline.turned(Affine::translate(to_cm(by.to_point()).to_vec2()));
+        allowance::renew(d, new, None, &there, &goes)?;
+    }
+    Ok(new)
+}
+
+fn fit(s: &mut Session, p: &Value) -> Result<Value> {
+    let found = piece(s, p, FIT)?;
+    if !s.doc()?.doc.is_editable(found.outline) {
+        return Err(bad(FIT, "the piece is locked or hidden"));
+    }
+    let outline = &found.piece.outline;
+    let seams = measure::seams(outline);
+    let whole = |key: &str, default: u64| p.get(key).map_or(Some(default), Value::as_u64).and_then(|v| usize::try_from(v).ok());
+    let first = whole("seam", u64::MAX).filter(|i| *i < seams.len()).ok_or_else(|| bad(FIT, "`seam` is not the number of a seam of this piece"))?;
+    let count = whole("count", 1).filter(|n| (1..seams.len()).contains(n)).ok_or_else(|| bad(FIT, "`count` must leave a seam that stays"))?;
+    let last = (first + count - 1) % seams.len();
+    let (Some(a), Some(b)) = (seams.get(first), seams.get(last)) else { return Err(bad(FIT, "no such seam")) };
+    let stretch = Stretch { from: a.from, to: b.to };
+    let was = seam::length(outline, stretch);
+    let length = cm_param(p, "length", f64::NAN, FIT)?;
+    let at_end = switch_or(p, "atEnd", true, FIT)?;
+    let made = seam::fit(outline, stretch, at_end, length).map_err(|e| bad(FIT, e.to_string()))?;
+    let now = seam::length(&made.line, made.stretch);
+    if made.line != *outline {
+        s.edit("Match Seam Length", |d, sel| {
+            set_geometry(d, found.outline, PathData::single(subpath_of(&made.line)))?;
+            if sel.contains(found.outline) {
+                sel.select_path_whole(found.outline);
+            }
+            if let Some(given) = &found.given {
+                // The seams are the same ones in the same order, unless a corner went flat; but the
+                // line may start at another of them now, and the edge beside the new end lies elsewhere.
+                let now = measure::seams(&made.line);
+                let start = now.iter().position(|s| s.from == made.stretch.from % made.line.nodes.len());
+                let given = match start.filter(|_| now.len() == given.len()) {
+                    Some(start) => {
+                        let n = now.len();
+                        let was = |i: usize| given.get((first + i + n - start) % n);
+                        now.iter().enumerate().filter_map(|(i, s)| was(i).map(|g| keep::Given { length: s.length, ..*g })).collect()
+                    }
+                    None => keep::moved((outline, given), &made.line, keep::USUAL, |p| p),
+                };
+                allowance::renew(d, found.outline, found.cutting, &made.line, &given)?;
+            }
+            Ok(())
+        })?;
+    }
+    Ok(json!({ "length": now, "was": was }))
+}
+
+fn copy_out(s: &mut Session, p: &Value) -> Result<Value> {
+    let points: Vec<Point> = p
+        .get("points")
+        .and_then(Value::as_array)
+        .and_then(|all| all.iter().map(|v| finite_numbers::<2>(v).map(|[x, y]| Point::new(x, y))).collect::<Option<_>>())
+        .filter(|all: &Vec<Point>| !all.is_empty())
+        .ok_or_else(|| bad(COPY, "`points` must be points [x, y], each in an area to copy"))?;
+    let with_lines = switch_or(p, "lines", true, COPY)?;
+    let st = s.doc()?;
+    let draft = draft_lines(&st.doc, st.isolation, points.first().copied());
+    let lines: Vec<Line> = draft.iter().map(|(_, l)| l.clone()).collect();
+    let areas = Areas::of(&lines).map_err(|e| bad(COPY, e.to_string()))?;
+    let chosen: Vec<usize> =
+        points.iter().map(|p| areas.at(to_cm(*p))).collect::<Option<_>>().ok_or_else(|| bad(COPY, "the lines do not enclose an area here"))?;
+    let mut copy = areas.copy_out(&chosen).map_err(|e| bad(COPY, e.to_string()))?;
+    if !with_lines {
+        copy.inner.clear();
+    }
+    let by = match p.get("by").filter(|v| !v.is_null()) {
+        Some(_) => point(p, "by", COPY)?.to_vec2(),
+        None => right_of(&lines, &copy.outline),
+    };
+    let name = p.get("name").and_then(Value::as_str).unwrap_or("Schnittteil").to_owned();
+    let parent = s.doc()?.target_parent()?;
+    let area = measure::area(&copy.outline);
+    let (id, outline) = s.edit("Copy Out Piece", |d, sel| {
+        let outline = d.alloc_id();
+        let mut path = Node::path(outline, PathData::single(subpath_of(&copy.outline)), Appearance::basic(Paint::None, black(), 1.0));
+        path.name = Some("Umriss".into());
+        let mut children = vec![Arc::new(path)];
+        for (line, from) in &copy.inner {
+            let Some((source, _)) = draft.get(*from) else { continue };
+            let mut n = sibling_with(d, *source, PathData::single(subpath_of(line)))?;
+            bridge::set_data(&mut n, bridge::GIVEN, None);
+            children.push(Arc::new(n));
+        }
+        let id = d.alloc_id();
+        let mut group = Node::group(id, children);
+        group.name = Some(name);
+        group.transform(Affine::translate(by), Scaling::default());
+        d.insert(parent, usize::MAX, group)?;
+        sel.set([id]);
+        Ok((id, outline))
+    })?;
+    Ok(json!({ "id": id.0, "outline": outline.0, "area": area }))
+}
+
+/// How far to move a copy so that it lies right of the whole draft (pt).
+fn right_of(draft: &[Line], copy: &Line) -> Vec2 {
+    use craft_geom::kurbo::Shape;
+    let right = draft.iter().map(|l| l.to_path().bounding_box().x1).fold(f64::MIN, f64::max);
+    Vec2::new((right + GAP - copy.to_path().bounding_box().x0) * PT_PER_CM, 0.0)
+}
+
+/// The index of the view's active artboard, else of the one the document opened on, else the first.
+pub(super) fn active_artboard(st: &crate::DocState) -> usize {
+    let at = |id: Option<u32>| id.and_then(|id| st.doc.artboards.iter().position(|a| a.id == id));
+    at(st.active_artboard).or_else(|| at(st.doc.opened_artboard)).unwrap_or(0)
+}
+
+fn step(s: &mut Session, _p: &Value) -> Result<Value> {
+    let index = active_artboard(s.doc()?);
+    let art = artboards_art(s, &[index], true, true, false)?.into_iter().flat_map(|(_, art)| art).collect::<Vec<_>>();
+    let (new, name, id) = s.edit("New Step", |d, sel| {
+        let rect = d.artboards.get(index).map(|a| a.rect).ok_or_else(|| EngineError::Other("there is no artboard".into()))?;
+        let by = beside_artboards(d, rect);
+        let (new, _) = copy_artboard(d, index, by, &art, Scaling::default())?;
+        let taken = |name: &str| d.artboards.iter().any(|a| a.name == name);
+        let name = (d.artboards.len()..).map(|n| format!("Schritt {n}")).find(|name| !taken(name)).unwrap_or_default();
+        let board = d.artboards.get_mut(new).ok_or_else(|| EngineError::Other("the artboard was not copied".into()))?;
+        board.name.clone_from(&name);
+        sel.clear();
+        Ok((new, name, board.id))
+    })?;
+    s.doc_mut()?.active_artboard = Some(id);
+    Ok(json!({ "index": new, "name": name }))
+}

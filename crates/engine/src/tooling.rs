@@ -2148,7 +2148,20 @@ impl Session {
         if active {
             self.finish_tool_edit_later().map_err(|e| e.to_string())?;
         }
-        Ok(self.set_tool_options(Some(id), &values))
+        let set = self.set_tool_options(Some(id), &values);
+        if !active {
+            return Ok(set);
+        }
+        self.tell_tool_history_moved();
+        let acts = self.with_tool_cx(self.last_view, |t, cx| t.options_set(cx));
+        if !acts.is_empty() {
+            let done = self.apply_actions(acts);
+            if self.lender.is_none() {
+                self.tool_step = self.history_step();
+            }
+            done.map_err(|e| e.to_string())?;
+        }
+        Ok(self.tool_options())
     }
 
     /// Let the active tool finish work a command from outside it ended ([`vectorcraft_tools::Tool::after_command`]):

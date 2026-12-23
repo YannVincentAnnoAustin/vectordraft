@@ -43,6 +43,7 @@ pub mod repeat_grid;
 pub mod repeat_radial;
 pub mod repeater;
 pub mod rulerguide;
+pub mod schnitt;
 pub mod select;
 pub mod select_by_path;
 pub mod settings;
@@ -200,6 +201,11 @@ pub trait Tool: Send {
     }
 
     fn set_option(&mut self, _key: &str, _value: &Value) {}
+    /// Options were set on the active tool from outside it (its panel, an agent): what they change
+    /// in the document at once (the Cut and Turn tool turns by the typed value).
+    fn options_set(&mut self, _cx: &ToolContext) -> Vec<Action> {
+        vec![]
+    }
     /// Whether [`Self::set_option`] takes `value` for option `key` as it is: an error names an
     /// option the tool doesn't have, a value of the wrong type or a number out of range
     /// (`tool.setOption` checks every option it is given with this before it sets any). A tool

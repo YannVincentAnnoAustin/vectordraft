@@ -644,6 +644,7 @@ pub fn show_icon_panel(app: &mut VectorcraftApp, ui: &mut Ui, id: &str) {
         crate::addons::pathtools::shape::ID => crate::addons::pathtools::shape::show(app, ui),
         crate::addons::pen::ID => crate::addons::pen::show(app, ui),
         crate::addons::units::ID => crate::addons::units::show(app, ui),
+        crate::schnitt::ID => crate::schnitt::show(app, ui),
         id if library_panel::parse(id).is_some() => library_panel::show(app, ui, id),
         id if plugin_panel::parse(id).is_some() => plugin_panel::show(app, ui, id),
         _ => {

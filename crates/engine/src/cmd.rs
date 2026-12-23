@@ -97,6 +97,7 @@ pub mod rasterfx;
 mod recolor;
 pub mod recovery;
 pub(crate) mod repeater;
+mod schnitt;
 pub mod scripts;
 pub(crate) mod select;
 pub(crate) mod shaper;
@@ -373,6 +374,7 @@ pub fn command_specs() -> &'static [CommandSpec] {
         v.extend(fileio::specs());
         v.extend(create::specs());
         v.extend(dimension::specs());
+        v.extend(schnitt::specs());
         v.extend(object::specs());
         v.extend(path::specs());
         v.extend(select::specs());

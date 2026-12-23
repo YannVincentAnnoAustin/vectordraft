@@ -885,6 +885,7 @@ fn run_ui_part6(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
             app.try_select_tool(tool).map(|()| json!({"tool": app.session.tool_id()}))
         }
         crate::touch::TOGGLE_MODE => crate::touch::toggle_mode(app),
+        crate::schnitt::COMMAND => crate::schnitt::open(app, p),
         crate::addons::pathtools::corner::COMMAND => crate::addons::pathtools::corner::open(app),
         crate::addons::pathtools::shared_edge::COMMAND => crate::addons::pathtools::shared_edge::open(app),
         crate::addons::arrange::ZOOM => crate::addons::arrange::zoom(app),

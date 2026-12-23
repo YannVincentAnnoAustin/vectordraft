@@ -476,6 +476,7 @@ fn built_in_tree(english_names: bool, listed: &Listed) -> Vec<(&'static str, Vec
                 ),
             ],
         ),
+        (crate::schnitt::NAME, crate::schnitt::menu()),
         (
             "Type",
             vec![

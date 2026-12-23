@@ -1,0 +1,191 @@
+//! Pattern pieces in the document. A piece is a closed path, or a group that holds one with the
+//! lines drawn inside it. This is the only place where points become centimetres and back.
+
+use craft_geom::{Anchor, AnchorKind, PathData, Point, SubPath};
+use schnitt_kern::allowance::keep::Given;
+use schnitt_kern::{Line, Node as Knot, Piece};
+use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
+
+/// Points to a centimetre.
+pub const PT_PER_CM: f64 = 72.0 / 2.54;
+
+/// The object data (SVG's `data-…`) in which an outline has what its seams are given.
+pub const GIVEN: &str = "schnitt-naht";
+/// The object data that marks a path as the cutting line of the piece it is grouped with.
+pub const CUTTING: &str = "schnitt-schnittlinie";
+
+fn data<'a>(n: &'a Node, key: &str) -> Option<&'a str> {
+    n.extras().attrs.as_ref()?.data.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+}
+
+/// Note `value` on `n`, or take the note away.
+pub fn set_data(n: &mut Node, key: &str, value: Option<String>) {
+    n.edit_attrs(|a| {
+        a.data.retain(|(k, _)| k != key);
+        a.data.extend(value.map(|v| (key.to_owned(), v)));
+    });
+}
+
+/// Is `n` the cutting line of a piece?
+pub fn is_cutting_line(n: &Node) -> bool {
+    data(n, CUTTING).is_some()
+}
+
+/// What the seams of outline `n` were given: `width hem length` for each, in centimetres.
+pub fn given_of(n: &Node) -> Option<Vec<Given>> {
+    let one = |text: &str| {
+        let mut parts = text.split_whitespace().map(|v| v.parse::<f64>().ok().filter(|v| v.is_finite()));
+        let (width, hem, length) = (parts.next()??, parts.next()??, parts.next()??);
+        Some(Given::new(width.clamp(0.0, 100.0), hem != 0.0, length))
+    };
+    data(n, GIVEN)?.split(';').map(one).collect()
+}
+
+pub fn given_text(given: &[Given]) -> String {
+    given.iter().map(|g| format!("{} {} {}", g.width, u8::from(g.hem), g.length)).collect::<Vec<_>>().join(";")
+}
+
+pub fn to_cm(p: Point) -> Point {
+    Point::new(p.x / PT_PER_CM, p.y / PT_PER_CM)
+}
+
+pub fn to_pt(p: Point) -> Point {
+    Point::new(p.x * PT_PER_CM, p.y * PT_PER_CM)
+}
+
+/// A pattern piece found in the document.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Found {
+    /// The path that is its outline.
+    pub outline: NodeId,
+    pub piece: Piece,
+    /// The path and subpath each inner line of `piece` comes from.
+    pub lines: Vec<(NodeId, usize)>,
+    /// The other objects on the piece (type, images, groups), each with its centre (cm).
+    pub others: Vec<(NodeId, Point)>,
+    /// What its seams are given, once it has seam allowances.
+    pub given: Option<Vec<Given>>,
+    /// The path that is its cutting line.
+    pub cutting: Option<NodeId>,
+}
+
+/// A subpath in centimetres. A closed one that repeats its first point at its end has it once.
+pub fn line_of(sp: &SubPath) -> Line {
+    let mut nodes: Vec<Knot> =
+        sp.anchors.iter().map(|a| Knot { p: to_cm(a.p), h_in: to_cm(a.h_in), h_out: to_cm(a.h_out), smooth: a.kind == AnchorKind::Smooth }).collect();
+    let repeats = nodes.len() > 2 && nodes.first().zip(nodes.last()).is_some_and(|(a, b)| a.p.distance(b.p) < schnitt_kern::shape::SAME);
+    if sp.closed
+        && repeats
+        && let Some(last) = nodes.pop()
+        && let Some(first) = nodes.first_mut()
+    {
+        first.h_in = if last.h_in == last.p { first.p } else { last.h_in };
+    }
+    Line { nodes, closed: sp.closed }
+}
+
+pub fn subpath_of(line: &Line) -> SubPath {
+    let anchor = |n: &Knot| {
+        let p = to_pt(n.p);
+        let handle = |h: Point| if h == n.p { p } else { to_pt(h) };
+        let mut a = Anchor::with_handles(p, handle(n.h_in), handle(n.h_out));
+        a.kind = if n.smooth { AnchorKind::Smooth } else { AnchorKind::Corner };
+        a
+    };
+    SubPath::new(line.nodes.iter().map(anchor).collect(), line.closed)
+}
+
+/// The path of node `n` when it can be the outline of a piece: closed and in one part.
+fn outline_path(n: &Node) -> Option<&SubPath> {
+    match &n.kind {
+        NodeKind::Path { path, guide: false, clipping: false, .. } if !is_cutting_line(n) => match path.subpaths.as_slice() {
+            [only] if only.closed && only.anchors.len() > 1 => Some(only),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn has(outline: &SubPath, p: Point) -> bool {
+    use craft_geom::kurbo::Shape;
+    PathData::single(outline.clone()).to_bezpath().winding(p) != 0
+}
+
+/// The group that holds `id` with its other members, unless the path stands on its own.
+fn members(doc: &Document, id: NodeId) -> Vec<&Node> {
+    let group = doc.parent_of(id).and_then(|p| doc.node(p)).filter(|p| matches!(p.kind, NodeKind::Group { clip: false, .. }));
+    group.and_then(|g| g.children()).map(|c| c.iter().map(|n| &**n).collect()).unwrap_or_default()
+}
+
+/// The outline of the piece that path `id` belongs to: the largest closed path of its group that
+/// surrounds it, or the path itself. A cutting line belongs to the piece it is grouped with.
+pub fn outline_of(doc: &Document, id: NodeId) -> Option<NodeId> {
+    let own = doc.node(id)?;
+    if is_cutting_line(own) {
+        let paths = members(doc, id).into_iter().filter_map(|n| outline_path(n).map(|sp| (n.id, sp.area())));
+        return paths.max_by(|a, b| a.1.total_cmp(&b.1)).map(|(id, _)| id);
+    }
+    let own_path = own.path_data()?.subpaths.first()?;
+    let at = own_path.anchors.first()?.p;
+    let size = if own_path.closed { own_path.area() } else { 0.0 };
+    let around = members(doc, id)
+        .into_iter()
+        .filter(|n| n.id != id)
+        .filter_map(|n| outline_path(n).map(|sp| (n.id, sp)))
+        .filter(|(_, sp)| sp.area() > size && has(sp, at))
+        .max_by(|a, b| a.1.area().total_cmp(&b.1.area()));
+    around.map(|(id, _)| id).or_else(|| outline_path(own).map(|_| id))
+}
+
+/// The piece whose outline is path `id` (or the piece that path lies in).
+pub fn piece_of(doc: &Document, id: NodeId) -> Option<Found> {
+    let outline = outline_of(doc, id)?;
+    let own = doc.node(outline)?;
+    let sp = outline_path(own)?;
+    let piece = Piece { outline: line_of(sp), inner: vec![] };
+    let mut found = Found { outline, piece, lines: vec![], others: vec![], given: given_of(own), cutting: None };
+    let editable = doc.editable();
+    for n in members(doc, outline) {
+        if n.id == outline || !editable(n.id) {
+            continue;
+        }
+        match &n.kind {
+            NodeKind::Path { .. } if is_cutting_line(n) => found.cutting = Some(n.id),
+            NodeKind::Path { path, guide: false, .. } => {
+                // A path belongs to the piece when any of it lies on it.
+                let on = |sp: &SubPath, other: &SubPath| {
+                    use craft_geom::kurbo::ParamCurve;
+                    (0..other.segment_count()).any(|i| [0.1, 0.5, 0.9].iter().any(|t| has(sp, other.segment(i).eval(*t))))
+                };
+                if !path.subpaths.iter().any(|other| on(sp, other)) {
+                    continue;
+                }
+                for (i, other) in path.subpaths.iter().enumerate() {
+                    found.piece.inner.push(line_of(other));
+                    found.lines.push((n.id, i));
+                }
+            }
+            NodeKind::Path { .. } => {}
+            _ => {
+                if let Some(c) = n.geometric_bounds().map(|b| b.center()).filter(|c| has(sp, *c)) {
+                    found.others.push((n.id, to_cm(c)));
+                }
+            }
+        }
+    }
+    Some(found)
+}
+
+/// Every path of the document that can be edited and is the outline of a piece.
+pub fn outlines(doc: &Document, isolation: Option<NodeId>) -> Vec<NodeId> {
+    let mut paths = vec![];
+    doc.walk(|n| {
+        if outline_path(n).is_some() {
+            paths.push(n.id);
+        }
+    });
+    let editable = doc.editable();
+    let root = crate::ordinary_isolation(doc, isolation);
+    paths.retain(|id| editable(*id) && crate::in_isolation(doc, root, *id) && outline_of(doc, *id) == Some(*id));
+    paths
+}

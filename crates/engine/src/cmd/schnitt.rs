@@ -1,0 +1,277 @@
+//! Pattern cutting (VectorDraft): turning a part of a pattern piece, measuring a piece, and the
+//! invented test piece. The calculations are the `schnitt-kern` crate's; pieces are found in the
+//! document and written back through [`vectorcraft_tools::schnitt::bridge`].
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use craft_geom::{PathData, Point};
+use schnitt_kern::allowance::keep;
+use schnitt_kern::{Amount, Cut, InnerPart, Line, Side, Turned, measure};
+use serde_json::{Value, json};
+use vectorcraft_color::{Color, Paint};
+use vectorcraft_doc::{Appearance, Document, Node, NodeId, NodeKind, Scaling};
+use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of, to_cm, to_pt};
+
+use super::draw2::{set_geometry, sibling_with};
+use super::{CommandSpec, always, bad, cmd, finite_numbers, has_doc, id_param, number_or, str_param};
+use crate::{EngineError, Result, Session};
+
+mod allowance;
+mod layout;
+mod parts;
+
+const TURN: &str = "schnitt.turn";
+const MEASURE: &str = "schnitt.measure";
+/// The name of the line that a closed dart leaves.
+const OLD_DART: &str = "Alter Abnäher";
+/// The width of the lines the commands draw (pt).
+const HAIR: f64 = 0.5;
+
+pub fn specs() -> Vec<CommandSpec> {
+    let mut specs = vec![
+        cmd!(
+            "schnitt.turn",
+            "Cut and Turn",
+            [],
+            None,
+            "{id: the outline of a pattern piece (a closed path; in a group the lines on it belong to it), start: [x, y] pt on its edge, tip: [x, y] pt on its edge (a dart's tip, or the point to turn around), side?: \"small\" (default)|\"large\"|\"a\"|\"b\" (the part that turns), one of percent (100 closes the dart at the tip), cm (the opening at the edge, straight across) and degrees (positive opens the cut), reach?: pt=0.5 (how far start and tip may be off the edge)} cuts the piece from start to tip and turns one part around the tip. The outline stays one closed path; a dart closed exactly leaves one line, and lines on the piece are divided at the cut and turn along. One undo step, none for a turn of 0 → {degrees, percent (null without a dart), opening: cm, closed, joined, step: cm between the ends of the closed dart's legs, ids}",
+            has_doc,
+            turn
+        ),
+        cmd!(
+            query "schnitt.measure",
+            "Measure Pattern Piece",
+            [],
+            None,
+            "{id: the outline of a pattern piece} → {id, area: cm², length: cm, seams: [{from: [x, y] pt, to: [x, y] pt, length: cm}] (from corner to corner), lines: [{id, length: cm}]}",
+            has_doc,
+            measure_piece
+        ),
+        cmd!(
+            "schnitt.testPiece",
+            "Insert Test Piece",
+            [],
+            None,
+            "{at?: [x, y] pt, where its neck point at the centre front starts} draws an invented front piece with a shoulder dart, bust and waist line and a control square of 10 × 10 cm. Without an open document it makes one in centimetres first → {id: the group, outline}",
+            always,
+            test_piece
+        ),
+    ];
+    specs.extend(parts::specs());
+    specs.extend(allowance::specs());
+    specs.extend(layout::specs());
+    specs
+}
+
+fn point(p: &Value, key: &str, c: &str) -> Result<Point> {
+    let [x, y] = p.get(key).and_then(finite_numbers).ok_or_else(|| bad(c, format!("`{key}` must be a point [x, y]")))?;
+    Ok(Point::new(x, y))
+}
+
+/// The piece `p` names, which must be one that can be edited.
+fn piece(s: &Session, p: &Value, c: &str) -> Result<Found> {
+    let id = id_param(p, "id").ok_or_else(|| bad(c, "`id` must be the outline of a pattern piece"))?;
+    let d = &s.doc()?.doc;
+    d.node(id).ok_or(EngineError::NoNode(id))?;
+    bridge::piece_of(d, id).ok_or_else(|| bad(c, "this is not a pattern piece: it needs a closed outline in one part"))
+}
+
+fn amount(p: &Value) -> Result<Amount> {
+    let given: Vec<&str> = ["percent", "cm", "degrees"].into_iter().filter(|k| p.get(*k).is_some_and(|v| !v.is_null())).collect();
+    let [key] = given.as_slice() else { return Err(bad(TURN, "give exactly one of `percent`, `cm` and `degrees`")) };
+    let v = number_or(p, key, 0.0, TURN)?;
+    if !v.is_finite() {
+        return Err(bad(TURN, format!("`{key}` must be a finite number")));
+    }
+    Ok(match *key {
+        "percent" => Amount::Percent(v),
+        "cm" => Amount::Cm(v),
+        _ => Amount::Degrees(v),
+    })
+}
+
+fn turn(s: &mut Session, p: &Value) -> Result<Value> {
+    let found = piece(s, p, TURN)?;
+    if !s.doc()?.doc.is_editable(found.outline) {
+        return Err(bad(TURN, "the piece is locked or hidden"));
+    }
+    let amount = amount(p)?;
+    let reach = number_or(p, "reach", 0.5, TURN)?.clamp(0.0, 100.0) / PT_PER_CM;
+    let (start, tip) = (to_cm(point(p, "start", TURN)?), to_cm(point(p, "tip", TURN)?));
+    let cut = Cut::plan(&found.piece, start, tip, reach).map_err(|e| bad(TURN, e.to_string()))?;
+    let side = match str_param(p, "side").unwrap_or("small") {
+        "small" => cut.smaller(),
+        "large" => cut.smaller().other(),
+        "a" => Side::A,
+        "b" => Side::B,
+        _ => return Err(bad(TURN, "`side` must be \"small\", \"large\", \"a\" or \"b\"")),
+    };
+    let angle = cut.angle_for(amount, side).map_err(|e| bad(TURN, e.to_string()))?;
+    let dart = cut.dart(side);
+    let turned = cut.turn(side, angle);
+    let mut out = json!({
+        "degrees": angle.to_degrees(),
+        "percent": dart.map(|d| 100.0 * angle / d.angle),
+        "opening": cut.opening(angle),
+        "closed": dart.is_some_and(|d| (d.angle - angle).abs() < 1e-9),
+        "joined": turned.joined,
+        "step": turned.step,
+        "ids": [found.outline.0],
+    });
+    if angle.abs() < 1e-9 {
+        return Ok(out);
+    }
+    let ids = s.edit("Cut and Turn", |d, sel| {
+        let ids = write(d, &found, turned, |p| cut.contains(side, p))?;
+        // Points of the outline that were selected are other points now.
+        for id in &ids {
+            if sel.contains(*id) {
+                sel.select_path_whole(*id);
+            }
+        }
+        Ok(ids)
+    })?;
+    out["ids"] = json!(ids.iter().map(|i| i.0).collect::<Vec<_>>());
+    Ok(out)
+}
+
+/// Give `n` one stroke of a hairline's width, painted as its stroke was, and no fill.
+fn hairline(n: &mut Node) {
+    let paint = n.appearance.stroke().map_or_else(black, |s| s.paint.clone());
+    n.appearance = Appearance::basic(Paint::None, paint, HAIR).into();
+}
+
+fn black() -> Paint {
+    Paint::solid(Color::BLACK)
+}
+
+/// Put `turned` in place of the piece `found`. Every path keeps its look; one that the cut divided
+/// becomes a path for each part. `moves` tells whether a place of the piece turned along. Returns
+/// the paths that changed.
+fn write(d: &mut Document, found: &Found, turned: Turned, moves: impl Fn(Point) -> bool) -> Result<Vec<NodeId>> {
+    set_geometry(d, found.outline, PathData::single(subpath_of(&turned.outline)))?;
+    let mut ids = vec![found.outline];
+    let mut by_path: BTreeMap<NodeId, Vec<InnerPart>> = BTreeMap::new();
+    let mut old = vec![];
+    for part in turned.inner {
+        match part.from.and_then(|i| found.lines.get(i)) {
+            Some((id, _)) => by_path.entry(*id).or_default().push(part),
+            None => old.push(part.line),
+        }
+    }
+    for (id, parts) in by_path {
+        if parts.iter().any(|p| p.moved || p.divided) {
+            ids.extend(write_lines(d, id, parts)?);
+        }
+    }
+    if let Some(given) = &found.given {
+        let old = &found.piece.outline;
+        let back = |p: Point| if old.nearest(p).is_some_and(|n| n.distance < 1e-4) { p } else { turned.by.inverse() * p };
+        let given = keep::moved((old, given), &turned.outline, 0.0, back);
+        allowance::renew(d, found.outline, found.cutting, &turned.outline, &given)?;
+    }
+    let turn = craft_geom::Affine::scale(PT_PER_CM) * turned.by * craft_geom::Affine::scale(1.0 / PT_PER_CM);
+    for (id, centre) in &found.others {
+        if moves(*centre)
+            && let Some(n) = d.node_mut(*id)
+        {
+            n.transform(turn, Scaling::default());
+            ids.push(*id);
+        }
+    }
+    for line in old {
+        ids.push(add_line(d, found.outline, &line, OLD_DART)?);
+    }
+    Ok(ids)
+}
+
+/// Path `id` made of `parts`: one path when nothing was divided and all of it turned, otherwise a
+/// path for each part, right above one another.
+fn write_lines(d: &mut Document, id: NodeId, parts: Vec<InnerPart>) -> Result<Vec<NodeId>> {
+    let whole = |parts: &[InnerPart]| PathData::new(parts.iter().map(|p| subpath_of(&p.line)).collect());
+    if parts.iter().all(|p| p.moved && !p.divided) {
+        set_geometry(d, id, whole(&parts))?;
+        return Ok(vec![id]);
+    }
+    let mut ids = vec![id];
+    let mut pieces = parts.into_iter().map(|p| PathData::single(subpath_of(&p.line)));
+    let Some(first) = pieces.next() else { return Ok(vec![]) };
+    let mut above = vec![];
+    for path in pieces {
+        above.push(sibling_with(d, id, path)?);
+    }
+    set_geometry(d, id, first)?;
+    let (parent, at, _) = d.position(id).ok_or(EngineError::NoNode(id))?;
+    for (k, n) in above.into_iter().enumerate() {
+        ids.push(d.insert(parent, at + 1 + k, n)?);
+    }
+    Ok(ids)
+}
+
+/// Draw `line` on the piece with outline `outline`, right above it. A piece that is a path on its
+/// own becomes a group, so that the line belongs to it.
+fn add_line(d: &mut Document, outline: NodeId, line: &Line, name: &str) -> Result<NodeId> {
+    let mut n = sibling_with(d, outline, PathData::single(subpath_of(line)))?;
+    n.name = Some(name.into());
+    hairline(&mut n);
+    let id = n.id;
+    let (parent, at, _) = d.position(outline).ok_or(EngineError::NoNode(outline))?;
+    let grouped = parent.and_then(|p| d.node(p)).is_some_and(|p| matches!(p.kind, NodeKind::Group { clip: false, .. }));
+    if grouped {
+        d.insert(parent, at + 1, n)?;
+    } else {
+        let piece = d.remove(outline)?;
+        let group = d.alloc_id();
+        d.insert(parent, at, Node::group(group, vec![piece, Arc::new(n)]))?;
+    }
+    Ok(id)
+}
+
+fn measure_piece(s: &mut Session, p: &Value) -> Result<Value> {
+    let found = piece(s, p, MEASURE)?;
+    let xy = |p: Point| [to_pt(p).x, to_pt(p).y];
+    let outline = &found.piece.outline;
+    let seams: Vec<Value> =
+        measure::seams(outline).iter().map(|s| json!({ "from": xy(s.start), "to": xy(s.end), "length": s.length })).collect();
+    let lines: Vec<Value> =
+        found.piece.inner.iter().zip(&found.lines).map(|(l, (id, _))| json!({ "id": id.0, "length": measure::length(l) })).collect();
+    Ok(json!({ "id": found.outline.0, "area": measure::area(outline), "length": measure::length(outline), "seams": seams, "lines": lines }))
+}
+
+/// How far the test piece stays off the artboard's corner (cm).
+const MARGIN: f64 = 5.0;
+
+fn test_piece(s: &mut Session, p: &Value) -> Result<Value> {
+    if s.active().is_none() {
+        s.execute("file.new", &json!({ "name": "Testschnitt", "width": "50 cm", "height": "60 cm", "units": "Centimeters" }))?;
+    }
+    let at = match p.get("at") {
+        Some(v) if !v.is_null() => to_cm(point(p, "at", "schnitt.testPiece")?),
+        _ => {
+            let corner = s.doc()?.doc.artboards.first().map_or(Point::ZERO, |a| a.rect.origin());
+            to_cm(corner) + (MARGIN, MARGIN)
+        }
+    };
+    let parent = s.doc()?.target_parent()?;
+    let (piece, names) = schnitt_kern::sample::front();
+    let to = craft_geom::Affine::translate(at.to_vec2());
+    let (group, outline) = s.edit("Insert Test Piece", |d, sel| {
+        let mut path = |line: &Line, name: &str, width: f64| {
+            let id = d.alloc_id();
+            let mut n = Node::path(id, PathData::single(subpath_of(&line.turned(to))), Appearance::basic(Paint::None, black(), width));
+            n.name = Some(name.into());
+            Arc::new(n)
+        };
+        let mut children = vec![path(&piece.outline, "Umriss", 1.0)];
+        children.extend(piece.inner.iter().zip(names).map(|(l, name)| path(l, name, HAIR)));
+        let outline = children.first().map_or(NodeId(0), |n| n.id);
+        let id = d.alloc_id();
+        let mut group = Node::group(id, children);
+        group.name = Some("Testschnitt".into());
+        d.insert(parent, usize::MAX, group)?;
+        sel.clear();
+        Ok((id, outline))
+    })?;
+    Ok(json!({ "id": group.0, "outline": outline.0 }))
+}

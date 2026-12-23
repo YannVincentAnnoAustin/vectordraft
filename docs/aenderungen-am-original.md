@@ -4,7 +4,8 @@ VectorDraft baut auf VectorCraft 0.27.0 auf (MIT/Apache-2.0). Diese Liste nennt 
 Originals, die für den eigenen Namen, das eigene Symbol und den eigenen Mac-Bau geändert wurde. Sie
 hilft beim Übernehmen späterer VectorCraft-Versionen: Nur an diesen Stellen kann es Konflikte geben.
 
-Neue Funktionen (zum Beispiel für Schnittteile) stehen hier nicht.
+Die Schnitt-Funktionen liegen in eigenen Dateien. Wo das Original dafür ergänzt wurde, steht am Ende
+unter „Schnitt-Funktionen“.
 
 ## Eigener Name, eigene Kennung, eigene Ordner
 
@@ -112,3 +113,26 @@ Weiter möglich, aber nur nach ausdrücklicher Zustimmung im Programm: Sprachpak
 2. Änderungen des Originals am Symbol nicht übernehmen.
 3. In neuen Menüs und auf der Startseite nach neuen Links zu den Servern des Originals sehen.
 4. Den Satz „Based on VectorCraft …“ prüfen: Er nimmt die Version aus `Cargo.toml`.
+
+## Schnitt-Funktionen
+
+Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
+`crates/engine/src/cmd/schnitt*`, `crates/engine/tests/schnitt.rs`, `crates/ui-egui/src/schnitt*` und
+`assets/icons/dc-schnitt-*.svg`. In diesen Dateien des Originals steht je eine kleine Ergänzung:
+
+| Datei | Was und warum |
+|---|---|
+| `Cargo.toml`, `crates/tools/Cargo.toml`, `crates/engine/Cargo.toml`, `crates/ui-egui/Cargo.toml` | Der Schnitt-Kern als Baustein. |
+| `xtask/src/layers.rs` | Der Schnitt-Kern steht für sich allein; das wird geprüft. |
+| `crates/tools/src/lib.rs` | Bindet die Schnitt-Werkzeuge ein. Neu ist `Tool::options_set`: Ein Werkzeug kann sofort handeln, wenn im Fenster ein Wert geändert wird. |
+| `crates/tools/src/addons.rs` | Die Schnitt-Werkzeuge als Gruppe in der Liste aller Werkzeuge. |
+| `crates/tools/src/catalog.rs` | Ihre Beschreibungen. |
+| `crates/engine/src/cmd.rs` | Meldet die Schnitt-Befehle an. |
+| `crates/engine/src/cmd/draw2.rs`, `cmd/draw2/common.rs` | Zwei Hilfsfunktionen auch für die Schnitt-Befehle freigegeben. |
+| `crates/engine/src/tooling.rs` | Ruft `Tool::options_set` auf. |
+| `crates/ui-egui/src/lib.rs`, `panels.rs`, `state.rs` | Das Fenster „Schnitt“. |
+| `crates/ui-egui/src/menus/tree.rs`, `menus/run.rs`, `menus/ui_commands.rs`, `menus/tests.rs` | Das Menü „Schnitt“ und sein Befehl. |
+| `crates/ui-egui/src/custom_toolbars/items.rs` | Die Werkzeuge für eigene Werkzeugleisten. |
+| `crates/ui-egui/src/icon_data.rs` | Ihre Symbole. |
+| `crates/ui-egui/src/i18n/de.tsv` | Ihre deutschen Texte. |
+| `crates/mcp/src/ui_catalog.rs` | Wird mit `cargo xtask ui-commands` erzeugt. |

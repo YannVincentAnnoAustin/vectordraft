@@ -373,6 +373,7 @@ pub const ICON_PANELS: &[(&str, &str, &str)] = &[
     (crate::addons::pathtools::shape::ID, "Parametric Shape", "dc-parametric-shape"),
     (crate::addons::pen::ID, "Smart Pen", "spline-pointer"),
     (crate::addons::units::ID, "Unit Converter", "ruler"),
+    (crate::schnitt::ID, crate::schnitt::NAME, "scissors"),
 ];
 
 /// Groups of icon panels separated by dividers in the collapsed column.

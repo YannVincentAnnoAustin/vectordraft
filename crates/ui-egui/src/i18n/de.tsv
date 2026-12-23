@@ -10715,3 +10715,100 @@ breakText	Glyphs	Glyphen
 # #5804 native-picked raster editor (draft translations; native review welcome).
 	Edit Original with:	Original bearbeiten mit:
 file-filter	Applications	Anwendungen
+
+# Pattern cutting (VectorDraft): the Schnitt menu, its panel, tools and messages.
+	Pattern Cutting	Schnitt
+	Pattern Cutting Panel	Fenster „Schnitt“
+	Pattern-Cutting Tool	Schnitt-Werkzeug
+	Cut and Turn Tool	Schneiden und Drehen
+	Cut and Turn	Schneiden und Drehen
+	Insert Test Piece	Testschnitt einfügen
+	Measure Pattern Piece	Schnittteil messen
+	Choose a tool.	Wähle ein Werkzeug.
+	Drag a line from the edge of the piece to the tip of the dart.	Ziehe eine Linie vom Rand des Teils zur Abnäherspitze.
+	Without a dart, drag it to the opposite edge: the piece turns around its end.	Ohne Abnäher: Ziehe sie bis zur anderen Kante. Um ihr Ende dreht sich das Teil.
+	Opening (cm)	Öffnung (cm)
+	Dart closed (%)	Abnäher zu (%)
+	Close Completely	Ganz zu
+	Other Side	Andere Seite
+	New legs: {n} cm each	Neue Schenkel: je {n} cm
+	There is no dart at the end of the line.	Am Ende der Linie ist kein Abnäher.
+	Closing the dart opens {n} cm.	Ganz zu öffnet {n} cm.
+	The dart's legs differ by {n} mm: a small step stays at the seam.	Die Abnäherschenkel sind {n} mm verschieden lang. An der Naht bleibt eine kleine Stufe.
+	The dart's legs are curved: both stay as lines.	Die Abnäherschenkel sind gebogen. Beide bleiben als Linien stehen.
+@msg	Start the line at the edge of a piece	Beginne die Linie am Rand eines Teils
+@msg	There is no dart here: drag the part or type how many centimetres it opens	Hier ist kein Abnäher. Ziehe das Teil oder tippe, wie viele Zentimeter es sich öffnen soll
+@msg	The piece has no closed outline	Das Teil hat keinen geschlossenen Umriss
+@msg	The line must start on the edge of the piece	Die Linie muss am Rand des Teils beginnen
+@msg	The line must end at a dart tip or on the edge of the piece	Die Linie muss an einer Abnäherspitze oder an einer Kante enden
+@msg	The line is too short	Die Linie ist zu kurz
+@msg	The line runs along the edge of the piece	Die Linie läuft auf der Kante entlang
+@msg	The line crosses the outline	Die Linie kreuzt den Umriss
+@msg	The line runs outside the piece	Die Linie läuft außerhalb des Teils
+@msg	There is no dart at the end of the line	Am Ende der Linie ist kein Abnäher
+@msg	The opening is wider than the line allows	So weit lässt sich das Teil nicht öffnen
+@msg	this is not a pattern piece: it needs a closed outline in one part	Das ist kein Schnittteil. Es braucht einen geschlossenen Umriss aus einem Stück
+@msg	the piece is locked or hidden	Das Teil ist gesperrt oder ausgeblendet
+	Cuts a pattern piece to a dart's tip and turns one part, so the dart moves there.	Schneidet ein Schnittteil bis zur Abnäherspitze ein und dreht einen Teil. So wandert der Abnäher.
+	Copy Out Tool	Rauskopieren
+	Copy Out Piece	Rauskopieren
+	Divide Piece Tool	Teil teilen
+	Divide Piece	Teil teilen
+	Match Seams Tool	Nähte angleichen
+	Match Seam Length	Nahtlänge angleichen
+	Seam Allowance Tool	Nahtzugabe
+	Seam Allowance	Nahtzugabe
+	Remove Seam Allowance	Nahtzugabe entfernen
+	New Step	Neuer Schritt
+	Copies the artboard, so that you go on beside the step before.	Kopiert die Zeichenfläche. Du arbeitest daneben weiter, der Schritt davor bleibt stehen.
+	Click the areas that make the piece, or drag across them. Enter copies them out.	Klicke die Flächen an, die zum Teil gehören, oder ziehe darüber. Enter kopiert sie heraus.
+	Copy the Lines Inside Too	Hilfslinien mitkopieren
+	Copy Out	Rauskopieren
+	Drag from edge to edge, or click a line that you drew over the piece from edge to edge.	Ziehe von Kante zu Kante. Oder klicke eine Linie an, die du von Kante zu Kante über das Teil gezeichnet hast.
+	Distance Apart (cm)	Abstand danach (cm)
+	Click the first seam, then the second. Shift-click adds the seam beside it.	Klicke die erste Naht an, dann die zweite. Umschalt-Klick nimmt die Naht daneben dazu.
+	First seam: {n} cm	Erste Naht: {n} cm
+	Second seam: {n} cm	Zweite Naht: {n} cm
+	Difference: {n} cm	Unterschied: {n} cm
+	Lengthen the Shorter Seam	Kürzere verlängern
+	Shorten the Longer Seam	Längere kürzen
+	New Length (cm)	Neue Länge (cm)
+	Move the Other End	Anderes Ende
+	The square marks the end that moves.	Das Quadrat zeigt, welches Ende sich bewegt.
+	Click a piece, then the seams that get another width. Shift-click takes more seams.	Klicke ein Teil an, dann die Nähte mit anderer Breite. Umschalt-Klick nimmt mehrere.
+	The width goes to all seams.	Die Breite gilt für alle Nähte.
+	The width goes to the seams you chose: {n}	Die Breite gilt für die gewählten Nähte: {n}
+	Width (cm)	Breite (cm)
+	Folded Over as a Hem	Saum (wird umgeschlagen)
+	Neck, Armhole 1 cm	Hals, Armloch 1 cm
+	Shoulder, Side 1.5 cm	Schulter, Seite 1,5 cm
+	Sleeve Hem 3 cm	Ärmelsaum 3 cm
+	Dress Hem 4 cm	Kleidersaum 4 cm
+	Fold, None	Bruch, keine
+	Draw Cutting Line	Schnittlinie zeichnen
+@msg	The lines do not enclose an area here	Hier schließen die Linien keine Fläche ein
+@msg	The chosen areas do not touch each other	Die gewählten Flächen hängen nicht zusammen
+@msg	There are too many lines to look at	Das sind zu viele Linien auf einmal
+@msg	There is no line to divide the piece along	Es gibt keine Linie, an der das Teil geteilt werden kann
+@msg	The line must run from edge to edge	Die Linie muss von Kante zu Kante gehen
+@msg	The line leaves the piece or crosses itself	Die Linie verlässt das Teil oder kreuzt sich selbst
+@msg	the line does not run over the piece from edge to edge	Die Linie geht nicht von Kante zu Kante über das Teil
+@msg	The seam would have no length left	Von der Naht bliebe nichts übrig
+@msg	There is no seam to change	Hier ist keine Naht
+@msg	Click a seam of a piece	Klicke eine Naht eines Teils an
+@msg	Click a piece or one of its seams	Klicke ein Teil oder eine seiner Nähte an
+@msg	The seam line crosses itself	Die Nahtlinie kreuzt sich selbst
+@msg	The allowances of this piece lie on each other in a way that gives no cutting line	Die Nahtzugaben liegen so übereinander, dass keine Schnittlinie entsteht
+	Copies areas that the lines of a draft enclose out as one pattern piece.	Kopiert Flächen, die von den Linien eines Entwurfs eingeschlossen sind, als ein Schnittteil heraus.
+	Divides a pattern piece in two along a straight or a drawn line.	Teilt ein Schnittteil an einer geraden oder gezeichneten Linie.
+	Measures two seams and makes one as long as the other.	Misst zwei Nähte und macht eine so lang wie die andere.
+	Gives every seam of a pattern piece its own allowance.	Gibt jeder Naht eines Schnittteils ihre eigene Nahtzugabe.
+	Lay Out Pieces	Teile auslegen
+	Sheet	Bogen
+	Paper Roll	Papierrolle (Überlänge)
+	Cloth, Grain Lengthwise	Stoff, Fadenlauf längs
+	Sheet Width (cm)	Breite (cm)
+	Takes the pieces you selected, or all of the artboard. They are copied onto new artboards.	Nimmt die ausgewählten Teile oder alle der Zeichenfläche. Sie werden auf neue Zeichenflächen kopiert.
+@msg	there is no pattern piece to lay out	Hier ist kein Schnittteil zum Auslegen
+@msg	no piece fits on a sheet of this size	Auf diesen Bogen passt keines der Teile
+@msg	The sheet is too small, or a measure of it is not a length	Der Bogen ist zu klein oder ein Maß stimmt nicht

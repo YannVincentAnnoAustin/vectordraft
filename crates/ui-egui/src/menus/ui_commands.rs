@@ -1,6 +1,12 @@
 /// UI-level commands: (id, label, shortcut, params doc).
 pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     (
+        crate::schnitt::COMMAND,
+        "Pattern-Cutting Tool",
+        "",
+        "{tool?: a pattern-cutting tool's id (default schnittTurn, Cut and Turn)} choose the tool and show the Pattern Cutting panel with its values",
+    ),
+    (
         crate::addons::pathtools::corner::COMMAND,
         "Corner Tool",
         "",

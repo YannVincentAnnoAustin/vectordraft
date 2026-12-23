@@ -1,0 +1,611 @@
+//! The Cut and Turn tool: cuts a piece from its edge to a dart's tip and turns one of the two parts
+//! around it, so that the old dart closes and a new one opens where the cut starts.
+//!
+//! A drag from the edge draws the cut; both its ends snap. The part that turns is outlined then. A
+//! click on it closes the old dart, a drag turns it, and typed centimetres or percent turn it
+//! exactly. The other part turns after a click on it. Enter keeps the turn as one undo step, Escape
+//! puts everything back. Every change runs `schnitt.turn` as the preview of one interaction.
+
+use craft_geom::kurbo::{Affine, BezPath};
+use craft_geom::{Point, Vec2};
+use schnitt_kern::{Amount, Cut, CutError, Side};
+use serde_json::{Value, json};
+
+use super::bridge::{self, Found, PT_PER_CM, to_cm, to_pt};
+use crate::value_box::ValueCell;
+use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
+
+pub const ID: &str = "schnittTurn";
+/// The command that turns.
+pub const COMMAND: &str = "schnitt.turn";
+/// The undo step's name.
+pub const LABEL: &str = "Cut and Turn";
+
+/// How near the pointer a point or edge of the piece pulls the end of the cut (screen pixels).
+const POINT_REACH: f64 = 12.0;
+const EDGE_REACH: f64 = 8.0;
+/// How near the pointer must come to "exactly closed" to catch there (screen pixels).
+const CATCH: f64 = 7.0;
+/// A press that moves less than this is a click (screen pixels).
+const CLICK: f64 = 3.0;
+/// The most characters a typed value has.
+const MAX_CHARS: usize = 12;
+
+const PART: [u8; 3] = [230, 90, 20];
+const CUT: [u8; 3] = [0, 120, 215];
+const BAD: [u8; 3] = [200, 30, 30];
+
+pub const START_AT_EDGE: &str = "Start the line at the edge of a piece";
+pub const NO_DART: &str = "There is no dart here: drag the part or type how many centimetres it opens";
+
+/// Which of the two values the typed text is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Field {
+    #[default]
+    Cm,
+    Percent,
+}
+
+/// Where the pointer catches on a piece.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Catch {
+    /// In centimetres.
+    pub p: Point,
+    /// It is a point of the outline, not a place on an edge.
+    pub corner: bool,
+}
+
+struct Press {
+    from: Point,
+    angle: f64,
+    moved: bool,
+}
+
+/// A cut that is drawn, with the turn so far.
+struct Open {
+    found: Found,
+    cut: Cut,
+    start: Point,
+    tip: Point,
+    side: Side,
+    amount: Amount,
+    /// The turn `amount` makes (radians).
+    angle: f64,
+    /// The interaction is open.
+    began: bool,
+    press: Option<Press>,
+    field: Field,
+    typed: String,
+}
+
+#[derive(Default)]
+enum State {
+    #[default]
+    Idle,
+    /// The cut is being drawn from `start` on the piece's edge to the pointer.
+    Drawing { found: Box<Found>, start: Point, end: Point, snapped: bool, problem: Option<CutError>, moved: bool },
+    Open(Box<Open>),
+}
+
+/// What an option asks for, done once the document is at hand ([`Tool::options_set`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Ask {
+    Turn(Amount),
+    Close,
+    Flip,
+    Done,
+    Cancel,
+}
+
+#[derive(Default)]
+pub struct TurnTool {
+    state: State,
+    hover: Option<Catch>,
+    asked: Vec<Ask>,
+}
+
+pub(super) fn catch_on(found: &Found, p: Point, cx: &ToolContext) -> Option<Catch> {
+    let at = to_cm(p);
+    let near = |px: f64| cx.tol(px) / PT_PER_CM;
+    let outline = &found.piece.outline;
+    let corner = outline.nodes.iter().map(|n| n.p).min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)));
+    if let Some(p) = corner.filter(|q| q.distance(at) <= near(POINT_REACH)) {
+        return Some(Catch { p, corner: true });
+    }
+    outline.nearest(at).filter(|n| n.distance <= near(EDGE_REACH)).map(|n| Catch { p: n.p, corner: false })
+}
+
+/// The piece whose edge is under the pointer, and where on it.
+pub(super) fn piece_at(cx: &ToolContext, p: Point) -> Option<(Found, Catch)> {
+    let reach = cx.tol(POINT_REACH);
+    let near = |id: &vectorcraft_doc::NodeId| {
+        let bounds = cx.doc.node(*id).and_then(|n| n.path_data()).and_then(|d| d.control_bounds());
+        bounds.is_some_and(|b| b.inflate(reach, reach).contains(p))
+    };
+    let found = bridge::outlines(cx.doc, cx.isolation).into_iter().filter(near).filter_map(|id| bridge::piece_of(cx.doc, id));
+    found
+        .filter_map(|f| catch_on(&f, p, cx).map(|c| (f, c)))
+        .min_by(|a, b| to_pt(a.1.p).distance(p).total_cmp(&to_pt(b.1.p).distance(p)))
+}
+
+impl Open {
+    fn dart(&self) -> Option<schnitt_kern::Dart> {
+        self.cut.dart(self.side)
+    }
+
+    /// The part's turn so far.
+    fn motion(&self) -> Affine {
+        self.cut.motion(self.side, self.angle)
+    }
+
+    fn on_part(&self, p: Point) -> bool {
+        self.cut.contains(self.side, self.motion().inverse() * to_cm(p))
+    }
+
+    fn on_rest(&self, p: Point) -> bool {
+        self.cut.contains(self.side.other(), to_cm(p))
+    }
+
+    fn percent(&self) -> Option<f64> {
+        self.dart().map(|d| 100.0 * self.angle / d.angle)
+    }
+
+    fn closed(&self) -> bool {
+        self.dart().is_some_and(|d| (d.angle - self.angle).abs() < 1e-9)
+    }
+
+    fn params(&self) -> Value {
+        let mut p = json!({
+            "id": self.found.outline.0,
+            "start": [to_pt(self.start).x, to_pt(self.start).y],
+            "tip": [to_pt(self.tip).x, to_pt(self.tip).y],
+            "side": if self.side == Side::A { "a" } else { "b" },
+        });
+        let (key, v) = match self.amount {
+            Amount::Percent(v) => ("percent", v),
+            Amount::Cm(v) => ("cm", v),
+            Amount::Degrees(v) => ("degrees", v),
+        };
+        p[key] = json!(v);
+        p
+    }
+
+    /// Turn the part by `amount` from where it was cut.
+    fn turn(&mut self, amount: Amount) -> Vec<Action> {
+        let angle = match self.cut.angle_for(amount, self.side) {
+            Ok(a) => a,
+            Err(CutError::NoDart) => return vec![Action::Status(NO_DART.into())],
+            Err(e) => return vec![Action::Status(e.to_string())],
+        };
+        self.amount = amount;
+        self.angle = angle;
+        let mut out = vec![];
+        if !self.began {
+            out.push(Action::Begin(LABEL.into()));
+            self.began = true;
+        }
+        out.push(Action::Preview(COMMAND.into(), self.params()));
+        out
+    }
+
+    /// Let the other part turn instead; the one turned so far goes back.
+    fn flip(&mut self) -> Vec<Action> {
+        self.side = self.side.other();
+        self.typed.clear();
+        let amount = self.amount;
+        if self.angle == 0.0 {
+            return vec![];
+        }
+        // The same opening, made by the other part.
+        let amount = match amount {
+            Amount::Percent(_) if self.dart().is_none() => Amount::Degrees(self.angle.to_degrees()),
+            a => a,
+        };
+        self.turn(amount)
+    }
+
+    fn close(&mut self) -> Vec<Action> {
+        self.typed.clear();
+        self.turn(Amount::Percent(100.0))
+    }
+
+    fn drag(&mut self, cx: &ToolContext, p: Point, free: bool) -> Vec<Action> {
+        let Some(press) = &mut self.press else { return vec![] };
+        press.moved |= press.from.distance(p) >= cx.tol(CLICK);
+        if !press.moved {
+            return vec![];
+        }
+        let angle = press.angle + self.cut.angle_between(self.side, to_cm(press.from), to_cm(p));
+        let arm = to_pt(self.cut.tip()).distance(p);
+        let catches = |target: f64| !free && (angle - target).abs() * arm <= cx.tol(CATCH);
+        self.typed.clear();
+        let amount = match self.dart() {
+            Some(d) if catches(d.angle) => Amount::Percent(100.0),
+            _ if catches(0.0) => Amount::Degrees(0.0),
+            _ => Amount::Degrees(angle.to_degrees()),
+        };
+        self.turn(amount)
+    }
+
+    /// Turn by the typed value, once it reads as one.
+    fn turn_typed(&mut self) -> Vec<Action> {
+        let Ok(v) = self.typed.replace(',', ".").parse::<f64>() else { return vec![] };
+        self.turn(match self.field {
+            Field::Cm => Amount::Cm(v),
+            Field::Percent => Amount::Percent(v),
+        })
+    }
+
+    /// Keep the turn, or leave everything as it is when nothing turned.
+    fn finish(self) -> Vec<Action> {
+        match (self.began, self.angle.abs() > 1e-9) {
+            (true, true) => vec![Action::Commit],
+            (true, false) => vec![Action::Cancel],
+            _ => vec![],
+        }
+    }
+
+    fn cells(&self) -> Vec<ValueCell> {
+        let cell = |name, field, value: String| {
+            let active = self.field == field;
+            let typed = active && !self.typed.is_empty();
+            let text = if typed { self.typed.replace(',', ".") } else { value };
+            let invalid = typed && self.typed.replace(',', ".").parse::<f64>().is_err();
+            ValueCell { name, text, typed, active, selected: false, invalid }
+        };
+        let mut cells = vec![cell("Opening (cm)", Field::Cm, format!("{:.2}", self.cut.opening(self.angle)))];
+        if let Some(percent) = self.percent() {
+            cells.push(cell("Dart closed (%)", Field::Percent, format!("{percent:.1}")));
+        }
+        cells
+    }
+
+    fn overlays(&self) -> Vec<Overlay> {
+        let scale = Affine::scale(PT_PER_CM);
+        let part: BezPath = scale * self.motion() * self.cut.region(self.side).clone();
+        let (tip, start) = (to_pt(self.cut.tip()), to_pt(self.cut.start()));
+        let turned = to_pt(self.motion() * self.cut.start());
+        let mut out = vec![
+            Overlay::Path { path: part, color: PART, width: 2.5, dashed: false },
+            Overlay::Line { a: start, b: tip, color: CUT, dashed: true },
+            Overlay::Handle { p: tip, color: CUT },
+        ];
+        if self.closed()
+            && let Some(d) = self.dart()
+        {
+            let mm = 10.0 * (d.legs.0 - d.legs.1).abs();
+            if d.straight && mm >= 0.05 {
+                out.push(Overlay::Label { p: tip, text: format!("Δ {mm:.1} mm"), color: BAD });
+            }
+        }
+        out.push(Overlay::ValueBox { cells: self.cells(), from: tip, to: turned, room: None });
+        out
+    }
+
+    fn describe(&self) -> Value {
+        let dart = self.dart();
+        json!({
+            "cut": true,
+            "side": if self.side == self.cut.smaller() { "small" } else { "large" },
+            "opening": self.cut.opening(self.angle),
+            "degrees": self.angle.to_degrees(),
+            "percent": self.percent(),
+            "closed": self.closed(),
+            "turned": self.angle.abs() > 1e-9,
+            "cutLength": self.cut.length(),
+            "dart": dart.map(|d| json!({
+                "degrees": d.angle.to_degrees(), "legs": [d.legs.0, d.legs.1], "straight": d.straight,
+                "opening": self.cut.opening(d.angle),
+            })),
+            "areas": [self.cut.area(self.side), self.cut.area(self.side.other())],
+        })
+    }
+}
+
+impl TurnTool {
+    /// End the drawing of a cut at `end`: the part to turn is chosen then.
+    fn cut(&mut self, found: Found, start: Point, end: Point) -> Vec<Action> {
+        match Cut::plan(&found.piece, start, end, 1e-3) {
+            Ok(cut) => {
+                let side = cut.smaller();
+                let field = Field::default();
+                let open = Open {
+                    found,
+                    start,
+                    tip: end,
+                    side,
+                    cut,
+                    amount: Amount::Degrees(0.0),
+                    angle: 0.0,
+                    began: false,
+                    press: None,
+                    field,
+                    typed: String::new(),
+                };
+                self.state = State::Open(Box::new(open));
+                vec![Action::Status(String::new())]
+            }
+            Err(e) => {
+                self.state = State::Idle;
+                vec![Action::Status(e.to_string())]
+            }
+        }
+    }
+
+    fn finish(&mut self) -> Vec<Action> {
+        match std::mem::take(&mut self.state) {
+            State::Open(open) => open.finish(),
+            _ => vec![],
+        }
+    }
+
+    fn cancel(&mut self) -> Vec<Action> {
+        match std::mem::take(&mut self.state) {
+            State::Open(open) if open.began => vec![Action::Cancel],
+            _ => vec![],
+        }
+    }
+
+    /// Forget a cut whose interaction ended without the tool, or whose piece is gone.
+    fn check(&mut self, cx: &ToolContext) {
+        let lost = match &self.state {
+            State::Open(open) => (open.began && cx.interaction_doc.is_none()) || cx.doc.node(open.found.outline).is_none(),
+            State::Drawing { found, .. } => cx.doc.node(found.outline).is_none(),
+            State::Idle => false,
+        };
+        if lost {
+            self.state = State::Idle;
+        }
+    }
+
+    fn press(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
+        if let State::Open(open) = &mut self.state {
+            if open.on_part(ev.pos) {
+                open.press = Some(Press { from: ev.pos, angle: open.angle, moved: false });
+                return vec![];
+            }
+            if open.on_rest(ev.pos) {
+                return open.flip();
+            }
+            // Beside the piece: what was turned stays, as with Enter.
+            return self.finish();
+        }
+        match piece_at(cx, ev.pos) {
+            Some((found, at)) => {
+                self.state = State::Drawing { found: Box::new(found), start: at.p, end: to_cm(ev.pos), snapped: false, problem: None, moved: false };
+                vec![]
+            }
+            None => vec![Action::Status(START_AT_EDGE.into())],
+        }
+    }
+
+    fn drag(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
+        match &mut self.state {
+            State::Drawing { found, start, end, snapped, problem, moved } => {
+                let caught = catch_on(found, ev.pos, cx);
+                *end = caught.map_or_else(|| to_cm(ev.pos), |c| c.p);
+                *snapped = caught.is_some();
+                *moved |= start.distance(to_cm(ev.pos)) * PT_PER_CM >= cx.tol(POINT_REACH);
+                *problem = Cut::plan(&found.piece, *start, *end, 1e-3).err();
+                vec![]
+            }
+            State::Open(open) => open.drag(cx, ev.pos, ev.mods.alt),
+            State::Idle => vec![],
+        }
+    }
+
+    fn release(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
+        let mut out = self.drag(cx, ev);
+        match &mut self.state {
+            State::Drawing { .. } => {
+                if let State::Drawing { found, start, end, moved, .. } = std::mem::take(&mut self.state)
+                    && moved
+                {
+                    out.extend(self.cut(*found, start, end));
+                }
+            }
+            State::Open(open) => {
+                if open.press.take().is_some_and(|p| !p.moved) {
+                    out.extend(open.close());
+                }
+            }
+            State::Idle => {}
+        }
+        out
+    }
+}
+
+impl Tool for TurnTool {
+    fn id(&self) -> &'static str {
+        ID
+    }
+
+    fn busy(&self) -> bool {
+        match &self.state {
+            State::Idle => false,
+            State::Drawing { .. } => true,
+            State::Open(open) => open.press.is_some(),
+        }
+    }
+
+    fn pointer(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
+        self.check(cx);
+        if !ev.pos.is_finite() {
+            return vec![];
+        }
+        match ev.kind {
+            PointerKind::Move => {
+                self.hover = if matches!(self.state, State::Idle) { piece_at(cx, ev.pos).map(|(_, c)| c) } else { None };
+                vec![]
+            }
+            PointerKind::Down => {
+                self.hover = None;
+                self.press(cx, ev)
+            }
+            PointerKind::Drag => self.drag(cx, ev),
+            PointerKind::Up => self.release(cx, ev),
+            // The two clicks have done their work already.
+            PointerKind::DoubleClick | PointerKind::TripleClick => vec![],
+        }
+    }
+
+    fn key(&mut self, cx: &ToolContext, key: ToolKey, _mods: Mods) -> Vec<Action> {
+        self.check(cx);
+        match key {
+            ToolKey::Enter => self.finish(),
+            ToolKey::Escape => self.cancel(),
+            _ => {
+                let State::Open(open) = &mut self.state else { return vec![] };
+                match key {
+                    ToolKey::Backspace | ToolKey::Delete => {
+                        open.typed.pop();
+                        if open.typed.is_empty() { vec![] } else { open.turn_typed() }
+                    }
+                    ToolKey::Tab if open.dart().is_some() => {
+                        open.field = if open.field == Field::Cm { Field::Percent } else { Field::Cm };
+                        open.typed.clear();
+                        vec![]
+                    }
+                    ToolKey::Digit(d) => self.text_input(cx, &d.to_string()),
+                    _ => vec![],
+                }
+            }
+        }
+    }
+
+    fn claims_key(&self, _cx: &ToolContext, key: ToolKey) -> bool {
+        matches!(self.state, State::Open(_)) && matches!(key, ToolKey::Enter | ToolKey::Escape | ToolKey::Tab | ToolKey::Backspace | ToolKey::Delete)
+    }
+
+    fn ends_on_escape(&self, _cx: &ToolContext) -> bool {
+        !matches!(self.state, State::Idle)
+    }
+
+    fn value_box_open(&self) -> bool {
+        matches!(&self.state, State::Open(open) if open.press.is_none())
+    }
+
+    fn value_box_takes(&self, text: &str) -> bool {
+        self.value_box_open() && text.chars().any(|c| c.is_ascii_digit() || matches!(c, ',' | '.' | '-' | '%'))
+    }
+
+    fn text_input(&mut self, cx: &ToolContext, text: &str) -> Vec<Action> {
+        self.check(cx);
+        let State::Open(open) = &mut self.state else { return vec![] };
+        let has_dart = open.dart().is_some();
+        for c in text.chars() {
+            match c {
+                '%' if has_dart => open.field = Field::Percent,
+                '0'..='9' | ',' | '.' | '-' if open.typed.len() < MAX_CHARS => open.typed.push(c),
+                _ => {}
+            }
+        }
+        open.turn_typed()
+    }
+
+    fn overlays(&self, cx: &ToolContext) -> Vec<Overlay> {
+        let anchor = |c: Point, corner: bool, color| Overlay::Anchor { p: to_pt(c), color, filled: corner, size: 7.0 };
+        match &self.state {
+            State::Idle => self.hover.map(|c| anchor(c.p, c.corner, CUT)).into_iter().collect(),
+            State::Drawing { start, end, snapped, problem, .. } => {
+                let color = if problem.is_some() { BAD } else { CUT };
+                let mut out = vec![
+                    Overlay::Path { path: line(to_pt(*start), to_pt(*end)), color, width: 2.0, dashed: problem.is_some() },
+                    anchor(*start, true, CUT),
+                ];
+                if *snapped {
+                    out.push(anchor(*end, true, color));
+                }
+                out
+            }
+            // While the part is turned away from under the document's back, nothing is shown.
+            State::Open(open) if open.began && cx.interaction_doc.is_none() => vec![],
+            State::Open(open) => open.overlays(),
+        }
+    }
+
+    fn cursor(&self, _cx: &ToolContext, p: Point, _mods: Mods) -> Cursor {
+        match &self.state {
+            State::Open(open) if open.press.is_some() => Cursor::HandGrab,
+            State::Open(open) if open.on_part(p) => Cursor::Hand,
+            State::Open(_) => Cursor::Arrow,
+            _ => Cursor::Crosshair,
+        }
+    }
+
+    /// `percent`, `cm` and `do` turn the part; the rest tells the panel what there is.
+    fn options(&self) -> Value {
+        match &self.state {
+            State::Open(open) => open.describe(),
+            _ => json!({ "cut": false }),
+        }
+    }
+
+    fn check_option(&self, key: &str, value: &Value) -> Result<(), String> {
+        use crate::option_check as c;
+        match key {
+            "percent" => c::number(key, value, -10_000.0, 10_000.0),
+            "cm" => c::number(key, value, -1_000.0, 1_000.0),
+            "do" if ask(value).is_some() => Ok(()),
+            "do" => Err("`do` must be \"close\", \"flip\", \"done\" or \"cancel\"".into()),
+            _ => Err(c::unknown(key)),
+        }
+    }
+
+    fn set_option(&mut self, key: &str, value: &Value) {
+        let asked = match key {
+            "percent" => value.as_f64().map(|v| Ask::Turn(Amount::Percent(v))),
+            "cm" => value.as_f64().map(|v| Ask::Turn(Amount::Cm(v))),
+            "do" => ask(value),
+            _ => None,
+        };
+        self.asked.extend(asked);
+    }
+
+    fn options_set(&mut self, cx: &ToolContext) -> Vec<Action> {
+        self.check(cx);
+        let mut out = vec![];
+        for asked in std::mem::take(&mut self.asked) {
+            out.extend(match (asked, &mut self.state) {
+                (Ask::Done, _) => self.finish(),
+                (Ask::Cancel, _) => self.cancel(),
+                (Ask::Turn(amount), State::Open(open)) => {
+                    open.typed.clear();
+                    open.turn(amount)
+                }
+                (Ask::Close, State::Open(open)) => open.close(),
+                (Ask::Flip, State::Open(open)) => open.flip(),
+                _ => vec![],
+            });
+        }
+        out
+    }
+
+    fn deactivate(&mut self, cx: &ToolContext) -> Vec<Action> {
+        self.check(cx);
+        self.hover = None;
+        self.finish()
+    }
+
+    fn history_moved(&mut self) {
+        self.state = State::Idle;
+    }
+}
+
+fn ask(value: &Value) -> Option<Ask> {
+    Some(match value.as_str()? {
+        "close" => Ask::Close,
+        "flip" => Ask::Flip,
+        "done" => Ask::Done,
+        "cancel" => Ask::Cancel,
+        _ => return None,
+    })
+}
+
+pub(super) fn line(a: Point, b: Point) -> BezPath {
+    let mut path = BezPath::new();
+    path.move_to(a);
+    // A line of no length is not drawn.
+    path.line_to(if a == b { b + Vec2::new(1e-6, 0.0) } else { b });
+    path
+}

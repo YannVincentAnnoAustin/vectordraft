@@ -121,6 +121,7 @@ rustix = { workspace = true, features = ["std", "process"] }
 rayon-core = "1.13"
 
 [dev-dependencies]
+schnitt-kern = { workspace = true }
 # DWG files for the DXF Import Options tests, written from DXF by craft-dwg.
 craft-dwg = { workspace = true }
 # The path operation errors the untranslated-message report lists.

@@ -110,6 +110,8 @@ vectorcraft-apischema = { path = "crates/apischema" }
 vectorcraft-quicklook = { path = "crates/quicklook" }
 
 # foundation
+# Pattern-cutting calculations (VectorDraft).
+schnitt-kern = { path = "crates/schnitt-kern" }
 kurbo = { version = "0.13", features = ["serde"] }
 thiserror = "2"
 serde = { version = "1", features = ["derive", "rc"] }

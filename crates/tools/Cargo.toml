@@ -12,6 +12,7 @@ workspace = true
 testing = []
 
 [dependencies]
+schnitt-kern = { workspace = true }
 craft-geom = { workspace = true }
 vectorcraft-color = { workspace = true }
 vectorcraft-doc = { workspace = true }
