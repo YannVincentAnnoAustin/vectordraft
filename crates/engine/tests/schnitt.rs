@@ -434,7 +434,11 @@ fn a_click_on_a_drawn_line_divides_along_it() {
     let steps = t.undo_steps();
     t.s.select_tool("schnittSplit", ViewInfo::default()).unwrap();
     t.option("schnittSplit", "gap", json!(3));
-    t.click(cm(12.0, 34.0));
+    // Drawing on from the line is no click on it.
+    t.drag(&[cm(12.0, 34.0), cm(8.0, 36.0), cm(3.0, 38.0)], Mods::default());
+    assert_eq!(t.undo_steps(), steps);
+    let after = t.click(cm(12.0, 34.0));
+    assert!(after.iter().any(|r| matches!(r, UiRequest::Status(s) if s.is_empty())), "the old message is over");
     assert_eq!(t.undo_steps(), steps + 1, "{:?}", t.s.tool_options());
     let d = t.doc();
     assert!(d.node(NodeId(line)).is_none(), "the line is an edge of both parts now");
@@ -1379,7 +1383,7 @@ fn a_sleeve_is_drawn_for_the_armholes_that_were_clicked() {
     // The panel's button draws, too, and asks to show the new artboard.
     t.option("schnittSleeve", "do", json!("draw"));
     let index = t.doc().artboards.len() - 1;
-    assert!(matches!(t.s.take_option_requests().as_slice(), [UiRequest::Artboard(i)] if *i == index));
+    assert!(t.s.take_option_requests().iter().any(|r| matches!(r, UiRequest::Artboard(i) if *i == index)));
     t.run("edit.undo", json!({}));
     assert_eq!(piece_of(&doc, NodeId(front)).unwrap().others.len(), 1);
     // A sleeve takes a seam allowance like any piece.

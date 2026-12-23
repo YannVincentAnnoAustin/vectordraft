@@ -43,13 +43,15 @@ pub struct SplitTool {
     drawing: Option<Box<Drawing>>,
     hover: Option<Catch>,
     drawn: Option<Drawn>,
+    /// Where the button went down.
+    pressed: Option<Point>,
     /// How far the smaller part moves away (cm).
     gap: f64,
 }
 
 impl Default for SplitTool {
     fn default() -> Self {
-        Self { drawing: None, hover: None, drawn: None, gap: 2.0 }
+        Self { drawing: None, hover: None, drawn: None, pressed: None, gap: 2.0 }
     }
 }
 
@@ -116,7 +118,10 @@ impl SplitTool {
             let p = json!({ "id": d.found.outline.0, "start": [a.x, a.y], "end": [b.x, b.y], "gap": self.gap });
             return vec![Action::Exec(COMMAND.into(), p)];
         }
+        // Drawn on from a line inside the piece: that is no click on this line.
+        let away = self.pressed.take().is_some_and(|q| q.distance(p) >= cx.tol(12.0));
         match self.drawn.take() {
+            Some(_) if away => vec![Action::Status(START_AT_EDGE.into())],
             Some(d) => vec![Action::Exec(COMMAND.into(), json!({ "id": d.outline.0, "line": d.line.0, "gap": self.gap, "reach": END_REACH }))],
             None => vec![],
         }
@@ -143,6 +148,7 @@ impl Tool for SplitTool {
                 vec![]
             }
             PointerKind::Down => {
+                self.pressed = Some(ev.pos);
                 self.drawn = drawn_at(cx, ev.pos);
                 self.drawing = piece_at(cx, ev.pos)
                     .map(|(found, at)| Box::new(Drawing { found, start: at.p, end: at.p, snapped: true, problem: None, moved: false }));

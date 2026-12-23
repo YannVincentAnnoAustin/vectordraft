@@ -2467,6 +2467,9 @@ impl Session {
                     let result = self.execute(&cmd, &p)?;
                     if let Some(w) = result.get("warning").and_then(Value::as_str) {
                         ui.push(UiRequest::Status(w.to_string()));
+                    } else if cmd.starts_with("schnitt.") {
+                        // The message of the attempt before is over.
+                        ui.push(UiRequest::Status(String::new()));
                     }
                     if let Some(index) = result.get("index").and_then(Value::as_u64).filter(|_| cmd.starts_with("schnitt.")) {
                         ui.push(UiRequest::Artboard(usize::try_from(index).unwrap_or(0)));
