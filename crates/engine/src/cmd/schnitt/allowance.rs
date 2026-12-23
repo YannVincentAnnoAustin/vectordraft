@@ -52,13 +52,7 @@ fn warn_of(notes: &[Note], out: &mut Value) {
 /// Draw the cutting line of the piece with outline `id` for `given`, in place of `old`, and note what
 /// was given on the outline. A piece without room for its allowances keeps the note and has no
 /// cutting line. Returns the line and what is worth knowing about it.
-pub(super) fn renew(
-    d: &mut Document,
-    id: NodeId,
-    old: Option<NodeId>,
-    outline: &Line,
-    given: &[Given],
-) -> Result<Option<(NodeId, Vec<Note>)>> {
+pub(super) fn renew(d: &mut Document, id: NodeId, old: Option<NodeId>, outline: &Line, given: &[Given]) -> Result<Option<(NodeId, Vec<Note>)>> {
     // The note is for the seams of the outline as it is read back, where points that lie on each other are one.
     let read = bridge::line_of(&subpath_of(outline));
     let given = if read.nodes.len() == outline.nodes.len() { given.to_vec() } else { keep::moved((outline, given), &read, keep::USUAL, |p| p) };

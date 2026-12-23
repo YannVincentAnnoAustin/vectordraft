@@ -174,7 +174,7 @@ mod tests {
             (&["place"], &["count", "total", "current", "sourceIndex", "name", "width", "height", "names"]),
             // What the pattern-cutting tools have taken up and measured, for the panel to show.
             (&["schnittLabel"], &["piece", "label"]),
-            (&["schnittAllowance"], &["piece", "drawn", "seams"]),
+            (&["schnittAllowance"], &["piece", "drawn", "seams", "darts", "notes"]),
             (&["schnittCopy"], &["areas"]),
             (&["schnittSeams", "schnittSleeve"], &["lengths"]),
             (&["schnittSpread"], &["lines"]),

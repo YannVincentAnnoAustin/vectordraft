@@ -61,7 +61,8 @@ fn legs_that_differ_a_little_leave_one_seam_with_one_allowance() {
         let p = piece(longer);
         let mut given = keep::first(&p.outline);
         given.iter_mut().filter(|g| g.width > 0.0).for_each(|g| g.width = 1.5);
-        let shoulder: f64 = [seam_at(&p.outline, Point::new(9.0, 0.8)), seam_at(&p.outline, Point::new(20.0, 5.0))].map(|i| seams(&p.outline)[i].length).iter().sum();
+        let shoulder: f64 =
+            [seam_at(&p.outline, Point::new(9.0, 0.8)), seam_at(&p.outline, Point::new(20.0, 5.0))].map(|i| seams(&p.outline)[i].length).iter().sum();
         for start in [ARMHOLE, SIDE, Point::new(12.0, 43.0)] {
             let t = closed(&p, start);
             assert!(t.joined && t.step == 0.0, "{longer}");
@@ -74,7 +75,11 @@ fn legs_that_differ_a_little_leave_one_seam_with_one_allowance() {
             assert_eq!(t.outline.clone().without_doubles(), t.outline, "read back it has the same seams");
             let now = carried(&p, &given, &t);
             let legs = darts(&t.outline).iter().flat_map(|d| [d.corner, d.corner + 1]).collect::<Vec<_>>();
-            assert!(now.iter().enumerate().all(|(i, g)| g.width == if legs.contains(&i) { 0.0 } else { 1.5 }), "{longer} {start:?} {legs:?} {:?}", now.iter().map(|g| (g.width, g.length)).collect::<Vec<_>>());
+            assert!(
+                now.iter().enumerate().all(|(i, g)| g.width == if legs.contains(&i) { 0.0 } else { 1.5 }),
+                "{longer} {start:?} {legs:?} {:?}",
+                now.iter().map(|g| (g.width, g.length)).collect::<Vec<_>>()
+            );
             let plan = keep::plan(&now);
             let cut = schnitt_kern::allowance::allowance(&t.outline, &plan).unwrap().cut_line;
             assert!(check(&t.outline, &plan.seams, &cut).is_empty());
@@ -175,7 +180,8 @@ fn a_facing_runs_on_over_a_dart_as_if_it_was_closed() {
 #[test]
 fn a_facing_wider_than_its_dart_is_long_names_the_width_that_works() {
     // A sheet of 40 × 30 cm with a dart 6 cm long in its upper edge.
-    let p = Piece { outline: Line::polygon([(0.0, 0.0), (18.0, 0.0), (19.5, 6.0), (21.0, 0.0), (40.0, 0.0), (40.0, 30.0), (0.0, 30.0)]), inner: vec![] };
+    let p =
+        Piece { outline: Line::polygon([(0.0, 0.0), (18.0, 0.0), (19.5, 6.0), (21.0, 0.0), (40.0, 0.0), (40.0, 30.0), (0.0, 30.0)]), inner: vec![] };
     assert!(facing(&p, 0, 5.0).is_ok());
     let Err(FacingError::DartInWay { width }) = facing(&p, 0, 8.0) else { panic!("it runs over the tip") };
     assert!(width > 5.0 && width < 6.1, "{width}");

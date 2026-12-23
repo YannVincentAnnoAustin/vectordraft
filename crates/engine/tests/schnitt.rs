@@ -1746,7 +1746,18 @@ fn a_point_of_a_curve_pulls_no_farther_than_the_edge() {
     t.run("edit.undo", json!({}));
     // A sheet whose right edge is one long curve with a point in it.
     let p = |x: f64, y: f64| format!("{} {}", cm(x, y).x, cm(x, y).y);
-    let d = format!("M{}L{}C{} {} {}C{} {} {}L{}Z", p(0.0, 0.0), p(20.0, 0.0), p(17.0, 5.0), p(16.0, 10.0), p(16.0, 15.0), p(16.0, 20.0), p(17.0, 25.0), p(20.0, 30.0), p(0.0, 30.0));
+    let d = format!(
+        "M{}L{}C{} {} {}C{} {} {}L{}Z",
+        p(0.0, 0.0),
+        p(20.0, 0.0),
+        p(17.0, 5.0),
+        p(16.0, 10.0),
+        p(16.0, 15.0),
+        p(16.0, 20.0),
+        p(17.0, 25.0),
+        p(20.0, 30.0),
+        p(0.0, 30.0)
+    );
     t.run("path.create", json!({ "d": d }));
     t.s.select_tool("schnittTurn", ViewInfo::default()).unwrap();
     // The view is at half size: 10 pixels are 20 points.

@@ -116,12 +116,12 @@ impl Tool for PlacketTool {
     fn set_option(&mut self, key: &str, value: &Value) {
         let m = &mut self.measures;
         match (key, value.as_f64(), value.as_bool()) {
-            ("overlap", Some(v), _) => m.overlap = v,
-            ("facing", Some(v), _) => m.facing = v,
-            ("shoulder", Some(v), _) => m.shoulder = v,
-            ("first", Some(v), _) => m.first = v,
-            ("spacing", Some(v), _) => m.spacing = v,
-            ("hole", Some(v), _) => m.hole = v,
+            ("overlap", Some(v), _) => m.overlap = v.clamp(0.0, 100.0),
+            ("facing", Some(v), _) => m.facing = v.clamp(0.0, 100.0),
+            ("shoulder", Some(v), _) => m.shoulder = v.clamp(0.0, 100.0),
+            ("first", Some(v), _) => m.first = v.clamp(0.0, 100.0),
+            ("spacing", Some(v), _) => m.spacing = v.clamp(0.5, 100.0),
+            ("hole", Some(v), _) => m.hole = v.clamp(0.0, 100.0),
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             ("buttons", Some(v), _) => m.buttons = v.round().clamp(0.0, 100.0) as usize,
             ("attached", _, Some(on)) => m.attached = on,

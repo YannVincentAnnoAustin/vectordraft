@@ -242,10 +242,10 @@ impl Tool for SleeveTool {
     fn set_option(&mut self, key: &str, value: &Value) {
         let m = &mut self.measures;
         match (key, value.as_f64(), value.as_bool()) {
-            ("length", Some(v), _) => m.length = v,
-            ("hem", Some(v), _) => m.hem = v,
-            ("lower", Some(v), _) => m.lower = v,
-            ("less", Some(v), _) => m.less = v,
+            ("length", Some(v), _) => m.length = v.clamp(1.0, 300.0),
+            ("hem", Some(v), _) => m.hem = v.clamp(1.0, 300.0),
+            ("lower", Some(v), _) => m.lower = v.clamp(-10.0, 20.0),
+            ("less", Some(v), _) => m.less = v.clamp(-10.0, 20.0),
             ("dart", _, Some(on)) => m.dart = on,
             ("marks", _, Some(on)) => self.marks = on,
             ("do", _, _) => self.asked = ask(value),

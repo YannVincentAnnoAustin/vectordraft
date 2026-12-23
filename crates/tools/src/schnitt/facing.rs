@@ -96,7 +96,7 @@ impl Tool for FacingTool {
 
     fn set_option(&mut self, key: &str, value: &Value) {
         if let ("width", Some(v)) = (key, value.as_f64()) {
-            self.width = v;
+            self.width = v.clamp(0.1, 100.0);
         }
     }
 

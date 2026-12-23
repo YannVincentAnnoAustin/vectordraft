@@ -2,9 +2,9 @@
 //! shows it small and other messages take its place, so it stands beside the pointer, too, and at the
 //! top of the panel until the tool does something.
 
+use craft::theme::variant::Tone;
 use craft::ui::contract::{Politeness, Show as _};
 use craft::ui::notices::{Notice, NoticeLayout};
-use craft::theme::variant::Tone;
 use egui::{Pos2, Rect, Ui, vec2};
 use vectorcraft_tools::schnitt::TOOLS;
 

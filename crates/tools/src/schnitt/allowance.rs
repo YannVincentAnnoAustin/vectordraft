@@ -313,6 +313,8 @@ impl Tool for AllowanceTool {
 
     fn check_option(&self, key: &str, value: &Value) -> Result<(), String> {
         match key {
+            // Reported where the seams differ; it changes nothing.
+            "width" | "hem" if value.is_null() => Ok(()),
             "width" | "hemWidth" => crate::option_check::number(key, value, 0.0, WIDEST),
             "hem" if value.is_boolean() => Ok(()),
             "hem" => Err("`hem` must be true or false".into()),

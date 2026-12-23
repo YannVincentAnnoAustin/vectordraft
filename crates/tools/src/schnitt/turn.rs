@@ -432,7 +432,15 @@ impl TurnTool {
         }
         match piece_at(cx, ev.pos) {
             Some((found, at)) => {
-                self.state = State::Drawing { found: Box::new(found), from: at.p, start: at.p, end: to_cm(ev.pos), snapped: false, problem: None, moved: false };
+                self.state = State::Drawing {
+                    found: Box::new(found),
+                    from: at.p,
+                    start: at.p,
+                    end: to_cm(ev.pos),
+                    snapped: false,
+                    problem: None,
+                    moved: false,
+                };
                 vec![Action::Status(String::new())]
             }
             None => vec![Action::Status(START_AT_EDGE.into())],
