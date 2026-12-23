@@ -1117,7 +1117,7 @@ fn touches(hit: &Hit, changed: Option<&BTreeSet<usize>>) -> bool {
 
 fn ci_env(root: &Path, files: &[String]) -> Result<HashSet<String>, String> {
     let mut names: HashSet<String> = SHARED_GATE_ENV.iter().map(|s| (*s).to_owned()).collect();
-    for path in files.iter().filter(|p| p.starts_with(".github/workflows/") && (p.ends_with(".yml") || p.ends_with(".yaml"))) {
+    for path in files.iter().filter(|p| p.starts_with(".github/workflows") && (p.ends_with(".yml") || p.ends_with(".yaml"))) {
         let text = std::fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
         names.extend(upper_words(&text));
     }

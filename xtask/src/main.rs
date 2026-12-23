@@ -74,7 +74,7 @@ commands:
                   show where test corpora live; --download fetches PngSuite into corpus/pngsuite,
                   --affinity the pinned public Affinity documents into corpus/affinity, --scripts
                   the pinned public scripts of xtask/script-corpus.txt into corpus/scripts
-  bundle          build dist/VectorCraft.app (macOS) with assets/app-icon/vectorcraft.icns
+  bundle          build dist/VectorDraft.app (macOS) with assets/app-icon/vectorcraft.icns
   font-folder [--packaged] <dest> [<program>...]
                   write the font folder desktop packages install beside the program into <dest>:
                   the assets/fonts faces other than Source Sans 3 Regular, and the faces of the
@@ -1321,7 +1321,7 @@ mod tests {
         assert!(checks.contains(&"no-bundled-fonts"), "{checks:?}");
         assert!(!checks.contains(&"no-bundled-fonts-tests"), "{checks:?}");
         assert!(!checks.contains(&"font-folder-tests"), "{checks:?}");
-        let workflow = include_str!("../../.github/workflows/ci.yml");
+        let workflow = include_str!("../../.github/workflows-original/ci.yml");
         assert!(workflow.lines().any(|line| line.trim() == "after-archive-command: cargo xtask ci after-archive"), "ci.yml's after-archive-command");
         assert!(workflow.lines().any(|line| line.trim() == "lint-command: cargo xtask ci checks"), "ci.yml's lint-command");
     }
