@@ -74,6 +74,113 @@ pub fn fit(line: &Line, stretch: Stretch, at_end: bool, length: f64) -> Result<F
     Ok(Fit { stretch: turn(back.stretch, last), line: reversed(&back.line) })
 }
 
+/// The least a corner turns to be worth rounding (radians).
+const TURN: f64 = 0.015;
+
+/// Why a corner can't be rounded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum RoundError {
+    #[error("There is no corner here")]
+    NoCorner,
+    #[error("There is no room to round this corner")]
+    NoRoom,
+}
+
+/// How far the line turns at point `i` (radians); nothing at the ends of an open line.
+pub fn turn(line: &Line, i: usize) -> f64 {
+    match directions(line, i) {
+        (Some(a), Some(b)) => a.cross(b).atan2(a.dot(b)).abs(),
+        _ => 0.0,
+    }
+}
+
+/// `line` with a smooth curve in place of its corner at point `corner`: it leaves the line `reach`
+/// before the corner and comes back to it as far behind. Between two corners it takes half of the way
+/// at most, so that the next one has room, too.
+pub fn round(line: &Line, corner: usize, reach: f64) -> Result<Line, RoundError> {
+    let n = line.nodes.len();
+    if corner >= n || turn(line, corner) < TURN {
+        return Err(RoundError::NoCorner);
+    }
+    if !reach.is_finite() || reach <= 0.0 {
+        return Err(RoundError::NoRoom);
+    }
+    let count = line.segments();
+    // The segments on either side up to the next corner, from the one at this corner on.
+    let ends = |i: usize| (!line.closed && (i == 0 || i + 1 == n)) || turn(line, i) >= TURN;
+    let after: Vec<usize> = side(count, |k| (corner + k) % n, |seg| ends((seg + 1) % n));
+    let before: Vec<usize> = side(count, |k| (corner + n - 1 - k) % n, ends);
+    let room = |segs: &[usize]| 0.5 * segs.iter().map(|s| segment_length(line, *s)).sum::<f64>();
+    let reach = reach.min(room(&before)).min(room(&after));
+    if reach < 100.0 * SAME {
+        return Err(RoundError::NoRoom);
+    }
+    let start = place_from(line, &before, reach, true).ok_or(RoundError::NoRoom)?;
+    let end = place_from(line, &after, reach, false).ok_or(RoundError::NoRoom)?;
+    let mut line = line.clone();
+    if line.closed {
+        // The corner is well inside the row of points then.
+        let first = before.last().copied().unwrap_or(0);
+        line.start_at(first);
+        let on = |(seg, t): (usize, f64)| ((seg + n - first) % n, t);
+        return bridged(line, on(start), on(end));
+    }
+    bridged(line, start, end)
+}
+
+/// The segments `at(0)`, `at(1)`… up to the first one with a corner at its far end.
+fn side(count: usize, at: impl Fn(usize) -> usize, last: impl Fn(usize) -> bool) -> Vec<usize> {
+    let mut out = vec![];
+    for seg in (0..count).map(at) {
+        out.push(seg);
+        if last(seg) {
+            break;
+        }
+    }
+    out
+}
+
+/// The place `reach` along `segments`, each run through backwards when `back`.
+fn place_from(line: &Line, segments: &[usize], reach: f64, back: bool) -> Option<(usize, f64)> {
+    let mut left = reach;
+    for seg in segments {
+        let l = segment_length(line, *seg);
+        if left <= l {
+            let s = line.segment(*seg)?;
+            let from_start = if back { l - left } else { left };
+            let straight = s.p1 == s.p0 && s.p2 == s.p3;
+            return Some((*seg, if straight { from_start / l } else { s.inv_arclen(from_start, ACCURACY) }));
+        }
+        left -= l;
+    }
+    None
+}
+
+/// `line` with one curve from place `start` to place `end`, which keeps the line's direction at both.
+fn bridged(mut line: Line, start: (usize, f64), end: (usize, f64)) -> Result<Line, RoundError> {
+    let to = line.insert(end.0, end.1).ok_or(RoundError::NoRoom)?;
+    let count = line.nodes.len();
+    let from = line.insert(start.0, start.1).ok_or(RoundError::NoRoom)?;
+    let to = to + line.nodes.len() - count;
+    let whole = line.nodes.len();
+    // The end may be the line's first point.
+    let last = if to % whole <= from { whole } else { to };
+    let (Some(u), Some(v)) = (directions(&line, from).0, directions(&line, to % whole).1) else { return Err(RoundError::NoRoom) };
+    let (Some(a), Some(b)) = (line.nodes.get(from).copied(), line.nodes.get(to % whole).copied()) else { return Err(RoundError::NoRoom) };
+    // The handles of an arc between the two directions.
+    let angle = u.cross(v).atan2(u.dot(v)).abs();
+    let chord = a.p.distance(b.p);
+    let handle = if angle < 1e-6 { chord / 3.0 } else { chord * (2.0 / 3.0) * (0.25 * angle).tan() / (0.5 * angle).sin() };
+    if let Some(n) = line.nodes.get_mut(from) {
+        (n.h_out, n.smooth) = (a.p + u * handle, true);
+    }
+    if let Some(n) = line.nodes.get_mut(to % whole) {
+        (n.h_in, n.smooth) = (b.p - v * handle, true);
+    }
+    line.nodes.drain(from + 1..last);
+    Ok(line)
+}
+
 fn reversed(line: &Line) -> Line {
     Line { nodes: line.nodes.iter().rev().map(|n| Node { h_in: n.h_out, h_out: n.h_in, ..*n }).collect(), closed: line.closed }
 }
