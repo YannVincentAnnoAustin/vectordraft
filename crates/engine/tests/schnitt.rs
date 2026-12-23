@@ -246,6 +246,22 @@ fn a_click_on_the_part_closes_the_dart_and_enter_keeps_it() {
     assert_eq!(t.doc(), before);
 }
 
+/// A press on the edge of another piece keeps what was turned and begins the next line at once.
+#[test]
+fn the_next_line_begins_on_another_piece_with_the_same_press() {
+    let mut t = sheet();
+    let steps = t.undo_steps();
+    t.run("path.create", json!({ "d": "M1700 200 L2100 200 L2100 600 L1700 600Z" }));
+    t.cut();
+    let p = t.part();
+    t.click(p);
+    let (from, to) = (Point::new(1700.0, 400.0), Point::new(2100.0, 400.0));
+    t.drag(&[from, from.lerp(to, 0.5), to], Mods::default());
+    assert_eq!(t.s.tool_options()["cut"], true, "{:?}", t.s.tool_said());
+    // The line, the turn; the new cut has changed nothing yet.
+    assert_eq!(t.undo_steps(), steps + 2);
+}
+
 #[test]
 fn escape_puts_everything_back() {
     let mut t = sheet();

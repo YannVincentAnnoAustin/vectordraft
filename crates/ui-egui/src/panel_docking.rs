@@ -224,6 +224,9 @@ pub(crate) fn builtin_workspace(fronts: &[&str], tools_steps: u16) -> Workspace<
     Workspace::new(Layout::new(Some(root), Vec::new()))
 }
 
+/// How high the layers are in an area as it ships: a handful of rows and the footer.
+const LAYERS_HEIGHT: f32 = 250.0;
+
 /// The workspace of an area: its Tools panel at the start edge, the canvas, and at the end edge one column
 /// with Pattern Cutting and Properties above Layers. Every other panel is closed and comes back, from the Window
 /// menu, as a tab beside Properties.
@@ -238,7 +241,10 @@ pub(crate) fn area_workspace(area: Area) -> Workspace<String> {
         .collect();
     let mut tabs = owned(&[crate::schnitt::ID, "properties"]);
     tabs.extend(closed.iter().cloned());
-    let panels = Column::new(vec![Group::new(tabs, 0), Group::new(owned(&["layers"]), 0)]);
+    // The chosen tool's settings get what the layers leave them.
+    let mut layers = Group::new(owned(&["layers"]), 0);
+    layers.height = Some(LAYERS_HEIGHT);
+    let panels = Column::new(vec![Group::new(tabs, 0), layers]);
     let tools = Column::new(vec![Group::new(owned(&[crate::toolbar::TOOLS]), 0)]).with_steps(area.columns());
     let centre = Node::split(Axis::X, BESIDE_DOCK, Node::tabs(owned(&[CANVAS]), 0), Node::dock(DockEdge::End, vec![panels]));
     let root = Node::split(Axis::X, BESIDE_DOCK, Node::dock(DockEdge::Start, vec![tools]), centre);

@@ -266,9 +266,9 @@ impl Tool for SpreadTool {
 
     fn set_option(&mut self, key: &str, value: &Value) {
         match (key, value.as_f64()) {
-            ("atStart", Some(v)) => self.at_start = v,
-            ("atEnd", Some(v)) => self.at_end = v,
-            ("count", Some(v)) => self.count = v.round() as u32,
+            ("atStart", Some(v)) => self.at_start = v.clamp(-1_000.0, 1_000.0),
+            ("atEnd", Some(v)) => self.at_end = v.clamp(-1_000.0, 1_000.0),
+            ("count", Some(v)) => self.count = v.round().clamp(2.0, f64::from(MOST)) as u32,
             ("round", _) => self.round = value.as_bool().unwrap_or(self.round),
             ("do", _) => self.asked = ask(value),
             _ => {}

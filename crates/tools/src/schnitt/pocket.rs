@@ -132,11 +132,11 @@ impl Tool for PocketTool {
     fn set_option(&mut self, key: &str, value: &Value) {
         let m = &mut self.measures;
         match (key, value.as_f64(), value.as_bool()) {
-            ("length", Some(v), _) => m.length = v,
-            ("welt", Some(v), _) => m.welt = v,
-            ("depth", Some(v), _) => m.depth = v,
-            ("beyond", Some(v), _) => m.beyond = v,
-            ("strip", Some(v), _) => m.strip = v,
+            ("length", Some(v), _) => m.length = v.clamp(1.0, 100.0),
+            ("welt", Some(v), _) => m.welt = v.clamp(0.1, 10.0),
+            ("depth", Some(v), _) => m.depth = v.clamp(1.0, 100.0),
+            ("beyond", Some(v), _) => m.beyond = v.clamp(0.0, 20.0),
+            ("strip", Some(v), _) => m.strip = v.clamp(1.0, 100.0),
             ("flip", _, Some(on)) => self.flip = on,
             ("pieces", _, Some(on)) => self.pieces = on,
             _ => {}

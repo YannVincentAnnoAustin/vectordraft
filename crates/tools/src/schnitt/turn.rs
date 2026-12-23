@@ -427,9 +427,20 @@ impl TurnTool {
                 open.press = Some(Press { from: ev.pos, angle: open.angle, moved: false });
                 return out;
             }
-            // Beside the piece: what was turned stays, as with Enter.
-            return self.finish();
+            // Beside the piece: what was turned stays, as with Enter. On the edge of another piece the next
+            // line begins with the same press.
+            let turned = open.found.outline;
+            let mut out = self.finish();
+            if piece_at(cx, ev.pos).is_some_and(|(found, _)| found.outline != turned) {
+                out.extend(self.begin(cx, ev));
+            }
+            return out;
         }
+        self.begin(cx, ev)
+    }
+
+    /// Begin a line at the edge under the pointer.
+    fn begin(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
         match piece_at(cx, ev.pos) {
             Some((found, at)) => {
                 self.state = State::Drawing {

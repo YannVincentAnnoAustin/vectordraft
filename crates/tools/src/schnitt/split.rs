@@ -440,8 +440,8 @@ impl Tool for SplitTool {
 
     fn set_option(&mut self, key: &str, value: &Value) {
         match (key, value.as_f64()) {
-            ("gap", Some(v)) => self.gap = v,
-            ("round", Some(v)) => self.round = v,
+            ("gap", Some(v)) => self.gap = v.clamp(0.0, 1_000.0),
+            ("round", Some(v)) => self.round = v.clamp(0.1, 100.0),
             ("do", _) => self.asked.extend(part(value)),
             _ => {}
         }
