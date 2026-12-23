@@ -1,0 +1,14 @@
+//! Calculations of pattern cutting: pieces, cutting and turning them, measuring their seams.
+//!
+//! Everything is in centimetres. The crate knows nothing of the program that draws the pieces, so
+//! the results can be checked on their own.
+
+#![forbid(unsafe_code)]
+#![doc(test(attr(forbid(unsafe_code))))]
+
+pub mod cut;
+pub mod measure;
+pub mod shape;
+
+pub use cut::{Amount, Cut, CutError, Dart, InnerPart, Side, Turned};
+pub use shape::{Line, Node, Piece};
