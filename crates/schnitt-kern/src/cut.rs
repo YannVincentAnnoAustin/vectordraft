@@ -20,6 +20,9 @@ const WIDEST_DART: f64 = 75.0 * PI / 180.0;
 const NARROWEST_DART: f64 = 0.01 * PI / 180.0;
 /// Two dart legs whose lengths differ by less than this are equally long (cm).
 const EQUAL_LEGS: f64 = 1e-4;
+/// Legs that differ by up to this were meant to be equally long (cm): a drawing measures no finer.
+/// Once closed, they meet halfway, so that the seam runs on without a step.
+pub const EVENED: f64 = 0.05;
 /// The turn that counts as "exactly closed" (radians).
 const CLOSED: f64 = 1e-9;
 /// How near something must be to the cut to touch it (cm).
@@ -109,11 +112,21 @@ pub struct Turned {
     pub by: Affine,
     /// The old dart is closed and its two legs are one line now.
     pub joined: bool,
-    /// How much longer one leg of the closed dart is than the other (cm), when they were joined.
+    /// The step that stays at the seam (cm), when the joined legs differ by more than [`EVENED`].
     pub step: f64,
+    /// By how much the joined legs differed (cm), when that was evened out: half on each side.
+    pub evened: f64,
 }
 
 impl Turned {
+    /// Where a place of the new outline was on the outline `old` before the turn. Ends that were evened
+    /// out are a little beside it, so the nearer of the two places counts.
+    pub fn back(&self, old: &Line, p: Point) -> Point {
+        let far = |q: Point| old.nearest(q).map_or(f64::INFINITY, |n| n.distance);
+        let turned = self.by.inverse() * p;
+        if far(p) <= far(turned) { p } else { turned }
+    }
+
     pub fn into_piece(self) -> Piece {
         Piece { outline: self.outline, inner: self.inner.into_iter().map(|i| i.line).collect() }
     }
@@ -287,23 +300,26 @@ impl Cut {
                 by,
                 joined: false,
                 step: 0.0,
+                evened: 0.0,
             };
         }
         let (mut nodes, visit) = self.turned_nodes(side, by);
         let mut inner = self.turned_inner(side, by);
         let mut joined = false;
-        let mut step = 0.0;
+        let (mut step, mut evened) = (0.0, 0.0);
         if let Some(d) = self.dart(side).filter(|d| d.straight && (d.angle - angle).abs() < CLOSED)
             && let Some(old) = join_legs(&mut nodes, visit)
         {
             inner.push(InnerPart { line: old, from: None, divided: false, moved: false });
             joined = true;
-            step = (d.legs.0 - d.legs.1).abs();
-            if step < EQUAL_LEGS {
-                step = 0.0;
+            let differ = (d.legs.0 - d.legs.1).abs();
+            if differ > EVENED {
+                step = differ;
+            } else if differ >= EQUAL_LEGS {
+                evened = differ;
             }
         }
-        Turned { outline: Line { nodes, closed: true }, inner, by, joined, step }
+        Turned { outline: Line { nodes, closed: true }, inner, by, joined, step, evened }
     }
 
     /// The outline's points after the turn, and where the visit of the tip is whose dart it closed.
@@ -481,12 +497,14 @@ fn join_legs(nodes: &mut Vec<Node>, visit: usize) -> Option<Line> {
     }
     let t = node(&line, 0).p;
     let (last, first) = (node(&line, n - before.points), node(&line, after.points));
-    let old = Line::polyline([if before.length > after.length { last.p } else { first.p }, t]);
+    let even = last.p.distance(first.p) <= EVENED;
+    let end = if even { last.p.midpoint(first.p) } else { [first.p, last.p][usize::from(before.length > after.length)] };
+    let old = Line::polyline([end, t]);
     let kept = line.nodes.get(after.points + 1..n - before.points).unwrap_or(&[]).to_vec();
-    if last.p.distance(first.p) < EQUAL_LEGS {
-        // Move the handle with the point, so that the seam keeps its shape and length.
-        let shift = last.p - first.p;
-        nodes.push(Node { p: last.p, h_in: last.h_in, h_out: if first.h_out == first.p { last.p } else { first.h_out + shift }, smooth: false });
+    if even {
+        // The handles move with their points, so that the seam keeps its shape.
+        let moved = |h: Point, p: Point| if h == p { end } else { h + (end - p) };
+        nodes.push(Node { p: end, h_in: moved(last.h_in, last.p), h_out: moved(first.h_out, first.p), smooth: false });
     } else {
         nodes.extend([last.without_out(), first.without_in()]);
     }

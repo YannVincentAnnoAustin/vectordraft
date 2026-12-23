@@ -4,7 +4,7 @@
 use kurbo::{Affine, Point, Vec2};
 
 use crate::facing::{Facing, FacingError, part_with, run_through};
-use crate::measure::{Seam, place_on, seams};
+use crate::measure::{Bend, Seam, bend_of, place_on, seams};
 use crate::shape::{Line, Node, Piece, STRAIGHT, bend, crosses_itself};
 
 /// How far a buttonhole reaches past the centre front towards the edge (cm).
@@ -44,12 +44,17 @@ impl Default for Measures {
 }
 
 /// Why there is no button stand.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 pub enum PlacketError {
     #[error("The piece has no closed outline")]
     NoOutline,
     #[error("The centre front must be a straight seam")]
     NotStraight,
+    #[error(
+        "This edge is not straight: it bends most {:.1} cm from its upper end. Move the point there until the edge is straight, or divide the piece there",
+        .0.from_top
+    )]
+    Bends(Bend),
     #[error("The facing does not fit on the piece")]
     NoFacing,
 }
@@ -89,7 +94,7 @@ pub fn placket(piece: &Piece, seam: usize, m: &Measures) -> Result<Placket, Plac
     let off = |p: Point| along.cross(p - a) / length.max(STRAIGHT);
     let straight = (0..count).filter_map(|k| old.segment((s.from + k) % n)).all(|c| bend(&c) <= STRAIGHT && off(c.p3).abs() <= STRAIGHT);
     if length < 10.0 * STRAIGHT || !straight {
-        return Err(PlacketError::NotStraight);
+        return Err(bend_of(old, s).map_or(PlacketError::NotStraight, PlacketError::Bends));
     }
     let along = along / length;
     // Away from the piece.

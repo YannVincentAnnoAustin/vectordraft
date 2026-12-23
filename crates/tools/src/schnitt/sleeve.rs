@@ -4,8 +4,9 @@
 use std::cell::RefCell;
 
 use craft_geom::Point;
-use schnitt_kern::measure::{Seam, seam_line, seams};
-use schnitt_kern::sleeve::{Check, Measures, sleeve};
+use schnitt_kern::measure::{Seam, length, seams};
+use schnitt_kern::over::Over;
+use schnitt_kern::sleeve::{Check, Measures, NARROW_ARM, SleeveError, armhole, sleeve};
 use serde_json::{Value, json};
 use vectorcraft_doc::NodeId;
 
@@ -22,11 +23,13 @@ const BACK: [u8; 3] = [230, 90, 20];
 /// Two points nearer than this are the same corner (cm).
 const SAME: f64 = 1e-3;
 
-/// An armhole that was clicked, found again by its ends when the document changes.
+/// An armhole that was clicked, found again by the ends of the seam clicked when the document changes.
 #[derive(Clone, Debug)]
 struct Taken {
     outline: NodeId,
     seam: usize,
+    /// All seams of it: with an open dart in the armhole there is one on either side.
+    parts: Vec<usize>,
     ends: [Point; 2],
     length: f64,
 }
@@ -65,8 +68,11 @@ fn found(cx: &ToolContext, outline: NodeId) -> Option<Found> {
     bridge::piece_of(cx.doc, outline).filter(|f| f.outline == outline)
 }
 
-fn taken(outline: NodeId, all: &[Seam], seam: usize) -> Option<Taken> {
-    all.get(seam).map(|s| Taken { outline, seam, ends: [s.start, s.end], length: s.length })
+/// The whole armhole that seam number `seam` of the piece `f` is of.
+fn taken(f: &Found, all: &[Seam], seam: usize) -> Result<(Taken, Over), SleeveError> {
+    let whole = armhole(&f.piece.outline, seam)?;
+    let ends = all.get(seam).map(|s| [s.start, s.end]).ok_or(SleeveError::NoArmhole)?;
+    Ok((Taken { outline: f.outline, seam, parts: whole.seams.clone(), ends, length: length(&whole.line) }, whole))
 }
 
 impl SleeveTool {
@@ -84,12 +90,12 @@ impl SleeveTool {
                 let all = seams(&f.piece.outline);
                 let same = |s: &Seam| s.start.distance(t.ends[0]) < SAME && s.end.distance(t.ends[1]) < SAME;
                 let i = all.iter().position(same)?;
-                Some((taken(t.outline, &all, i)?, seam_line(&f.piece.outline, all.get(i)?)))
+                taken(&f, &all, i).ok()
             });
             // Without its front armhole the back one would count as the front.
-            let Some((t, line)) = again else { break };
+            let Some((t, whole)) = again else { break };
             now.push(t);
-            lines.push(line);
+            lines.push(whole.line);
         }
         state.taken = now;
         state.made = match lines.as_slice() {
@@ -102,17 +108,21 @@ impl SleeveTool {
         self.refresh(cx);
         let state = self.state.get_mut();
         let Some(at) = seam_at(cx, p) else { return vec![Action::Status(NO_SEAM.into())] };
+        let new = match taken(&at.found, &seams(&at.found.piece.outline), at.index) {
+            Ok((new, _)) => new,
+            Err(e) => return vec![Action::Status(e.to_string())],
+        };
         if state.taken.len() > 1 {
             state.taken.clear();
         }
-        // The same seam again is no second armhole.
-        if !state.taken.iter().any(|t| (t.outline, t.seam) == (at.found.outline, at.index)) {
-            state.taken.extend(taken(at.found.outline, &seams(&at.found.piece.outline), at.index));
+        // The same armhole again is no second one, neither is its part beyond a dart.
+        if !state.taken.iter().any(|t| t.outline == new.outline && t.parts.contains(&new.seam)) {
+            state.taken.push(new);
         }
         state.revision = None;
         self.refresh(cx);
-        let refused = self.state.get_mut().made.as_ref().and_then(|m| m.as_ref().err()).cloned();
-        vec![Action::Status(refused.unwrap_or_default())]
+        let said = self.state.get_mut().made.as_ref().and_then(remark);
+        vec![Action::Status(said.unwrap_or_default())]
     }
 
     fn draw(&mut self, cx: &ToolContext) -> Vec<Action> {
@@ -183,8 +193,11 @@ impl Tool for SleeveTool {
         }
         for (t, color) in state.taken.iter().zip([FRONT, BACK]) {
             let Some(f) = found(cx, t.outline) else { continue };
-            if let Some(s) = seams(&f.piece.outline).get(t.seam) {
+            let all = seams(&f.piece.outline);
+            for s in t.parts.iter().filter_map(|i| all.get(*i)) {
                 out.push(Overlay::Path { path: path_of(&f.piece.outline, s), color, width: 3.0, dashed: false });
+            }
+            if let Some(s) = all.get(t.seam) {
                 out.push(Overlay::Measure { p: middle_of(&f.piece.outline, s), text: format!("{:.2} cm", t.length) });
             }
         }
@@ -196,7 +209,7 @@ impl Tool for SleeveTool {
     }
 
     /// The measures, `lengths` of the armholes taken, and with both of them `check`: what the sleeve
-    /// would be like, or `error`.
+    /// would be like, with a `warning` when that is far from usual, or `error`.
     fn options(&self) -> Value {
         let (state, m) = (self.state.borrow(), &self.measures);
         let mut out = json!({
@@ -204,7 +217,10 @@ impl Tool for SleeveTool {
             "lengths": state.taken.iter().map(|t| t.length).collect::<Vec<_>>(),
         });
         match &state.made {
-            Some(Ok(c)) => out["check"] = check(c),
+            Some(Ok(c)) => {
+                out["check"] = check(c);
+                out["warning"] = json!((c.arm < NARROW_ARM).then(|| narrow(c.arm)));
+            }
             Some(Err(e)) => out["error"] = json!(e),
             None => {}
         }
@@ -265,6 +281,19 @@ pub fn check(c: &Check) -> Value {
         "round": c.round, "high": c.high, "across": c.across, "width": c.width, "cap": c.cap, "ease": c.ease,
         "arm": c.arm, "hem": c.hem, "stretch": c.stretch,
     })
+}
+
+/// What there is to say about a sleeve before it is drawn.
+fn remark(made: &Result<Check, String>) -> Option<String> {
+    match made {
+        Ok(c) => (c.arm < NARROW_ARM).then(|| narrow(c.arm)),
+        Err(e) => Some(e.clone()),
+    }
+}
+
+/// What to say about an upper arm that is only `cm` wide.
+pub fn narrow(cm: f64) -> String {
+    format!("The upper arm is only {cm:.1} cm wide, usual are 28 to 36 cm. Check that you clicked the whole armhole")
 }
 
 fn ask(value: &Value) -> Option<Ask> {

@@ -58,6 +58,7 @@ pub(super) fn show(app: &VectorcraftApp, ui: &mut egui::Ui, space: &CanvasSpace,
     }
     // Over the marks, which run through it.
     super::value_box::show(ui, rect, overlays);
+    crate::schnitt::notice::beside_pointer(app, ui, rect);
     ui.push_id("tool-tips", |ui| {
         HoverTips { common: Common::new(), lists, quiet }.show_at(ui, rect);
     });

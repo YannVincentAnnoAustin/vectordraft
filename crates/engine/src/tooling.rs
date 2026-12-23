@@ -178,6 +178,13 @@ pub(crate) enum HeldInput {
 }
 
 impl Session {
+    /// What the active tool said last that its user must know: why it did nothing, or what to do next.
+    /// Unlike the status bar's text, which other things replace, it stays until the tool does something
+    /// without a remark.
+    pub fn tool_said(&self) -> Option<&str> {
+        self.tool_said.as_deref()
+    }
+
     pub fn tool_id(&self) -> &'static str {
         self.tool.id()
     }
@@ -269,6 +276,7 @@ impl Session {
         self.deactivate_tool(view)?;
         self.keep_tool_settings();
         self.tool = self.make_tool(id);
+        self.tool_said = None;
         self.clear_lent_selection_override();
         // A pick is armed for a stop after its tool is chosen (`note_stop_pick`).
         self.stop_pick = None;
@@ -2474,7 +2482,12 @@ impl Session {
                     }
                     // A command's warning (Crop Image's when the image couldn't be decoded) goes to the
                     // status bar too.
-                    let result = self.execute(&cmd, &p)?;
+                    let done = self.execute(&cmd, &p);
+                    self.tool_said = match &done {
+                        Ok(result) => result.get("warning").and_then(Value::as_str).map(str::to_owned),
+                        Err(e) => Some(e.to_string()),
+                    };
+                    let result = done?;
                     ui.extend(messages_of(&cmd, &result));
                     if let Some(id) = result.get("id").and_then(Value::as_u64) {
                         self.with_tool_cx(self.last_view, |t, cx| t.drew(cx, NodeId(id)));
@@ -2483,7 +2496,10 @@ impl Session {
                 Action::Dialog(k, p) => ui.push(UiRequest::Dialog(k, p)),
                 Action::Panel(panel) => ui.push(UiRequest::Panel(panel)),
                 Action::SwitchTool(t) => ui.push(UiRequest::SwitchTool(t)),
-                Action::Status(msg) if !failed => ui.push(UiRequest::Status(msg)),
+                Action::Status(msg) if !failed => {
+                    self.tool_said = (!msg.is_empty()).then(|| msg.clone());
+                    ui.push(UiRequest::Status(msg));
+                }
                 Action::Status(_) => {}
                 Action::Reselect(before) => {
                     let st = self.doc()?;
@@ -2526,8 +2542,13 @@ impl Session {
     /// is logged and leaves the interaction open. Returns whether the preview applied.
     fn run_preview(&mut self, cmd: &str, p: &Value, ui: &mut Vec<UiRequest>) -> bool {
         self.clear_deferred_overlay_cache();
+        let own = cmd.starts_with("schnitt.");
         match self.preview(cmd, p) {
             Ok(v) => {
+                let warning = v.get("warning").and_then(Value::as_str).map(str::to_owned);
+                if let Some(old) = std::mem::replace(&mut self.tool_said, warning).filter(|_| own) {
+                    ui.push(UiRequest::ClearStatus(old));
+                }
                 if let Some(w) = v.get("warning").and_then(Value::as_str)
                     && !ui.iter().any(|r| matches!(r, UiRequest::Status(s) if s == w))
                 {
@@ -2537,6 +2558,11 @@ impl Session {
             }
             Err(e) => {
                 log::warn!("preview {cmd}: {e}");
+                // A pattern tool shows why nothing moves.
+                if own {
+                    self.tool_said = Some(e.to_string());
+                    ui.push(UiRequest::Status(e.to_string()));
+                }
                 false
             }
         }

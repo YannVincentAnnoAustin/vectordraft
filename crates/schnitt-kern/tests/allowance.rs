@@ -522,6 +522,7 @@ fn backwards(o: &Line, plan: &Plan) -> (Line, Plan) {
         corners: order.iter().map(|i| swap(plan.corners[(i + n - 1) % n])).collect(),
         fold: if plan.fold == Fold::Start { Fold::End } else { Fold::Start },
         limit: plan.limit,
+        over: plan.over.clone(),
     };
     (back, q)
 }

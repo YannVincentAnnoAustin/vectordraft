@@ -9,6 +9,7 @@ use kurbo::{Affine, ParamCurve, Point, Shape, Vec2};
 use crate::cut::divide_at;
 use crate::measure::{directions, length, place_on, seams};
 use crate::meet::hits;
+use crate::over::{Over, over};
 use crate::shape::{Line, Node, Piece, backwards, crosses_itself};
 
 /// How far the elbow line is above the middle between the underarm line and the hem (cm).
@@ -40,6 +41,18 @@ pub enum SleeveError {
     TooShort,
     #[error("With these measures there is no sleeve")]
     NoSleeve,
+    #[error("A dart that cannot be closed lies in the armhole. Draw the sleeve first, or turn the dart to another place")]
+    DartInArmhole,
+}
+
+/// An upper arm narrower than this is most likely made from a part of an armhole (cm). Usual are 28 to 36.
+pub const NARROW_ARM: f64 = 22.0;
+
+/// The whole armhole that seam number `seam` of `outline` is a part of: an open dart in it counts as
+/// closed. It is where it is on the piece at its lower end, beside the side seam.
+pub fn armhole(outline: &Line, seam: usize) -> Result<Over, SleeveError> {
+    let whole = over(outline, seam).ok_or(SleeveError::NoArmhole)?;
+    if whole.blocked { Err(SleeveError::DartInArmhole) } else { Ok(whole.lowest_stays()) }
 }
 
 /// What the sleeve is to be like (cm).

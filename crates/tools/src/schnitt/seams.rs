@@ -1,6 +1,6 @@
 //! The Match Seams tool: measures two seams that are sewn together and makes one as long as the
 //! other. A click takes a seam, a second click the other one; with Shift a click adds the seam
-//! beside the one taken last, so that both count as one. The end that will move is marked: it is the
+//! beside the one taken last, also beyond an open dart, so that both count as one. The end that will move is marked: it is the
 //! one the click was nearer to.
 
 use std::cell::RefCell;
@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use craft_geom::Point;
 use craft_geom::kurbo::BezPath;
 use schnitt_kern::measure::{Seam, seams};
+use schnitt_kern::over::Seams;
 use schnitt_kern::seam::{self, Stretch};
 use serde_json::{Value, json};
 use vectorcraft_doc::NodeId;
@@ -22,6 +23,7 @@ pub const COMMAND: &str = "schnitt.fit";
 const FIRST: [u8; 3] = [0, 120, 215];
 const SECOND: [u8; 3] = [230, 90, 20];
 pub const NO_SEAM: &str = "Click a seam of a piece";
+pub const NOT_BESIDE: &str = "This seam is not beside the one you took. Click it without Shift to take it as the second one";
 /// Two points nearer than this are the same corner (cm).
 const SAME: f64 = 1e-3;
 
@@ -29,9 +31,8 @@ const SAME: f64 = 1e-3;
 #[derive(Clone, Debug, PartialEq)]
 struct Taken {
     outline: NodeId,
-    /// The number of the first seam, and how many there are.
-    first: usize,
-    count: usize,
+    /// The numbers of the seams along the outline. The legs of a dart between two of them are left out.
+    parts: Vec<usize>,
     /// The end of the last seam moves, not the start of the first.
     at_end: bool,
     /// Where they start and end, by which they are found again once the piece changed (cm).
@@ -65,21 +66,44 @@ enum Ask {
     Clear,
 }
 
-/// The seams from number `first` on.
-fn row(all: &[Seam], first: usize, count: usize) -> impl Iterator<Item = &Seam> {
-    (0..count.min(all.len())).filter_map(move |k| all.get((first + k) % all.len()))
+/// The seams with the numbers `parts`.
+fn row<'a>(all: &'a [Seam], parts: &'a [usize]) -> impl Iterator<Item = &'a Seam> {
+    parts.iter().filter_map(|i| all.get(*i))
 }
 
-fn taken(outline: NodeId, all: &[Seam], first: usize, count: usize, at_end: bool) -> Option<Taken> {
-    let (start, end) = (row(all, first, count).next()?.start, row(all, first, count).last()?.end);
-    let length = row(all, first, count).map(|s| s.length).sum();
-    Some(Taken { outline, first, count, at_end, ends: [start, end], length })
+fn taken(outline: NodeId, all: &[Seam], parts: Vec<usize>, at_end: bool) -> Option<Taken> {
+    let (start, end) = (row(all, &parts).next()?.start, row(all, &parts).last()?.end);
+    let length = row(all, &parts).map(|s| s.length).sum();
+    Some(Taken { outline, parts, at_end, ends: [start, end], length })
+}
+
+/// The seams `parts` with seam `i`, when it is right beside them or beyond the dart beside them, and
+/// whether it is at their end.
+fn joined(at: &Seams, parts: &[usize], i: usize) -> Option<(Vec<usize>, bool)> {
+    let n = at.all.len();
+    let (first, last) = (*parts.first()?, *parts.last()?);
+    let beside = |k: usize, on: bool| i == if on { (k + 1) % n } else { (k + n - 1) % n } || at.beyond(k, on).is_some_and(|(_, next)| next == i);
+    if beside(last, true) {
+        return Some((parts.iter().copied().chain([i]).collect(), true));
+    }
+    beside(first, false).then(|| ([i].into_iter().chain(parts.iter().copied()).collect(), false))
+}
+
+/// The seams at the end that moves which follow each other without a dart between them.
+fn moving(t: &Taken, n: usize) -> &[usize] {
+    let next = |w: &[usize]| matches!(w, [a, b] if (a + 1) % n == *b);
+    let from = t.parts.windows(2).rposition(|w| !next(w)).map_or(0, |i| i + 1);
+    let to = t.parts.windows(2).position(|w| !next(w)).map_or(t.parts.len(), |i| i + 1);
+    (if t.at_end { t.parts.get(from..) } else { t.parts.get(..to) }).unwrap_or(&[])
 }
 
 /// The seams `t` had, on the piece as it is now.
 fn again(t: &Taken, all: &[Seam]) -> Option<Taken> {
     let near = |a: Point, b: Point| a.distance(b) < SAME;
-    let at = |i: usize| taken(t.outline, all, i, t.count, t.at_end);
+    let n = all.len();
+    let first = t.parts.first().copied().unwrap_or(0);
+    let from = |i: usize| t.parts.iter().map(|k| (k + i) % n).collect();
+    let at = |i: usize| taken(t.outline, all, from(i + n - first % n), t.at_end);
     let candidates: Vec<Taken> = (0..all.len()).filter_map(at).collect();
     let both = candidates.iter().find(|c| near(c.ends[0], t.ends[0]) && near(c.ends[1], t.ends[1]));
     // After its length changed, the end that stayed tells.
@@ -110,28 +134,22 @@ impl SeamTool {
             state.taken.clear();
             return vec![Action::Status(NO_SEAM.into())];
         };
-        let all = seams(&at.found.piece.outline);
-        if add
-            && let Some(last) = state.taken.last_mut().filter(|t| t.outline == at.found.outline)
-            && last.count + 2 <= all.len()
-        {
-            let n = all.len();
-            let (before, after) = ((last.first + n - 1) % n, (last.first + last.count) % n);
-            let first = if at.index == before { before } else { last.first };
-            if (at.index == before || at.index == after)
-                && let Some(t) = taken(last.outline, &all, first, last.count + 1, at.index == after)
-            {
-                *last = t;
-                return vec![];
-            }
+        let all = Seams::of(&at.found.piece.outline);
+        if add && let Some(last) = state.taken.last_mut().filter(|t| t.outline == at.found.outline && !t.parts.contains(&at.index)) {
+            let more = joined(&all, &last.parts, at.index).filter(|_| last.parts.len() + 2 <= all.all.len());
+            let Some(t) = more.and_then(|(parts, at_end)| taken(last.outline, &all.all, parts, at_end)) else {
+                return vec![Action::Status(NOT_BESIDE.into())];
+            };
+            *last = t;
+            return vec![Action::Status(String::new())];
         }
         if state.taken.len() > 1 {
             state.taken.clear();
         }
-        let new = taken(at.found.outline, &all, at.index, 1, at.at_end);
+        let new = taken(at.found.outline, &all.all, vec![at.index], at.at_end);
         match (new, state.taken.first()) {
             // The same seam again: its other end moves.
-            (Some(new), Some(old)) if (new.outline, new.first) == (old.outline, old.first) => state.taken = vec![new],
+            (Some(new), Some(old)) if new.outline == old.outline && old.parts.starts_with(&new.parts) => state.taken = vec![new],
             (Some(new), _) => state.taken.push(new),
             _ => {}
         }
@@ -145,14 +163,18 @@ impl SeamTool {
         let Some(t) = state.taken.get_mut(i) else { return vec![] };
         let Some(f) = found(cx, t.outline) else { return vec![] };
         let all = seams(&f.piece.outline);
-        let (Some(a), Some(b)) = (all.get(t.first), all.get((t.first + t.count - 1) % all.len().max(1))) else { return vec![] };
+        let part = moving(t, all.len());
+        let (Some(first), Some(a), Some(b)) = (part.first(), row(&all, part).next(), row(&all, part).last()) else { return vec![] };
+        // Beyond a dart the seam keeps its length.
+        let rest = t.length - row(&all, part).map(|s| s.length).sum::<f64>();
+        let length = length - rest;
         let made = match seam::fit(&f.piece.outline, Stretch { from: a.from, to: b.to }, t.at_end, length) {
             Ok(made) => made,
             Err(e) => return vec![Action::Status(e.to_string())],
         };
-        let p = json!({ "id": t.outline.0, "seam": t.first, "count": t.count, "length": length, "atEnd": t.at_end });
+        let p = json!({ "id": t.outline.0, "seam": first, "count": part.len(), "length": length, "atEnd": t.at_end });
         // What the panel shows until the document is at hand again.
-        t.length = seam::length(&made.line, made.stretch);
+        t.length = rest + seam::length(&made.line, made.stretch);
         vec![Action::Exec(COMMAND.into(), p)]
     }
 }
@@ -213,11 +235,11 @@ impl Tool for SeamTool {
             let line = &f.piece.outline;
             let all = seams(line);
             let mut path = BezPath::new();
-            row(&all, t.first, t.count).for_each(|s| path.extend(path_of(line, s)));
+            row(&all, &t.parts).for_each(|s| path.extend(path_of(line, s)));
             out.push(Overlay::Path { path, color, width: 3.0, dashed: false });
             let end = to_pt(if t.at_end { t.ends[1] } else { t.ends[0] });
             out.push(Overlay::Anchor { p: end, color, filled: true, size: 9.0 });
-            if let Some(s) = row(&all, t.first, t.count).max_by(|a, b| a.length.total_cmp(&b.length)) {
+            if let Some(s) = row(&all, &t.parts).max_by(|a, b| a.length.total_cmp(&b.length)) {
                 out.push(Overlay::Measure { p: place_on(line, s, share * s.length), text: cm(t.length) });
             }
         }

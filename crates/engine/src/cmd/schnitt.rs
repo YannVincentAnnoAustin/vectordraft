@@ -44,7 +44,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Cut and Turn",
             [],
             None,
-            "{id: the outline of a pattern piece (a closed path; in a group the lines on it belong to it), start: [x, y] pt on its edge, tip: [x, y] pt on its edge (a dart's tip, or the point to turn around), side?: \"small\" (default)|\"large\"|\"a\"|\"b\" (the part that turns), one of percent (100 closes the dart at the tip), cm (the opening at the edge, straight across) and degrees (positive opens the cut), reach?: pt=0.5 (how far start and tip may be off the edge)} cuts the piece from start to tip and turns one part around the tip. The outline stays one closed path; a dart closed exactly leaves one line, and lines on the piece are divided at the cut and turn along. One undo step, none for a turn of 0 → {degrees, percent (null without a dart), opening: cm, closed, joined, step: cm between the ends of the closed dart's legs, ids}",
+            "{id: the outline of a pattern piece (a closed path; in a group the lines on it belong to it), start: [x, y] pt on its edge, tip: [x, y] pt on its edge (a dart's tip, or the point to turn around), side?: \"small\" (default)|\"large\"|\"a\"|\"b\" (the part that turns), one of percent (100 closes the dart at the tip), cm (the opening at the edge, straight across) and degrees (positive opens the cut), reach?: pt=0.5 (how far start and tip may be off the edge)} cuts the piece from start to tip and turns one part around the tip. The outline stays one closed path; a dart closed exactly leaves one line, and lines on the piece are divided at the cut and turn along. One undo step, none for a turn of 0 → {degrees, percent (null without a dart), opening: cm, closed, joined, step: cm between the ends of the closed dart's legs that stays at the seam, evened: cm by which they differed and that was evened out (up to 0.05, half on each side), ids}",
             has_doc,
             turn
         ),
@@ -134,6 +134,7 @@ fn turn(s: &mut Session, p: &Value) -> Result<Value> {
         "closed": dart.is_some_and(|d| (d.angle - angle).abs() < 1e-9),
         "joined": turned.joined,
         "step": turned.step,
+        "evened": turned.evened,
         "ids": [found.outline.0],
     });
     if angle.abs() < 1e-9 {
@@ -168,7 +169,11 @@ fn black() -> Paint {
 /// becomes a path for each part. `moves` tells whether a place of the piece turned along. Returns
 /// the paths that changed.
 fn write(d: &mut Document, found: &Found, turned: Turned, moves: impl Fn(Point) -> bool) -> Result<Vec<NodeId>> {
-    set_geometry(d, found.outline, PathData::single(subpath_of(&turned.outline)))?;
+    // As it is read back: what the seams are given is noted for these seams.
+    let outline = turned.outline.clone().without_doubles();
+    let old = &found.piece.outline;
+    let given = found.given.as_ref().map(|given| keep::moved((old, given), &outline, 0.0, |p| turned.back(old, p)));
+    set_geometry(d, found.outline, PathData::single(subpath_of(&outline)))?;
     let mut ids = vec![found.outline];
     let mut by_path: BTreeMap<NodeId, Vec<InnerPart>> = BTreeMap::new();
     let mut old = vec![];
@@ -192,13 +197,10 @@ fn write(d: &mut Document, found: &Found, turned: Turned, moves: impl Fn(Point) 
             ids.push(*id);
         }
     }
-    if let Some(given) = &found.given {
-        let old = &found.piece.outline;
-        let back = |p: Point| if old.nearest(p).is_some_and(|n| n.distance < 1e-4) { p } else { turned.by.inverse() * p };
-        let given = keep::moved((old, given), &turned.outline, 0.0, back);
-        allowance::renew(d, found.outline, found.cutting, &turned.outline, &given)?;
+    if let Some(given) = given {
+        allowance::renew(d, found.outline, found.cutting, &outline, &given)?;
     } else {
-        marks::renew(d, found.outline, &turned.outline, None)?;
+        marks::renew(d, found.outline, &outline, None)?;
     }
     for line in old {
         ids.push(add_line(d, found.outline, &line, OLD_DART)?);

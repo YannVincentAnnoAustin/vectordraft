@@ -3,12 +3,16 @@
 //!
 //! A drag from the edge draws the cut; both its ends snap. The part that turns is outlined then. A
 //! click on it closes the old dart, a drag turns it, and typed centimetres or percent turn it
-//! exactly. The other part turns after a click on it. Enter keeps the turn as one undo step, Escape
+//! exactly. A click or drag on the other part turns that one instead. With Shift the line is upright,
+//! level or at 45 degrees. Enter keeps the turn as one undo step, Escape
 //! puts everything back. Every change runs `schnitt.turn` as the preview of one interaction.
 
-use craft_geom::kurbo::{Affine, BezPath};
+use craft_geom::kurbo::{Affine, BezPath, Line as Straight, ParamCurve};
 use craft_geom::{Point, Vec2};
-use schnitt_kern::{Amount, Cut, CutError, Side};
+use schnitt_kern::cut::EVENED;
+use schnitt_kern::measure::is_corner;
+use schnitt_kern::meet::hits;
+use schnitt_kern::{Amount, Cut, CutError, Line, Side};
 use serde_json::{Value, json};
 
 use super::bridge::{self, Found, PT_PER_CM, to_cm, to_pt};
@@ -24,6 +28,11 @@ pub const LABEL: &str = "Cut and Turn";
 /// How near the pointer a point or edge of the piece pulls the end of the cut (screen pixels).
 const POINT_REACH: f64 = 12.0;
 const EDGE_REACH: f64 = 8.0;
+/// A point of a curve without a corner pulls only this far (screen pixels): it is a place on the edge.
+const ON_POINT: f64 = 3.0;
+/// With Shift the start slides along the edge to keep the end at its corner, as long as the line drawn is
+/// off the straight one by less than this (degrees).
+const SLIDES: f64 = 10.0;
 /// How near the pointer must come to "exactly closed" to catch there (screen pixels).
 const CATCH: f64 = 7.0;
 /// A press that moves less than this is a click (screen pixels).
@@ -82,9 +91,11 @@ struct Open {
 enum State {
     #[default]
     Idle,
-    /// The cut is being drawn from `start` on the piece's edge to the pointer.
+    /// The cut is being drawn from `start` on the piece's edge to the pointer. It began at `from`, from
+    /// where Shift may move it.
     Drawing {
         found: Box<Found>,
+        from: Point,
         start: Point,
         end: Point,
         snapped: bool,
@@ -115,11 +126,51 @@ pub(super) fn catch_on(found: &Found, p: Point, cx: &ToolContext) -> Option<Catc
     let at = to_cm(p);
     let near = |px: f64| cx.tol(px) / PT_PER_CM;
     let outline = &found.piece.outline;
-    let corner = outline.nodes.iter().map(|n| n.p).min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)));
-    if let Some(p) = corner.filter(|q| q.distance(at) <= near(POINT_REACH)) {
+    let point = |corner: bool| {
+        let all = outline.nodes.iter().enumerate().filter(move |(i, _)| is_corner(outline, *i) == corner).map(|(_, n)| n.p);
+        all.min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)))
+    };
+    if let Some(p) = point(true).filter(|q| q.distance(at) <= near(POINT_REACH)) {
         return Some(Catch { p, corner: true });
     }
-    outline.nearest(at).filter(|n| n.distance <= near(EDGE_REACH)).map(|n| Catch { p: n.p, corner: false })
+    let edge = outline.nearest(at).filter(|n| n.distance <= near(EDGE_REACH))?;
+    Some(Catch { p: point(false).filter(|q| q.distance(at) <= near(ON_POINT)).unwrap_or(edge.p), corner: false })
+}
+
+/// The nearest of the directions upright, level and at 45 degrees to `v`.
+fn straightened(v: Vec2) -> Vec2 {
+    let eighth = std::f64::consts::FRAC_PI_4;
+    Vec2::from_angle((v.atan2() / eighth).round() * eighth)
+}
+
+/// Where the line from `p` along `way`, on both sides, meets the outline, except at `p`.
+fn meets(outline: &Line, p: Point, way: Vec2) -> Vec<Point> {
+    const FAR: f64 = 1_000.0;
+    let line = Straight::new(p - way * FAR, p + way * FAR);
+    let all = outline.iter_segments().flat_map(|c| hits(&c, line)).map(|h| line.eval(h.on_line));
+    all.filter(|q| q.distance(p) > 1e-3).collect()
+}
+
+/// The ends of a line drawn with Shift from `from` on the edge to the pointer at `to`, and whether its
+/// end lies on the outline. At a corner or a dart's tip the end stays and the start moves along the edge.
+fn drawn_straight(found: &Found, from: Point, to: Point, cx: &ToolContext) -> (Point, Point, bool) {
+    let outline = &found.piece.outline;
+    let way = straightened(to_cm(to) - from);
+    let nearest = |all: Vec<Point>, to: Point| all.into_iter().min_by(|a, b| a.distance(to).total_cmp(&b.distance(to)));
+    let near = cx.tol(EDGE_REACH) / PT_PER_CM;
+    if let Some(corner) = catch_on(found, to, cx).filter(|c| c.corner)
+        && way.dot((corner.p - from).normalize()) > SLIDES.to_radians().cos()
+    {
+        let there = meets(outline, corner.p, way).into_iter().filter(|q| (*q - corner.p).dot(way) < 0.0).collect();
+        if let Some(start) = nearest(there, from) {
+            return (start, corner.p, true);
+        }
+    }
+    let end = from + way * (to_cm(to) - from).dot(way);
+    match nearest(meets(outline, from, way), end).filter(|q| q.distance(end) <= near) {
+        Some(q) => (from, q, true),
+        None => (from, end, false),
+    }
 }
 
 /// The piece whose edge is under the pointer, and where on it.
@@ -279,7 +330,7 @@ impl Open {
             && let Some(d) = self.dart()
         {
             let mm = 10.0 * (d.legs.0 - d.legs.1).abs();
-            if d.straight && mm >= 0.05 {
+            if d.straight && mm > 10.0 * EVENED {
                 out.push(Overlay::Label { p: tip, text: format!("Δ {mm:.1} mm"), color: BAD });
             }
         }
@@ -289,6 +340,7 @@ impl Open {
 
     fn describe(&self) -> Value {
         let dart = self.dart();
+        let differ = dart.map_or(0.0, |d| (d.legs.0 - d.legs.1).abs());
         json!({
             "cut": true,
             "side": if self.side == self.cut.smaller() { "small" } else { "large" },
@@ -300,7 +352,7 @@ impl Open {
             "cutLength": self.cut.length(),
             "dart": dart.map(|d| json!({
                 "degrees": d.angle.to_degrees(), "legs": [d.legs.0, d.legs.1], "straight": d.straight,
-                "opening": self.cut.opening(d.angle),
+                "opening": self.cut.opening(d.angle), "evened": d.straight && differ <= EVENED,
             })),
             "areas": [self.cut.area(self.side), self.cut.area(self.side.other())],
         })
@@ -346,8 +398,8 @@ impl TurnTool {
 
     fn cancel(&mut self) -> Vec<Action> {
         match std::mem::take(&mut self.state) {
-            State::Open(open) if open.began => vec![Action::Cancel],
-            _ => vec![],
+            State::Open(open) if open.began => vec![Action::Cancel, Action::Status(String::new())],
+            _ => vec![Action::Status(String::new())],
         }
     }
 
@@ -370,14 +422,17 @@ impl TurnTool {
                 return vec![];
             }
             if open.on_rest(ev.pos) {
-                return open.flip();
+                // That part turns instead: released without a drag, it closes the dart.
+                let out = open.flip();
+                open.press = Some(Press { from: ev.pos, angle: open.angle, moved: false });
+                return out;
             }
             // Beside the piece: what was turned stays, as with Enter.
             return self.finish();
         }
         match piece_at(cx, ev.pos) {
             Some((found, at)) => {
-                self.state = State::Drawing { found: Box::new(found), start: at.p, end: to_cm(ev.pos), snapped: false, problem: None, moved: false };
+                self.state = State::Drawing { found: Box::new(found), from: at.p, start: at.p, end: to_cm(ev.pos), snapped: false, problem: None, moved: false };
                 vec![Action::Status(String::new())]
             }
             None => vec![Action::Status(START_AT_EDGE.into())],
@@ -386,10 +441,13 @@ impl TurnTool {
 
     fn drag(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
         match &mut self.state {
-            State::Drawing { found, start, end, snapped, problem, moved } => {
-                let caught = catch_on(found, ev.pos, cx);
-                *end = caught.map_or_else(|| to_cm(ev.pos), |c| c.p);
-                *snapped = caught.is_some();
+            State::Drawing { found, from, start, end, snapped, problem, moved } => {
+                (*start, *end, *snapped) = if ev.mods.shift {
+                    drawn_straight(found, *from, ev.pos, cx)
+                } else {
+                    let caught = catch_on(found, ev.pos, cx);
+                    (*from, caught.map_or_else(|| to_cm(ev.pos), |c| c.p), caught.is_some())
+                };
                 *moved |= start.distance(to_cm(ev.pos)) * PT_PER_CM >= cx.tol(POINT_REACH);
                 *problem = Cut::plan(&found.piece, *start, *end, 1e-3).err();
                 vec![]
@@ -464,7 +522,7 @@ impl Tool for TurnTool {
                 match key {
                     ToolKey::Backspace | ToolKey::Delete => {
                         open.typed.pop();
-                        if open.typed.is_empty() { vec![] } else { open.turn_typed() }
+                        if open.typed.is_empty() { vec![Action::Status(String::new())] } else { open.turn_typed() }
                     }
                     ToolKey::Tab if open.dart().is_some() => {
                         open.field = if open.field == Field::Cm { Field::Percent } else { Field::Cm };

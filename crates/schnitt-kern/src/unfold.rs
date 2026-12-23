@@ -3,7 +3,7 @@
 
 use kurbo::{Affine, ParamCurve, Point};
 
-use crate::measure::{directions, seams};
+use crate::measure::{Bend, bend_of, directions, seams};
 use crate::shape::{Line, Node, Piece, SAME, STRAIGHT, bend};
 
 /// How near the fold a line must end to go on in its mirror image (cm).
@@ -12,12 +12,17 @@ const TOUCH: f64 = 1e-3;
 const FLAT: f64 = 0.01;
 
 /// Why a piece can't be unfolded.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 pub enum UnfoldError {
     #[error("The piece has no closed outline")]
     NoOutline,
     #[error("The fold must be a straight seam")]
     NotStraight,
+    #[error(
+        "This edge is not straight: it bends most {:.1} cm from its upper end. Move the point there until the edge is straight, or divide the piece there",
+        .0.from_top
+    )]
+    Bends(Bend),
     #[error("The piece lies on both sides of the fold")]
     BothSides,
 }
@@ -49,7 +54,7 @@ pub fn unfold(piece: &Piece, seam: usize) -> Result<Unfolded, UnfoldError> {
     let off = |p: Point| v.cross(p - a) / length.max(SAME);
     let on_fold = (0..count).filter_map(|k| outline.segment((s.from + k) % n));
     if length < 10.0 * SAME || on_fold.into_iter().any(|c| bend(&c) > STRAIGHT || off(c.p3).abs() > STRAIGHT) {
-        return Err(UnfoldError::NotStraight);
+        return Err(bend_of(outline, s).map_or(UnfoldError::NotStraight, UnfoldError::Bends));
     }
     let sides: Vec<f64> = outline.iter_segments().flat_map(|c| [0.25, 0.5, 0.75, 1.0].map(|t| off(c.eval(t)))).collect();
     if sides.iter().any(|d| *d > STRAIGHT) && sides.iter().any(|d| *d < -STRAIGHT) {

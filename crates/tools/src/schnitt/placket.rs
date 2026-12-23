@@ -8,7 +8,7 @@ use schnitt_kern::placket::{Measures, PlacketError, placket};
 use serde_json::{Value, json};
 use vectorcraft_doc::NodeId;
 
-use super::bridge::PT_PER_CM;
+use super::bridge::{PT_PER_CM, to_pt};
 use super::pick::seam_at;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext};
 
@@ -17,6 +17,7 @@ pub const COMMAND: &str = "schnitt.placket";
 pub const NO_CENTRE: &str = "Click the straight centre front of a piece";
 
 const COLOR: [u8; 3] = [0, 120, 215];
+const BAD: [u8; 3] = [200, 30, 30];
 
 /// What a click would do: the new outline, and the lines and buttons on it.
 struct Would {
@@ -56,7 +57,9 @@ impl Tool for PlacketTool {
         match ev.kind {
             PointerKind::Move => self.would = self.look(cx, ev.pos),
             PointerKind::Down => {
-                self.would = None;
+                let would = self.look(cx, ev.pos);
+                // Refused, the place where the edge bends stays marked.
+                self.would = would.filter(|w| w.made.is_err());
                 return vec![match self.look(cx, ev.pos) {
                     Some(Would { outline, seam, made: Ok(_) }) => {
                         let mut p = self.options();
@@ -74,7 +77,12 @@ impl Tool for PlacketTool {
     }
 
     fn overlays(&self, _cx: &ToolContext) -> Vec<Overlay> {
-        let Some((outline, lines)) = self.would.as_ref().and_then(|w| w.made.as_ref().ok()) else { return vec![] };
+        let Some(would) = &self.would else { return vec![] };
+        let (outline, lines) = match &would.made {
+            Ok(made) => made,
+            Err(PlacketError::Bends(b)) => return vec![Overlay::Anchor { p: to_pt(b.at), color: BAD, filled: true, size: 9.0 }],
+            Err(_) => return vec![],
+        };
         let path = |path: &BezPath, width, dashed| Overlay::Path { path: path.clone(), color: COLOR, width, dashed };
         vec![path(outline, 2.0, false), path(lines, 1.5, false)]
     }

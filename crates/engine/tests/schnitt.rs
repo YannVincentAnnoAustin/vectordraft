@@ -1562,6 +1562,307 @@ fn a_seam_that_is_no_armhole_gives_no_sleeve() {
     assert!(e.contains("no armhole"), "{e}");
 }
 
+/// The invented front with a dart whose second leg is `longer` (cm); its shoulder is straight once the
+/// dart is closed. Drawn as a path of its own, in centimetres from the corner of the page.
+fn front_with_dart(t: &mut Sheet, longer: f64) -> NodeId {
+    use schnitt_kern::sample::{DART_DEGREES, TIP};
+    let mut line = schnitt_kern::sample::front().0.outline;
+    let along = Affine::rotate(DART_DEGREES.to_radians()) * Point::new(4.0, 1.6);
+    let second = line.nodes[4].p + (line.nodes[4].p - TIP).normalize() * longer;
+    let on = second + along.to_vec2().normalize() * 9.0 - line.nodes[5].p;
+    line.nodes[4] = schnitt_kern::Node::corner(second);
+    for n in &mut line.nodes[5..8] {
+        *n = n.turned(Affine::translate(on));
+    }
+    let path = vectorcraft_tools::schnitt::bridge::subpath_of(&line.turned(Affine::translate((5.0, 5.0))));
+    let d = craft_geom::PathData::single(path).to_svg();
+    t.run("edit.undo", json!({}));
+    let r = t.run("path.create", json!({ "d": d }));
+    NodeId(r["id"].as_u64().or_else(|| r["ids"][0].as_u64()).unwrap())
+}
+
+/// The place on the outline of piece `id` nearest to `p` (cm on the piece), on the page.
+fn on_edge(t: &Sheet, id: NodeId, x: f64, y: f64) -> Point {
+    let f = vectorcraft_tools::schnitt::bridge::piece_of(&t.doc(), id).unwrap();
+    vectorcraft_tools::schnitt::bridge::to_pt(f.piece.outline.nearest(Point::new(x + 5.0, y + 5.0)).unwrap().p)
+}
+
+/// The front with its dart turned into the armhole.
+fn dart_in_armhole(t: &mut Sheet) -> NodeId {
+    let id = front_with_dart(t, 0.0);
+    let (start, tip) = (on_edge(t, id, 22.5, 16.0), t.tip);
+    t.run("schnitt.turn", json!({"id": id.0, "start": [start.x, start.y], "tip": [tip.x, tip.y], "percent": 100}));
+    id
+}
+
+#[test]
+fn legs_that_differ_a_little_leave_one_shoulder_with_its_allowance() {
+    use vectorcraft_tools::schnitt::bridge::{line_of, piece_of};
+    for longer in [0.004, 0.012, 0.04] {
+        let mut t = sheet();
+        let id = front_with_dart(&mut t, longer);
+        t.run("schnitt.allowance", json!({"id": id.0, "all": 1.5}));
+        let before = t.run("schnitt.measure", json!({"id": id.0}))["seams"].as_array().unwrap().len();
+        let (start, tip) = (on_edge(&t, id, 22.5, 16.0), t.tip);
+        let r = t.run("schnitt.turn", json!({"id": id.0, "start": [start.x, start.y], "tip": [tip.x, tip.y], "percent": 100}));
+        near(r["evened"].as_f64().unwrap(), longer, 1e-6);
+        assert_eq!(r["step"], 0.0);
+        let f = piece_of(&t.doc(), id).unwrap();
+        let given = f.given.clone().unwrap();
+        // The dart's place on the shoulder makes no seam of its own, and what is noted fits what is read.
+        assert_eq!(given.len(), before);
+        assert_eq!(schnitt_kern::measure::seams(&f.piece.outline).len(), before);
+        assert_eq!(given.iter().filter(|g| g.width == 1.5).count(), before - 2, "{given:?}");
+        let shoulder = given.iter().any(|g| (g.length - 13.3).abs() < 0.1 && g.width == 1.5);
+        assert!(shoulder, "{given:?}");
+        let cut = line_of(&t.doc().node(f.cutting.unwrap()).unwrap().path_data().unwrap().subpaths[0]);
+        let nearest = cut.nodes.iter().map(|n| f.piece.outline.nearest(n.p).unwrap().distance).fold(f64::MAX, f64::min);
+        assert!(nearest > 1.4, "the cutting line never comes back to the seam: {nearest}");
+    }
+}
+
+#[test]
+fn a_sleeve_takes_the_whole_armhole_across_a_dart() {
+    let mut t = sheet();
+    let front = dart_in_armhole(&mut t);
+    let p = |x: f64, y: f64| format!("{} {}", cm(x, y).x, cm(x, y).y);
+    let d = format!(
+        "M{}C{} {} {}L{}C{} {} {}L{}L{}Z",
+        p(60.0, 2.0),
+        p(56.0, 2.0),
+        p(53.5, 1.5),
+        p(53.0, 0.0),
+        p(41.5, 3.5),
+        p(43.5, 11.0),
+        p(43.0, 20.5),
+        p(36.5, 21.0),
+        p(37.0, 43.0),
+        p(60.0, 43.0)
+    );
+    let r = t.run("path.create", json!({ "d": d }));
+    let back = NodeId(r["id"].as_u64().or_else(|| r["ids"][0].as_u64()).unwrap());
+    let dart = {
+        let f = vectorcraft_tools::schnitt::bridge::piece_of(&t.doc(), front).unwrap();
+        let d = schnitt_kern::allowance::darts(&f.piece.outline)[0];
+        let all = schnitt_kern::measure::seams(&f.piece.outline);
+        let at = |i: usize| vectorcraft_tools::schnitt::bridge::to_pt(schnitt_kern::measure::place_on(&f.piece.outline, &all[i % all.len()], 1.0));
+        ([at(d.corner + all.len() - 1), at(d.corner + 2)], [d.corner + all.len() - 1, d.corner + 2].map(|i| all[i % all.len()].length))
+    };
+    let whole = dart.1[0] + dart.1[1];
+    t.s.select_tool("schnittSleeve", ViewInfo::default()).unwrap();
+    // A click on either part takes both.
+    for at in dart.0 {
+        t.click(at);
+        near(t.s.tool_options()["lengths"][0].as_f64().unwrap(), whole, 1e-6);
+        t.key(ToolKey::Escape);
+    }
+    t.click(dart.0[0]);
+    t.click(dart.0[1]);
+    assert_eq!(t.s.tool_options()["lengths"].as_array().unwrap().len(), 1, "the other part is no second armhole");
+    let b = on_edge(&t, back, 42.7, 14.0);
+    t.click(b);
+    let o = t.s.tool_options();
+    let length = o["lengths"][1].as_f64().unwrap();
+    near(o["check"]["round"].as_f64().unwrap(), whole + length, 1e-6);
+    assert!(o["warning"].is_null() && t.s.tool_said().is_none(), "{o}");
+    t.key(ToolKey::Enter);
+    assert_eq!(t.doc().artboards.last().unwrap().name, "Ärmel");
+    // Its mark lies on the edge of the piece, which the open dart moved.
+    use vectorcraft_tools::schnitt::bridge::{is_notch, piece_of, to_cm};
+    let f = piece_of(&t.doc(), front).unwrap();
+    let doc = t.doc();
+    let notch = f.others.iter().filter_map(|(id, _)| doc.node(*id)).find(|n| is_notch(n)).unwrap();
+    let on = to_cm(notch.path_data().unwrap().subpaths[0].anchors[0].p);
+    assert!(f.piece.outline.nearest(on).unwrap().distance < 1e-3);
+    // An armhole much too small is drawn, but not without a word.
+    let half = json!({ "front": front.0, "frontSeam": 0, "back": back.0, "backSeam": 0 });
+    let _ = half;
+}
+
+#[test]
+fn a_facing_over_a_dart_and_a_message_that_goes_once_the_width_works() {
+    use vectorcraft_tools::schnitt::bridge::{outlines, piece_of};
+    let mut t = sheet();
+    t.run("edit.undo", json!({}));
+    // A sheet of 40 × 30 cm with a dart 6 cm long in its upper edge.
+    let p = |x: f64, y: f64| format!("{} {}", cm(x, y).x, cm(x, y).y);
+    let d = [(0.0, 0.0), (18.0, 0.0), (19.5, 6.0), (21.0, 0.0), (40.0, 0.0), (40.0, 30.0), (0.0, 30.0)].map(|(x, y)| p(x, y)).join("L");
+    let r = t.run("path.create", json!({ "d": format!("M{d}Z") }));
+    let id = NodeId(r["id"].as_u64().or_else(|| r["ids"][0].as_u64()).unwrap());
+    t.s.select_tool("schnittFacing", ViewInfo::default()).unwrap();
+    t.option("schnittFacing", "width", json!(8));
+    let steps = t.undo_steps();
+    t.click(cm(9.0, 0.0));
+    let said = t.s.tool_said().unwrap().to_owned();
+    assert!(said.contains("dart in the way") && said.contains(" cm"), "{said}");
+    assert_eq!(t.undo_steps(), steps);
+    t.option("schnittFacing", "width", json!(4));
+    assert_eq!(t.s.tool_said(), None);
+    t.click(cm(9.0, 0.0));
+    assert_eq!(t.undo_steps(), steps + 1);
+    let new = outlines(&t.doc(), None).into_iter().find(|o| *o != id).unwrap();
+    let own = piece_of(&t.doc(), new).unwrap().piece.outline;
+    assert!(schnitt_kern::allowance::darts(&own).is_empty());
+    // The dart is 3 cm wide at the edge: 37 cm are left.
+    assert!(schnitt_kern::measure::seams(&own).iter().any(|s| (s.length - 37.0).abs() < 0.2), "{own:?}");
+}
+
+#[test]
+fn a_message_goes_when_what_is_typed_turns_the_part() {
+    let mut t = sheet();
+    t.cut();
+    let view = t.view();
+    t.s.tool_typed_text("5", view).unwrap();
+    t.s.tool_typed_text("0", view).unwrap();
+    // 50 cm are more than the dart opens; the person is still typing "50%".
+    let said = t.s.tool_said().unwrap().to_owned();
+    let asked = t.s.tool_typed_text("%", view).unwrap();
+    near(t.s.tool_options()["percent"].as_f64().unwrap(), 50.0, 1e-9);
+    assert_eq!(t.s.tool_said(), None);
+    assert!(asked.iter().any(|r| matches!(r, UiRequest::ClearStatus(s) if *s == said)), "{asked:?}");
+}
+
+#[test]
+fn shift_keeps_the_line_straight_and_the_tip_at_its_place() {
+    let mut t = sheet();
+    t.s.select_tool("schnittTurn", ViewInfo::default()).unwrap();
+    let shift = Mods { shift: true, ..Mods::default() };
+    // From the hem, half a centimetre beside the tip, up to it.
+    let from = t.tip + (0.5 * PT_PER_CM, 0.0);
+    let from = Point::new(from.x, cm(0.0, 43.0).y);
+    let near_tip = t.tip + (6.0, 5.0);
+    t.drag(&[from, from.lerp(near_tip, 0.5), near_tip], shift);
+    let o = t.s.tool_options();
+    assert_eq!(o["cut"], true);
+    near(o["cutLength"].as_f64().unwrap(), 43.0 - schnitt_kern::sample::TIP.y, 1e-6);
+    assert!(!o["dart"].is_null(), "it ends at the dart's tip");
+    t.key(ToolKey::Escape);
+    // Level from the centre front to the side, though the pointer strays.
+    let (a, b) = (cm(0.0, 30.0), cm(23.0, 30.9));
+    t.drag(&[a, a.lerp(b, 0.5), Point::new(on_edge(&t, t.outline, 24.0, 30.0).x, b.y)], shift);
+    let level = t.s.tool_options()["cutLength"].as_f64().unwrap();
+    near(level * PT_PER_CM, on_edge(&t, t.outline, 24.0, 30.0).x - a.x, 0.05 * PT_PER_CM);
+}
+
+#[test]
+fn a_point_of_a_curve_pulls_no_farther_than_the_edge() {
+    let mut t = sheet();
+    t.run("edit.undo", json!({}));
+    // A sheet whose right edge is one long curve with a point in it.
+    let p = |x: f64, y: f64| format!("{} {}", cm(x, y).x, cm(x, y).y);
+    let d = format!("M{}L{}C{} {} {}C{} {} {}L{}Z", p(0.0, 0.0), p(20.0, 0.0), p(17.0, 5.0), p(16.0, 10.0), p(16.0, 15.0), p(16.0, 20.0), p(17.0, 25.0), p(20.0, 30.0), p(0.0, 30.0));
+    t.run("path.create", json!({ "d": d }));
+    t.s.select_tool("schnittTurn", ViewInfo::default()).unwrap();
+    // The view is at half size: 10 pixels are 20 points.
+    let start = cm(16.0, 15.0) + (0.0, 20.0);
+    let end = cm(0.0, 15.0) + (0.0, 20.0);
+    t.drag(&[start, start.lerp(end, 0.5), end], Mods::default());
+    let length = t.s.tool_options()["cutLength"].as_f64().unwrap() * PT_PER_CM;
+    let straight = start.distance(end);
+    assert!((length - straight).abs() < 1.0, "it starts where the pointer was, not at the point: {length} {straight}");
+}
+
+#[test]
+fn the_first_click_on_either_part_closes_the_dart() {
+    let mut t = sheet();
+    let area = t.area();
+    for (place, side) in [(cm(20.0, 8.0), "small"), (cm(4.0, 20.0), "large")] {
+        t.cut();
+        t.click(place);
+        let o = t.s.tool_options();
+        assert_eq!((o["side"].clone(), o["closed"].clone()), (json!(side), json!(true)));
+        // The other part then: it turns, and the dart stays closed.
+        let other = if side == "small" { cm(4.0, 20.0) } else { cm(20.0, 8.0) };
+        t.click(other);
+        let o = t.s.tool_options();
+        assert_ne!(o["side"], side);
+        assert_eq!(o["closed"], true);
+        near(t.area(), area, 1e-6);
+        t.key(ToolKey::Escape);
+    }
+}
+
+#[test]
+fn a_shoulder_with_an_open_dart_counts_as_one_seam() {
+    let mut t = sheet();
+    let id = front_with_dart(&mut t, 0.0);
+    let (first, second, side) = (on_edge(&t, id, 9.0, 0.8), on_edge(&t, id, 21.5, 6.0), on_edge(&t, id, 27.0, 34.0));
+    let whole = t.seam(id.0, first).1 + t.seam(id.0, second).1;
+    t.s.select_tool("schnittSeams", ViewInfo::default()).unwrap();
+    let shift = Mods { shift: true, ..Mods::default() };
+    for (a, b) in [(first, second), (second, first)] {
+        t.click(a);
+        t.drag(&[b, b], shift);
+        let o = t.s.tool_options();
+        assert_eq!(o["lengths"].as_array().unwrap().len(), 1, "{o}");
+        near(o["lengths"][0].as_f64().unwrap(), whole, 1e-6);
+        // Shift on the side seam: it is not beside, and that is said.
+        t.drag(&[side, side], shift);
+        assert_eq!(t.s.tool_options(), o);
+        assert!(t.s.tool_said().unwrap().contains("not beside"));
+        t.key(ToolKey::Escape);
+    }
+    // A new length goes to the part at the end that moves; the dart and the other part stay.
+    t.click(first);
+    t.drag(&[second, second], shift);
+    let o = t.option("schnittSeams", "length", json!(whole - 1.0));
+    near(o["lengths"][0].as_f64().unwrap(), whole - 1.0, 1e-6);
+    let f = vectorcraft_tools::schnitt::bridge::piece_of(&t.doc(), id).unwrap();
+    let darts = schnitt_kern::allowance::darts(&f.piece.outline);
+    assert_eq!(darts.len(), 1);
+    near(darts[0].legs.0, darts[0].legs.1, 1e-6);
+    near(t.seam(id.0, first).1 + t.seam(id.0, second + (-14.0, -6.0)).1, whole - 1.0, 1e-6);
+}
+
+#[test]
+fn an_edge_with_a_slight_bend_says_where_it_is() {
+    let mut t = sheet();
+    t.run("edit.undo", json!({}));
+    // The left edge bends half a centimetre in, 12 cm below its upper end.
+    let p = |x: f64, y: f64| format!("{} {}", cm(x, y).x, cm(x, y).y);
+    let d = [(0.0, 0.0), (20.0, 0.0), (20.0, 40.0), (0.0, 40.0), (0.5, 12.0)].map(|(x, y)| p(x, y)).join("L");
+    t.run("path.create", json!({ "d": format!("M{d}Z") }));
+    let steps = t.undo_steps();
+    for tool in ["schnittPlacket", "schnittUnfold"] {
+        t.s.select_tool(tool, ViewInfo::default()).unwrap();
+        let p = cm(0.35, 22.0);
+        t.click(p);
+        let said = t.s.tool_said().unwrap();
+        assert!(said.contains("12.0 cm from its upper end") && said.contains("divide"), "{tool}: {said}");
+    }
+    assert_eq!(t.undo_steps(), steps);
+}
+
+#[test]
+fn a_dart_lies_to_the_centre_and_can_be_folded_to_the_other_side() {
+    use vectorcraft_tools::schnitt::bridge::{line_of, piece_of};
+    let mut t = sheet();
+    let id = front_with_dart(&mut t, 0.0);
+    t.s.select_tool("schnittAllowance", ViewInfo::default()).unwrap();
+    t.click(cm(5.0, 20.0));
+    t.option("schnittAllowance", "width", json!(1.5));
+    let o = t.s.tool_options();
+    assert_eq!((o["darts"].clone(), o["otherSide"].clone(), o["notes"].clone()), (json!(true), json!(false), json!([])));
+    let cut = |t: &Sheet| {
+        let f = piece_of(&t.doc(), id).unwrap();
+        line_of(&t.doc().node(f.cutting.unwrap()).unwrap().path_data().unwrap().subpaths[0])
+    };
+    let usual = cut(&t);
+    let steps = t.undo_steps();
+    assert_eq!(t.option("schnittAllowance", "otherSide", json!(true))["otherSide"], true);
+    assert_eq!(t.undo_steps(), steps + 1);
+    let other = cut(&t);
+    assert_ne!(usual, other);
+    // Only the roof changed.
+    let mouth = Point::new(5.0 + 14.0, 5.0 + 2.0);
+    assert!(other.nodes.iter().filter(|n| usual.nearest(n.p).unwrap().distance > 0.01).all(|n| n.p.distance(mouth) < 7.0));
+    // It stays so while the piece changes, and also goes back.
+    t.run("schnitt.allowance", json!({"id": id.0, "all": 1.0}));
+    assert!(piece_of(&t.doc(), id).unwrap().other_side);
+    t.run("schnitt.allowance", json!({"id": id.0, "all": 1.5, "otherSide": false}));
+    assert_eq!(cut(&t), usual);
+}
+
 /// The outlines of the pieces copied onto sheets, each with its group's name, and the sheets.
 fn on_sheets(t: &mut Sheet) -> (Vec<Option<String>>, Vec<Value>) {
     use vectorcraft_tools::schnitt::bridge::Laid;

@@ -94,6 +94,7 @@ impl Session {
             behind_armed: None,
             hover_lent: None,
             last_view: ViewInfo::default(),
+            tool_said: None,
             preview_memo: Default::default(),
             depth: 0,
             replaying: false,

@@ -25,13 +25,15 @@ struct Would {
 
 pub struct FacingTool {
     would: Option<Would>,
+    /// Where a click got no facing: another width may do there.
+    refused: Option<Point>,
     /// The facing's width (cm).
     width: f64,
 }
 
 impl Default for FacingTool {
     fn default() -> Self {
-        Self { would: None, width: 4.0 }
+        Self { would: None, refused: None, width: 4.0 }
     }
 }
 
@@ -56,7 +58,9 @@ impl Tool for FacingTool {
             PointerKind::Move => self.would = self.look(cx, ev.pos),
             PointerKind::Down => {
                 self.would = None;
-                return vec![match self.look(cx, ev.pos) {
+                let would = self.look(cx, ev.pos);
+                self.refused = would.as_ref().is_some_and(|w| w.made.is_err()).then_some(ev.pos);
+                return vec![match would {
                     Some(Would { outline, seam, made: Ok(_) }) => {
                         Action::Exec(COMMAND.into(), json!({ "id": outline.0, "seam": seam, "width": self.width }))
                     }
@@ -96,8 +100,21 @@ impl Tool for FacingTool {
         }
     }
 
+    /// Where a click got no facing the new width is tried at once, so that the message goes when it works.
+    fn options_set(&mut self, cx: &ToolContext) -> Vec<Action> {
+        let Some(p) = self.refused else { return vec![] };
+        self.would = self.look(cx, p);
+        let refused = self.would.as_ref().and_then(|w| w.made.as_ref().err());
+        let said = refused.map(ToString::to_string).unwrap_or_default();
+        if said.is_empty() {
+            self.refused = None;
+        }
+        vec![Action::Status(said)]
+    }
+
     fn deactivate(&mut self, _cx: &ToolContext) -> Vec<Action> {
         self.would = None;
+        self.refused = None;
         vec![]
     }
 

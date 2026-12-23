@@ -207,6 +207,8 @@ pub struct Session {
     /// without Cmd.
     pub(crate) hover_lent: Option<(tooling::HoverKey, Option<&'static str>)>,
     pub(crate) last_view: ViewInfo,
+    /// See [`Session::tool_said`].
+    pub(crate) tool_said: Option<String>,
     /// The selection tools' measurements for the active document as it is: a pointer move or a
     /// cursor asked for again over an unchanged document and selection measures nothing again.
     pub(crate) preview_memo: vectorcraft_tools::select::PreviewMemo,

@@ -1,13 +1,16 @@
 //! What every seam of a piece is given, kept while the piece changes.
 
-use super::{Corner, Plan, Width, darts};
+use super::{Corner, Fold, Plan, Width, darts, towards_centre};
+use crate::cut::EVENED;
 use crate::measure::{Seam, seams};
-use crate::shape::{Line, SAME};
+use crate::shape::Line;
 
 /// The width of a seam that nothing is known about (cm).
 pub const USUAL: f64 = 1.0;
 /// Seams whose lengths differ by less are taken for the same one (cm).
 const SAME_LENGTH: f64 = 0.01;
+/// A seam shorter than this is a step between two others (cm).
+const TINY: f64 = 0.1;
 
 /// What one seam is given.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,23 +63,42 @@ pub fn carried(old: &[Given], outline: &Line) -> Vec<Given> {
 
 /// What was given to the seams of `old`, for the seams of `new` that lie on them. `back` tells where
 /// a place of the new outline was on the old one. A seam that is on none of them takes `other`; the
-/// legs of a dart take nothing then.
+/// legs of a dart take nothing then. What a closed dart leaves of a leg is no leg any more, and a tiny
+/// seam is none that anyone sewed: they take what the wider seam beside them has, so that the cutting
+/// line runs on past them.
 pub fn moved(old: (&Line, &[Given]), new: &Line, other: f64, back: impl Fn(kurbo::Point) -> kurbo::Point) -> Vec<Given> {
     let (line, given) = old;
     let was = seams(line);
-    first(new)
-        .into_iter()
-        .zip(seams(new))
-        .map(|(start, seam)| {
-            let on = middle(new, &seam).and_then(|p| line.nearest(back(p))).filter(|n| n.distance < 100.0 * SAME);
-            let found = on.and_then(|n| was.iter().position(|s| holds(line, s, n.seg))).and_then(|i| given.get(i));
-            match found {
+    let legs = first(line);
+    let now = seams(new);
+    let mut lost = vec![];
+    let start = first(new).into_iter().zip(&now).enumerate();
+    let mut out: Vec<Given> = start
+        .map(|(k, (start, seam))| {
+            let on = middle(new, seam).and_then(|p| line.nearest(back(p))).filter(|n| n.distance < EVENED);
+            let found = on.and_then(|n| was.iter().position(|s| holds(line, s, n.seg)));
+            let rest = |i: usize| legs.get(i).is_some_and(|g| g.width == 0.0 && seam.length < 0.5 * g.length);
+            if start.width > 0.0 && (seam.length < TINY || found.is_some_and(rest)) {
+                lost.push(k);
+            }
+            match found.and_then(|i| given.get(i)) {
                 Some(g) => Given { length: seam.length, ..*g },
                 None if start.width == 0.0 => start,
                 None => Given { width: other, ..start },
             }
         })
-        .collect()
+        .collect();
+    let n = out.len();
+    for k in lost.iter().copied() {
+        // The nearest seam on either side that knows its width; the legs of a dart have none to give.
+        let known = |i: &usize| !lost.contains(i) && out.get(*i).is_some_and(|g| g.width > 0.0);
+        let beside = [(1..n).map(|d| (k + n - d) % n).find(known), (1..n).map(|d| (k + d) % n).find(known)];
+        let wider = beside.into_iter().flatten().filter_map(|i| out.get(i)).copied().max_by(|a, b| a.width.total_cmp(&b.width));
+        if let (Some(from), Some(to)) = (wider, out.get_mut(k)) {
+            (to.width, to.hem) = (from.width, from.hem);
+        }
+    }
+    out
 }
 
 /// Does `seam` run over segment `seg`?
@@ -109,6 +131,13 @@ pub fn plan(given: &[Given]) -> Plan {
         })
         .collect();
     Plan { seams: given.iter().map(|g| Width::even(g.width)).collect(), corners, ..Plan::even(&Line::default(), 0.0) }
+}
+
+/// The same for the darts of `outline`, too: they are folded towards the centre front or back where that
+/// can be told, and all of them to the other side with `other`.
+pub fn plan_for(given: &[Given], outline: &Line, other: bool) -> Plan {
+    let fold = if other { Fold::End } else { Fold::Start };
+    Plan { fold, over: towards_centre(outline), ..plan(given) }
 }
 
 /// What was given to the seams of `old`, for the seams of `new`, whose segments come from those of

@@ -11,6 +11,8 @@ pub const PT_PER_CM: f64 = 72.0 / 2.54;
 
 /// The object data (SVG's `data-…`) in which an outline has what its seams are given.
 pub const GIVEN: &str = "schnitt-naht";
+/// The object data that marks an outline whose closed darts are folded to the other side than usual.
+pub const FOLDED: &str = "schnitt-abnaeher-andere-seite";
 /// The object data that marks a path as the cutting line of the piece it is grouped with.
 pub const CUTTING: &str = "schnitt-schnittlinie";
 
@@ -138,6 +140,8 @@ pub struct Found {
     pub others: Vec<(NodeId, Point)>,
     /// What its seams are given, once it has seam allowances.
     pub given: Option<Vec<Given>>,
+    /// Its darts are folded to the other side than usual.
+    pub other_side: bool,
     /// The path that is its cutting line.
     pub cutting: Option<NodeId>,
 }
@@ -232,7 +236,7 @@ pub fn piece_of(doc: &Document, id: NodeId) -> Option<Found> {
     let piece = Piece { outline: line_of(sp), inner: vec![] };
     // A point drawn or taken away since makes other seams: what was given goes to those it is meant for.
     let given = given_of(own).map(|g| keep::carried(&g, &piece.outline));
-    let mut found = Found { outline, piece, lines: vec![], others: vec![], given, cutting: None };
+    let mut found = Found { outline, piece, lines: vec![], others: vec![], given, other_side: data(own, FOLDED).is_some(), cutting: None };
     for n in members(doc, outline) {
         // Hidden and locked ones belong to it, too: they must not stay behind.
         if n.id == outline {

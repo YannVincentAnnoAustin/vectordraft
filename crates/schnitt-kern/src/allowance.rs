@@ -15,10 +15,12 @@ mod check;
 mod contour;
 mod corner;
 pub(crate) mod edge;
+mod fold;
 pub mod keep;
 mod roof;
 
 pub use check::{CLOSE, Deviation, check};
+pub use fold::towards_centre;
 pub use roof::{DartAt, darts};
 
 use std::fmt;
@@ -102,6 +104,8 @@ pub struct Plan {
     /// starts. Those at a dart without allowance (its tip and both ends of its mouth) are not looked at.
     pub corners: Vec<Corner>,
     pub fold: Fold,
+    /// The corners ([`DartAt::corner`]) of the darts that are folded to the other side than [`Self::fold`].
+    pub over: Vec<usize>,
     /// How far from the corner two edges may meet, as a multiple of the larger of their widths
     /// there; 1 or more.
     pub limit: f64,
@@ -120,7 +124,7 @@ impl Plan {
                 seams.iter_mut().skip(i).take(1).for_each(|w| *w = Width::default());
             }
         }
-        Self { seams, corners: vec![Corner::Extend; n], fold: Fold::Start, limit: Self::LIMIT }
+        Self { seams, corners: vec![Corner::Extend; n], fold: Fold::Start, over: vec![], limit: Self::LIMIT }
     }
 }
 
@@ -191,7 +195,8 @@ impl fmt::Display for Note {
             NoteKind::TightCurve { seam } => write!(f, "Seam {} is tighter than its allowance, which is wider there", seam + 1),
             NoteKind::DartRoof { corner } => write!(f, "The dart at corner {} has a roof", corner + 1),
             NoteKind::UnequalLegs { corner, by } => write!(f, "The legs of the dart at corner {} differ by {by:.2} cm", corner + 1),
-            NoteKind::NoRoof { corner } => write!(f, "There is no room for a roof over the dart at corner {}", corner + 1),
+            // This one is shown to people, who see the place and count no corners.
+            NoteKind::NoRoof { .. } => write!(f, "There is no room for a roof over the dart"),
             NoteKind::Gap => write!(f, "Two allowances touch and enclose a gap"),
         }
     }
@@ -363,7 +368,8 @@ impl<'a> Work<'a> {
         let (a, b) = self.arms(link)?;
         let corner = self.part(link.first)?.seam.end;
         if let Some(dart) = &link.dart {
-            let r = roof::roof(&a, &b, dart, corner, self.plan.fold, self.plan.limit);
+            let fold = fold::folded(self.plan.fold, self.plan.over.contains(&dart.corner));
+            let r = roof::roof(&a, &b, dart, corner, fold, self.plan.limit);
             let mut note = |kind| notes.push(Note { kind, at: dart.tip });
             note(if r.straight { NoteKind::NoRoof { corner: dart.corner } } else { NoteKind::DartRoof { corner: dart.corner } });
             r.step.into_iter().for_each(|by| note(NoteKind::UnequalLegs { corner: dart.corner, by }));

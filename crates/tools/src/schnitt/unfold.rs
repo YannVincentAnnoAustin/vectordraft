@@ -5,7 +5,7 @@ use schnitt_kern::unfold::{UnfoldError, unfold};
 use serde_json::json;
 use vectorcraft_doc::NodeId;
 
-use super::bridge::PT_PER_CM;
+use super::bridge::{PT_PER_CM, to_pt};
 use super::pick::seam_at;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext};
 use craft_geom::Point;
@@ -15,6 +15,7 @@ pub const COMMAND: &str = "schnitt.unfold";
 pub const NO_FOLD: &str = "Click the straight edge that lies on the fold";
 
 const COLOR: [u8; 3] = [0, 120, 215];
+const BAD: [u8; 3] = [200, 30, 30];
 
 /// What a click would do.
 struct Would {
@@ -46,7 +47,8 @@ impl Tool for UnfoldTool {
         match ev.kind {
             PointerKind::Move => self.would = look(cx, ev.pos),
             PointerKind::Down => {
-                self.would = None;
+                // Refused, the place where the edge bends stays marked.
+                self.would = look(cx, ev.pos).filter(|w| w.made.is_err());
                 return match look(cx, ev.pos) {
                     Some(Would { outline, seam, made: Ok(_) }) => vec![Action::Exec(COMMAND.into(), json!({ "id": outline.0, "seam": seam }))],
                     Some(Would { made: Err(e), .. }) => vec![Action::Status(e.to_string())],
@@ -59,6 +61,9 @@ impl Tool for UnfoldTool {
     }
 
     fn overlays(&self, _cx: &ToolContext) -> Vec<Overlay> {
+        if let Some(Would { made: Err(UnfoldError::Bends(b)), .. }) = &self.would {
+            return vec![Overlay::Anchor { p: to_pt(b.at), color: BAD, filled: true, size: 9.0 }];
+        }
         let path = self.would.as_ref().and_then(|w| w.made.as_ref().ok());
         path.map(|p| Overlay::Path { path: p.clone(), color: COLOR, width: 2.0, dashed: false }).into_iter().collect()
     }
