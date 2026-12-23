@@ -14,7 +14,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     (
         crate::schnitt::layout::LAY_OUT,
-        "Lay Out Pieces on Sheets",
+        "Lay Out Pieces",
         "",
         "{…params of schnitt.layout} lay the pieces out (schnitt.layout) with the sheet, margin, gap and check square chosen in the Pattern Cutting panel, and these params over them",
     ),

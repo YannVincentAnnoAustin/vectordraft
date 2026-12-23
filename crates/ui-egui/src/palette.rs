@@ -20,8 +20,8 @@ use crate::{VectorcraftApp, menus};
 /// the way the panels and menus do: (engine id, UI command id). The Layers panel's Delete
 /// Selection asks before deleting a layer that holds art, and the other UI commands open the
 /// command's dialog or file chooser (the four Other Library… commands ask for the library file).
-/// Batch… and Flattener Preview open the dialog or panel that runs the engine command. Scripts and
-/// the control channel still run the engine ids.
+/// Batch… and Flattener Preview open the dialog or panel that runs the engine command, and Lay Out
+/// Pieces takes the paper set in the panel. Scripts and the control channel still run the engine ids.
 const WRAPPED: &[(&str, &str)] = &[
     ("layer.delete", "ui.layerDelete"),
     ("brush.new", "ui.newBrush"),
@@ -36,6 +36,7 @@ const WRAPPED: &[(&str, &str)] = &[
     ("graphicStyle.loadLibrary", "window.graphicStyleLibrary.other"),
     ("symbol.loadLibrary", "window.symbolLibrary.other"),
     ("brush.loadLibrary", "window.brushLibrary.other"),
+    ("schnitt.layout", "schnitt.layOut"),
 ];
 
 /// Engine commands that [`crate::shortcut_editor::needs_a_value`] marks and that a pick, which
