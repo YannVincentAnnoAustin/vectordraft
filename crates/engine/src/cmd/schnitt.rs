@@ -141,6 +141,7 @@ fn turn(s: &mut Session, p: &Value) -> Result<Value> {
         Ok(ids)
     })?;
     out["ids"] = json!(ids.iter().map(|i| i.0).collect::<Vec<_>>());
+    allowance::warn(s, found.outline, &mut out);
     Ok(out)
 }
 
@@ -187,6 +188,8 @@ fn write(d: &mut Document, found: &Found, turned: Turned, moves: impl Fn(Point) 
         let back = |p: Point| if old.nearest(p).is_some_and(|n| n.distance < 1e-4) { p } else { turned.by.inverse() * p };
         let given = keep::moved((old, given), &turned.outline, 0.0, back);
         allowance::renew(d, found.outline, found.cutting, &turned.outline, &given)?;
+    } else {
+        marks::renew(d, found.outline, &turned.outline, None)?;
     }
     for line in old {
         ids.push(add_line(d, found.outline, &line, OLD_DART)?);

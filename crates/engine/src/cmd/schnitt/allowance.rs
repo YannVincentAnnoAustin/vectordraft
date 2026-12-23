@@ -29,6 +29,17 @@ pub fn specs() -> Vec<CommandSpec> {
     )]
 }
 
+/// Note in `out` that the piece with outline `id` has allowances but no room for them, so that its
+/// cutting line is gone.
+pub(super) fn warn(s: &Session, id: NodeId, out: &mut Value) {
+    let found = s.doc().ok().and_then(|st| bridge::piece_of(&st.doc, id));
+    let Some(found) = found.filter(|f| f.cutting.is_none()) else { return };
+    if let Some(given) = &found.given {
+        let why = allowance(&found.piece.outline, &keep::plan(given)).err().map(|e| e.to_string());
+        out["warning"] = json!(why.unwrap_or_else(|| "The piece has no cutting line now".into()));
+    }
+}
+
 /// Draw the cutting line of the piece with outline `id` for `given`, in place of `old`, and note what
 /// was given on the outline. A piece without room for its allowances keeps the note and has no
 /// cutting line. Returns the line and what is worth knowing about it.

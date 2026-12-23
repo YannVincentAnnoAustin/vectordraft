@@ -60,7 +60,8 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let bounds = found.piece.outline.to_path().bounding_box();
     let parent = s.doc()?.target_parent()?;
     let ids = s.edit("Welt Pocket", |d, sel| {
-        let bag = drawn(d, std::slice::from_ref(&made.bag), "Taschenbeutel", HAIR);
+        let mut bag = drawn(d, std::slice::from_ref(&made.bag), "Taschenbeutel", HAIR);
+        bridge::set_data(&mut bag, bridge::INNER, Some("1".into()));
         let mut lines = vec![made.welts.clone()];
         lines.extend(made.opening.iter().cloned());
         let welts = drawn(d, &lines, "Paspeltasche", HAIR);

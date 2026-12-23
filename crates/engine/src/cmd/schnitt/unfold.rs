@@ -62,7 +62,9 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
-    Ok(json!({ "id": found.outline.0, "area": area }))
+    let mut out = json!({ "id": found.outline.0, "area": area });
+    allowance::warn(s, found.outline, &mut out);
+    Ok(out)
 }
 
 /// Put `made` in place of the piece `found`. Returns the paths that changed.
@@ -93,6 +95,8 @@ fn write(d: &mut Document, found: &Found, made: &Unfolded) -> Result<Vec<NodeId>
     if let Some(given) = &found.given {
         let given = keep::by_segment((&found.piece.outline, given), &made.piece.outline, &made.segments);
         allowance::renew(d, found.outline, found.cutting, &made.piece.outline, &given)?;
+    } else {
+        super::marks::renew(d, found.outline, &made.piece.outline, None)?;
     }
     Ok(ids)
 }

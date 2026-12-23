@@ -10864,3 +10864,6 @@ file-filter	Applications	Anwendungen
 	Bag on the Other Side	Beutel auf die andere Seite
 	Draw Bag and Strip as Pieces	Beutel und Streifen als Teile zeichnen
 @msg	The measures of the pocket must be larger than 0	Die Maße der Tasche müssen größer als 0 sein
+@msg	One piece is too large for the sheet and was left out	Ein Teil ist zu groß für das Papier und fehlt deshalb
+@msg	{n} pieces are too large for the sheet and were left out	{n} Teile sind zu groß für das Papier und fehlen deshalb
+@msg	The piece has no cutting line now	Das Teil hat jetzt keine Schnittlinie

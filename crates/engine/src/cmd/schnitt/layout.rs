@@ -28,7 +28,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Lay Out Pieces",
         [],
         None,
-        "{sheet?: \"A0\" (default)|\"A1\"|\"A2\"|\"A3\", or width: cm with length?: cm (without it the sheet is as long as the pieces need, as on a roll), margin?: cm=1, gap?: cm=0.5, turns?: \"quarter\" (default, on paper)|\"half\" (the grain stays along the cloth)|\"never\"} copies the selected pieces, or every piece of the active artboard, onto new artboards of that size right of all others, close together and never on each other. A piece takes up its cutting line, or its outline when it has none. The pieces themselves stay where they are → {artboards: [{index, name, width, length: cm}], pieces: how many were laid out, tooLarge: [the outlines of those that fit on no sheet]}",
+        "{sheet?: \"A0\" (default)|\"A1\"|\"A2\"|\"A3\", or width: cm with length?: cm (without it the sheet is as long as the pieces need, as on a roll), margin?: cm=1, gap?: cm=0.5, turns?: \"quarter\" (default, on paper)|\"half\"|\"never\" (for cloth: each piece is turned so that its grain line runs along the length)} copies the selected pieces, or every piece of the active artboard, onto new artboards of that size right of all others, close together and never on each other. A piece takes up its cutting line, or its outline when it has none. The pieces themselves stay where they are → {artboards: [{index, name, width, length: cm}], pieces: how many were laid out, tooLarge: [the outlines of those that fit on no sheet]}",
         has_doc,
         layout
     )]
@@ -53,15 +53,27 @@ fn sheet(p: &Value) -> Result<(Sheet, &'static str)> {
 
 /// A piece to lay out.
 struct Piece {
-    /// The group it is, or the path that is all of it.
-    root: NodeId,
+    /// The group it is; or every path and object of it, when it is alone or shares its group.
+    roots: Vec<NodeId>,
     outline: NodeId,
-    /// What it takes up (cm).
+    /// What it takes up (cm), turned upright.
     edge: Line,
+    /// The turn that lays its grain line along the sheet's length.
+    upright: Affine,
+}
+
+/// The turn that brings the grain line of a piece upright, the shorter way round.
+fn upright(d: &Document, found: &bridge::Found) -> Affine {
+    let grain = found.others.iter().filter_map(|(id, _)| d.node(*id)).find(|n| bridge::is_grain(n));
+    // Its two tips are the second and the fifth of its points.
+    let tips = grain.and_then(|n| n.path_data()).and_then(|p| p.subpaths.first()).and_then(|sp| Some((sp.anchors.get(1)?.p, sp.anchors.get(4)?.p)));
+    let Some(along) = tips.map(|(a, b)| b - a).filter(|v| v.hypot() > 1e-6) else { return Affine::IDENTITY };
+    let turn = std::f64::consts::FRAC_PI_2 - along.atan2();
+    Affine::rotate(turn - (turn / std::f64::consts::PI).round() * std::f64::consts::PI)
 }
 
 /// The selected pieces, or those of the active artboard.
-fn pieces(s: &Session) -> Result<Vec<Piece>> {
+fn pieces(s: &Session, along_grain: bool) -> Result<Vec<Piece>> {
     let st = s.doc()?;
     let d = &st.doc;
     let board = d.artboards.get(active_artboard(st)).map(|a| a.rect);
@@ -72,12 +84,24 @@ fn pieces(s: &Session) -> Result<Vec<Piece>> {
         let centre = d.node(outline).and_then(|n| n.geometric_bounds()).map(|b| b.center());
         centre.zip(board).is_none_or(|(c, b)| b.contains(c))
     };
+    let alone: Vec<NodeId> = all.iter().map(|(_, root)| *root).filter(|root| all.iter().filter(|(_, r)| r == root).count() == 1).collect();
     let taken = all.into_iter().filter(|(outline, root)| if some { selected(*outline, *root) } else { on_board(*outline) });
     let piece = |(outline, root): (NodeId, NodeId)| {
         let found = bridge::piece_of(d, outline)?;
         let cutting = found.cutting.and_then(|id| d.node(id)).and_then(|n| n.path_data()).and_then(|p| p.subpaths.first());
-        let edge = cutting.map_or(found.piece.outline, bridge::line_of);
-        Some(Piece { root, outline, edge })
+        let upright = if along_grain { upright(d, &found) } else { Affine::IDENTITY };
+        let edge = cutting.map_or_else(|| found.piece.outline.clone(), bridge::line_of).turned(upright);
+        let roots = if alone.contains(&root) {
+            vec![root]
+        } else {
+            let mut all: Vec<NodeId> =
+                found.lines.iter().map(|(id, _)| *id).chain(found.others.iter().map(|(id, _)| *id)).chain(found.cutting).collect();
+            all.push(outline);
+            all.sort_unstable();
+            all.dedup();
+            all
+        };
+        Some(Piece { roots, outline, edge, upright })
     };
     Ok(taken.filter_map(piece).collect())
 }
@@ -95,7 +119,7 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
         "never" => Turns::Never,
         _ => return Err(bad(COMMAND, "`turns` must be \"quarter\", \"half\" or \"never\"")),
     };
-    let pieces = pieces(s)?;
+    let pieces = pieces(s, turns != Turns::Quarter)?;
     if pieces.is_empty() {
         return Err(bad(COMMAND, "there is no pattern piece to lay out"));
     }
@@ -111,10 +135,11 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
         for at in &laid.placed {
             if let (Some(piece), Some(board)) = (pieces.get(at.piece), boards.get(at.sheet).and_then(|i| d.artboards.get(*i))) {
                 let on_sheet = Affine::scale(PT_PER_CM) * at.by * Affine::scale(1.0 / PT_PER_CM);
-                by.insert(piece.root, Affine::translate(board.rect.origin().to_vec2()) * on_sheet);
+                let by_piece = Affine::translate(board.rect.origin().to_vec2()) * on_sheet * piece.upright;
+                by.extend(piece.roots.iter().map(|id| (*id, by_piece)));
             }
         }
-        let roots: Vec<NodeId> = laid.placed.iter().filter_map(|at| pieces.get(at.piece)).map(|p| p.root).collect();
+        let roots: Vec<NodeId> = laid.placed.iter().filter_map(|at| pieces.get(at.piece)).flat_map(|p| p.roots.iter().copied()).collect();
         copy_above(d, &roots, |_, n, copy| {
             if let Some(by) = by.get(&n.id) {
                 copy.transform(*by, Scaling::default());
@@ -132,7 +157,13 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
     if boards.is_empty() {
         return Err(EngineError::Other("no artboard was made".into()));
     }
-    Ok(json!({ "artboards": boards, "pieces": laid.placed.len(), "tooLarge": too_large }))
+    let mut out = json!({ "artboards": boards, "pieces": laid.placed.len(), "tooLarge": too_large });
+    match too_large.len() {
+        0 => {}
+        1 => out["warning"] = json!("One piece is too large for the sheet and was left out"),
+        n => out["warning"] = json!(format!("{n} pieces are too large for the sheet and were left out")),
+    }
+    Ok(out)
 }
 
 /// An artboard for each sheet, side by side right of all others.

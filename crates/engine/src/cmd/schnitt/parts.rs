@@ -119,7 +119,10 @@ fn divide(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(new)
     })?;
-    Ok(json!({ "ids": [found.outline.0, new.0], "length": measure::length(&line), "areas": [area(&large), area(&small)] }))
+    let mut out = json!({ "ids": [found.outline.0, new.0], "length": measure::length(&line), "areas": [area(&large), area(&small)] });
+    allowance::warn(s, found.outline, &mut out);
+    allowance::warn(s, new, &mut out);
+    Ok(out)
 }
 
 /// The direction away from the other part: square to the line between the seam's ends.
@@ -240,11 +243,15 @@ fn fit(s: &mut Session, p: &Value) -> Result<Value> {
                     None => keep::moved((outline, given), &made.line, keep::USUAL, |p| p),
                 };
                 allowance::renew(d, found.outline, found.cutting, &made.line, &given)?;
+            } else {
+                super::marks::renew(d, found.outline, &made.line, None)?;
             }
             Ok(())
         })?;
     }
-    Ok(json!({ "length": now, "was": was }))
+    let mut out = json!({ "length": now, "was": was });
+    allowance::warn(s, found.outline, &mut out);
+    Ok(out)
 }
 
 fn copy_out(s: &mut Session, p: &Value) -> Result<Value> {
@@ -267,7 +274,7 @@ fn copy_out(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let by = match p.get("by").filter(|v| !v.is_null()) {
         Some(_) => point(p, "by", COPY)?.to_vec2(),
-        None => right_of(&lines, &copy.outline),
+        None => right_of(&s.doc()?.doc, &lines, &copy.outline),
     };
     let name = p.get("name").and_then(Value::as_str).unwrap_or("Schnittteil").to_owned();
     let parent = s.doc()?.target_parent()?;
@@ -294,11 +301,28 @@ fn copy_out(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({ "id": id.0, "outline": outline.0, "area": area }))
 }
 
-/// How far to move a copy so that it lies right of the whole draft (pt).
-fn right_of(draft: &[Line], copy: &Line) -> Vec2 {
+/// How far to move a copy so that it lies right of the whole draft, on nothing else (pt).
+fn right_of(doc: &Document, draft: &[Line], copy: &Line) -> Vec2 {
     use craft_geom::kurbo::Shape;
-    let right = draft.iter().map(|l| l.to_path().bounding_box().x1).fold(f64::MIN, f64::max);
-    Vec2::new((right + GAP - copy.to_path().bounding_box().x0) * PT_PER_CM, 0.0)
+    let own = Affine::scale(PT_PER_CM) * copy.to_path();
+    let own = own.bounding_box();
+    let right = draft.iter().map(|l| l.to_path().bounding_box().x1).fold(f64::MIN, f64::max) * PT_PER_CM;
+    let gap = GAP * PT_PER_CM;
+    let mut others = vec![];
+    doc.walk(|n| {
+        if !matches!(n.kind, NodeKind::Layer { .. } | NodeKind::Group { .. }) {
+            others.extend(n.geometric_bounds());
+        }
+    });
+    let mut x = right + gap;
+    // Each step goes past one object at least, so this ends.
+    for _ in 0..=others.len() {
+        let there = own + Vec2::new(x - own.x0, 0.0);
+        let on = |b: &&craft_geom::Rect| b.x0 < there.x1 && b.x1 > there.x0 && b.y0 < there.y1 && b.y1 > there.y0;
+        let Some(next) = others.iter().filter(on).map(|b| b.x1).max_by(f64::total_cmp) else { break };
+        x = next + gap;
+    }
+    Vec2::new(x - own.x0, 0.0)
 }
 
 /// The index of the view's active artboard, else of the one the document opened on, else the first.

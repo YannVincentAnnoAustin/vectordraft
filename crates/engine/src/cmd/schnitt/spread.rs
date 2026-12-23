@@ -55,7 +55,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let reach = number_or(p, "reach", 1.5, COMMAND)?.clamp(0.0, 100.0) / PT_PER_CM;
     let round = switch_or(p, "round", true, COMMAND)?;
     let made = spread::spread(&found.piece, &openings, hold.transpose()?, round, reach).map_err(|e| bad(COMMAND, e.to_string()))?;
-    let out = json!({ "id": found.outline.0, "area": measure::area(&made.outline), "was": measure::area(&found.piece.outline) });
+    let mut out = json!({ "id": found.outline.0, "area": measure::area(&made.outline), "was": measure::area(&found.piece.outline) });
     if openings.iter().all(|o| o.at_start == 0.0 && o.at_end == 0.0) {
         return Ok(out);
     }
@@ -67,6 +67,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Ok(())
     })?;
+    allowance::warn(s, found.outline, &mut out);
     Ok(out)
 }
 
@@ -95,6 +96,8 @@ fn write(d: &mut Document, found: &Found, made: &Spread) -> Result<Vec<NodeId>> 
     if let Some(given) = &found.given {
         let given = keep::by_segment((&found.piece.outline, given), &made.outline, &made.from);
         allowance::renew(d, found.outline, found.cutting, &made.outline, &given)?;
+    } else {
+        super::marks::renew(d, found.outline, &made.outline, None)?;
     }
     Ok(ids)
 }

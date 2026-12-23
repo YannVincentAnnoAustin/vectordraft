@@ -918,3 +918,44 @@ mod keep {
         assert!((width - 19.0 - side).abs() < 1e-6, "{width}");
     }
 }
+
+/// A dart with curved legs that was closed: both legs stay in the outline, nearly on each other.
+#[test]
+fn a_closed_curved_dart_leaves_no_slit_in_the_allowance() {
+    use schnitt_kern::allowance::keep::{first, moved, plan};
+    use schnitt_kern::{Amount, Cut, Piece};
+    for bulge in [0.05, 0.3, -0.05, -0.3] {
+        let (tip, a, b) = (Point::new(10.0, 12.0), Point::new(8.5, 0.0), Point::new(11.5, 0.0));
+        let curve = |p: Point, q: Point, way: f64| {
+            let v = (q - p) / 3.0;
+            let side = kurbo::Vec2::new(-v.y, v.x).normalize() * way;
+            (p + v + side, p + v * 2.0 + side)
+        };
+        let (h1, h2) = curve(a, tip, bulge);
+        let (h3, h4) = curve(tip, b, bulge);
+        let outline = Line {
+            nodes: vec![
+                Node::corner((0.0, 0.0)),
+                Node::new(a, a, h1),
+                Node::new(tip, h2, h3),
+                Node::new(b, h4, b),
+                Node::corner((24.0, 0.0)),
+                Node::corner((24.0, 40.0)),
+                Node::corner((0.0, 40.0)),
+            ],
+            closed: true,
+        };
+        let p = Piece { outline, inner: vec![] };
+        let cut = Cut::plan(&p, Point::new(24.0, 20.0), tip, 0.01).unwrap();
+        let side = cut.smaller();
+        let closed = cut.turn(side, cut.angle_for(Amount::Percent(100.0), side).unwrap());
+        let given = moved((&p.outline, &first(&p.outline)), &closed.outline, 0.0, |q| {
+            if p.outline.nearest(q).unwrap().distance < 1e-4 { q } else { closed.by.inverse() * q }
+        });
+        assert!(given.iter().filter(|g| g.width == 0.0).count() >= 2, "{given:?}");
+        let made = allowance(&closed.outline, &plan(&given)).unwrap();
+        // Along the old mouth the cutting line runs 1 cm outside the seam.
+        let mouth = made.cut_line.nearest(a).unwrap().distance;
+        assert!(mouth > 0.9, "{bulge}: {mouth}");
+    }
+}

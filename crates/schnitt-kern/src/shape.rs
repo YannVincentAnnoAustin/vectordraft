@@ -4,6 +4,8 @@ use kurbo::{Affine, BezPath, CubicBez, ParamCurve, ParamCurveNearest, Point, Sha
 
 /// Two points nearer than this are the same point (cm).
 pub const SAME: f64 = 1e-5;
+/// Two neighbouring points nearer than this are meant to be one (cm).
+pub const DOUBLE: f64 = 0.005;
 /// A curve that bends less than this off its chord counts as straight (cm).
 pub const STRAIGHT: f64 = 0.005;
 
@@ -103,6 +105,27 @@ impl Line {
     }
 
     /// The area with its sign: positive when the line turns from x to y.
+    /// The line with points that lie on each other, or nearly, made one: such a pair is no edge, but
+    /// would count as a corner. The point keeps the handle on either side of the pair.
+    pub fn without_doubles(mut self) -> Self {
+        let mut i = 0;
+        while i < self.segments() && self.nodes.len() > 2 {
+            let n = self.nodes.len();
+            let short = |s: CubicBez| [s.p1, s.p2, s.p3].iter().all(|p| p.distance(s.p0) < DOUBLE);
+            if !self.segment(i).is_some_and(short) {
+                i += 1;
+                continue;
+            }
+            let k = (i + 1) % n;
+            let (Some(a), Some(b)) = (self.nodes.get(i).copied(), self.nodes.get(k).copied()) else { break };
+            let h_out = if b.h_out == b.p { a.p } else { b.h_out };
+            let one = Node { h_out, smooth: a.smooth && b.smooth, ..a };
+            self.nodes.iter_mut().skip(i).take(1).for_each(|n| *n = one);
+            self.nodes.remove(k);
+        }
+        self
+    }
+
     pub fn signed_area(&self) -> f64 {
         self.to_path().area()
     }

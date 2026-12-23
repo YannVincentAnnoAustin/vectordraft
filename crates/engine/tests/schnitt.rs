@@ -904,3 +904,141 @@ fn a_welt_pocket_has_the_typed_measures_and_goes_along_with_its_piece() {
     t.run("edit.undo", json!({}));
     assert_eq!(t.doc(), before);
 }
+
+/// What a free edit between two pattern-cutting commands must not upset.
+#[test]
+fn a_corner_drawn_since_leaves_every_width_at_its_seam() {
+    use vectorcraft_tools::schnitt::bridge::piece_of;
+    let mut t = sheet();
+    let id = t.outline.0;
+    let (waist, _) = t.seam(id, cm(13.0, 43.0));
+    t.run("schnitt.allowance", json!({"id": id, "seams": [{"seam": waist, "width": 4, "hem": true}]}));
+    // A new corner in the centre front.
+    let r = t.run("path.insertAnchor", json!({"id": id, "segment": 8, "t": 0.5}));
+    assert!(!r.is_null());
+    t.run("path.moveAnchor", json!({"id": id, "anchor": 9, "x": cm(-1.5, 25.0).x, "y": cm(-1.5, 25.0).y}));
+    t.turn("percent", 100.0);
+    let f = piece_of(&t.doc(), t.outline).unwrap();
+    let hems: Vec<(f64, f64)> = f.given.unwrap().iter().filter(|g| g.hem).map(|g| (g.width, g.length)).collect();
+    assert_eq!(hems.len(), 1, "{hems:?}");
+    near(hems[0].0, 4.0, 1e-9);
+    near(hems[0].1, 26.046, 0.01);
+}
+
+#[test]
+fn a_hidden_cutting_line_follows_and_is_not_drawn_twice() {
+    use vectorcraft_tools::schnitt::bridge::{is_cutting_line, piece_of};
+    let mut t = sheet();
+    t.run("schnitt.allowance", json!({"id": t.outline.0, "all": 1}));
+    let line = piece_of(&t.doc(), t.outline).unwrap().cutting.unwrap();
+    t.run("select.set", json!({"ids": [line.0]}));
+    t.run("object.hide", json!({}));
+    let was = t.doc().node(line).unwrap().path_data().unwrap().clone();
+    t.turn("percent", 100.0);
+    let mut lines = vec![];
+    let d = t.doc();
+    d.walk(|n| {
+        if is_cutting_line(n) {
+            lines.push(n.id);
+        }
+    });
+    assert_eq!(lines, [line]);
+    assert_ne!(d.node(line).unwrap().path_data().unwrap(), &was);
+}
+
+#[test]
+fn pieces_in_one_group_are_laid_out_one_by_one() {
+    use vectorcraft_tools::schnitt::bridge::line_of;
+    let mut t = sheet();
+    let a = t.run("path.create", json!({"d": "M1500 100L1700 100L1700 400L1500 400Z"}))["id"].clone();
+    let b = t.run("path.create", json!({"d": "M1800 100L2100 100L2100 300L1800 300Z"}))["id"].clone();
+    t.run("select.set", json!({"ids": [a, b]}));
+    t.run("object.group", json!({}));
+    let before = t.doc();
+    let r = t.run("schnitt.layout", json!({"sheet": "A3"}));
+    assert_eq!(r["pieces"], 2);
+    let mut new = vec![];
+    t.doc().walk(|n| {
+        if before.node(n.id).is_none()
+            && let Some(p) = n.path_data()
+        {
+            new.push(line_of(&p.subpaths[0]).to_path());
+        }
+    });
+    assert_eq!(new.len(), 2, "each piece once");
+    use craft_geom::kurbo::Shape;
+    let (p, q) = (new[0].bounding_box(), new[1].bounding_box());
+    assert!(p.intersect(q).area() < 1e-9, "{p:?} {q:?}");
+}
+
+#[test]
+fn on_cloth_the_grain_line_runs_lengthwise() {
+    use vectorcraft_tools::schnitt::bridge::is_grain;
+    let mut t = sheet();
+    t.run("schnitt.mark", json!({"id": t.outline.0, "kind": "grain", "at": [cm(16.0, 32.0).x, cm(16.0, 32.0).y], "along": [1, 1]}));
+    let before = t.doc();
+    let tips = |n: &vectorcraft_doc::Node| {
+        let a = &n.path_data().unwrap().subpaths[0].anchors;
+        a[4].p - a[1].p
+    };
+    for (turns, upright) in [("half", true), ("quarter", false)] {
+        t.run("schnitt.layout", json!({"width": 140, "turns": turns}));
+        let mut along = vec![];
+        t.doc().walk(|n| {
+            if is_grain(n) && before.node(n.id).is_none() {
+                along.push(tips(n).normalize());
+            }
+        });
+        assert_eq!(along.len(), 1);
+        assert_eq!(along[0].x.abs() < 1e-6, upright, "{along:?}");
+        t.run("edit.undo", json!({}));
+    }
+}
+
+#[test]
+fn what_was_left_out_or_is_gone_is_said() {
+    use vectorcraft_tools::schnitt::bridge::piece_of;
+    let mut t = sheet();
+    t.run("path.create", json!({"d": "M1500 100L1700 100L1700 400L1500 400Z"}));
+    let r = t.run("schnitt.layout", json!({"sheet": "A3"}));
+    assert_eq!((r["pieces"].clone(), r["warning"].as_str().is_some()), (json!(1), true), "{r}");
+    t.run("edit.undo", json!({}));
+    // Turned past closed the seam line crosses itself: there is no cutting line, and that is said.
+    t.run("schnitt.allowance", json!({"id": t.outline.0, "all": 1}));
+    let r = t.turn("percent", 120.0);
+    assert_eq!(r["warning"], "The seam line crosses itself");
+    assert!(piece_of(&t.doc(), t.outline).unwrap().cutting.is_none());
+    // Turned back, it is there again.
+    t.run("edit.undo", json!({}));
+    assert!(piece_of(&t.doc(), t.outline).unwrap().cutting.is_some());
+}
+
+#[test]
+fn copies_never_lie_on_each_other() {
+    use craft_geom::kurbo::Shape;
+    use vectorcraft_tools::schnitt::bridge::piece_of;
+    let mut t = sheet();
+    let at = cm(16.0, 32.0);
+    let mut boxes = vec![];
+    for _ in 0..3 {
+        let r = t.run("schnitt.copyOut", json!({"points": [[at.x, at.y]]}));
+        let f = piece_of(&t.doc(), NodeId(r["outline"].as_u64().unwrap())).unwrap();
+        boxes.push(f.piece.outline.to_path().bounding_box());
+    }
+    for (i, a) in boxes.iter().enumerate() {
+        assert!(boxes.iter().skip(i + 1).all(|b| a.intersect(*b).area() < 1e-9), "{boxes:?}");
+    }
+}
+
+#[test]
+fn widths_come_back_after_none() {
+    use vectorcraft_tools::schnitt::bridge::piece_of;
+    let mut t = sheet();
+    t.s.select_tool("schnittAllowance", ViewInfo::default()).unwrap();
+    t.click(cm(5.0, 10.0));
+    for (width, n) in [(0.0, 0), (1.0, t.seams().len() - 2)] {
+        t.option("schnittAllowance", "width", json!(width));
+        let given = piece_of(&t.doc(), t.outline).unwrap().given.unwrap();
+        assert_eq!(given.iter().filter(|g| g.width > 0.0).count(), n);
+    }
+}

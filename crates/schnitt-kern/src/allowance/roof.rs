@@ -47,6 +47,11 @@ pub fn darts(outline: &Line) -> Vec<DartAt> {
     let sense = outline.signed_area();
     let one = |(i, leg): (usize, &crate::measure::Seam)| {
         let next = all.get((i + 1) % n)?;
+        let long = (leg.start - leg.end).hypot();
+        // A dart that was closed but whose curved legs are still there: its mouth is shut.
+        if n > 3 && long > EQUAL && leg.start.distance(next.end) < EQUAL {
+            return Some(DartAt { corner: i, tip: leg.end, opening: 0.0, legs: (long, long) });
+        }
         let (arrive, leave) = directions(outline, leg.to);
         if sense * arrive?.cross(leave?) >= 0.0 {
             return None;

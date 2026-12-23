@@ -31,3 +31,29 @@ fn a_grain_line_lies_in_the_piece() {
     assert!(marks::grain(&l, Point::new(70.0, 10.0), Vec2::new(0.0, 1.0)).is_none());
     assert!(marks::grain(&l, Point::new(7.0, 10.0), Vec2::ZERO).is_none());
 }
+
+/// At the mouth of a dart and on its legs a notch must not run across the dart into the piece.
+#[test]
+fn a_notch_at_a_dart_goes_to_the_seam_beside_it() {
+    use schnitt_kern::allowance::{allowance, keep};
+    let (p, _) = schnitt_kern::sample::front();
+    for backwards in [false, true] {
+        let mut outline = p.outline.clone();
+        if backwards {
+            outline.nodes.reverse();
+            outline.nodes.iter_mut().for_each(|n| std::mem::swap(&mut n.h_in, &mut n.h_out));
+        }
+        let cut = allowance(&outline, &keep::plan(&keep::first(&outline))).unwrap().cut_line;
+        for i in 0..outline.nodes.len() {
+            for t in [0.0, 0.3, 0.5, 0.9] {
+                let at = kurbo::ParamCurve::eval(&outline.segment(i).unwrap(), t);
+                let n = marks::notch(&outline, Some(&cut), at).unwrap();
+                let l = schnitt_kern::measure::length(&n);
+                assert!(l < 1.6, "{backwards} {i} {t}: {l}");
+            }
+        }
+        let mouth = outline.nodes.iter().map(|n| n.p).find(|q| q.distance((16.646, 2.416).into()) < 0.01).unwrap();
+        let n = marks::notch(&outline, Some(&cut), mouth).unwrap();
+        assert!((0.99..1.1).contains(&schnitt_kern::measure::length(&n)), "{n:?}");
+    }
+}

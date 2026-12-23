@@ -8,6 +8,10 @@ use crate::shape::{Line, SAME, inside};
 pub const INWARD: f64 = 0.5;
 /// How long the arrow heads of a grain line are (cm).
 const HEAD: f64 = 1.0;
+/// The widest an allowance can be (cm).
+const FARTHEST: f64 = 200.0;
+/// How near a corner counts as at it (cm).
+const AT_CORNER: f64 = 0.02;
 /// The shortest grain line (cm).
 const SHORTEST: f64 = 3.0;
 /// How much of the piece the grain line runs over at most, and its greatest length (cm).
@@ -15,25 +19,46 @@ const SHARE: f64 = 0.7;
 const LONGEST: f64 = 40.0;
 
 /// A notch across the allowance of the seam nearest to `at`: from the seam line, square to it, to
-/// the cutting line. Without one it points into the piece. Its first point is on the seam line.
+/// the cutting line. Without one it points into the piece. At a corner between two seams it goes to
+/// the one that has an allowance there. Its first point is on the seam line.
 pub fn notch(outline: &Line, cut_line: Option<&Line>, at: Point) -> Option<Line> {
     let near = outline.nearest(at)?;
-    let c = outline.segment(near.seg)?;
-    let straight = c.p1 == c.p0 && c.p2 == c.p3;
-    let along = if straight { c.p3 - c.p0 } else { c.deriv().eval(near.t.clamp(1e-6, 1.0 - 1e-6)).to_vec2() };
-    if along.hypot() < SAME {
-        return None;
-    }
-    let square = Vec2::new(-along.y, along.x).normalize();
     let region = outline.to_path();
-    let out = if inside(&region, near.p + square * 0.01) { -square } else { square };
-    let end = cut_line
-        .and_then(|cut| {
-            let ray = kurbo::Line::new(near.p, near.p + out * 200.0);
-            let hits = cut.iter_segments().flat_map(|s| kurbo::PathSeg::Cubic(s).intersect_line(ray));
-            hits.map(|h| h.line_t).filter(|t| *t > 1e-6).min_by(f64::total_cmp).map(|t| ray.eval(t))
-        })
-        .unwrap_or(near.p - out * INWARD);
+    // The segments that `at` is on: two at a corner.
+    let mut on: Vec<(usize, f64)> = vec![(near.seg, near.t)];
+    let count = outline.segments();
+    for (seg, t) in [((near.seg + count - 1) % count.max(1), 1.0), ((near.seg + 1) % count.max(1), 0.0)] {
+        let end = outline.segment(seg).map(|c| c.eval(t));
+        if seg != near.seg && end.is_some_and(|p| p.distance(near.p) < AT_CORNER) {
+            on.push((seg, t));
+        }
+    }
+    // Square to the edge there, away from the piece.
+    let outward = |(seg, t): (usize, f64)| {
+        let c = outline.segment(seg)?;
+        let straight = c.p1 == c.p0 && c.p2 == c.p3;
+        let along = if straight { c.p3 - c.p0 } else { c.deriv().eval(t.clamp(1e-6, 1.0 - 1e-6)).to_vec2() };
+        if along.hypot() < SAME {
+            return None;
+        }
+        let square = Vec2::new(-along.y, along.x).normalize();
+        let inner = c.eval(t.clamp(0.02, 0.98)) + square * 0.01;
+        Some(if inside(&region, inner) { -square } else { square })
+    };
+    let across = |out: Vec2| {
+        let ray = kurbo::Line::new(near.p, near.p + out * FARTHEST);
+        let first = |line: &Line, least: f64| {
+            let hits = line.iter_segments().flat_map(|s| kurbo::PathSeg::Cubic(s).intersect_line(ray));
+            hits.map(|h| h.line_t * FARTHEST).filter(|t| *t > least).min_by(f64::total_cmp)
+        };
+        let end = first(cut_line?, 1e-3)?;
+        // Beyond the piece's own edge, or farther than it is elsewhere, the cutting line is another
+        // seam's: that is so across a dart.
+        let own = first(outline, 1e-3).is_none_or(|edge| edge > end - 1e-6) && end < 1.5 * cut_line?.nearest(near.p)?.distance + 0.1;
+        own.then(|| near.p + out * end)
+    };
+    let ways: Vec<Vec2> = on.into_iter().filter_map(outward).collect();
+    let end = ways.iter().find_map(|out| across(*out)).or_else(|| ways.first().map(|out| near.p - *out * INWARD))?;
     Some(Line::polyline([near.p, end]))
 }
 

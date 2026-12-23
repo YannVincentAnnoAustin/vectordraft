@@ -29,6 +29,8 @@ struct State {
     /// The numbers of the seams taken.
     seams: Vec<usize>,
     given: Vec<Given>,
+    /// The seams that are no legs of darts, which get no allowance unless they are chosen.
+    usual: Vec<bool>,
     drawn: bool,
 }
 
@@ -50,6 +52,10 @@ pub struct AllowanceTool {
 /// What the seams of the piece are given now.
 fn given(f: &Found) -> Vec<Given> {
     f.given.as_deref().map_or_else(|| keep::first(&f.piece.outline), |g| keep::carried(g, &f.piece.outline))
+}
+
+fn usual(f: &Found) -> Vec<bool> {
+    keep::first(&f.piece.outline).iter().map(|g| g.width > 0.0).collect()
 }
 
 fn found(cx: &ToolContext, outline: NodeId) -> Option<Found> {
@@ -79,6 +85,7 @@ impl AllowanceTool {
             state.seams.clear();
         }
         state.given = now;
+        state.usual = usual(&f);
         state.drawn = f.cutting.is_some();
     }
 
@@ -106,7 +113,8 @@ impl AllowanceTool {
                 None => taken.push(i),
             }
         }
-        *state = State { revision: cx.revision, outline: Some(f.outline), seams: taken, given: given(&f), drawn: f.cutting.is_some() };
+        *state =
+            State { revision: cx.revision, outline: Some(f.outline), seams: taken, given: given(&f), usual: usual(&f), drawn: f.cutting.is_some() };
         vec![Action::Status(String::new())]
     }
 
@@ -116,8 +124,8 @@ impl AllowanceTool {
         // What the panel shows until the document is at hand again.
         if let Ask::Width(width, hem) = asked {
             let all = state.seams.is_empty();
-            let State { given, seams, .. } = state;
-            let gets = |i: usize, g: &Given| if all { g.width > 0.0 || width == 0.0 } else { seams.contains(&i) };
+            let State { given, seams, usual, .. } = state;
+            let gets = |i: usize, g: &Given| if all { g.width > 0.0 || width == 0.0 || usual.get(i) == Some(&true) } else { seams.contains(&i) };
             given.iter_mut().enumerate().filter(|(i, g)| gets(*i, g)).for_each(|(_, g)| (g.width, g.hem) = (width, hem));
         }
         state.drawn = asked != Ask::Remove;
