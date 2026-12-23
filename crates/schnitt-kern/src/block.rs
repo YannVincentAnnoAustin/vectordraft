@@ -11,7 +11,7 @@ use kurbo::{Affine, Arc, CubicBez, PathEl, Point, Shape, Vec2};
 use roxmltree::Node as Element;
 
 use crate::areas::JOIN;
-use crate::shape::{Line, Node, SAME};
+use crate::shape::{Line, Node, SAME, backwards};
 
 /// So often at most the ends are looked at again.
 const LOOKS: usize = 12;
@@ -36,12 +36,26 @@ pub struct Label {
     pub at: Point,
 }
 
+/// A pattern piece that the file already takes from a block, at its place in the draft.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cutout {
+    pub name: String,
+    pub outline: Line,
+    /// The lines drawn on the piece, such as darts.
+    pub inner: Vec<Drawn>,
+    /// The places of its notches, on the outline.
+    pub notches: Vec<Point>,
+}
+
 /// A draft block, in centimetres.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Block {
     pub name: String,
     pub lines: Vec<Drawn>,
     pub labels: Vec<Label>,
+    pub pieces: Vec<Cutout>,
+    /// Pieces of the file that are not in `pieces`, because their outline cannot be told.
+    pub untold: usize,
     /// How many of its objects still hang on formulas or on each other. Their places are unknown,
     /// so the block is only whole when there are none.
     pub dependent: usize,
@@ -89,23 +103,39 @@ pub fn read(text: &str) -> Result<Vec<Block>, BlockError> {
         _ => return Err(BlockError::Unit(unit.chars().take(40).collect())),
     };
     let drafts: Vec<Element<'_, '_>> = root.children().filter(|n| n.has_tag_name("draftBlock") || n.has_tag_name("draw")).collect();
-    let objects =
-        |d: &Element<'_, '_>| d.children().filter(|n| n.has_tag_name("calculation")).flat_map(|c| c.children()).filter(Element::is_element).count();
-    if drafts.iter().map(objects).sum::<usize>() > MOST {
+    let nodes = |d: &Element<'_, '_>| d.descendants().filter(|n| n.has_tag_name("node")).count();
+    if drafts.iter().map(|d| calculated(d).count() + nodes(d)).sum::<usize>() > MOST {
         return Err(BlockError::TooMany);
     }
     // A line of one block may run to a point of another one.
-    let mut reader = Reader { scale, points: HashMap::new() };
+    let mut reader = Reader { scale, points: HashMap::new(), curves: HashMap::new(), used: HashMap::new() };
     for point in drafts.iter().flat_map(calculated).filter(|n| n.has_tag_name("point")) {
         if let (Some(id), Some(at)) = (point.attribute("id"), reader.single(&point)) {
             reader.points.insert(id.to_owned(), at);
         }
     }
+    for e in drafts.iter().flat_map(calculated) {
+        if let (Some(id), Some(Some(line))) = (e.attribute("id"), reader.curved(&e))
+            && line.nodes.len() > 1
+        {
+            reader.curves.insert(id.to_owned(), line);
+        }
+    }
+    for e in drafts.iter().flat_map(|d| within(d, "modeling")) {
+        if let (Some(id), Some(object)) = (e.attribute("id"), e.attribute("idObject")) {
+            reader.used.insert(id.to_owned(), object.to_owned());
+        }
+    }
     Ok(drafts.iter().map(|d| reader.block(d)).collect())
 }
 
+/// What the parts called `part` of `e` hold.
+fn within<'a, 'i>(e: &Element<'a, 'i>, part: &'static str) -> impl Iterator<Item = Element<'a, 'i>> + use<'a, 'i> {
+    e.children().filter(move |n| n.has_tag_name(part)).flat_map(|c| c.children()).filter(Element::is_element)
+}
+
 fn calculated<'a, 'i>(draft: &Element<'a, 'i>) -> impl Iterator<Item = Element<'a, 'i>> + use<'a, 'i> {
-    draft.children().filter(|n| n.has_tag_name("calculation")).flat_map(|c| c.children()).filter(Element::is_element)
+    within(draft, "calculation")
 }
 
 /// A number, but no formula.
@@ -124,6 +154,17 @@ struct Reader {
     scale: f64,
     /// The places of the free points, by their ids.
     points: HashMap<String, Point>,
+    /// The curves, by their ids.
+    curves: HashMap<String, Line>,
+    /// Which point or curve an object that the pieces use stands for.
+    used: HashMap<String, String>,
+}
+
+/// One entry in the list a piece is made of.
+#[derive(Clone)]
+enum Entry {
+    Point { p: Point, notch: bool },
+    Curve { line: Line, name: (String, bool) },
 }
 
 impl Reader {
@@ -157,12 +198,12 @@ impl Reader {
                     continue;
                 }
                 "line" => self.straight(&e),
-                "spline" => self.curve(&e),
-                "arc" => self.arc(&e, false),
-                "elArc" => self.arc(&e, true),
                 // Turned, moved or mirrored copies.
                 "operation" => None,
-                _ => continue,
+                _ => match self.curved(&e) {
+                    Some(line) => line,
+                    None => continue,
+                },
             };
             let pen = e.attribute("lineType").or_else(|| e.attribute("penStyle")).unwrap_or("solidLine");
             match line {
@@ -173,7 +214,59 @@ impl Reader {
             }
         }
         block.labels.retain(|l| !l.name.is_empty());
+        let paths: HashMap<&str, Element<'_, '_>> =
+            within(draft, "modeling").filter(|n| n.has_tag_name("path")).filter_map(|n| Some((n.attribute("id")?, n))).collect();
+        for piece in within(draft, "pieces").filter(|n| n.has_tag_name("piece")) {
+            match self.piece(&piece, &paths) {
+                Some(piece) => block.pieces.push(piece),
+                None => block.untold += 1,
+            }
+        }
         block
+    }
+
+    /// The curve that `e` is, if it is one, and its line, if that can be told.
+    fn curved(&self, e: &Element<'_, '_>) -> Option<Option<Line>> {
+        match e.tag_name().name() {
+            "spline" => Some(self.curve(e)),
+            "arc" => Some(self.arc(e, false)),
+            "elArc" => Some(self.arc(e, true)),
+            _ => None,
+        }
+    }
+
+    fn piece(&self, e: &Element<'_, '_>, paths: &HashMap<&str, Element<'_, '_>>) -> Option<Cutout> {
+        let entries = self.entries(e)?;
+        let notch = |e: &Entry| if let Entry::Point { p, notch: true } = e { Some(*p) } else { None };
+        let notches = entries.iter().filter_map(notch).collect();
+        let outline = chain(entries, true);
+        // Two points enclose something only with a curve between them.
+        if outline.nodes.len() < 2 || outline.signed_area().abs() < JOIN {
+            return None;
+        }
+        let drawn = |path: &Element<'_, '_>| {
+            let line = chain(self.entries(path)?, false);
+            let pen = path.attribute("lineType").unwrap_or("solidLine");
+            (line.nodes.len() > 1 && pen != "none").then_some(Drawn { line, dashed: pen != "solidLine" })
+        };
+        let inner = within(e, "iPaths").filter_map(|r| paths.get(r.attribute("path")?)).filter_map(drawn).collect();
+        Some(Cutout { name: e.attribute("name").unwrap_or_default().trim().to_owned(), outline, inner, notches })
+    }
+
+    /// The points and curves that a piece or a path on it runs over, in their order.
+    fn entries(&self, e: &Element<'_, '_>) -> Option<Vec<Entry>> {
+        let nodes = within(e, "nodes").filter(|n| n.has_tag_name("node") && n.attribute("excluded") != Some("true"));
+        let entry = |n: Element<'_, '_>| {
+            let id = self.used.get(n.attribute("idObject")?)?;
+            if n.attribute("type") == Some("NodePoint") {
+                let notch = n.attribute("notch") == Some("true") && n.attribute("showNotch") != Some("false");
+                return Some(Entry::Point { p: *self.points.get(id)?, notch });
+            }
+            let back = n.attribute("reverse") == Some("1");
+            let line = self.curves.get(id)?;
+            Some(Entry::Curve { line: if back { backwards(line) } else { line.clone() }, name: (id.clone(), back) })
+        };
+        nodes.map(entry).collect()
     }
 
     fn straight(&self, e: &Element<'_, '_>) -> Option<Line> {
@@ -245,6 +338,81 @@ impl Reader {
     }
 }
 
+impl Entry {
+    /// The place of the entry when it is a point.
+    fn point(&self) -> Option<Point> {
+        match self {
+            Self::Point { p, .. } => Some(*p),
+            Self::Curve { .. } => None,
+        }
+    }
+}
+
+/// The line that runs over `entries`. A curve only counts from the point before it to the point
+/// after it, and what a point is away from a curve's end is straight.
+fn chain(mut entries: Vec<Entry>, closed: bool) -> Line {
+    // A curve is listed again behind a point on it, such as a notch: that is one curve.
+    let mut i = 0;
+    while entries.len() > 2 && i < entries.len() {
+        let n = entries.len();
+        let (point, again) = ((i + 1) % n, (i + 2) % n);
+        let around = |a: usize, b: usize| closed || a < b;
+        let one = match (entries.get(i), entries.get(point), entries.get(again)) {
+            (Some(Entry::Curve { name, line }), Some(Entry::Point { p, .. }), Some(Entry::Curve { name: other, .. })) => {
+                name == other && line.nearest(*p).is_some_and(|at| at.distance < GAP)
+            }
+            _ => false,
+        };
+        if one && around(i, point) && around(point, again) {
+            let (high, low) = (point.max(again), point.min(again));
+            entries.remove(high);
+            entries.remove(low);
+            // Entries before `i` that went make it count from less.
+            i -= usize::from(high < i) + usize::from(low < i);
+        } else {
+            i += 1;
+        }
+    }
+    let n = entries.len();
+    let mut nodes: Vec<Node> = vec![];
+    for (i, entry) in entries.iter().enumerate() {
+        match entry {
+            Entry::Point { p, .. } => nodes.push(Node::corner(*p)),
+            Entry::Curve { line, .. } => {
+                let before = if i > 0 { Some(i - 1) } else { closed.then_some(n - 1) };
+                let after = if i + 1 < n { Some(i + 1) } else { closed.then_some(0) };
+                let point = |k: Option<usize>| k.and_then(|k| entries.get(k)).and_then(Entry::point);
+                nodes.extend(stretch(line, point(before), point(after)));
+            }
+        }
+    }
+    if closed { Line { nodes, closed }.without_doubles() } else { open(Line { nodes, closed }.without_doubles().nodes) }
+}
+
+/// The points of `line` from `from` to `to`, as far as these lie on it.
+fn stretch(line: &Line, from: Option<Point>, to: Option<Point>) -> Vec<Node> {
+    let mut line = line.clone();
+    if line.closed {
+        line.nodes.extend(line.nodes.first().copied());
+        line.closed = false;
+    }
+    let place = |line: &Line, p: Option<Point>| p.and_then(|p| line.nearest(p)).filter(|at| at.distance < GAP);
+    let (start, end) = (place(&line, from), place(&line, to));
+    // Points that come the other way round tell no stretch.
+    if start.zip(end).is_some_and(|(a, b)| (a.seg, a.t) >= (b.seg, b.t)) {
+        return line.nodes;
+    }
+    if let Some(k) = end.and_then(|at| line.insert(at.seg, at.t)) {
+        line.nodes.truncate(k + 1);
+    }
+    if let Some(k) = place(&line, from).and_then(|at| line.insert(at.seg, at.t)) {
+        line.nodes.drain(..k);
+    }
+    line.nodes.first_mut().into_iter().for_each(|n| *n = n.without_in());
+    line.nodes.last_mut().into_iter().for_each(|n| *n = n.without_out());
+    line.nodes
+}
+
 /// The curve through `nodes`; one that ends where it begins is closed.
 fn open(mut nodes: Vec<Node>) -> Line {
     let closed = nodes.len() > 2 && nodes.first().zip(nodes.last()).is_some_and(|(a, b)| a.p.distance(b.p) < SAME);
@@ -281,6 +449,11 @@ impl Block {
     pub fn turned(mut self, by: Affine) -> Self {
         self.lines.iter_mut().for_each(|d| d.line = d.line.turned(by));
         self.labels.iter_mut().for_each(|l| (l.point, l.at) = (by * l.point, by * l.at));
+        for piece in &mut self.pieces {
+            piece.outline = piece.outline.turned(by);
+            piece.inner.iter_mut().for_each(|d| d.line = d.line.turned(by));
+            piece.notches.iter_mut().for_each(|p| *p = by * *p);
+        }
         self
     }
 

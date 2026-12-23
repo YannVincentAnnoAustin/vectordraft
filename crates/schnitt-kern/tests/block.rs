@@ -161,3 +161,48 @@ fn the_unit_is_never_guessed() {
     assert!(matches!(read(&file("", line)), Err(BlockError::Unit(_))));
     assert!(matches!(read(&file("cm", line).replace("<unit>cm</unit>", "")), Err(BlockError::Unit(_))));
 }
+
+/// A bag of 20 × 30: its top edge is an arc that starts left of the bag, and the edge right of the
+/// curve's end is straight. A notch divides the curve down the right side.
+const PIECES: &str = r#"<?xml version="1.0" encoding="UTF-8"?><pattern><unit>cm</unit><draftBlock name="Beutel"><calculation>
+<point id="1" name="A" type="single" x="0" y="0"/><point id="2" name="M" type="single" x="5" y="0"/>
+<point id="3" name="B" type="single" x="15" y="0"/><point id="4" name="C" type="single" x="20" y="0"/>
+<point id="5" name="D" type="single" x="20" y="30"/><point id="6" name="E" type="single" x="5" y="30"/>
+<point id="7" name="N" type="single" x="20" y="12"/><point id="8" name="S" type="single" x="10" y="8"/>
+<point id="9" name="X" type="endLine" basePoint="1" angle="0" length="@hueft/4"/>
+<spline id="20" type="simpleInteractive" point1="3" point4="1" angle1="180" angle2="0" length1="4" length2="4"/>
+<spline id="21" type="simpleInteractive" point1="4" point4="5" angle1="270" angle2="90" length1="10" length2="10"/>
+</calculation><modeling>
+<point id="102" idObject="2" type="modeling"/><point id="103" idObject="3" type="modeling"/><point id="104" idObject="4" type="modeling"/>
+<point id="105" idObject="5" type="modeling"/><point id="106" idObject="6" type="modeling"/><point id="107" idObject="7" type="modeling"/>
+<point id="108" idObject="8" type="modeling"/><point id="109" idObject="9" type="modeling"/>
+<spline id="120" idObject="20" type="modelingSpline"/><spline id="121" idObject="21" type="modelingSpline"/>
+<path id="130" name="Falte" type="2" lineType="dashLine"><nodes><node idObject="103" type="NodePoint"/><node idObject="108" type="NodePoint"/></nodes></path>
+</modeling><pieces>
+<piece id="200" name="Beutel"><nodes>
+<node idObject="102" type="NodePoint"/><node idObject="120" reverse="1" type="NodeSpline"/><node idObject="104" type="NodePoint"/>
+<node idObject="121" reverse="0" type="NodeSpline"/><node idObject="107" notch="true" type="NodePoint"/><node idObject="121" reverse="0" type="NodeSpline"/>
+<node idObject="105" type="NodePoint"/><node idObject="108" excluded="true" type="NodePoint"/><node idObject="106" type="NodePoint"/>
+</nodes><iPaths><record path="130"/></iPaths></piece>
+<piece id="201" name="Unbekannt"><nodes><node idObject="102" type="NodePoint"/><node idObject="109" type="NodePoint"/><node idObject="105" type="NodePoint"/></nodes></piece>
+</pieces></draftBlock></pattern>"#;
+
+#[test]
+fn a_piece_takes_from_its_curves_what_lies_between_its_points() {
+    let b = &read(PIECES).unwrap()[0];
+    assert_eq!((b.pieces.len(), b.untold), (1, 1), "the piece that hangs on a formula is told, not guessed");
+    let piece = &b.pieces[0];
+    // M, the end of the top curve, C, D and E: the notch is no corner, and nothing sticks out left.
+    assert_eq!(piece.outline.nodes.len(), 5, "{:?}", piece.outline);
+    assert!(piece.outline.closed && (schnitt_kern::measure::area(&piece.outline) - 450.0).abs() < 1e-6);
+    let seams: Vec<f64> = schnitt_kern::measure::seams(&piece.outline).iter().map(|s| s.length).collect();
+    assert!((seams.iter().sum::<f64>() - 90.0).abs() < 1e-6, "{seams:?}");
+    assert_eq!(piece.notches, [Point::new(20.0, 12.0)]);
+    assert_eq!((piece.inner.len(), piece.inner[0].dashed), (1, true));
+    assert!((length(&piece.inner[0].line) - 5.0_f64.hypot(8.0)).abs() < 1e-9);
+
+    // The pieces turn with their block.
+    let turned = b.clone().turned(kurbo::Affine::translate((3.0, 4.0)));
+    assert_eq!(turned.pieces[0].notches, [Point::new(23.0, 16.0)]);
+    assert!(turned.pieces[0].outline.nodes[0].p.distance(piece.outline.nodes[0].p + (3.0, 4.0)) < 1e-9);
+}
