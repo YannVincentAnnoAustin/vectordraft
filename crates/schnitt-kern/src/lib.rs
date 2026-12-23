@@ -6,10 +6,12 @@
 #![forbid(unsafe_code)]
 #![doc(test(attr(forbid(unsafe_code))))]
 
-pub mod allowance;
 pub mod cut;
 pub mod measure;
+pub mod sample;
+pub mod seam;
 pub mod shape;
+pub mod split;
 
 pub use cut::{Amount, Cut, CutError, Dart, InnerPart, Side, Turned};
 pub use shape::{Line, Node, Piece};

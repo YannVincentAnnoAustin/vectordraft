@@ -292,14 +292,14 @@ impl Cut {
         let mut inner = self.turned_inner(side, by);
         let mut joined = false;
         let mut step = 0.0;
-        if let Some(d) = self.dart(side).filter(|d| d.straight && (d.angle - angle).abs() < CLOSED) {
-            if let Some(old) = join_legs(&mut nodes, visit) {
-                inner.push(InnerPart { line: old, from: None, divided: false, moved: false });
-                joined = true;
-                step = (d.legs.0 - d.legs.1).abs();
-                if step < EQUAL_LEGS {
-                    step = 0.0;
-                }
+        if let Some(d) = self.dart(side).filter(|d| d.straight && (d.angle - angle).abs() < CLOSED)
+            && let Some(old) = join_legs(&mut nodes, visit)
+        {
+            inner.push(InnerPart { line: old, from: None, divided: false, moved: false });
+            joined = true;
+            step = (d.legs.0 - d.legs.1).abs();
+            if step < EQUAL_LEGS {
+                step = 0.0;
             }
         }
         Turned { outline: Line { nodes, closed: true }, inner, by, joined, step }
@@ -379,7 +379,7 @@ fn node(line: &Line, i: usize) -> Node {
 }
 
 /// The point of `outline` at `p`: one that is there, or a new one on the nearest segment.
-fn place(outline: &mut Line, p: Point, reach: f64) -> Option<usize> {
+pub(crate) fn place(outline: &mut Line, p: Point, reach: f64) -> Option<usize> {
     let near = |q: Point| q.distance(p);
     let nearest = (0..outline.nodes.len()).min_by(|a, b| near(node(outline, *a).p).total_cmp(&near(node(outline, *b).p)))?;
     if near(node(outline, nearest).p) <= SAME.max(reach.min(TOUCH)) {
@@ -497,8 +497,6 @@ fn join_legs(nodes: &mut Vec<Node>, visit: usize) -> Option<Line> {
 /// The parts of `line` that the cut from `s` to `t` divides it into: itself when they don't meet.
 fn divide(line: &Line, s: Point, t: Point) -> Vec<Line> {
     let cut = Straight::new(s, t);
-    let whole = line;
-    let mut line = whole.clone();
     let mut at: Vec<Point> = vec![];
     for seg in line.iter_segments() {
         if bend(&seg) < TOUCH && (seg.p3 - seg.p0).cross(t - s).abs() < 1e-9 * (t - s).hypot() {
@@ -512,9 +510,16 @@ fn divide(line: &Line, s: Point, t: Point) -> Vec<Line> {
             at.push(end);
         }
     }
+    divide_at(line, &at)
+}
+
+/// The parts of `line` between the places `at` on it: itself when none of them divides it.
+pub(crate) fn divide_at(line: &Line, at: &[Point]) -> Vec<Line> {
+    let whole = line;
+    let mut line = whole.clone();
     let mut places: Vec<usize> = vec![];
     for p in at {
-        let Some(near) = line.nearest(p) else { continue };
+        let Some(near) = line.nearest(*p) else { continue };
         let count = line.nodes.len();
         let Some(i) = line.insert(near.seg, near.t) else { continue };
         if line.nodes.len() > count {

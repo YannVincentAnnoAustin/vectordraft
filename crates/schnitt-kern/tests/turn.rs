@@ -1,5 +1,7 @@
 //! Cutting and turning invented pieces: lengths, areas and closed outlines.
 
+#![allow(clippy::unwrap_used)]
+
 use kurbo::{Affine, Point, Shape};
 use proptest::prelude::*;
 use schnitt_kern::measure::{self, length, seams};
