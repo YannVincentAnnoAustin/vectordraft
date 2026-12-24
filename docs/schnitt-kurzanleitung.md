@@ -41,6 +41,20 @@ die Änderung zurück, dann die Kopie.
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
 | Drucken … | Öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. Ist ein Blatt größer als dein Papier, kommt es in Teilen, die sich zum Kleben 1 cm überlappen. |
 
+## Alle Schritte in einer Datei
+
+Beide Befehle stehen im Menü „Schnitt“ und unten im Fenster „Schnitt“. Sie nehmen jede Zeichenfläche,
+auf der etwas gezeichnet ist, in der Reihenfolge der Zeichenflächen. Ausgelegte Blätter und leere
+Zeichenflächen fehlen. Dein Dokument bleibt unverändert, und seine eigene Datei wird nie überschrieben.
+
+- **SVG-Sammlung …** macht **eine** SVG-Datei. Alle Schritte liegen nebeneinander mit 2 cm Abstand, in
+  echter Größe. Jeder Schritt ist eine Gruppe mit dem Namen seiner Zeichenfläche (Leerzeichen werden im
+  Namen der Gruppe zu `_`).
+- **Datei für die Mappe …** macht **eine** .ai-Datei mit einer Zeichenfläche je Schritt, so groß wie bei
+  dir, mit denselben Namen. Vorgeschlagen wird „<Dokument>-Mappe.ai“. Diese Datei wählst du in deinem
+  InDesign-Skript für die Schnittmappe. Die Schrittnamen holt das Skript über Illustrator. Läuft
+  Illustrator nicht, zählt es nur die Seiten.
+
 ## Ecken der Nahtzugabe
 
 Ist ein Teil im Werkzeug Nahtzugabe gewählt, hat jede Ecke ein kleines Quadrat. Klick darauf (mit ⇧ auch

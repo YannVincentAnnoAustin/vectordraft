@@ -249,6 +249,24 @@ fn the_sheets_are_laid_out_counted_and_saved() {
     assert!(boards.len() == 1 && (boards[0] - 118.9).abs() < 0.01, "{boards:?}");
 }
 
+#[test]
+fn all_steps_are_saved_into_one_file_from_the_interface() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("file.new", json!({ "width": 100, "height": 100 })).unwrap();
+    let e = app.run(export::SAVE_FOLDER, json!({})).unwrap_err();
+    assert!(e.contains("no step to export"), "said before a place is asked for: {e}");
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("schnitt.step", json!({})).unwrap();
+    for (id, name) in [(export::SAVE_COLLECTION, "steps.svg"), (export::SAVE_FOLDER, "steps.ai")] {
+        let path = std::env::temp_dir().join(format!("schnitt-{}-{name}", std::process::id()));
+        let done = app.run(id, json!({ "path": path.to_string_lossy() })).unwrap();
+        assert_eq!(done["steps"].as_array().map(Vec::len), Some(2), "{done}");
+        assert!(std::fs::metadata(&path).unwrap().len() > 0);
+        std::fs::remove_file(&path).unwrap();
+    }
+}
+
 /// A loose draft of lines: a panel of 20 × 30 cm with a dart in its waist, 5 cm in from the corner of
 /// the artboard, and the Cut and Turn tool.
 fn loose_draft() -> VectorcraftApp {

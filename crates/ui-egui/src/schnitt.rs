@@ -31,6 +31,7 @@ use crate::file_asks::{self, Owner};
 use crate::menus::{Sep, c, cp};
 
 pub(crate) mod draft;
+pub mod export;
 mod label;
 pub mod layout;
 pub(crate) mod notice;
@@ -57,6 +58,8 @@ pub fn menu() -> Vec<Node> {
         c("Lay Out Pieces", layout::LAY_OUT),
         c("Save Sheets as PDF…", layout::SAVE_PDF),
         c("Print Sheets…", layout::PRINT),
+        c("SVG Collection…", export::SAVE_COLLECTION),
+        c("File for the Booklet…", export::SAVE_FOLDER),
         c("Insert Test Piece", "schnitt.testPiece"),
         Sep,
         cp("Pattern Cutting Panel", "window.panel", json!({ "panel": ID })),
@@ -283,6 +286,8 @@ fn area_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     if area != Some(Area::Drafting) {
         layout_section(app, ui);
     }
+    Divider::horizontal().show(ui);
+    export::section(app, ui);
 }
 
 /// Hand `values` to the tool, when the panel changed any.

@@ -25,6 +25,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{path?} write the sheets that schnitt.layout made, and no other artboard, as a PDF in true size, a page each, to path (asked when missing) → {path, bytes, warnings}",
     ),
     (
+        crate::schnitt::export::SAVE_COLLECTION,
+        "SVG Collection…",
+        "",
+        "{path?} write all steps side by side into one SVG (schnitt.collection) to path (asked when missing) → {path, bytes, steps, empty, warnings}",
+    ),
+    (
+        crate::schnitt::export::SAVE_FOLDER,
+        "File for the Booklet…",
+        "",
+        "{path?} write one .ai file with an artboard for each step (schnitt.folder) to path (asked when missing) → {path, bytes, steps, empty, warnings}",
+    ),
+    (
         crate::schnitt::layout::PRINT,
         "Print Sheets",
         "",

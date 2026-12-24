@@ -547,7 +547,11 @@ fn ui_enabled(app: &VectorcraftApp, id: &str, document_shown: impl FnOnce() -> b
                 })
         }
         "file.export.pdf" | "ui.savePdfDialog" | "ui.fileInfoDialog" => app.session.active().is_some(),
-        crate::schnitt::layout::LAY_OUT | crate::schnitt::layout::SAVE_PDF | crate::schnitt::layout::PRINT => app.session.active().is_some(),
+        crate::schnitt::export::SAVE_COLLECTION
+        | crate::schnitt::export::SAVE_FOLDER
+        | crate::schnitt::layout::LAY_OUT
+        | crate::schnitt::layout::SAVE_PDF
+        | crate::schnitt::layout::PRINT => app.session.active().is_some(),
         "ui.rasterEffectsSettingsDialog" | "ui.svgFilterDialog" | "ui.importSvgFilter" => document_shown(),
         crate::dialogs::save_pdf::SAVE_SUMMARY => crate::dialogs::save_pdf::summary_open(app),
         "ui.missingFontsDialog" => document_shown() && !cfg!(target_arch = "wasm32"),

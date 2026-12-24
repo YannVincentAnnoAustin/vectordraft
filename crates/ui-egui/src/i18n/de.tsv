@@ -11090,3 +11090,8 @@ file-filter	Applications	Anwendungen
 @msg	a label must say something	Die Beschriftung braucht mindestens eine Angabe
 	 a piece to label it or to change its label  |  	 in ein Teil beschriftet es oder ändert seine Beschriftung  |  
 	 the label to move it	 an der Beschriftung verschiebt sie
+	SVG Collection…	SVG-Sammlung …
+	File for the Booklet…	Datei für die Mappe …
+	All Steps in One File	Alle Schritte in einer Datei
+@msg	there is no step to export	Es gibt keinen Schritt zum Speichern: Alle Zeichenflächen sind leer oder ausgelegte Blätter
+@msg	this is the document's own file: choose another name	Das ist die Datei des Dokuments selbst: Wähle einen anderen Namen
