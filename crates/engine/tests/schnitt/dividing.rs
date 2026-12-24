@@ -246,6 +246,29 @@ fn an_unfolded_piece_moves_off_the_step_beside_it() {
 }
 
 #[test]
+fn a_piece_that_grows_between_two_full_artboards_goes_below_on_its_own() {
+    for command in ["schnitt.unfold", "schnitt.placket"] {
+        let mut t = sheet();
+        t.run("edit.undo", json!({}));
+        t.run("schnitt.step", json!({}));
+        let own = t.doc().artboards[1].rect;
+        let at = |x: f64, y: f64| (to_cm(own.origin()).x - to_cm(cm(0.0, 0.0)).x + x, y);
+        let id = path(&mut t, &[at(1.0, 2.0), at(16.0, 2.0), at(17.0, 40.0), at(1.0, 40.0)], true);
+        // The rest of the artboard is taken, and the next one lies right beside it.
+        let wide = own.width() / to_pt(Point::new(1.0, 0.0)).x;
+        path(&mut t, &[at(18.0, 2.0), at(wide - 1.0, 2.0), at(wide - 1.0, 40.0), at(18.0, 40.0)], true);
+        t.run("schnitt.step", json!({}));
+        let r = t.run("schnitt.measure", json!({"id": id}));
+        let centre = r["seams"].as_array().unwrap().iter().position(|s| s["from"][0] == s["to"][0]).unwrap();
+        t.run(command, json!({"id": id, "seam": centre}));
+        lie_apart(&t, 0.4);
+        let (boards, now) = (t.doc().artboards.clone(), bounds(&t, NodeId(id)));
+        assert!(boards[1].rect.contains_rect(now), "{command}: {now:?} on {:?}", boards[1].rect);
+        assert!(boards.iter().enumerate().all(|(i, b)| i == 1 || b.rect.intersect(boards[1].rect).area() <= 0.0), "{command}");
+    }
+}
+
+#[test]
 fn corners_of_the_new_seam_become_round_on_each_side() {
     let mut t = sheet();
     let id = front(&mut t);

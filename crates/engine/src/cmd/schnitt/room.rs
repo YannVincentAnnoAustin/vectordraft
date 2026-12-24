@@ -120,7 +120,7 @@ impl Room {
         if board.contains_rect(r) {
             return true;
         }
-        let grown = board.union(r.inflate(MARGIN, MARGIN));
+        let grown = grown(*board, r);
         let free = |(k, other): (usize, &Rect)| k == i || grown.intersect(*other).area() <= 0.0 || board.intersect(*other).area() > 0.0;
         grows && self.boards.iter().enumerate().all(free)
     }
@@ -132,6 +132,15 @@ impl Room {
         let free = |by: &Vec2| self.has_ground(own.bounds + *by) && !self.others.iter().any(|o| own.meets(*by, o, CLEAR));
         let steps = (0..FARTHEST).flat_map(|k| ways.iter().map(move |(start, on)| *start + *on * (STEP * k as f64)));
         steps.into_iter().find(free).or_else(|| ways.first().map(|w| w.0)).unwrap_or_default()
+    }
+
+    /// How far `skin` has to move sideways to lie over its artboard, where it stands out of it.
+    fn back_on(&self, skin: &Line) -> Option<Vec2> {
+        let board = self.boards.get(self.own?.0)?;
+        let r = skin.to_path().bounding_box();
+        let (left, right) = (board.x0 + CLEAR - r.x0, board.x1 - CLEAR - r.x1);
+        let by = if left > 0.0 { left } else { right.min(0.0) };
+        (by != 0.0).then_some(Vec2::new(by, 0.0))
     }
 
     /// Where a part may go beside the box `around`, `gap` away: right of it, below, left and above.
@@ -151,10 +160,17 @@ impl Room {
         let r = skin.to_path().bounding_box();
         let Some((i, true)) = self.own.filter(|_| self.has_ground(r)) else { return };
         if let Some(board) = d.artboards.get_mut(i).filter(|a| !in_cm(a.rect).contains_rect(r)) {
-            let r = r.inflate(MARGIN, MARGIN);
+            let r = grown(in_cm(board.rect), r);
             board.rect = board.rect.union(Rect::from_points(to_pt(r.origin()), to_pt(Point::new(r.x1, r.y1))));
         }
     }
+}
+
+/// `board` with room for `r`: only the sides `r` stands out of move, and those keep their margin.
+fn grown(board: Rect, r: Rect) -> Rect {
+    let low = |edge: f64, to: f64| if to < edge { to - MARGIN } else { edge };
+    let high = |edge: f64, to: f64| if to > edge { to + MARGIN } else { edge };
+    Rect::new(low(board.x0, r.x0), low(board.y0, r.y0), high(board.x1, r.x1), high(board.y1, r.y1))
 }
 
 fn in_cm(r: Rect) -> Rect {
@@ -174,7 +190,10 @@ pub(super) fn settle(d: &mut Document, id: NodeId, before: &Line) -> Result<()> 
     let Some(found) = bridge::piece_of(d, id) else { return Ok(()) };
     let Some(now) = found.cutting.and_then(|c| line(d, c)).or_else(|| line(d, id)) else { return Ok(()) };
     let room = Room::beside(d, id, before);
-    let ways = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)].map(|(x, y)| (Vec2::ZERO, Vec2::new(x, y)));
+    let round = |start: Vec2| [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)].map(|(x, y)| (start, Vec2::new(x, y)));
+    let mut ways = round(Vec2::ZERO).to_vec();
+    // Between two artboards there is no room to the sides: the part goes back over its own one first.
+    ways.extend(room.back_on(&now).into_iter().flat_map(round));
     let by = room.place(&now, &ways);
     if by != Vec2::ZERO {
         let pt = Affine::translate(by * PT_PER_CM);
