@@ -578,6 +578,7 @@ fn allowance_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         let text = crate::i18n::fmt(tl!("The width goes to the seams you chose: {n}"), &[("n", &taken.to_string())]);
         Text::new(text).show(ui);
     }
+    let corner = corner_section(ui, &o);
     let hem = o["hem"] == true;
     let width = |v: f64, hem: bool| if hem { json!({ "hemWidth": v }) } else { json!({ "width": v }) };
     let mut set = number(ui, "Width (cm)", o["width"].as_f64(), 2).map(|v| width(v, hem));
@@ -605,7 +606,40 @@ fn allowance_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let drawn = o["drawn"] == true;
     let again = [("Draw Cutting Line", json!({ "do": "draw" }), true), ("Remove", json!({ "do": "remove" }), drawn)];
     set = buttons(ui, &again).or(set);
-    set_options(app, allowance::ID, set);
+    set_options(app, allowance::ID, corner.or(set));
+}
+
+/// How the allowances meet at the corners taken, and the button for all sharp ones.
+fn corner_section(ui: &mut Ui, o: &Value) -> Option<Value> {
+    let mut set = None;
+    if o["corners"].as_u64().unwrap_or(0) == 0 {
+        Text::new(tl!("Click the small square at a corner to shape it. Shift-click takes more corners.")).show(ui);
+    } else {
+        Text::new(tl!("Corner")).role(TypeRole::BodyStrong).show(ui);
+        let shapes = [
+            ("Extended to a Point", "extend"),
+            ("Squared", "square"),
+            ("Mirrored for the Hem", "mirror"),
+            ("Mitred Corner", "mitre"),
+            ("Blunt Corner", "blunt"),
+        ];
+        if o["inner"] == true {
+            Text::new(tl!("An inner corner: there is only one way here.")).show(ui);
+        } else {
+            let now = shapes.iter().find(|s| o["corner"] == s.1);
+            if let Some((name, _)) = now {
+                Text::new(crate::i18n::fmt(tl!("Now: {n}"), &[("n", tl!(name))])).show(ui);
+            }
+            let can = |kind: &str| o["possible"].as_array().is_some_and(|all| all.iter().any(|k| k == kind));
+            let all = shapes.map(|(label, kind)| (label, json!({ "corner": kind }), can(kind) && o["corner"] != kind));
+            set = buttons(ui, &all);
+            if o["corner"] == "square" || o["corner"] == "mirror" {
+                set = buttons(ui, &[("Other Seam First", json!({ "do": "swapCorner" }), o["swap"] == true)]).or(set);
+            }
+        }
+    }
+    let sharp = [("Square All Sharp Corners", json!({ "do": "squareSharp" }), o["sharp"] == true)];
+    buttons(ui, &sharp).or(set)
 }
 
 /// A number field with a label; the value typed or stepped to this pass.

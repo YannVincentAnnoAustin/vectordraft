@@ -3,7 +3,7 @@
 
 use craft_geom::PathData;
 use schnitt_kern::allowance::keep::{self, Given};
-use schnitt_kern::allowance::{Note, NoteKind, allowance};
+use schnitt_kern::allowance::{Corner, Note, NoteKind, allowance, corners};
 use schnitt_kern::{Line, measure};
 use serde_json::{Value, json};
 use vectorcraft_doc::{Document, NodeId};
@@ -23,7 +23,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Seam Allowance",
         [],
         None,
-        "{id: the outline of a pattern piece, all?: cm (every seam but the legs of darts), seams?: [{seam: its number in schnitt.measure's `seams`, from 0, width: cm, hem?: bool (its allowance is folded over: both ends mirror the piece)}], otherSide?: bool (closed darts are folded to the other side than usual; usual is towards the centre front or back where the outline tells it), remove?: bool} draws the piece's cutting line with these allowances; seams not named keep theirs, or start with 1 cm. The cutting line follows when a pattern-cutting command changes the piece, and is drawn anew by this command after other changes → {id: the cutting line, seams: [{length, width, hem}], notes: [{text, at: [x, y] pt}]}",
+        "{id: the outline of a pattern piece, all?: cm (every seam but the legs of darts), seams?: [{seam: its number in schnitt.measure's `seams`, from 0, width: cm, hem?: bool (its allowance is folded over: both ends mirror the piece)}], otherSide?: bool (closed darts are folded to the other side than usual; usual is towards the centre front or back where the outline tells it), corners?: [{corner: its number (corner n lies at the end of seam n, from 0), kind: \"extend\" (both edges run on until they meet) | \"squareFirst\" | \"squareSecond\" (squared, this seam sewn first; first is the seam before the corner) | \"mirrorFirst\" | \"mirrorSecond\" (this seam's allowance is folded over as a hem is) | \"mitre\" | \"blunt\" | \"auto\" (the usual one, which follows the hems)}], squareSharp?: bool (every outer corner under 89° is squared, the wider allowance sewn first, of equal ones the longer seam; hems, folds and darts stay), remove?: bool} draws the piece's cutting line with these allowances and corners; seams and corners not named keep theirs; seams without any yet start with 1 cm. The cutting line follows when a pattern-cutting command changes the piece, and is drawn anew by this command after other changes → {id: the cutting line, seams: [{length, width, hem}], corners: [{corner, at: [x, y] pt, angle: degrees of cloth, inner: bool (only one way), kind, chosen: bool}], warning?, notes: [{text, at: [x, y] pt}]}",
         has_doc,
         set
     )]
@@ -38,13 +38,19 @@ pub(super) fn warn(s: &Session, id: NodeId, out: &mut Value) {
     match allowance(outline, &keep::plan_for(given, outline, found.other_side)) {
         Err(e) => out["warning"] = json!(e.to_string()),
         Ok(_) if found.cutting.is_none() => out["warning"] = json!("The piece has no cutting line now"),
-        Ok(made) => warn_of(&made.notes, out),
+        Ok(made) => warn_of(&made.notes, given, out),
     }
 }
 
-/// Of what is worth knowing about a cutting line, a person must hear about the dart without a roof.
-fn warn_of(notes: &[Note], out: &mut Value) {
-    if let Some(note) = notes.iter().find(|n| matches!(n.kind, NoteKind::NoRoof { .. })) {
+/// Of what is worth knowing about a cutting line, a person must hear about the dart without a roof,
+/// and about a corner that was chosen and cannot be made.
+fn warn_of(notes: &[Note], given: &[Given], out: &mut Value) {
+    let loud = |n: &&Note| match n.kind {
+        NoteKind::NoRoof { .. } => true,
+        NoteKind::CornerExtended { corner, .. } => given.get(corner).is_some_and(|g| g.corner.is_some()),
+        _ => false,
+    };
+    if let Some(note) = notes.iter().find(loud) {
         out["warning"] = json!(note.to_string());
     }
 }
@@ -121,7 +127,21 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
             g.hem = hem;
         }
     }
+    for one in p.get("corners").and_then(Value::as_array).into_iter().flatten() {
+        let i = one["corner"].as_u64().and_then(|i| usize::try_from(i).ok()).filter(|i| *i < given.len());
+        let i = i.ok_or_else(|| bad(COMMAND, "`corner` is not the number of a corner of this piece"))?;
+        let kind = match one["kind"].as_str() {
+            Some("auto") => None,
+            name => Some(name.and_then(Corner::named).ok_or_else(|| bad(COMMAND, "`kind` is not a shape of a corner"))?),
+        };
+        keep::choose(&mut given, i, kind);
+    }
     let other = super::super::switch_or(p, "otherSide", found.other_side, COMMAND)?;
+    if super::super::switch_or(p, "squareSharp", false, COMMAND)? {
+        for (i, kind) in corners::sharp(outline, &given, other) {
+            keep::choose(&mut given, i, Some(kind));
+        }
+    }
     if let Err(e) = allowance(outline, &keep::plan_for(&given, outline, other)) {
         return Err(bad(COMMAND, e.to_string()));
     }
@@ -133,7 +153,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     })?;
     let (id, notes) = made.map_or((None, vec![]), |(id, notes)| (Some(id.0), notes));
     let mut out = json!({ "id": id });
-    warn_of(&notes, &mut out);
+    warn_of(&notes, &given, &mut out);
     // That a dart has a roof is as it should be.
     let notes: Vec<Value> = notes
         .iter()
@@ -142,6 +162,16 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
         .collect();
     let seams: Vec<Value> =
         measure::seams(outline).iter().zip(&given).map(|(s, g)| json!({ "length": s.length, "width": g.width, "hem": g.hem })).collect();
-    (out["seams"], out["notes"]) = (json!(seams), json!(notes));
+    let plan = keep::plan(&given);
+    let shaped: Vec<Value> = corners::corners(outline, &given)
+        .iter()
+        .map(|c| {
+            let at = to_pt(c.at);
+            let kind = plan.corners.get(c.corner).copied().unwrap_or_default().name();
+            let chosen = given.get(c.corner).is_some_and(|g| g.corner.is_some());
+            json!({ "corner": c.corner, "at": [at.x, at.y], "angle": c.angle, "inner": c.inner(), "kind": kind, "chosen": chosen })
+        })
+        .collect();
+    (out["seams"], out["corners"], out["notes"]) = (json!(seams), json!(shaped), json!(notes));
     Ok(out)
 }

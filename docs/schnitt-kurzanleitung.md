@@ -41,6 +41,23 @@ die Änderung zurück, dann die Kopie.
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
 | Drucken … | Öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. Ist ein Blatt größer als dein Papier, kommt es in Teilen, die sich zum Kleben 1 cm überlappen. |
 
+## Ecken der Nahtzugabe
+
+Ist ein Teil im Werkzeug Nahtzugabe gewählt, hat jede Ecke ein kleines Quadrat. Klick darauf (mit ⇧ auch
+mehrere) und wähle unter „Ecke“:
+
+- **Spitz verlängert** – beide Kanten laufen weiter, bis sie sich treffen (so ist es normalerweise).
+- **Ausgewinkelt** – an einer spitzen Ecke, damit beim Nähen kein Stoff fehlt: Die Zugabe endet rechtwinklig
+  zu der Naht, die zuerst genäht wird. Zuerst kommt die Naht mit der breiteren Zugabe, sonst die längere.
+  „Andere Naht zuerst“ dreht das um.
+- **Gespiegelt für den Saum** – die Ecke passt, wenn die Zugabe umgeschlagen wird.
+- **Briefecke** und **Stumpf** (gerade abgeschrägt).
+
+„Alle spitzen Ecken auswinkeln“ macht das für alle Außenecken unter 90° auf einmal. Säume, Stoffbruch und
+Abnäher bleiben, wie sie sind. An einer Ecke nach innen gibt es nur eine Form. Deine Wahl bleibt beim Teil,
+auch nach Speichern, Drehen, Teilen und Aufklappen (gespiegelt wechselt die Naht, die zuerst kommt).
+
+
 ## Wiener Naht
 
 1. „Teil teilen“ wählen. Von der Spitze des oberen Abnähers (oder vom Armloch) durch den Taillenabnäher bis zum Saum
