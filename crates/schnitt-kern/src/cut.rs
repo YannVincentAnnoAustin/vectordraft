@@ -14,6 +14,9 @@ use crate::measure::directions;
 use crate::meet::{hits, winding};
 use crate::shape::{Line, Node, Piece, SAME, STRAIGHT, bend, inside};
 
+mod drawn;
+pub use drawn::{DrawnError, dart_tips, drawn_cut};
+
 /// The widest opening at the tip that still counts as a dart, not as an ordinary corner.
 const WIDEST_DART: f64 = 75.0 * PI / 180.0;
 /// The narrowest one.

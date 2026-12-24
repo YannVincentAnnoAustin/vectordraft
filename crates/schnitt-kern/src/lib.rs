@@ -27,5 +27,5 @@ pub mod split;
 pub mod spread;
 pub mod unfold;
 
-pub use cut::{Amount, Cut, CutError, Dart, InnerPart, Side, Turned};
+pub use cut::{Amount, Cut, CutError, Dart, DrawnError, InnerPart, Side, Turned, dart_tips, drawn_cut};
 pub use shape::{Line, Node, Piece};

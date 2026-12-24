@@ -362,3 +362,49 @@ proptest! {
         }
     }
 }
+
+/// A line drawn from the armhole to the tip, its ends moved by `short` (at the tip) and `out` (at the
+/// armhole) cm along it.
+fn drawn(p: &Piece, short: f64, out: f64) -> Line {
+    let (a, way) = (armhole(p), (TIP - armhole(p)).normalize());
+    Line::polyline([a - way * out, TIP - way * short])
+}
+
+#[test]
+fn a_drawn_line_gives_the_cut_on_its_own_points() {
+    let p = front(0.0);
+    let a = armhole(&p);
+    // Exactly, a millimetre short of the tip, and drawn out beyond the armhole.
+    for (short, out) in [(0.0, 0.0), (0.09, 0.0), (0.0, 2.0), (0.0, -0.09)] {
+        let (start, tip) = schnitt_kern::drawn_cut(&p.outline, &drawn(&p, short, out), TIP).unwrap().unwrap();
+        near(start.distance(a), 0.0, 1e-9);
+        near(tip.distance(TIP), 0.0, 1e-9);
+    }
+}
+
+#[test]
+fn a_drawn_line_that_misses_says_by_how_much() {
+    let p = front(0.0);
+    let says = |line: Line| schnitt_kern::drawn_cut(&p.outline, &line, TIP).unwrap().unwrap_err().to_string();
+    assert_eq!(says(drawn(&p, 0.3, 0.0)), "The line ends 3 mm before the dart's tip");
+    assert_eq!(says(drawn(&p, 0.0, -0.45)), "The line ends 4.5 mm before the edge");
+    let a = armhole(&p);
+    assert!(says(Line::polyline([a, TIP + (0.0, 0.8)])).contains("8 mm beside the dart's tip"));
+    let bent = a.midpoint(TIP) + (0.0, 1.0);
+    assert!(says(Line::polyline([a, bent, TIP])).contains("corner"));
+    // A line somewhere else is none of this piece.
+    assert!(schnitt_kern::drawn_cut(&p.outline, &Line::polyline([(60.0, 10.0), (60.0, 30.0)]), TIP).is_none());
+}
+
+#[test]
+fn without_a_dart_at_it_the_end_nearer_to_the_click_opens() {
+    let p = front(0.0);
+    let line = Line::polyline([(-3.0, 33.0), (40.0, 33.0)]);
+    let side = |x: f64| schnitt_kern::drawn_cut(&p.outline, &line, pt(x, 33.0)).unwrap().unwrap();
+    let (start, tip) = side(2.0);
+    near(start.distance(pt(0.0, 33.0)), 0.0, 1e-9);
+    near(tip.y, 33.0, 1e-9);
+    let (other, turns) = side(20.0);
+    near(other.distance(tip), 0.0, 1e-9);
+    near(turns.distance(start), 0.0, 1e-9);
+}
