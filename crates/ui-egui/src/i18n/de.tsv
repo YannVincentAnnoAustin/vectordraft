@@ -10812,6 +10812,17 @@ file-filter	Applications	Anwendungen
 	Dress Hem 4 cm	Kleidersaum 4 cm
 	Fold, None	Bruch, keine
 	Draw Cutting Line	Schnittlinie zeichnen
+	Click the small square at a corner to shape it. Shift-click takes more corners.	Klicke auf das kleine Quadrat an einer Ecke, um sie zu formen. Umschalt-Klick nimmt mehrere.
+	Extended to a Point	Spitz verlängert
+	Squared	Ausgewinkelt
+	Mirrored for the Hem	Gespiegelt für den Saum
+	Mitred Corner	Briefecke
+	Blunt Corner	Stumpf
+	Now: {n}	Jetzt: {n}
+	An inner corner: there is only one way here.	Eine Ecke nach innen: Hier gibt es nur eine Form.
+	Other Seam First	Andere Naht zuerst
+	Square All Sharp Corners	Alle spitzen Ecken auswinkeln
+@msg	A corner cannot be made that way; its edges run on until they meet	So geht diese Ecke nicht; die Kanten laufen weiter, bis sie sich treffen
 @msg	The lines do not enclose an area here	Hier schließen die Linien keine Fläche ein
 @msg	The chosen areas do not touch each other	Die gewählten Flächen hängen nicht zusammen
 @msg	There are too many lines to look at	Das sind zu viele Linien auf einmal

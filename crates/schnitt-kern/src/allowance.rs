@@ -14,6 +14,7 @@
 mod check;
 mod contour;
 mod corner;
+pub mod corners;
 pub(crate) mod edge;
 mod fold;
 pub mod keep;
@@ -82,6 +83,40 @@ pub enum Corner {
     Mitre,
     /// A straight bevel between the ends of the two edges, each as long as its seam.
     Blunt,
+}
+
+impl Corner {
+    /// Every shape a corner can have.
+    pub const ALL: [Self; 7] =
+        [Self::Extend, Self::SquareToFirst, Self::SquareToSecond, Self::MirrorFirst, Self::MirrorSecond, Self::Mitre, Self::Blunt];
+
+    /// Its name in the document and in commands.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Extend => "extend",
+            Self::SquareToFirst => "squareFirst",
+            Self::SquareToSecond => "squareSecond",
+            Self::MirrorFirst => "mirrorFirst",
+            Self::MirrorSecond => "mirrorSecond",
+            Self::Mitre => "mitre",
+            Self::Blunt => "blunt",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.name() == name)
+    }
+
+    /// The same shape with the other seam taken first.
+    pub fn swapped(self) -> Self {
+        match self {
+            Self::SquareToFirst => Self::SquareToSecond,
+            Self::SquareToSecond => Self::SquareToFirst,
+            Self::MirrorFirst => Self::MirrorSecond,
+            Self::MirrorSecond => Self::MirrorFirst,
+            other => other,
+        }
+    }
 }
 
 /// The side a closed dart is folded to, along the outline.
@@ -186,9 +221,8 @@ impl fmt::Display for Note {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.kind {
             NoteKind::SpikeCut { corner } => write!(f, "The spike at corner {} is cut off", corner + 1),
-            NoteKind::CornerExtended { corner, .. } => {
-                write!(f, "Corner {} cannot be made as asked; its edges run on until they meet", corner + 1)
-            }
+            // Shown to people, who see the place and count no corners.
+            NoteKind::CornerExtended { .. } => write!(f, "A corner cannot be made that way; its edges run on until they meet"),
             NoteKind::CurvedFold { corner } => {
                 write!(f, "The seam line folded at corner {} is curved, so its allowance fits only nearly", corner + 1)
             }

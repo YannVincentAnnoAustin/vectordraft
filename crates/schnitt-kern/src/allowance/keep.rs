@@ -20,11 +20,14 @@ pub struct Given {
     pub hem: bool,
     /// How long the seam was when this was given (cm).
     pub length: f64,
+    /// The shape chosen for the corner at the seam's end, where the next seam follows. `None`: the
+    /// usual one, which follows the hems.
+    pub corner: Option<Corner>,
 }
 
 impl Given {
     pub fn new(width: f64, hem: bool, length: f64) -> Self {
-        Self { width, hem, length }
+        Self { width, hem, length, corner: None }
     }
 }
 
@@ -50,15 +53,44 @@ pub fn carried(old: &[Given], outline: &Line) -> Vec<Given> {
         }
         return out;
     }
-    let mut left: Vec<&Given> = old.iter().collect();
-    for new in &mut out {
-        let nearest = left.iter().enumerate().map(|(i, g)| (i, (g.length - new.length).abs())).min_by(|a, b| a.1.total_cmp(&b.1));
+    let mut left: Vec<(usize, &Given)> = old.iter().enumerate().collect();
+    let mut from = vec![None; out.len()];
+    for (new, from) in out.iter_mut().zip(&mut from) {
+        let nearest = left.iter().enumerate().map(|(i, g)| (i, (g.1.length - new.length).abs())).min_by(|a, b| a.1.total_cmp(&b.1));
         if let Some((i, _)) = nearest.filter(|(_, by)| *by < SAME_LENGTH) {
-            let was = left.remove(i);
-            (new.width, new.hem) = (was.width, was.hem);
+            let (at, was) = left.remove(i);
+            (new.width, new.hem, *from) = (was.width, was.hem, Some(at));
         }
     }
+    let n = out.len().max(1);
+    for (k, g) in out.iter_mut().enumerate() {
+        g.corner = corner_between(old, from.get(k).copied().flatten(), from.get((k + 1) % n).copied().flatten());
+    }
     out
+}
+
+/// What was chosen for the corner between the old seams `a` and `b`, when they are neighbours. Where
+/// they now follow each other the other way round, as in a mirrored part, first and second change places.
+fn corner_between(old: &[Given], a: Option<usize>, b: Option<usize>) -> Option<Corner> {
+    let (a, b, n) = (a?, b?, old.len());
+    if b == (a + 1) % n {
+        old.get(a)?.corner
+    } else if a == (b + 1) % n {
+        old.get(b)?.corner.map(Corner::swapped)
+    } else {
+        None
+    }
+}
+
+/// Give every corner of `new` what was chosen for the corner it comes from. `origin` tells the old seam
+/// that a segment of the new outline comes from: it is asked for the two segments that meet there.
+fn carry_corners(old: &[Given], new: &Line, out: &mut [Given], origin: impl Fn(usize) -> Option<usize>) {
+    let all = seams(new);
+    let n = new.nodes.len().max(1);
+    for (k, g) in out.iter_mut().enumerate() {
+        let (Some(seam), Some(next)) = (all.get(k), all.get((k + 1) % all.len().max(1))) else { continue };
+        g.corner = corner_between(old, origin((seam.to + n - 1) % n), origin(next.from));
+    }
 }
 
 /// What was given to the seams of `old`, for the seams of `new` that lie on them. `back` tells where
@@ -89,6 +121,11 @@ pub fn moved(old: (&Line, &[Given]), new: &Line, other: f64, back: impl Fn(kurbo
         })
         .collect();
     let n = out.len();
+    carry_corners(given, new, &mut out, |i| {
+        let place = new.segment(i).map(|s| kurbo::ParamCurve::eval(&s, 0.5))?;
+        let on = line.nearest(back(place)).filter(|n| n.distance < EVENED)?;
+        was.iter().position(|s| holds(line, s, on.seg))
+    });
     for k in lost.iter().copied() {
         // The nearest seam on either side that knows its width; the legs of a dart have none to give.
         let known = |i: &usize| !lost.contains(i) && out.get(*i).is_some_and(|g| g.width > 0.0);
@@ -118,19 +155,30 @@ fn middle(line: &Line, seam: &Seam) -> Option<kurbo::Point> {
 
 /// The plan for what the seams are given. At both ends of a hem its allowance is the mirror image of
 /// the piece, so that it fits once it is folded over; between two hems the corner is mitred. All other
-/// edges run on until they meet.
+/// edges run on until they meet. What was chosen for a corner goes before these rules.
 pub fn plan(given: &[Given]) -> Plan {
-    let n = given.len();
-    let hem = |i: usize| given.get(i % n.max(1)).is_some_and(|g| g.hem);
-    let corners = (0..n)
-        .map(|i| match (hem(i), hem(i + 1)) {
-            (true, false) => Corner::MirrorFirst,
-            (false, true) => Corner::MirrorSecond,
-            (true, true) => Corner::Mitre,
-            _ => Corner::Extend,
-        })
-        .collect();
+    let corners = (0..given.len()).map(|i| given.get(i).and_then(|g| g.corner).unwrap_or_else(|| usual_corner(given, i))).collect();
     Plan { seams: given.iter().map(|g| Width::even(g.width)).collect(), corners, ..Plan::even(&Line::default(), 0.0) }
+}
+
+/// The shape corner `i` has when none is chosen.
+pub fn usual_corner(given: &[Given], i: usize) -> Corner {
+    let n = given.len().max(1);
+    let hem = |i: usize| given.get(i % n).is_some_and(|g| g.hem);
+    match (hem(i), hem(i + 1)) {
+        (true, false) => Corner::MirrorFirst,
+        (false, true) => Corner::MirrorSecond,
+        (true, true) => Corner::Mitre,
+        _ => Corner::Extend,
+    }
+}
+
+/// Choose the shape of corner `i`. The usual one is not noted, so that it goes on following the hems.
+pub fn choose(given: &mut [Given], i: usize, kind: Option<Corner>) {
+    let usual = usual_corner(given, i);
+    if let Some(g) = given.get_mut(i) {
+        g.corner = kind.filter(|k| *k != usual);
+    }
 }
 
 /// The same for the darts of `outline`, too: they are folded towards the centre front or back where that
@@ -145,7 +193,7 @@ pub fn plan_for(given: &[Given], outline: &Line, other: bool) -> Plan {
 pub fn by_segment(old: (&Line, &[Given]), new: &Line, from: &[usize]) -> Vec<Given> {
     let (line, given) = old;
     let was = seams(line);
-    first(new)
+    let mut out: Vec<Given> = first(new)
         .into_iter()
         .zip(seams(new))
         .map(|(start, seam)| {
@@ -155,5 +203,10 @@ pub fn by_segment(old: (&Line, &[Given]), new: &Line, from: &[usize]) -> Vec<Giv
                 longest.and_then(|i| from.get(i)).filter(|seg| **seg < line.segments()).and_then(|seg| was.iter().position(|s| holds(line, s, *seg)));
             old.and_then(|i| given.get(i)).map_or(start, |g| Given { length: seam.length, ..*g })
         })
-        .collect()
+        .collect();
+    carry_corners(given, new, &mut out, |i| {
+        let seg = *from.get(i).filter(|seg| **seg < line.segments())?;
+        was.iter().position(|s| holds(line, s, seg))
+    });
+    out
 }

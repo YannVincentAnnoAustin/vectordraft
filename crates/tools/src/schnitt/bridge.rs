@@ -2,6 +2,7 @@
 //! lines drawn inside it. This is the only place where points become centimetres and back.
 
 use craft_geom::{Anchor, AnchorKind, PathData, Point, SubPath};
+use schnitt_kern::allowance::Corner;
 use schnitt_kern::allowance::keep::{self, Given};
 use schnitt_kern::{Line, Node as Knot, Piece};
 use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
@@ -110,18 +111,26 @@ fn place_of_mark(outline: &SubPath, n: &Node) -> Option<Point> {
     [on - step, on + step].into_iter().find(|p| has(outline, *p))
 }
 
-/// What the seams of outline `n` were given: `width hem length` for each, in centimetres.
+/// What the seams of outline `n` were given: `width hem length` for each, in centimetres, and the
+/// name of the shape chosen for the corner at its end, if one was.
 pub fn given_of(n: &Node) -> Option<Vec<Given>> {
     let one = |text: &str| {
-        let mut parts = text.split_whitespace().map(|v| v.parse::<f64>().ok().filter(|v| v.is_finite()));
-        let (width, hem, length) = (parts.next()??, parts.next()??, parts.next()??);
-        Some(Given::new(width.clamp(0.0, 100.0), hem != 0.0, length))
+        let mut parts = text.split_whitespace();
+        let mut number = || parts.next()?.parse::<f64>().ok().filter(|v| v.is_finite());
+        let (width, hem, length) = (number()?, number()?, number()?);
+        let mut given = Given::new(width.clamp(0.0, 100.0), hem != 0.0, length);
+        given.corner = parts.next().and_then(Corner::named);
+        Some(given)
     };
     data(n, GIVEN)?.split(';').map(one).collect()
 }
 
 pub fn given_text(given: &[Given]) -> String {
-    given.iter().map(|g| format!("{} {} {}", g.width, u8::from(g.hem), g.length)).collect::<Vec<_>>().join(";")
+    let one = |g: &Given| {
+        let corner = g.corner.map_or_else(String::new, |c| format!(" {}", c.name()));
+        format!("{} {} {}{corner}", g.width, u8::from(g.hem), g.length)
+    };
+    given.iter().map(one).collect::<Vec<_>>().join(";")
 }
 
 pub fn to_cm(p: Point) -> Point {

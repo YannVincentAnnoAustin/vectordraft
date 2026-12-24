@@ -14,6 +14,10 @@ use vectorcraft_engine::*;
 #[path = "schnitt/dividing.rs"]
 mod dividing;
 
+/// The shape of the corners of the seam allowance.
+#[path = "schnitt/corners.rs"]
+mod corners;
+
 /// 0.1 mm.
 const TENTH: f64 = 0.01;
 

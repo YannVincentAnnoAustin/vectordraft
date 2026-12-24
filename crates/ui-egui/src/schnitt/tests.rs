@@ -376,3 +376,26 @@ fn the_new_seams_of_a_divided_piece_go_on_to_match_seams() {
     let taken: Vec<f64> = o["lengths"].as_array().unwrap().iter().filter_map(Value::as_f64).collect();
     assert!(taken.len() == 2 && taken.iter().zip(&lengths).all(|(a, b)| (a - b).abs() < 1e-6), "{o} {lengths:?}");
 }
+
+#[test]
+fn the_panel_shapes_the_corner_that_was_clicked() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("tool.select", json!({ "tool": allowance::ID })).unwrap();
+    click(&mut app, 12.0, 30.0);
+    // A corner of the piece that has more than one shape.
+    let outline = schnitt_kern::sample::front().0.outline;
+    let lowest = |a: &&schnitt_kern::measure::Seam, b: &&schnitt_kern::measure::Seam| (a.end.y + a.end.x).total_cmp(&(b.end.y + b.end.x));
+    let at = schnitt_kern::measure::seams(&outline).iter().max_by(lowest).unwrap().end;
+    click(&mut app, at.x, at.y);
+    assert_eq!(app.session.tool_options()["corners"], 1, "{}", app.session.tool_options());
+    let mut panel = Panel::new(app, body);
+    let steps = undo_steps(&panel.app());
+    panel.click_role("Blunt Corner", Role::BUTTON);
+    assert_eq!(panel.app().session.tool_options()["corner"], "blunt");
+    assert_eq!(undo_steps(&panel.app()), steps + 1);
+    panel.click_role("Squared", Role::BUTTON);
+    assert_eq!(panel.app().session.tool_options()["corner"], "square");
+    panel.click_role("Other Seam First", Role::BUTTON);
+    assert_eq!(undo_steps(&panel.app()), steps + 3);
+}
