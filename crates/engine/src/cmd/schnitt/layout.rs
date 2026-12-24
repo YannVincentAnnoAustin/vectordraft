@@ -123,6 +123,11 @@ fn earlier(d: &Document) -> Earlier {
     Earlier { boards, laid }
 }
 
+/// The artboards that hold what was laid out, by their indices.
+pub(super) fn sheet_boards(d: &Document) -> Vec<usize> {
+    earlier(d).boards
+}
+
 /// A piece to lay out.
 struct Piece {
     /// The group it is; or every path and object of it, when it is alone or shares its group.
