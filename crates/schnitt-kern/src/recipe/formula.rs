@@ -41,6 +41,12 @@ pub enum FormulaError {
     Lost(String),
     #[error("The formula gives no number: {0}")]
     NoNumber(&'static str),
+    #[error("The formula in cell {cell} has no value yet: open the file in Excel and save it once")]
+    NotCalculated { cell: String },
+    #[error("Cell {cell} shows the error {error}")]
+    CellError { cell: String, error: String },
+    #[error("Cell {cell} is no measure: {text}")]
+    NotANumber { cell: String, text: String },
     #[error("In {name}: {why}")]
     In { name: String, why: Box<FormulaError> },
 }

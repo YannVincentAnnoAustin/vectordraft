@@ -10,6 +10,8 @@ description = "Pattern-cutting calculations: cutting and turning pattern pieces,
 workspace = true
 
 [dependencies]
+# Unpacks Excel files (MIT OR Apache-2.0, already in the program).
+flate2 = { workspace = true }
 kurbo = { workspace = true }
 roxmltree = { workspace = true }
 thiserror = { workspace = true }
