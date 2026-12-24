@@ -19,6 +19,7 @@ pub mod meet;
 pub mod over;
 pub mod placket;
 pub mod pocket;
+pub mod recipe;
 pub mod sample;
 pub mod seam;
 pub mod shape;
