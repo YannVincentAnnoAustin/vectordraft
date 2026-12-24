@@ -7325,6 +7325,7 @@ dependencies = [
 name = "schnitt-kern"
 version = "0.27.0"
 dependencies = [
+ "flate2",
  "kurbo 0.13.1",
  "proptest",
  "roxmltree 0.21.2",

@@ -1,4 +1,5 @@
-//! Tables of measures: read from a measure file (`.smis`), or built from rows.
+//! Tables of measures: read from a measure file (`.smis`) or an Excel workbook ([`excel`](super::excel)),
+//! or built from rows.
 
 use std::collections::HashMap;
 
@@ -42,6 +43,14 @@ pub enum MeasuresError {
     Unit(String),
     #[error("The measure file has too many measures")]
     TooMany,
+    #[error("This is not an Excel file that can be read: {0}")]
+    NotExcel(String),
+    #[error("Old Excel files (.xls) and files with a password cannot be read. Save it as .xlsx without a password")]
+    OldExcel,
+    #[error("The Excel file is too large")]
+    TooBig,
+    #[error("The Excel file has no table of measures: a row with “Kürzel” and “Körpermaß” or “Konstruktionsmaß” is needed")]
+    NoTable,
 }
 
 /// The measures of a person or a size, in the order of their table.
@@ -52,11 +61,14 @@ pub struct Measures {
     pub scale: f64,
     /// The measures whose formula gives no number, by their names. Their values are None.
     pub troubles: Vec<(String, FormulaError)>,
+    /// The sheets of an Excel workbook that have a table of measures. Only the first one was read.
+    /// Empty for a measure file.
+    pub sheets: Vec<String>,
 }
 
 impl Default for Measures {
     fn default() -> Self {
-        Self { list: vec![], scale: 1.0, troubles: vec![] }
+        Self { list: vec![], scale: 1.0, troubles: vec![], sheets: vec![] }
     }
 }
 
@@ -107,7 +119,7 @@ impl Measures {
                 Err(e) => troubles.push((measure.name.clone(), e)),
             }
         }
-        Ok(Self { list, scale, troubles })
+        Ok(Self { list, scale, troubles, sheets: vec![] })
     }
 
     /// The entered measures that the formula of `name` uses itself: those that are given, and those

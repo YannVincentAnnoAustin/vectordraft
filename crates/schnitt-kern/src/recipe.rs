@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::block::{self, Block, BlockError, calculated, within};
 
+pub mod excel;
 pub mod formula;
 pub mod measures;
 mod solve;
