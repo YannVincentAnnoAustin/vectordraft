@@ -417,3 +417,19 @@ fn the_panel_shapes_the_corner_that_was_clicked() {
     panel.click_role("Other Seam First", Role::BUTTON);
     assert_eq!(undo_steps(&panel.app()), steps + 3);
 }
+
+#[test]
+fn the_layout_panel_says_a_piece_without_seam_allowance_before_and_after_laying_out() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("file.new", json!({ "width": 300, "height": 300 })).unwrap();
+    // A plain square: a piece that was never given seam allowances. Drawing it leaves it selected.
+    app.run("path.create", json!({ "d": "M100 100L300 100L300 300L100 300Z" })).unwrap();
+    app.run("select.none", json!({})).unwrap();
+    crate::workspaces::switch(&mut app, areas::Area::Layout.name()).unwrap();
+    let mut panel = Panel::new(app, body);
+    panel.frame();
+    assert!(panel.shows("Without seam allowance: Schnittteil"));
+    panel.click_role("Lay Out Pieces", Role::BUTTON);
+    panel.frame();
+    assert!(panel.shows("Without seam allowance: Schnittteil"), "it is laid out anyway, and still said");
+}

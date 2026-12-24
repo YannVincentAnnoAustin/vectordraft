@@ -168,6 +168,10 @@ pub fn layout_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let mut paper: Paper = before;
     sheet_fields(ui, &mut paper);
     let made = sheets(app);
+    // Said before the layout, and again after it: these follow the pieces as they are now.
+    for line in notice_lines(&made) {
+        Text::new(line).show(ui);
+    }
     let any = made["artboards"].as_array().is_some_and(|b| !b.is_empty());
     if any && let Some(on) = checkbox(ui, "Keep the Earlier Sheets, Too", paper.add) {
         paper.add = on;
@@ -204,6 +208,42 @@ pub fn layout_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         tl!("Once the pieces are laid out, you can save or print the sheets here.")
     };
     Text::new(note).show(ui);
+}
+
+/// The first five names of a list, and how many more there are.
+fn names_of(names: &[String]) -> String {
+    let mut out = names.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
+    let more = names.len().saturating_sub(5);
+    if more > 0 {
+        out.push_str(", ");
+        out.push_str(&crate::i18n::fmt(tl!("and {n} more"), &[("n", &more.to_string())]));
+    }
+    out
+}
+
+/// What a layout would leave out, from what `schnitt.sheets` gives: finished pieces on other
+/// pages, and pieces without seam allowance.
+fn notice_lines(made: &Value) -> Vec<String> {
+    let mut out = vec![];
+    let elsewhere: Vec<String> = made["elsewhere"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|e| format!("{} ({})", e["name"].as_str().unwrap_or_default(), e["artboard"].as_str().unwrap_or_default()))
+        .collect();
+    if !elsewhere.is_empty() {
+        let line = crate::i18n::tn(
+            elsewhere.len() as u64,
+            "{n} piece on another page is not laid out: {names}",
+            "{n} pieces on other pages are not laid out: {names}",
+        );
+        out.push(crate::i18n::fmt(&line, &[("names", &names_of(&elsewhere))]));
+    }
+    let without: Vec<String> = made["without_allowance"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
+    if !without.is_empty() {
+        out.push(crate::i18n::fmt(tl!("Without seam allowance: {names}"), &[("names", &names_of(&without))]));
+    }
+    out
 }
 
 fn checkbox(ui: &mut Ui, label: &'static str, on: bool) -> Option<bool> {
