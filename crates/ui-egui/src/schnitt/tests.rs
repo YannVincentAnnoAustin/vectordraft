@@ -1,7 +1,7 @@
 use super::*;
 use crate::tests::panel_harness::Panel;
 use craft::ui::contract::Role;
-use vectorcraft_tools::{Mods, PointerEvent, PointerKind};
+use vectorcraft_tools::{Mods, Overlay, PointerEvent, PointerKind};
 
 /// The test piece with a cut from its armhole to the dart's tip.
 fn app() -> VectorcraftApp {
@@ -312,6 +312,29 @@ fn a_press_on_a_loose_draft_goes_on_on_a_copy_of_its_pieces() {
     }
     let view = app.view().unwrap();
     assert!((view.center - center).hypot() < 1e-9 && view.artboard == 0);
+}
+
+#[test]
+fn a_click_on_a_line_drawn_across_a_loose_draft_takes_one_piece_and_cuts_along_it() {
+    let mut app = loose_draft();
+    let (from, tip) = (at(5.0, 25.0), at(15.0, 15.0));
+    app.run("path.create", json!({ "d": format!("M{} {} L{} {}", from.x, from.y, tip.x, tip.y) })).unwrap();
+    app.run("tool.select", json!({ "tool": turn::ID })).unwrap();
+    app.sync_views();
+    let (center, on) = (app.view().unwrap().center, from.lerp(tip, 0.5));
+    // Hovering shows the cut on top of what will be taken.
+    app.hover_doc = Some(on);
+    let view = app.view_info();
+    let shown = draft::overlays(&mut app, view);
+    assert!(matches!(shown.last(), Some(Overlay::Path { width, .. }) if *width > 2.0), "{shown:?}");
+
+    send(&mut app, PointerKind::Down, on);
+    let by = app.view().unwrap().center - center;
+    send(&mut app, PointerKind::Up, on + by);
+    let o = app.session.tool_options();
+    assert_eq!(o["cut"], true, "{}", app.ui.status);
+    assert!((o["cutLength"].as_f64().unwrap() * 72.0 / 2.54 - from.distance(tip)).abs() < 1e-6, "{o}");
+    assert!(!o["dart"].is_null());
 }
 
 /// Divided through its waist dart, a piece shows both new seams, their corners become round with a

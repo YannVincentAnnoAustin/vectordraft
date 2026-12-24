@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use craft_geom::{PathData, Point, Rect};
 use schnitt_kern::allowance::keep;
-use schnitt_kern::{Amount, Cut, InnerPart, Line, Side, Turned, measure};
+use schnitt_kern::{Amount, Cut, InnerPart, Line, Side, Turned, drawn_cut, measure};
 use serde_json::{Value, json};
 use vectorcraft_color::{Color, Paint};
 use vectorcraft_doc::{Appearance, Document, Node, NodeId, NodeKind, Scaling};
@@ -47,7 +47,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Cut and Turn",
             [],
             None,
-            "{id: the outline of a pattern piece (a closed path; in a group the lines on it belong to it), start: [x, y] pt on its edge, tip: [x, y] pt on its edge (a dart's tip, or the point to turn around), side?: \"small\" (default)|\"large\"|\"a\"|\"b\" (the part that turns), one of percent (100 closes the dart at the tip), cm (the opening at the edge, straight across) and degrees (positive opens the cut), reach?: pt=0.5 (how far start and tip may be off the edge)} cuts the piece from start to tip and turns one part around the tip. The outline stays one closed path; a dart closed exactly leaves one line, and lines on the piece are divided at the cut and turn along. One undo step, none for a turn of 0 → {degrees, percent (null without a dart), opening: cm, closed, joined, step: cm between the ends of the closed dart's legs that stays at the seam, evened: cm by which they differed and that was evened out (up to 0.05, half on each side), ids}",
+            "{id: the outline of a pattern piece (a closed path; in a group the lines on it belong to it), start: [x, y] pt on its edge, tip: [x, y] pt on its edge (a dart's tip, or the point to turn around), or instead of both line: the id of a straight open path drawn on the piece from its edge to a dart's tip or from edge to edge (its ends may miss by 1 mm, what sticks out beyond the edge is left off; the path goes, unless it belongs to a draft or reaches far beyond the piece) and at?: [x, y] pt (without a dart the end nearer to it opens; the line's first point by default), side?: \"small\" (default)|\"large\"|\"a\"|\"b\" (the part that turns), one of percent (100 closes the dart at the tip), cm (the opening at the edge, straight across) and degrees (positive opens the cut), reach?: pt=0.5 (how far start and tip may be off the edge)} cuts the piece from start to tip and turns one part around the tip. The outline stays one closed path; a dart closed exactly leaves one line, and lines on the piece are divided at the cut and turn along. One undo step, none for a turn of 0 → {degrees, percent (null without a dart), opening: cm, closed, joined, step: cm between the ends of the closed dart's legs that stays at the seam, evened: cm by which they differed and that was evened out (up to 0.05, half on each side), ids}",
             has_doc,
             turn
         ),
@@ -113,14 +113,49 @@ fn amount(p: &Value) -> Result<Amount> {
     })
 }
 
+/// The cut along the drawn line `id`: where it starts, the point it turns around, and whether the line
+/// goes with the turn.
+fn along_line(s: &Session, p: &Value, found: &Found, id: NodeId) -> Result<(craft_geom::Point, craft_geom::Point, bool)> {
+    if ["start", "tip"].iter().any(|k| p.get(*k).is_some_and(|v| !v.is_null())) {
+        return Err(bad(TURN, "give either `line` or `start` and `tip`"));
+    }
+    let d = &s.doc()?.doc;
+    let n = d.node(id).ok_or(EngineError::NoNode(id))?;
+    let drawn = match n.path_data().map(|d| d.subpaths.as_slice()) {
+        Some([only]) if !only.closed && id != found.outline => bridge::line_of(only),
+        _ => return Err(bad(TURN, "`line` must be an open path in one part")),
+    };
+    let near = match p.get("at").filter(|v| !v.is_null()) {
+        Some(_) => Some(to_cm(point(p, "at", TURN)?)),
+        None => drawn.nodes.first().map(|n| n.p),
+    };
+    let cut = near.and_then(|near| drawn_cut(&found.piece.outline, &drawn, near));
+    let (start, tip) = cut.ok_or_else(|| bad(TURN, "the line does not lie on the piece"))?.map_err(|e| bad(TURN, e.to_string()))?;
+    Ok((start, tip, parts::goes(d, found, id, &drawn)))
+}
+
 fn turn(s: &mut Session, p: &Value) -> Result<Value> {
-    let found = piece(s, p, TURN)?;
+    let mut found = piece(s, p, TURN)?;
     if !s.doc()?.doc.is_editable(found.outline) {
         return Err(bad(TURN, "the piece is locked or hidden"));
     }
     let amount = amount(p)?;
     let reach = number_or(p, "reach", 0.5, TURN)?.clamp(0.0, 100.0) / PT_PER_CM;
-    let (start, tip) = (to_cm(point(p, "start", TURN)?), to_cm(point(p, "tip", TURN)?));
+    let mut gone = None;
+    let (start, tip) = match id_param(p, "line") {
+        Some(id) => {
+            let (start, tip, goes) = along_line(s, p, &found, id)?;
+            gone = goes.then_some(id);
+            (start, tip)
+        }
+        None => (to_cm(point(p, "start", TURN)?), to_cm(point(p, "tip", TURN)?)),
+    };
+    // The line that goes is not divided or turned first.
+    if let Some(id) = gone {
+        let (inner, lines) =
+            std::mem::take(&mut found.piece.inner).into_iter().zip(std::mem::take(&mut found.lines)).filter(|(_, l)| l.0 != id).unzip();
+        (found.piece.inner, found.lines) = (inner, lines);
+    }
     let cut = Cut::plan(&found.piece, start, tip, reach).map_err(|e| bad(TURN, e.to_string()))?;
     let side = match str_param(p, "side").unwrap_or("small") {
         "small" => cut.smaller(),
@@ -147,6 +182,10 @@ fn turn(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let ids = s.edit("Cut and Turn", |d, sel| {
         let ids = write(d, &found, turned, |p| cut.contains(side, p))?;
+        if let Some(id) = gone {
+            d.remove(id)?;
+            sel.prune(d);
+        }
         // Points of the outline that were selected are other points now.
         for id in &ids {
             if sel.contains(*id) {

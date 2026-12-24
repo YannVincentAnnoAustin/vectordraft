@@ -108,7 +108,7 @@ fn dividing_line(s: &Session, p: &Value, found: &Found, reach: f64) -> Result<(L
 
 /// Does the drawn line `id` go once the piece is divided along it? One in the piece's own group does, and
 /// one drawn just for this. A line of the draft, in a group of its own or far longer than the piece, stays.
-fn goes(d: &Document, found: &Found, id: NodeId, drawn: &Line) -> bool {
+pub(super) fn goes(d: &Document, found: &Found, id: NodeId, drawn: &Line) -> bool {
     if found.lines.iter().any(|l| l.0 == id) {
         return true;
     }

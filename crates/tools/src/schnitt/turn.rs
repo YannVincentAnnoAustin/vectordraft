@@ -6,16 +6,24 @@
 //! exactly. A click or drag on the other part turns that one instead. With Shift the line is upright,
 //! level or at 45 degrees. Enter keeps the turn as one undo step, Escape
 //! puts everything back. Every change runs `schnitt.turn` as the preview of one interaction.
+//!
+//! A click on a line drawn beforehand cuts exactly along it, from the edge to the dart's tip, or from
+//! edge to edge. The line goes once the part is turned.
+
+use std::sync::Arc;
 
 use craft_geom::kurbo::{Affine, BezPath, Line as Straight, ParamCurve};
 use craft_geom::{Point, Vec2};
 use schnitt_kern::cut::EVENED;
 use schnitt_kern::measure::is_corner;
 use schnitt_kern::meet::hits;
-use schnitt_kern::{Amount, Cut, CutError, Line, Side};
+use schnitt_kern::{Amount, Cut, CutError, DrawnError, Line, Side, dart_tips, drawn_cut};
 use serde_json::{Value, json};
+use vectorcraft_doc::{Document, NodeId};
 
 use super::bridge::{self, Found, PT_PER_CM, to_cm, to_pt};
+use super::draft::Draft;
+use super::pick::{lines_at, lines_near, pieces_at};
 use crate::value_box::ValueCell;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
@@ -64,6 +72,16 @@ pub(super) struct Catch {
     pub corner: bool,
 }
 
+/// A drawn line under the pointer, on a piece.
+struct Pick {
+    found: Found,
+    line: NodeId,
+    /// Where the pointer was (cm).
+    near: Point,
+    /// Where the cut along it starts and the point it turns around, or why it is none.
+    cut: Result<(Point, Point), DrawnError>,
+}
+
 struct Press {
     from: Point,
     angle: f64,
@@ -76,6 +94,8 @@ struct Open {
     cut: Cut,
     start: Point,
     tip: Point,
+    /// The drawn line it was cut along, and where that was clicked.
+    line: Option<(NodeId, Point)>,
     side: Side,
     amount: Amount,
     /// The turn `amount` makes (radians).
@@ -119,6 +139,10 @@ enum Ask {
 pub struct TurnTool {
     state: State,
     hover: Option<Catch>,
+    /// The cut along the drawn line under the pointer.
+    over: Option<(Point, Point)>,
+    /// Where the button went down on a drawn line.
+    pressed: Option<(Point, Box<Pick>)>,
     asked: Vec<Ask>,
 }
 
@@ -205,6 +229,50 @@ pub(super) fn piece_at(cx: &ToolContext, p: Point) -> Option<(Found, Catch)> {
     found.filter_map(|f| catch_on(&f, p, cx).map(|c| (f, c))).min_by(|a, b| to_pt(a.1.p).distance(p).total_cmp(&to_pt(b.1.p).distance(p)))
 }
 
+/// The line under the pointer that lies on a piece: the first one that cuts it, else why the nearest
+/// one does not.
+fn line_at(cx: &ToolContext, p: Point) -> Option<Pick> {
+    let lines = lines_at(cx, p);
+    if lines.is_empty() {
+        return None;
+    }
+    let near = to_cm(p);
+    let pieces: Vec<Found> = pieces_at(cx, p).collect();
+    let mut why = None;
+    for (id, line) in lines.into_iter().filter(|(id, _)| !cx.doc.node(*id).is_some_and(bridge::is_mark)) {
+        for found in pieces.iter().filter(|f| f.outline != id) {
+            let Some(cut) = drawn_cut(&found.piece.outline, &line, near) else { continue };
+            let pick = Pick { found: found.clone(), line: id, near, cut };
+            if pick.cut.is_ok() {
+                return Some(pick);
+            }
+            why.get_or_insert(pick);
+        }
+    }
+    why
+}
+
+/// A line of a loose draft that a piece can be cut along.
+pub struct DraftLine {
+    pub id: NodeId,
+    /// Where the cut starts and the point it turns around (pt).
+    pub ends: (Point, Point),
+    /// It turns around a dart's tip.
+    pub to_tip: bool,
+}
+
+/// The line under `p` (pt), within `reach` (pt), that is no line of a piece yet and cuts the piece of
+/// the draft there. `draft` gives the draft with that line bounding no piece.
+pub fn draft_line(doc: &Document, isolation: Option<NodeId>, p: Point, reach: f64, mut draft: impl FnMut(NodeId) -> Arc<Draft>) -> Option<DraftLine> {
+    let lines = lines_near(doc, isolation, p, reach).into_iter().filter(|(id, _)| bridge::outline_of(doc, *id).is_none());
+    lines.into_iter().find_map(|(id, line)| {
+        let draft = draft(id);
+        let outline = &draft.pieces.get(draft.piece_at(p, reach)?)?.outline;
+        let (start, tip) = drawn_cut(outline, &line, to_cm(p))?.ok()?;
+        Some(DraftLine { id, ends: (to_pt(start), to_pt(tip)), to_tip: dart_tips(outline).contains(&tip) })
+    })
+}
+
 impl Open {
     fn dart(&self) -> Option<schnitt_kern::Dart> {
         self.cut.dart(self.side)
@@ -234,10 +302,19 @@ impl Open {
     fn params(&self) -> Value {
         let mut p = json!({
             "id": self.found.outline.0,
-            "start": [to_pt(self.start).x, to_pt(self.start).y],
-            "tip": [to_pt(self.tip).x, to_pt(self.tip).y],
             "side": if self.side == Side::A { "a" } else { "b" },
         });
+        let point = |p: Point| json!([to_pt(p).x, to_pt(p).y]);
+        match self.line {
+            Some((line, at)) => {
+                p["line"] = json!(line.0);
+                p["at"] = point(at);
+            }
+            None => {
+                p["start"] = point(self.start);
+                p["tip"] = point(self.tip);
+            }
+        }
         let (key, v) = match self.amount {
             Amount::Percent(v) => ("percent", v),
             Amount::Cm(v) => ("cm", v),
@@ -382,7 +459,7 @@ impl Open {
 
 impl TurnTool {
     /// End the drawing of a cut at `end`: the part to turn is chosen then.
-    fn cut(&mut self, found: Found, start: Point, end: Point) -> Vec<Action> {
+    fn cut(&mut self, found: Found, start: Point, end: Point, drawn: Option<(NodeId, Point)>) -> Vec<Action> {
         match Cut::plan(&found.piece, start, end, 1e-3) {
             Ok(cut) => {
                 let side = cut.smaller();
@@ -391,6 +468,7 @@ impl TurnTool {
                     found,
                     start,
                     tip: end,
+                    line: drawn,
                     side,
                     cut,
                     amount: Amount::Degrees(0.0),
@@ -418,6 +496,7 @@ impl TurnTool {
     }
 
     fn cancel(&mut self) -> Vec<Action> {
+        self.pressed = None;
         match std::mem::take(&mut self.state) {
             State::Open(open) if open.began => vec![Action::Cancel, Action::Status(String::new())],
             _ => vec![Action::Status(String::new())],
@@ -434,6 +513,7 @@ impl TurnTool {
         if lost {
             self.state = State::Idle;
         }
+        self.pressed.take_if(|(_, pick)| cx.doc.node(pick.found.outline).is_none() || cx.doc.node(pick.line).is_none());
     }
 
     fn press(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
@@ -452,7 +532,8 @@ impl TurnTool {
             // line begins with the same press.
             let turned = open.found.outline;
             let mut out = self.finish();
-            if piece_at(cx, ev.pos).is_some_and(|(found, _)| found.outline != turned) {
+            let other = |found: &Found| found.outline != turned;
+            if piece_at(cx, ev.pos).is_some_and(|(found, _)| other(&found)) || line_at(cx, ev.pos).is_some_and(|p| other(&p.found)) {
                 out.extend(self.begin(cx, ev));
             }
             return out;
@@ -460,8 +541,9 @@ impl TurnTool {
         self.begin(cx, ev)
     }
 
-    /// Begin a line at the edge under the pointer.
+    /// Begin a line at the edge under the pointer, or take note of the drawn line there.
     fn begin(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
+        self.pressed = line_at(cx, ev.pos).map(|pick| (ev.pos, Box::new(pick)));
         match piece_at(cx, ev.pos) {
             Some((found, at)) => {
                 self.state = State::Drawing {
@@ -475,11 +557,23 @@ impl TurnTool {
                 };
                 vec![Action::Status(String::new())]
             }
+            None if self.pressed.is_some() => vec![Action::Status(String::new())],
             None => vec![Action::Status(START_AT_EDGE.into())],
         }
     }
 
+    /// The press on a drawn line stayed a click: cut along it.
+    fn cut_along(&mut self, pick: Pick) -> Vec<Action> {
+        self.state = State::Idle;
+        match pick.cut {
+            Ok((start, tip)) => self.cut(pick.found, start, tip, Some((pick.line, pick.near))),
+            Err(e) => vec![Action::Status(e.to_string())],
+        }
+    }
+
     fn drag(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
+        // Moved away, the press on a line is no click on it.
+        let left = self.pressed.take_if(|(from, _)| from.distance(ev.pos) >= cx.tol(CLICK)).is_some();
         match &mut self.state {
             State::Drawing { found, from, start, end, snapped, problem, moved } => {
                 (*start, *end, *snapped) = if ev.mods.shift {
@@ -493,18 +587,23 @@ impl TurnTool {
                 vec![]
             }
             State::Open(open) => open.drag(cx, ev.pos, ev.mods.alt),
+            State::Idle if left => vec![Action::Status(START_AT_EDGE.into())],
             State::Idle => vec![],
         }
     }
 
     fn release(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
         let mut out = self.drag(cx, ev);
+        if let Some((_, pick)) = self.pressed.take() {
+            out.extend(self.cut_along(*pick));
+            return out;
+        }
         match &mut self.state {
             State::Drawing { .. } => {
                 if let State::Drawing { found, start, end, moved, .. } = std::mem::take(&mut self.state)
                     && moved
                 {
-                    out.extend(self.cut(*found, start, end));
+                    out.extend(self.cut(*found, start, end, None));
                 }
             }
             State::Open(open) => {
@@ -525,7 +624,7 @@ impl Tool for TurnTool {
 
     fn busy(&self) -> bool {
         match &self.state {
-            State::Idle => false,
+            State::Idle => self.pressed.is_some(),
             State::Drawing { .. } => true,
             State::Open(open) => open.press.is_some(),
         }
@@ -538,11 +637,14 @@ impl Tool for TurnTool {
         }
         match ev.kind {
             PointerKind::Move => {
-                self.hover = if matches!(self.state, State::Idle) { piece_at(cx, ev.pos).map(|(_, c)| c) } else { None };
+                let idle = matches!(self.state, State::Idle);
+                self.hover = if idle { piece_at(cx, ev.pos).map(|(_, c)| c) } else { None };
+                self.over = if idle { line_at(cx, ev.pos).and_then(|pick| pick.cut.ok()) } else { None };
                 vec![]
             }
             PointerKind::Down => {
                 self.hover = None;
+                self.over = None;
                 self.press(cx, ev)
             }
             PointerKind::Drag => self.drag(cx, ev),
@@ -609,7 +711,13 @@ impl Tool for TurnTool {
     fn overlays(&self, cx: &ToolContext) -> Vec<Overlay> {
         let anchor = |c: Point, corner: bool, color| Overlay::Anchor { p: to_pt(c), color, filled: corner, size: 7.0 };
         match &self.state {
-            State::Idle => self.hover.map(|c| anchor(c.p, c.corner, CUT)).into_iter().collect(),
+            State::Idle => match self.over {
+                // The cut a click makes, with where it opens.
+                Some((start, tip)) => {
+                    vec![Overlay::Path { path: line(to_pt(start), to_pt(tip)), color: CUT, width: 3.5, dashed: false }, anchor(start, true, CUT)]
+                }
+                None => self.hover.map(|c| anchor(c.p, c.corner, CUT)).into_iter().collect(),
+            },
             State::Drawing { start, end, snapped, problem, .. } => {
                 let color = if problem.is_some() { BAD } else { CUT };
                 let mut out = vec![
@@ -632,6 +740,7 @@ impl Tool for TurnTool {
             State::Open(open) if open.press.is_some() => Cursor::HandGrab,
             State::Open(open) if open.on_part(p) => Cursor::Hand,
             State::Open(_) => Cursor::Arrow,
+            State::Idle if self.over.is_some() => Cursor::Hand,
             _ => Cursor::Crosshair,
         }
     }
@@ -687,11 +796,15 @@ impl Tool for TurnTool {
     fn deactivate(&mut self, cx: &ToolContext) -> Vec<Action> {
         self.check(cx);
         self.hover = None;
+        self.over = None;
+        self.pressed = None;
         self.finish()
     }
 
     fn history_moved(&mut self) {
         self.state = State::Idle;
+        self.over = None;
+        self.pressed = None;
     }
 }
 

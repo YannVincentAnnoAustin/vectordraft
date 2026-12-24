@@ -1,14 +1,18 @@
 //! Working on a loose draft at once: the pattern-cutting tools change pieces, and a draft has only
 //! lines. A press on one takes its pieces onto the next step's artboard first, moves the view there
-//! by exactly as far, and then reaches the tool, so that the drag goes on on the copy.
+//! by exactly as far, and then reaches the tool, so that the drag goes on on the copy. For Cut and Turn
+//! a line drawn across the draft is shown, and it bounds no piece when it is pressed.
 
 use std::sync::Arc;
 
+use craft_geom::kurbo::BezPath;
 use craft_geom::{Point, Vec2};
 use serde_json::json;
+use vectorcraft_doc::NodeId;
 use vectorcraft_engine::ViewInfo;
-use vectorcraft_tools::schnitt::draft::{Draft, board_at, draft_at, on_piece};
-use vectorcraft_tools::schnitt::{TOOLS, copy, label};
+use vectorcraft_tools::schnitt::draft::{Draft, board_at, draft_at, draft_without, on_piece};
+use vectorcraft_tools::schnitt::pick::LINE_REACH;
+use vectorcraft_tools::schnitt::{TOOLS, copy, label, turn};
 use vectorcraft_tools::{Mods, Overlay, PointerEvent, PointerKind};
 
 use crate::VectorcraftApp;
@@ -23,6 +27,8 @@ pub(crate) struct Known {
     revision: (u64, u64),
     board: Option<usize>,
     draft: Arc<Draft>,
+    /// The draft looked at with one of its lines bounding no piece.
+    without: Option<(NodeId, Arc<Draft>)>,
 }
 
 /// Where a press on a draft took its pieces from: undoing that brings the view back.
@@ -51,11 +57,29 @@ fn loose(app: &mut VectorcraftApp, at: Point, view: ViewInfo) -> Option<(Arc<Dra
         return None;
     }
     let (revision, board) = ((st.uid, st.revision), board_at(&st.doc, at));
-    let known = app.canvas.draft.as_ref().filter(|k| k.revision == revision && k.board == board).map(|k| k.draft.clone());
-    let draft = known.unwrap_or_else(|| Arc::new(draft_at(&st.doc, st.isolation, at)));
-    app.canvas.draft = Some(Known { revision, board, draft: draft.clone() });
+    let known = app.canvas.draft.take().filter(|k| k.revision == revision && k.board == board);
+    let known = known.unwrap_or_else(|| Known { revision, board, draft: Arc::new(draft_at(&st.doc, st.isolation, at)), without: None });
+    let draft = known.draft.clone();
+    app.canvas.draft = Some(known);
     let on = draft.piece_at(at, reach)?;
     Some((draft, on))
+}
+
+/// The line at `at` that Cut and Turn would cut a piece of the draft along.
+fn cut_line(app: &mut VectorcraftApp, at: Point, view: ViewInfo) -> Option<turn::DraftLine> {
+    if app.session.tool_id() != turn::ID {
+        return None;
+    }
+    let st = app.session.active()?;
+    let known = app.canvas.draft.as_mut()?;
+    turn::draft_line(&st.doc, st.isolation, at, LINE_REACH / view.zoom.max(1e-6), |id| {
+        let without = match &known.without {
+            Some((line, draft)) if *line == id => draft.clone(),
+            _ => Arc::new(draft_without(&st.doc, st.isolation, at, Some(id))),
+        };
+        known.without = Some((id, without.clone()));
+        without
+    })
 }
 
 /// The press `ev` as the tool is to get it: on a loose draft it takes the pieces first, and is on
@@ -65,7 +89,9 @@ pub(crate) fn press(app: &mut VectorcraftApp, ev: &PointerEvent, view: ViewInfo)
     if ev.kind != PointerKind::Down || app.session.press_lends_tool(&ev, view) || loose(app, ev.pos, view).is_none() {
         return ev;
     }
-    match app.run("schnitt.take", json!({ "at": [ev.pos.x, ev.pos.y] })) {
+    // A line to a dart's tip would divide the draft in two there.
+    let cut = cut_line(app, ev.pos, view).filter(|c| c.to_tip).map(|c| c.id.0);
+    match app.run("schnitt.take", json!({ "at": [ev.pos.x, ev.pos.y], "cut": cut })) {
         Ok(done) => {
             let by = |i: usize| done["by"][i].as_f64().unwrap_or(0.0);
             let by = Vec2::new(by(0), by(1));
@@ -125,5 +151,13 @@ pub(crate) fn overlays(app: &mut VectorcraftApp, view: ViewInfo) -> Vec<Overlay>
     let Some(at) = app.hover_doc.filter(|_| app.session.lent_tool_id(&Mods::default()).is_none()) else { return vec![] };
     let Some((draft, on)) = loose(app, at, view) else { return vec![] };
     let width = |i: usize| if i == on { 2.0 } else { 1.0 };
-    draft.pieces.iter().enumerate().map(|(i, p)| Overlay::Path { path: p.path(), color: COLOR, width: width(i), dashed: false }).collect()
+    let mut out: Vec<Overlay> =
+        draft.pieces.iter().enumerate().map(|(i, p)| Overlay::Path { path: p.path(), color: COLOR, width: width(i), dashed: false }).collect();
+    if let Some(cut) = cut_line(app, at, view) {
+        let mut path = BezPath::new();
+        path.move_to(cut.ends.0);
+        path.line_to(cut.ends.1);
+        out.push(Overlay::Path { path, color: COLOR, width: 3.5, dashed: false });
+    }
+    out
 }

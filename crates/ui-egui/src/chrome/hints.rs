@@ -771,6 +771,8 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
         "schnittTurn" => &[
             ("Drag", true),
             (" from the edge to the tip of a dart to cut, then drag the piece to turn it  |  ", false),
+            ("Click", true),
+            (" a line drawn there to cut exactly along it  |  ", false),
             ("Shift", true),
             (" keeps the line straight  |  ", false),
             ("Enter", true),

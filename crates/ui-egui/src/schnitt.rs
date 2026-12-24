@@ -621,6 +621,7 @@ fn turn_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     if o["cut"] != true {
         Text::new(tl!("Drag a line from the edge of the piece to the tip of the dart.")).show(ui);
+        Text::new(tl!("Or click a line you drew there before: the cut runs exactly along it.")).show(ui);
         Text::new(tl!("Shift keeps it upright, level or at 45 degrees.")).show(ui);
         Text::new(tl!("Without a dart, drag it to the opposite edge: the piece turns around its end.")).show(ui);
         return;

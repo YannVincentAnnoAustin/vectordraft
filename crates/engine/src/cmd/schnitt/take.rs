@@ -11,10 +11,10 @@ use vectorcraft_color::Paint;
 use vectorcraft_doc::{Appearance, Dash, Document, Node, NodeId};
 use vectorcraft_tools::schnitt::bridge::{self, PT_PER_CM, subpath_of, to_cm};
 use vectorcraft_tools::schnitt::copy::NO_AREA;
-use vectorcraft_tools::schnitt::draft::{Draft, DraftPiece, Stroked, draft_at};
+use vectorcraft_tools::schnitt::draft::{Draft, DraftPiece, Stroked, draft_without};
 
 use super::super::panelcmds::beside_artboards;
-use super::super::{CommandSpec, bad, cmd, has_doc, switch_or};
+use super::super::{CommandSpec, bad, cmd, has_doc, id_param, switch_or};
 use super::{HAIR, MARGIN, black, layout, marks, parts, point};
 use crate::{Result, Session};
 
@@ -33,7 +33,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Take Pieces from Draft",
         [],
         None,
-        "{at: [x, y] pt, anywhere on the artboard of a loose draft, lines?: bool=true (the draft's construction lines on the pieces come along)} copies all pieces of the draft onto a new artboard for the next step, in the same arrangement, and makes it the active artboard. A basic block from a file knows its pieces exactly; otherwise they are what the solid lines enclose. The draft stays as it is → {index: the new artboard's, by: [x, y] pt (how far the copies are from the draft), pieces: [{id: the group, outline, name}], warning?}",
+        "{at: [x, y] pt, anywhere on the artboard of a loose draft, lines?: bool=true (the draft's construction lines on the pieces come along), cut?: the id of a line of the draft that a piece is to be cut along, so that it bounds no piece} copies all pieces of the draft onto a new artboard for the next step, in the same arrangement, and makes it the active artboard. A basic block from a file knows its pieces exactly; otherwise they are what the solid lines enclose. The draft stays as it is → {index: the new artboard's, by: [x, y] pt (how far the copies are from the draft), pieces: [{id: the group, outline, name}], warning?}",
         has_doc,
         take
     )]
@@ -43,7 +43,7 @@ fn take(s: &mut Session, p: &Value) -> Result<Value> {
     let at = point(p, "at", COMMAND)?;
     let with_lines = switch_or(p, "lines", true, COMMAND)?;
     let st = s.doc()?;
-    let draft = draft_at(&st.doc, st.isolation, at);
+    let draft = draft_without(&st.doc, st.isolation, at, id_param(p, "cut"));
     if draft.pieces.is_empty() {
         return Err(bad(COMMAND, NO_AREA));
     }

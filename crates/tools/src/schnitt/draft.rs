@@ -83,15 +83,21 @@ pub fn on_piece(doc: &Document, isolation: Option<NodeId>, at: Point, reach: f64
 /// pieces it holds. A basic block from a file knows its pieces; otherwise they are what the solid
 /// lines enclose.
 pub fn draft_at(doc: &Document, isolation: Option<NodeId>, at: Point) -> Draft {
+    draft_without(doc, isolation, at, None)
+}
+
+/// The draft at `at` in which the line `cut`, which a piece is to be cut along, bounds no piece. It
+/// stays among the draft's lines.
+pub fn draft_without(doc: &Document, isolation: Option<NodeId>, at: Point, cut: Option<NodeId>) -> Draft {
     let loose = |id: NodeId| bridge::outline_of(doc, id).is_none();
-    let lines: Vec<Stroked> =
-        draft_lines(doc, isolation, Some(at)).into_iter().filter(|(id, _)| loose(*id)).map(|(id, l)| (l, is_dashed(doc, id))).collect();
+    let all: Vec<(NodeId, Line)> = draft_lines(doc, isolation, Some(at)).into_iter().filter(|(id, _)| loose(*id)).collect();
+    let lines: Vec<Stroked> = all.iter().map(|(id, l)| (l.clone(), is_dashed(doc, *id))).collect();
     let board = board_at(doc, at);
     let known = known(doc, board, &lines);
     if !known.is_empty() {
         return Draft { board, pieces: known, strips: 0, lines };
     }
-    let solid: Vec<Line> = lines.iter().filter(|(_, dashed)| !dashed).map(|(l, _)| l.clone()).collect();
+    let solid: Vec<Line> = all.iter().zip(&lines).filter(|((id, _), (_, dashed))| !dashed && Some(*id) != cut).map(|(_, (l, _))| l.clone()).collect();
     let found = enclosed(&solid).unwrap_or_default();
     let piece = |e: schnitt_kern::draft::Enclosed| DraftPiece {
         name: None,

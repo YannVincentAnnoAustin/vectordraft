@@ -5,13 +5,15 @@ use craft_geom::kurbo::{Affine, BezPath, ParamCurve, ParamCurveArclen};
 use schnitt_kern::Line;
 use schnitt_kern::allowance::keep::holds;
 use schnitt_kern::measure::{Seam, seams, segment_length};
-use vectorcraft_doc::NodeId;
+use vectorcraft_doc::{Document, NodeId, NodeKind};
 
 use super::bridge::{self, Found, PT_PER_CM, to_cm};
 use crate::ToolContext;
 
 /// How near the pointer must be to a seam (screen pixels).
 pub const REACH: f64 = 8.0;
+/// How near the pointer must be to a drawn line (screen pixels).
+pub const LINE_REACH: f64 = 6.0;
 
 /// A seam of a piece.
 #[derive(Clone, Debug)]
@@ -33,6 +35,35 @@ pub fn pieces_at(cx: &ToolContext, p: Point) -> impl Iterator<Item = Found> {
         bounds.is_some_and(|b| b.inflate(reach, reach).contains(p))
     };
     bridge::outlines(cx.doc, cx.isolation).into_iter().filter(near).filter_map(|id| bridge::piece_of(cx.doc, id))
+}
+
+/// The drawn lines under the pointer, open paths in one part, the nearest first.
+pub fn lines_at(cx: &ToolContext, p: Point) -> Vec<(NodeId, Line)> {
+    lines_near(cx.doc, cx.isolation, p, cx.tol(LINE_REACH))
+}
+
+/// The drawn lines within `reach` of `p` (pt) that can be edited, the nearest first.
+pub fn lines_near(doc: &Document, isolation: Option<NodeId>, p: Point, reach: f64) -> Vec<(NodeId, Line)> {
+    let at = to_cm(p);
+    let mut open: Vec<(f64, NodeId, Line)> = vec![];
+    let editable = doc.editable();
+    let root = crate::ordinary_isolation(doc, isolation);
+    doc.walk(|n| {
+        let NodeKind::Path { path, guide: false, clipping: false, .. } = &n.kind else { return };
+        let [only] = path.subpaths.as_slice() else { return };
+        if only.closed || !path.control_bounds().is_some_and(|b| b.inflate(reach, reach).contains(p)) {
+            return;
+        }
+        let line = bridge::line_of(only);
+        if let Some(d) = line.nearest(at).map(|q| q.distance).filter(|d| *d * PT_PER_CM <= reach)
+            && editable(n.id)
+            && crate::in_isolation(doc, root, n.id)
+        {
+            open.push((d, n.id, line));
+        }
+    });
+    open.sort_by(|a, b| a.0.total_cmp(&b.0));
+    open.into_iter().map(|(_, id, line)| (id, line)).collect()
 }
 
 /// The seam under the pointer, the nearest of all pieces.

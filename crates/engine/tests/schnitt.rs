@@ -2139,3 +2139,141 @@ fn the_sheets_as_pdf_are_pages_of_true_size() {
     });
     assert_eq!(squares, 2);
 }
+
+/// A line drawn on the page as the line tool does, `from` to `to` (pt).
+fn drawn_line(t: &mut Sheet, from: Point, to: Point) -> NodeId {
+    let d = format!("M{} {}L{} {}", from.x, from.y, to.x, to.y);
+    NodeId(t.run("path.create", json!({ "d": d }))["id"].as_u64().unwrap())
+}
+
+/// A place a third of the way along the line from the armhole to the tip, clear of both edges.
+fn on_line(t: &Sheet) -> Point {
+    t.armhole.lerp(t.tip, 0.35)
+}
+
+#[test]
+fn a_click_on_a_drawn_line_cuts_exactly_along_it() {
+    let mut t = sheet();
+    let (area, seams) = (t.area(), t.seams());
+    let (a, tip) = (t.armhole, t.tip);
+    let line = drawn_line(&mut t, a, tip);
+    let (before, steps) = (t.doc(), t.undo_steps());
+    t.s.select_tool("schnittTurn", ViewInfo::default()).unwrap();
+    let p = on_line(&t);
+    t.click(p);
+    let o = t.s.tool_options();
+    assert_eq!(o["cut"], true, "{:?}", t.s.tool_said());
+    near(o["cutLength"].as_f64().unwrap() * PT_PER_CM, t.armhole.distance(t.tip), 1e-9);
+    assert_eq!(t.doc(), before, "choosing the line changes nothing yet");
+    // Escape after a turn restores the line.
+    t.set("do", json!("close"));
+    assert!(t.doc().node(line).is_none());
+    t.key(ToolKey::Escape);
+    assert_eq!(t.doc(), before);
+    // Kept, it is one step, the line is gone and the dart has moved to it.
+    t.click(p);
+    t.set("do", json!("close"));
+    t.key(ToolKey::Enter);
+    assert_eq!(t.undo_steps(), steps + 1);
+    assert!(t.doc().node(line).is_none());
+    near(t.area(), area, 1e-6);
+    let now = t.seams();
+    near(now.iter().sum::<f64>(), seams.iter().sum::<f64>() + 2.0 * t.armhole.distance(t.tip) / PT_PER_CM - 2.0 * dart_leg(), 1e-6);
+    t.run("edit.undo", json!({}));
+    assert_eq!(t.doc(), before);
+}
+
+/// The length of a leg of the test piece's dart (cm).
+fn dart_leg() -> f64 {
+    let outline = schnitt_kern::sample::front().0.outline;
+    outline.nodes[2].p.distance(schnitt_kern::sample::TIP)
+}
+
+#[test]
+fn a_line_that_misses_the_tip_is_not_cut_and_says_by_how_much() {
+    let mut t = sheet();
+    let way = (t.tip - t.armhole).normalize();
+    let short = t.tip - way * (0.3 * PT_PER_CM);
+    let a = t.armhole;
+    drawn_line(&mut t, a, short);
+    let before = t.doc();
+    t.s.select_tool("schnittTurn", ViewInfo::default()).unwrap();
+    let p = on_line(&t);
+    let said = t.click(p);
+    assert!(said.iter().any(|r| matches!(r, UiRequest::Status(m) if m == "The line ends 3 mm before the dart's tip")), "{said:?}");
+    assert_eq!(t.s.tool_options()["cut"], false);
+    assert_eq!(t.doc(), before);
+    // A drag that starts on the line's end at the edge is the free cut it always was.
+    let (a, tip) = (t.armhole, t.tip);
+    t.drag(&[a, a.lerp(tip, 0.5), tip], Mods::default());
+    assert_eq!(t.s.tool_options()["cut"], true, "{:?}", t.s.tool_said());
+}
+
+#[test]
+fn the_turn_command_takes_a_drawn_line() {
+    let mut t = sheet();
+    let way = (t.armhole - t.tip).normalize();
+    let out = t.armhole + way * (2.0 * PT_PER_CM);
+    let tip = t.tip;
+    let line = drawn_line(&mut t, out, tip);
+    let mut other = sheet();
+    other.turn("percent", 100.0);
+    let r = t.run("schnitt.turn", json!({ "id": t.outline.0, "line": line.0, "percent": 100 }));
+    assert_eq!(r["closed"], true);
+    assert!(t.doc().node(line).is_none());
+    near(t.area(), other.area(), 1e-9);
+    for (a, b) in t.seams().iter().zip(other.seams()) {
+        near(*a, b, 1e-9);
+    }
+    let both = json!({ "id": t.outline.0, "line": line.0, "start": [0, 0], "percent": 100 });
+    assert!(t.s.execute("schnitt.turn", &both).is_err());
+}
+
+#[test]
+fn without_a_dart_a_line_from_edge_to_edge_is_cut_from_the_clicked_end() {
+    let mut t = sheet();
+    let side = on_edge(&t, t.outline, 25.0, 33.0);
+    let (a, b) = (cm(-2.0, 33.0), side + (2.0 * PT_PER_CM, 0.0));
+    let line = drawn_line(&mut t, a, b);
+    let area = t.area();
+    let width = cm(0.0, 33.0).distance(side) / PT_PER_CM;
+    t.s.select_tool("schnittTurn", ViewInfo::default()).unwrap();
+    t.click(cm(4.0, 33.0));
+    let o = t.s.tool_options();
+    assert_eq!((o["cut"].clone(), o["dart"].is_null()), (json!(true), true), "{:?}", t.s.tool_said());
+    near(t.set("cm", json!(2))["opening"].as_f64().unwrap(), 2.0, 1e-9);
+    t.key(ToolKey::Enter);
+    // It opens as a new dart, which takes nothing of the cloth away.
+    near(t.area(), area, 1e-6);
+    assert!(t.doc().node(line).is_none());
+    // Clicked near the centre front: there it opened, and the other end holds.
+    near(o["cutLength"].as_f64().unwrap(), width, 0.05);
+}
+
+/// A basic block of lines only, drawn by hand: a front with a dart in its shoulder and a solid line
+/// from the side to the dart's tip, as someone marks where to cut.
+#[test]
+fn a_line_to_the_tip_of_a_draft_dart_is_cut_along_and_divides_no_piece() {
+    let mut t = sheet();
+    t.run("edit.undo", json!({}));
+    let tip = cm(10.0, 20.0);
+    let corners = [cm(0.0, 0.0), cm(8.0, 0.0), tip, cm(12.0, 0.0), cm(24.0, 0.0), cm(24.0, 40.0), cm(0.0, 40.0), cm(0.0, 0.0)];
+    for pair in corners.windows(2) {
+        drawn_line(&mut t, pair[0], pair[1]);
+    }
+    let line = drawn_line(&mut t, cm(24.0, 25.0), tip);
+    let on = cm(24.0, 25.0).lerp(tip, 0.4);
+    let r = t.run("schnitt.take", json!({ "at": [on.x, on.y], "cut": line.0 }));
+    assert_eq!(r["pieces"].as_array().unwrap().len(), 1, "{r}");
+    let (outline, by) = (r["pieces"][0]["outline"].as_u64().unwrap(), r["by"].as_array().unwrap());
+    let by = craft_geom::Vec2::new(by[0].as_f64().unwrap(), by[1].as_f64().unwrap());
+    t.s.select_tool("schnittTurn", ViewInfo::default()).unwrap();
+    t.click(on + by);
+    near(t.s.tool_options()["cutLength"].as_f64().unwrap() * PT_PER_CM, cm(24.0, 25.0).distance(tip), 1e-6);
+    let measure = |t: &mut Sheet| t.run("schnitt.measure", json!({ "id": outline }))["area"].as_f64().unwrap();
+    let area = measure(&mut t);
+    t.set("do", json!("close"));
+    t.key(ToolKey::Enter);
+    near(measure(&mut t), area, 1e-6);
+    assert!(t.doc().node(line).is_some(), "the draft keeps its line");
+}

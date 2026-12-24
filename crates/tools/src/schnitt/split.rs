@@ -13,8 +13,8 @@ use schnitt_kern::{Line, Piece, measure};
 use serde_json::{Value, json};
 use vectorcraft_doc::NodeId;
 
-use super::bridge::{self, Found, PT_PER_CM, to_cm, to_pt};
-use super::pick::pieces_at;
+use super::bridge::{Found, PT_PER_CM, to_cm, to_pt};
+use super::pick::{lines_at, pieces_at};
 use super::turn::leaves;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
@@ -30,8 +30,6 @@ pub const GO_ON: &str = "Click where the line goes on, up to the edge. Esc drops
 
 const CUT: [u8; 3] = [0, 120, 215];
 const BAD: [u8; 3] = [200, 30, 30];
-/// How near the pointer must be to a drawn line (screen pixels).
-const LINE_REACH: f64 = 6.0;
 /// How far the ends of a drawn line may be off the edge (pt).
 const END_REACH: f64 = 3.0;
 /// How near a drawn line must come to both tips of a dart to run through it (cm).
@@ -142,30 +140,10 @@ fn seam_path(half: &Half) -> BezPath {
 
 /// The line under the pointer that runs over a piece from edge to edge.
 fn drawn_at(cx: &ToolContext, p: Point) -> Option<Drawn> {
-    let at = to_cm(p);
-    let reach = cx.tol(LINE_REACH) / PT_PER_CM;
-    let mut open: Vec<(f64, NodeId, Line)> = vec![];
-    let editable = cx.doc.editable();
-    let root = crate::ordinary_isolation(cx.doc, cx.isolation);
-    cx.doc.walk(|n| {
-        let vectorcraft_doc::NodeKind::Path { path, guide: false, clipping: false, .. } = &n.kind else { return };
-        let [only] = path.subpaths.as_slice() else { return };
-        let near = path.control_bounds().is_some_and(|b| b.inflate(cx.tol(LINE_REACH), cx.tol(LINE_REACH)).contains(p));
-        if only.closed || !near {
-            return;
-        }
-        let line = bridge::line_of(only);
-        if let Some(d) = line.nearest(at).map(|q| q.distance).filter(|d| *d <= reach)
-            && editable(n.id)
-            && crate::in_isolation(cx.doc, root, n.id)
-        {
-            open.push((d, n.id, line));
-        }
-    });
-    open.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let open = lines_at(cx, p);
     let pieces: Vec<(Found, Vec<Dart>)> =
         if open.is_empty() { vec![] } else { pieces_at(cx, p).map(|f| (split::darts(&f.piece), f)).map(|(d, f)| (f, d)).collect() };
-    open.iter().find_map(|(_, id, line)| {
+    open.iter().find_map(|(id, line)| {
         pieces.iter().find_map(|(f, darts)| {
             let line = split::trimmed(&f.piece.outline, line, END_REACH / PT_PER_CM)?;
             let halves = halves(f, darts, &line).ok()?;

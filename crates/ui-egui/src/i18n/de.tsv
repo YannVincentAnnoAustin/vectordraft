@@ -10737,6 +10737,7 @@ file-filter	Applications	Anwendungen
 	The dart's legs differ by {n} mm. Closing it evens that out at the seam, {m} mm on each side.	Die Abnäherschenkel sind {n} mm verschieden lang. Beim Schließen wird das an der Naht ausgeglichen, {m} mm auf jeder Seite.
 	Shift keeps it upright, level or at 45 degrees.	Mit Umschalt bleibt sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel.
 	Click the part that turns: the dart closes. Drag it to turn it only so far.	Klicke auf das Teil, das sich drehen soll: Der Abnäher geht zu. Ziehst du daran, dreht es sich nur so weit.
+	Or click a line you drew there before: the cut runs exactly along it.	Oder klicke eine Linie an, die du vorher dort gezeichnet hast: Geschnitten wird genau auf ihr.
 	The dart's legs are curved: both stay as lines.	Die Abnäherschenkel sind gebogen. Beide bleiben als Linien stehen.
 @msg	Start the line at the edge of a piece	Beginne die Linie am Rand eines Teils. Soll sie in den Taillenabnäher gehen, teile das Teil zuerst an der Taille: Dann ist dort ein Rand.
 @msg	Start the dividing line at the edge of a piece	Beginne die Linie am Rand eines Teils
@@ -10751,6 +10752,11 @@ file-filter	Applications	Anwendungen
 @msg	The line runs along the edge of the piece	Die Linie läuft auf der Kante entlang
 @msg	The line crosses the outline	Die Linie kreuzt den Umriss
 @msg	The line runs outside the piece	Die Linie läuft außerhalb des Teils
+@msg	The line has a corner: cut along a straight line	Die Linie hat eine Ecke: Schneide entlang einer geraden Linie
+@msg	The line is curved: cut along a straight line	Die Linie ist gebogen: Schneide entlang einer geraden Linie
+@msg	The line ends {_1} mm before the dart's tip	Die Linie endet {_1} mm vor der Abnäherspitze
+@msg	The line passes {_1} mm beside the dart's tip	Die Linie läuft {_1} mm neben der Abnäherspitze vorbei
+@msg	The line ends {_1} mm before the edge	Die Linie endet {_1} mm vor der Kante
 @msg	There is no dart at the end of the line	Am Ende der Linie ist kein Abnäher
 @msg	The opening is wider than the line allows	So weit lässt sich das Teil nicht öffnen
 @msg	this is not a pattern piece: it needs a closed outline in one part	Das ist kein Schnittteil. Es braucht einen geschlossenen Umriss aus einem Stück
@@ -10884,6 +10890,7 @@ file-filter	Applications	Anwendungen
 	 takes a single area  |  	 nimmt eine einzelne Fläche  |  
 	 starts anew	 beginnt von vorn
 	 from the edge to the tip of a dart to cut, then drag the piece to turn it  |  	 vom Rand zur Abnäherspitze schneidet, dann am Teil ziehen und drehen  |  
+	 a line drawn there to cut exactly along it  |  	 eine dort gezeichnete Linie schneidet genau auf ihr  |  
 	 finishes  |  	 schließt ab  |  
 	 from edge to edge to divide a piece  |  	 von Kante zu Kante teilt ein Teil  |  
 	 keeps the line straight  |  	 hält die Linie gerade  |  
