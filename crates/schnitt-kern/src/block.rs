@@ -1,6 +1,6 @@
 //! Basic blocks: the draft blocks of a pattern file (`.sm2d`) whose points, lines and curves have
 //! been made independent there. Such a block holds nothing but numbers, so it is read, not
-//! calculated.
+//! calculated. [`crate::recipe`] calculates those whose points hang on formulas.
 //!
 //! Lengths in a file are in the file's unit, y grows downwards, and angles are degrees that turn
 //! from x to the top.
@@ -85,56 +85,62 @@ pub struct Tidied {
     pub farthest: f64,
 }
 
-/// All draft blocks of a pattern file.
-pub fn read(text: &str) -> Result<Vec<Block>, BlockError> {
-    let document = roxmltree::Document::parse(text).map_err(|e| BlockError::NotXml(e.to_string()))?;
+/// The unit of a file, as centimetres to one of it.
+pub(crate) fn unit(root: &Element<'_, '_>) -> Result<f64, BlockError> {
+    let unit = root.children().find(|n| n.has_tag_name("unit")).map(|n| text_of(&n)).unwrap_or_default();
+    match unit.trim() {
+        "cm" => Ok(1.0),
+        "mm" => Ok(0.1),
+        "inch" => Ok(2.54),
+        other => Err(BlockError::Unit(other.chars().take(40).collect())),
+    }
+}
+
+/// The text of `e`. A comment may divide it.
+pub(crate) fn text_of(e: &Element<'_, '_>) -> String {
+    e.children().filter(|n| n.is_text()).filter_map(|n| n.text()).collect()
+}
+
+/// The draft blocks of a pattern file, and centimetres to one of its units.
+pub(crate) fn drafts<'a, 'i>(document: &'a roxmltree::Document<'i>) -> Result<(f64, Vec<Element<'a, 'i>>), BlockError> {
     let root = document.root_element();
     if root.tag_name().name() != "pattern" {
         return Err(BlockError::NotAPattern);
     }
-    // A comment may divide its text.
-    let unit = root.children().find(|n| n.has_tag_name("unit"));
-    let unit: String = unit.iter().flat_map(|n| n.children()).filter(|n| n.is_text()).filter_map(|n| n.text()).collect();
-    let unit = unit.trim();
-    let scale = match unit {
-        "cm" => 1.0,
-        "mm" => 0.1,
-        "inch" => 2.54,
-        _ => return Err(BlockError::Unit(unit.chars().take(40).collect())),
-    };
+    let scale = unit(&root)?;
     let drafts: Vec<Element<'_, '_>> = root.children().filter(|n| n.has_tag_name("draftBlock") || n.has_tag_name("draw")).collect();
     let nodes = |d: &Element<'_, '_>| d.descendants().filter(|n| n.has_tag_name("node")).count();
     if drafts.iter().map(|d| calculated(d).count() + nodes(d)).sum::<usize>() > MOST {
         return Err(BlockError::TooMany);
     }
+    Ok((scale, drafts))
+}
+
+/// All draft blocks of a pattern file.
+pub fn read(text: &str) -> Result<Vec<Block>, BlockError> {
+    let document = roxmltree::Document::parse(text).map_err(|e| BlockError::NotXml(e.to_string()))?;
+    let (scale, drafts) = drafts(&document)?;
     // A line of one block may run to a point of another one.
-    let mut reader = Reader { scale, points: HashMap::new(), curves: HashMap::new(), used: HashMap::new() };
+    let mut reader = Reader { scale, ..Reader::default() };
     for point in drafts.iter().flat_map(calculated).filter(|n| n.has_tag_name("point")) {
         if let (Some(id), Some(at)) = (point.attribute("id"), reader.single(&point)) {
             reader.points.insert(id.to_owned(), at);
         }
     }
     for e in drafts.iter().flat_map(calculated) {
-        if let (Some(id), Some(Some(line))) = (e.attribute("id"), reader.curved(&e))
-            && line.nodes.len() > 1
-        {
+        if let (Some(id), Some(line)) = (e.attribute("id"), reader.curved(&e)) {
             reader.curves.insert(id.to_owned(), line);
         }
     }
-    for e in drafts.iter().flat_map(|d| within(d, "modeling")) {
-        if let (Some(id), Some(object)) = (e.attribute("id"), e.attribute("idObject")) {
-            reader.used.insert(id.to_owned(), object.to_owned());
-        }
-    }
-    Ok(drafts.iter().map(|d| reader.block(d)).collect())
+    Ok(reader.blocks(&drafts))
 }
 
 /// What the parts called `part` of `e` hold.
-fn within<'a, 'i>(e: &Element<'a, 'i>, part: &'static str) -> impl Iterator<Item = Element<'a, 'i>> + use<'a, 'i> {
+pub(crate) fn within<'a, 'i>(e: &Element<'a, 'i>, part: &'static str) -> impl Iterator<Item = Element<'a, 'i>> + use<'a, 'i> {
     e.children().filter(move |n| n.has_tag_name(part)).flat_map(|c| c.children()).filter(Element::is_element)
 }
 
-fn calculated<'a, 'i>(draft: &Element<'a, 'i>) -> impl Iterator<Item = Element<'a, 'i>> + use<'a, 'i> {
+pub(crate) fn calculated<'a, 'i>(draft: &Element<'a, 'i>) -> impl Iterator<Item = Element<'a, 'i>> + use<'a, 'i> {
     within(draft, "calculation")
 }
 
@@ -144,20 +150,24 @@ fn number(e: &Element<'_, '_>, name: &str) -> Option<f64> {
 }
 
 /// The direction of an angle in degrees, where y grows downwards.
-fn direction(degrees: f64) -> Vec2 {
+pub(crate) fn direction(degrees: f64) -> Vec2 {
     let (sin, cos) = degrees.to_radians().sin_cos();
     Vec2::new(cos, -sin)
 }
 
-struct Reader {
+/// What is known of a file's objects, from which its blocks are put together.
+#[derive(Default)]
+pub(crate) struct Reader {
     /// Centimetres to one unit of the file.
-    scale: f64,
-    /// The places of the free points, by their ids.
-    points: HashMap<String, Point>,
+    pub scale: f64,
+    /// The places of the points that are known, by their ids.
+    pub points: HashMap<String, Point>,
     /// The curves, by their ids.
-    curves: HashMap<String, Line>,
-    /// Which point or curve an object that the pieces use stands for.
-    used: HashMap<String, String>,
+    pub curves: HashMap<String, Line>,
+    /// The names of the points that copying made, by their ids.
+    pub names: HashMap<String, String>,
+    /// Which point or curve an object that the pieces use stands for. [`Self::blocks`] fills it.
+    pub used: HashMap<String, String>,
 }
 
 /// One entry in the list a piece is made of.
@@ -167,7 +177,68 @@ enum Entry {
     Curve { line: Line, name: (String, bool) },
 }
 
+/// The angle and the length of a handle.
+pub(crate) type Handle = (f64, f64);
+
+/// The place of a handle of the point at `p`.
+fn handle(p: Point, (angle, length): Handle) -> Point {
+    p + length * direction(angle)
+}
+
+/// The curve from `a` to `b` with a handle at either end.
+pub(crate) fn curve(a: (Point, Handle), b: (Point, Handle)) -> Line {
+    open(vec![Node::new(a.0, a.0, handle(a.0, a.1)), Node::new(b.0, handle(b.0, b.1), b.0)])
+}
+
+/// The curve through points, each with its handle back and the one on.
+pub(crate) fn path(knots: impl IntoIterator<Item = (Point, Handle, Handle)>) -> Line {
+    open(knots.into_iter().map(|(p, back, on)| Node::new(p, handle(p, back), handle(p, on))).collect())
+}
+
+/// The curve with knots at every third of `points`, and their handles between them.
+pub(crate) fn bezier(points: &[Point]) -> Line {
+    let near = |other: Option<usize>, p: Point| other.and_then(|o| points.get(o)).copied().unwrap_or(p);
+    let whole = points.len() - points.len().saturating_sub(1) % 3;
+    let nodes = points.iter().take(whole).enumerate().step_by(3).map(|(i, p)| {
+        let out = (i + 1 < whole).then_some(i + 1);
+        Node::new(*p, near(i.checked_sub(1), *p), near(out, *p))
+    });
+    open(nodes.collect())
+}
+
+/// The arc of an ellipse with the radii `a` and `b` that is turned by `turn`, from one angle to
+/// another (degrees).
+pub(crate) fn arc(center: Point, (a, b): (f64, f64), from: f64, to: f64, turn: f64) -> Line {
+    if !(a > 0.0 && b > 0.0) {
+        return Line::default();
+    }
+    let mut sweep = (to - from).rem_euclid(360.0);
+    if sweep < 1e-9 {
+        sweep = 360.0;
+    }
+    // An angle says where a ray from the centre meets the ellipse.
+    let on = |degrees: f64| {
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let ray = (sin / b).atan2(cos / a);
+        // As many whole turns as the angle itself.
+        ray + ((degrees.to_radians() - ray) / std::f64::consts::TAU).round() * std::f64::consts::TAU
+    };
+    let (start, end) = (on(from), on(from + sweep));
+    let arc = Arc::new(center, (a, b), -start, start - end, -turn.to_radians());
+    from_path(arc.path_elements(1e-6))
+}
+
 impl Reader {
+    /// The blocks of the file. What is not among the known points and curves counts as dependent.
+    pub fn blocks(mut self, drafts: &[Element<'_, '_>]) -> Vec<Block> {
+        for e in drafts.iter().flat_map(|d| within(d, "modeling")) {
+            if let (Some(id), Some(object)) = (e.attribute("id"), e.attribute("idObject")) {
+                self.used.insert(id.to_owned(), object.to_owned());
+            }
+        }
+        drafts.iter().map(|d| self.block(d)).collect()
+    }
+
     fn length(&self, e: &Element<'_, '_>, name: &str) -> Option<f64> {
         number(e, name).map(|v| v * self.scale)
     }
@@ -186,31 +257,26 @@ impl Reader {
         for e in calculated(draft) {
             let line = match e.tag_name().name() {
                 "point" => {
-                    match self.single(&e) {
-                        Some(point) if e.attribute("showPointName") != Some("false") => {
-                            let off = |name: &str| self.length(&e, name).filter(|v| v.abs() < 100.0).unwrap_or(0.0);
-                            let name = e.attribute("name").unwrap_or_default().trim().to_owned();
-                            block.labels.push(Label { name, point, at: point + (off("mx"), off("my")) });
-                        }
-                        Some(_) => {}
+                    match e.attribute("id").and_then(|id| self.points.get(id)) {
+                        Some(point) => block.labels.extend(self.label(&e, *point, e.attribute("name").unwrap_or_default().trim().to_owned())),
                         None => block.dependent += 1,
                     }
                     continue;
                 }
                 "line" => self.straight(&e),
-                // Turned, moved or mirrored copies.
-                "operation" => None,
-                _ => match self.curved(&e) {
-                    Some(line) => line,
-                    None => continue,
-                },
+                "operation" => {
+                    if !self.copies(&e, &mut block) {
+                        block.dependent += 1;
+                    }
+                    continue;
+                }
+                "spline" | "arc" | "elArc" => e.attribute("id").and_then(|id| self.curves.get(id)).cloned(),
+                _ => continue,
             };
             let pen = e.attribute("lineType").or_else(|| e.attribute("penStyle")).unwrap_or("solidLine");
             match line {
                 None => block.dependent += 1,
-                Some(_) if pen == "none" => {}
-                Some(line) if line.nodes.len() < 2 => {}
-                Some(line) => block.lines.push(Drawn { line, dashed: pen != "solidLine" }),
+                Some(line) => block.lines.extend(drawn(line, pen)),
             }
         }
         block.labels.retain(|l| !l.name.is_empty());
@@ -225,12 +291,36 @@ impl Reader {
         block
     }
 
-    /// The curve that `e` is, if it is one, and its line, if that can be told.
-    fn curved(&self, e: &Element<'_, '_>) -> Option<Option<Line>> {
+    /// The name of a point, unless the file hides it.
+    fn label(&self, e: &Element<'_, '_>, point: Point, name: String) -> Option<Label> {
+        let off = |name: &str| self.length(e, name).filter(|v| v.abs() < 100.0).unwrap_or(0.0);
+        (e.attribute("showPointName") != Some("false")).then(|| Label { name, point, at: point + (off("mx"), off("my")) })
+    }
+
+    /// Put the turned, moved or mirrored copies that `e` makes into `block`. Are they all known?
+    fn copies(&self, e: &Element<'_, '_>, block: &mut Block) -> bool {
+        let items = |part| within(e, part).filter(|n| n.has_tag_name("item"));
+        let made: Option<Vec<_>> = items("destination")
+            .map(|n| {
+                let id = n.attribute("idObject")?;
+                Some((n, self.points.get(id), self.curves.get(id))).filter(|(_, p, c)| p.is_some() || c.is_some())
+            })
+            .collect();
+        let Some(made) = made.filter(|m| !m.is_empty() && m.len() == items("source").count()) else { return false };
+        let name = |of: &Element<'_, '_>| self.names.get(of.attribute("idObject").unwrap_or_default()).cloned().unwrap_or_default();
+        for ((n, point, line), source) in made.into_iter().zip(items("source")) {
+            block.labels.extend(point.and_then(|p| self.label(&n, *p, name(&n))));
+            block.lines.extend(line.and_then(|l| drawn(l.clone(), source.attribute("lineType").unwrap_or("solidLine"))));
+        }
+        true
+    }
+
+    /// The line of `e`, when it is a curve and its line can be told.
+    fn curved(&self, e: &Element<'_, '_>) -> Option<Line> {
         match e.tag_name().name() {
-            "spline" => Some(self.curve(e)),
-            "arc" => Some(self.arc(e, false)),
-            "elArc" => Some(self.arc(e, true)),
+            "spline" => self.curve(e),
+            "arc" => self.arc(e, false),
+            "elArc" => self.arc(e, true),
             _ => None,
         }
     }
@@ -244,12 +334,8 @@ impl Reader {
         if outline.nodes.len() < 2 || outline.signed_area().abs() < JOIN {
             return None;
         }
-        let drawn = |path: &Element<'_, '_>| {
-            let line = chain(self.entries(path)?, false);
-            let pen = path.attribute("lineType").unwrap_or("solidLine");
-            (line.nodes.len() > 1 && pen != "none").then_some(Drawn { line, dashed: pen != "solidLine" })
-        };
-        let inner = within(e, "iPaths").filter_map(|r| paths.get(r.attribute("path")?)).filter_map(drawn).collect();
+        let of = |path: &Element<'_, '_>| drawn(chain(self.entries(path)?, false), path.attribute("lineType").unwrap_or("solidLine"));
+        let inner = within(e, "iPaths").filter_map(|r| paths.get(r.attribute("path")?)).filter_map(of).collect();
         Some(Cutout { name: e.attribute("name").unwrap_or_default().trim().to_owned(), outline, inner, notches })
     }
 
@@ -263,7 +349,7 @@ impl Reader {
                 return Some(Entry::Point { p: *self.points.get(id)?, notch });
             }
             let back = n.attribute("reverse") == Some("1");
-            let line = self.curves.get(id)?;
+            let line = self.curves.get(id).filter(|l| l.nodes.len() > 1)?;
             Some(Entry::Curve { line: if back { backwards(line) } else { line.clone() }, name: (id.clone(), back) })
         };
         nodes.map(entry).collect()
@@ -275,67 +361,37 @@ impl Reader {
     }
 
     fn curve(&self, e: &Element<'_, '_>) -> Option<Line> {
-        let handle = |p: Point, e: &Element<'_, '_>, angle: &str, length: &str| Some(p + self.length(e, length)? * direction(number(e, angle)?));
+        let handle = |e: &Element<'_, '_>, angle: &str, length: &str| Some((number(e, angle)?, self.length(e, length)?));
         let knots = || e.children().filter(|n| n.has_tag_name("pathPoint"));
         match e.attribute("type")? {
             "simpleInteractive" => {
-                let (a, b) = (self.at(e, "point1")?, self.at(e, "point4")?);
-                let (h, k) = (handle(a, e, "angle1", "length1")?, handle(b, e, "angle2", "length2")?);
-                Some(open(vec![Node::new(a, a, h), Node::new(b, k, b)]))
+                Some(curve((self.at(e, "point1")?, handle(e, "angle1", "length1")?), (self.at(e, "point4")?, handle(e, "angle2", "length2")?)))
             }
             "cubicBezier" => {
-                let [a, h, k, b] = ["point1", "point2", "point3", "point4"].map(|p| self.at(e, p));
-                Some(open(vec![Node::new(a?, a?, h?), Node::new(b?, k?, b?)]))
+                let points = ["point1", "point2", "point3", "point4"].map(|p| self.at(e, p));
+                Some(bezier(&points.into_iter().collect::<Option<Vec<Point>>>()?))
             }
             "pathInteractive" => {
-                let nodes = knots().map(|k| {
-                    let p = self.at(&k, "pSpline")?;
-                    // The first handle leads back, the second one on.
-                    Some(Node::new(p, handle(p, &k, "angle1", "length1")?, handle(p, &k, "angle2", "length2")?))
-                });
-                Some(open(nodes.collect::<Option<Vec<Node>>>()?))
+                let knot = |k| Some((self.at(&k, "pSpline")?, handle(&k, "angle1", "length1")?, handle(&k, "angle2", "length2")?));
+                Some(path(knots().map(knot).collect::<Option<Vec<_>>>()?))
             }
-            "cubicBezierPath" => {
-                let points = knots().map(|k| self.at(&k, "pSpline")).collect::<Option<Vec<Point>>>()?;
-                // Knots at every third place, with their handles between them.
-                let near =
-                    |i: usize, other: Option<usize>, p: Point| other.filter(|_| i < points.len()).and_then(|o| points.get(o)).copied().unwrap_or(p);
-                let whole = points.len() - points.len().saturating_sub(1) % 3;
-                let nodes = points.iter().take(whole).enumerate().step_by(3).map(|(i, p)| {
-                    let out = (i + 1 < whole).then_some(i + 1);
-                    Node::new(*p, near(i, i.checked_sub(1), *p), near(i, out, *p))
-                });
-                Some(open(nodes.collect()))
-            }
+            "cubicBezierPath" => Some(bezier(&knots().map(|k| self.at(&k, "pSpline")).collect::<Option<Vec<Point>>>()?)),
             _ => None,
         }
     }
 
     fn arc(&self, e: &Element<'_, '_>, ellipse: bool) -> Option<Line> {
         (e.attribute("type") == Some("simple")).then_some(())?;
-        let center = self.at(e, "center")?;
-        let (a, b) =
+        let radii =
             if ellipse { (self.length(e, "radius1")?, self.length(e, "radius2")?) } else { (self.length(e, "radius")?, self.length(e, "radius")?) };
-        let (from, to) = (number(e, "angle1")?, number(e, "angle2")?);
         let turn = if ellipse { e.attribute("rotationAngle").map_or(Some(0.0), |_| number(e, "rotationAngle"))? } else { 0.0 };
-        if !(a > 0.0 && b > 0.0) {
-            return Some(Line::default());
-        }
-        let mut sweep = (to - from).rem_euclid(360.0);
-        if sweep < 1e-9 {
-            sweep = 360.0;
-        }
-        // An angle says where a ray from the centre meets the ellipse.
-        let on = |degrees: f64| {
-            let (sin, cos) = degrees.to_radians().sin_cos();
-            let ray = (sin / b).atan2(cos / a);
-            // As many whole turns as the angle itself.
-            ray + ((degrees.to_radians() - ray) / std::f64::consts::TAU).round() * std::f64::consts::TAU
-        };
-        let (start, end) = (on(from), on(from + sweep));
-        let arc = Arc::new(center, (a, b), -start, start - end, -turn.to_radians());
-        Some(from_path(arc.path_elements(1e-6)))
+        Some(arc(self.at(e, "center")?, radii, number(e, "angle1")?, number(e, "angle2")?, turn))
     }
+}
+
+/// `line` as the pen called `pen` draws it. No pen draws nothing.
+fn drawn(line: Line, pen: &str) -> Option<Drawn> {
+    (pen != "none" && line.nodes.len() > 1).then_some(Drawn { line, dashed: pen != "solidLine" })
 }
 
 impl Entry {
