@@ -69,6 +69,7 @@ fn every_text_has_a_german_translation() {
     texts.extend(source.split("(\"").skip(1).filter(|s| s.contains(", json!") || s.contains(", width(")).filter_map(|s| s.split('"').next()));
     texts.extend(source.split("(ui, \"").skip(1).filter_map(|s| s.split('"').next()));
     texts.extend(label::NAMES.iter().chain(&label::MATERIALS).copied().chain(label::CUTS.map(|c| c.0)));
+    texts.extend(SLEEVES.map(|(_, name)| name));
     texts.retain(|t| t.contains(' ') || t.starts_with(char::is_uppercase));
     texts.extend(TOOLS.iter().map(|t| t.label));
     texts.extend(["Insert Test Piece", "Insert Basic Block…", "Choose Basic Block", "New Step", "Pattern Cutting Panel", "Pattern Cutting"]);
@@ -91,6 +92,44 @@ fn every_tool_has_its_part_of_the_panel() {
         assert!(TOOLS.iter().all(|other| other.id == t.id || !panel.shows(other.label)), "{}", t.id);
         assert!(!panel.shows("New Step") && !panel.shows("Insert Basic Block…"), "{}", t.id);
     }
+}
+
+/// A kind of sleeve shows the fields that matter for it, and no others.
+#[test]
+fn a_kind_of_sleeve_shows_its_own_fields() {
+    let fields = ["Hem Width (cm)", "Elbow Dart", "Hem Width Comes Out by Itself", "Back Seam Bends Out by (cm)", "Cuff Height (cm)", "Slit (cm)"];
+    let kinds: Vec<&str> = schnitt_kern::sleeve::Kind::ALL.map(schnitt_kern::sleeve::Kind::key).to_vec();
+    assert_eq!(kinds, SLEEVES.map(|(key, _)| key));
+    for (kind, shown) in SLEEVES.into_iter().zip([
+        [true, true, false, false, false, false],
+        [true, false, false, false, false, false],
+        [true, false, false, true, false, false],
+        [false, false, true, false, true, true],
+        [false, false, true, false, false, false],
+        [false, false, true, false, false, false],
+    ]) {
+        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        app.run("schnitt.testPiece", json!({})).unwrap();
+        app.run("tool.select", json!({ "tool": sleeve::ID })).unwrap();
+        app.run("tool.setOption", json!({ "tool": sleeve::ID, "values": { "kind": kind.0 } })).unwrap();
+        let mut panel = Panel::new(app, body);
+        panel.frame();
+        assert!(panel.shows("Sleeve Length (cm)") && panel.shows(kind.1), "{kind:?}");
+        assert_eq!(fields.map(|f| panel.shows(f)), shown, "{kind:?}");
+    }
+}
+
+#[test]
+fn a_hem_that_comes_out_by_itself_can_be_typed_after_a_click() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("tool.select", json!({ "tool": sleeve::ID })).unwrap();
+    app.run("tool.setOption", json!({ "tool": sleeve::ID, "values": { "kind": "short" } })).unwrap();
+    let mut panel = Panel::new(app, body);
+    panel.click_role("Hem Width Comes Out by Itself", Role::CHECK_BOX);
+    panel.frame();
+    assert!(panel.shows("Hem Width (cm)"));
+    assert_eq!(panel.app().session.tool_options()["freeHem"], false);
 }
 
 #[test]

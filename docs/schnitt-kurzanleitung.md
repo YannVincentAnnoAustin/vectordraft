@@ -33,7 +33,7 @@ die Änderung zurück, dann die Kopie.
 | Beschriften | Ins Teil klicken: Name, Zuschnitt, Material, Größe und Modell stehen dann darauf. Hat ein Teil schon eine Beschriftung, nimmt der Klick sie auf und du änderst sie rechts. Mit der Maus lässt sie sich verschieben. Größe, Modell und die anderen Angaben gelten auch für das nächste Teil. Heißt die Gruppe des Teils schon so, wie sie soll, wird dieser Name übernommen. |
 | Beleg | Breite eintippen, dann die Naht anklicken. Der Streifen liegt als eigenes Teil daneben. Liegt ein Abnäher im Weg, zählt er als geschlossen, und der Beleg ist ein Stück. |
 | Knopfleiste | Übertritt, Beleg und Knöpfe eintippen, dann die gerade vordere Mitte anklicken. Der Beleg ist angeschnitten und am Umbruch gespiegelt, oder ein eigenes Teil. |
-| Ärmel | Erst das vordere Armloch anklicken, dann das hintere. Das Fenster zeigt Einhalteweite, Ärmelbreite und Kugelhöhe mit den üblichen Werten, während du die Maße änderst. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche und setzt die passenden Knipse an die Armlöcher. |
+| Ärmel | Die Ärmelart wählen (siehe „Ärmelarten“). Dann erst das vordere Armloch anklicken, dann das hintere. Das Fenster zeigt Einhalteweite, Ärmelbreite, Kugelhöhe und Oberarmweite mit den üblichen Werten, während du die Maße änderst. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche und setzt die passenden Knipse an die Armlöcher. |
 | Paspeltasche | Drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Maße stehen im Fenster. |
 | Grundschnitt einfügen … | Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe auf eine eigene Zeichenfläche, mit Hilfslinien und Punktnamen. Hat die Datei Schnittteile, liegen sie auf der Zeichenfläche daneben, mit Abnähern, Knipsen und Hilfslinien, bereit zum Abändern. |
 | Neuer Schritt | Kopiert die Zeichenfläche nach rechts und springt dorthin. Der Schritt davor bleibt stehen. |
@@ -71,6 +71,32 @@ mehrere) und wähle unter „Ecke“:
 Abnäher bleiben, wie sie sind. An einer Ecke nach innen gibt es nur eine Form. Deine Wahl bleibt beim Teil,
 auch nach Speichern, Drehen, Teilen und Aufklappen (gespiegelt wechselt die Naht, die zuerst kommt).
 
+
+## Ärmelarten
+
+Alle Ärmel werden am Armloch gemessen und haben dieselbe Kugel. Sie unterscheiden sich darunter.
+
+| Ärmelart | Was du bekommst | Eigene Felder |
+|---|---|---|
+| Halbweit, eine Naht | Der Grundärmel, mit oder ohne Ellenbogenabnäher. Die Naht trifft auf die Seitennaht. | Saumweite, Ellenbogenabnäher |
+| Eng, eine Naht | Vorne am Ellenbogen und am Saum stärker eingestellt, mit Ellenbogenabnäher. Die Naht liegt 2 cm hinter der vorderen Ärmelmitte; ein eigener Knips zeigt, wo die Seitennaht hinkommt. | Saumweite |
+| Zwei Nähte | Oberärmel und Unterärmel als zwei Teile. Statt des Abnähers formt die hintere Naht den Ellenbogen. | Saumweite, Wölbung der hinteren Naht |
+| Weit, mit Bündchen | Ein gerader Ärmel, vom Saum zur Kugel hin aufgesperrt, dazu das gerade Bündchen als eigenes Teil mit Über- und Untertritt. Der Schlitz ist hinten eingezeichnet. | Saumweite vor dem Einreihen, Bündchenweite und -höhe, Über- und Untertritt, Schlitz |
+| Kurz | Endet über dem Ellenbogen, der Saum steht rechtwinklig zur hinteren Ärmelmitte. | Saumweite |
+| Halblang | Endet am Ellenbogen oder etwas darunter, der Saum läuft wie beim langen Ärmel nach hinten 2 cm tiefer. | Saumweite |
+
+- Bei „Weit, mit Bündchen“, „Kurz“ und „Halblang“ ergibt sich die Saumweite von selbst. Nimm den Haken
+  weg und tippe deine eigene. Ist sie weiter, wird der Ärmel zur Kugel hin aufgesperrt, die Kugel bleibt
+  gleich lang. Ist sie enger, werden Kurz und Halblang an beiden Ärmelmitten schmaler.
+- „Oberarmweite“ hebt oder senkt die Kugel, bis der Oberarm so weit ist. Mit „Einhalteweite kürzen“
+  regelst du, wie viel Weite einzuhalten ist.
+- „Ärmellänge“ zählt von der Schulter bis zum Saum, beim Bündchen bis zu dessen Unterkante. Der weite
+  Ärmel ist um die halbe Bündchenhöhe länger und fällt darüber.
+- Die Bündchenweite ist die Weite am geschlossenen Bündchen: Handgelenk und etwa 2 cm. Über- und Untertritt
+  kommen an beiden Enden dazu.
+- Beim engen Ärmel und beim Zweinahtärmel sind die beiden Kanten einer Naht nicht ganz gleich lang. Das Fenster
+  sagt, was du am Ellenbogen dehnst oder einhältst, immer zwischen den beiden Knipsen der Naht.
+- Geht eine Weite nicht, sagt das Fenster, wie weit oder eng es höchstens geht.
 
 ## Wiener Naht
 
@@ -112,7 +138,7 @@ auch nach Speichern, Drehen, Teilen und Aufklappen (gespiegelt wechselt die Naht
   offener Abnäher im Armloch stört nicht, er zählt als geschlossen. Zerschnitten darf das Armloch noch
   nicht sein: Zeichne den Ärmel also vor der Wiener Naht ins Armloch. Danach ist er frei. Änderst du
   das Armloch später, zeichne ihn einfach neu.
-- Ohne „Ellenbogenabnäher“ ergibt sich die Saumweite von selbst.
+- Beim halbweiten Ärmel ohne „Ellenbogenabnäher“ ergibt sich die Saumweite von selbst.
 - An einer Ecke nach innen, etwa in der Mitte eines V-Ausschnitts, endet der Beleg genau auf der
   Winkelhalbierenden. Die Belege beider Seiten passen dort aneinander.
 - Zum Durchschneiden nimm „Teil teilen“ und nicht das Messer. Nur „Teil teilen“ hält Nahtlängen und

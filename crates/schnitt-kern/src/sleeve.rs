@@ -56,13 +56,13 @@ pub enum SleeveError {
     HemAtLeast(u32),
     #[error("The hem can be at most {} cm wide here", tenths(*.0))]
     HemAtMost(u32),
-    #[error("The sleeve has to be at least {} cm long, so that it reaches below the arm", tenths(*.0))]
+    #[error("The sleeve has to be at least {} cm long for this kind", tenths(*.0))]
     LongerThan(u32),
     #[error("The upper arm cannot be that narrow at this armhole: the cap would get too high")]
     ArmTooNarrow,
     #[error("The upper arm cannot be that wide at this armhole: the cap would get too flat")]
     ArmTooWide,
-    #[error("A straight cuff is 2 to 8 cm high, laps over by 0.5 to 4 cm and goes at least 10 cm around the wrist")]
+    #[error("A straight cuff is 2 to 8 cm high, laps over by 0.5 to 4 cm and goes 10 to 60 cm around the wrist")]
     NoCuff,
     #[error("The cuff is wider than the hem of the sleeve: make the hem wider or the cuff narrower")]
     CuffTooWide,

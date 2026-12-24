@@ -10993,6 +10993,36 @@ file-filter	Applications	Anwendungen
 @msg	With these measures there is no sleeve	Mit diesen Maßen ergibt sich kein Ärmel
 @msg	The hem is too wide for an elbow dart: make it narrower or leave the dart out	Der Saum ist zu weit für einen Ellenbogenabnäher: mach ihn enger oder lass den Abnäher weg
 @msg	The sleeve is too short to be drawn: draw it longer and cut it off	Der Ärmel ist zu kurz zum Zeichnen: Zeichne ihn länger und schneide ihn mit „Teil teilen“ ab
+	Kind of Sleeve	Ärmelart
+	Half Wide, One Seam	Halbweit, eine Naht
+	Narrow, One Seam	Eng, eine Naht
+	Upper and Under Sleeve	Zwei Nähte: Ober- und Unterärmel
+	Wide with a Cuff	Weit, mit Bündchen
+	Short Sleeve	Kurz
+	Elbow-Length Sleeve	Halblang
+	Upper Arm Width (cm)	Oberarmweite (cm)
+	Hem Width Comes Out by Itself	Saumweite ergibt sich von selbst
+	Back Seam Bends Out by (cm)	Hintere Naht gewölbt um (cm)
+	Cuff Around the Wrist (cm)	Bündchenweite geschlossen (cm)
+	Cuff Height (cm)	Bündchenhöhe (cm)
+	Overlap at Each End (cm)	Über- und Untertritt je (cm)
+	Slit (cm)	Schlitz (cm)
+	Around the elbow: {n} cm	Ellenbogenweite: {n} cm
+	Cuff: {n} cm long with both laps. {m} cm of the hem are gathered or pleated into it.	Bündchen: {n} cm lang mit Über- und Untertritt. {m} cm vom Ärmelsaum werden eingereiht oder in Falten gelegt.
+	The sleeve length counts down to the lower edge of the cuff. Half the cuff's height stays on the sleeve, which falls over it.	Die Ärmellänge zählt bis zur Unterkante des Bündchens. Der Ärmel ist um die halbe Bündchenhöhe länger als nötig und fällt darüber.
+	Stretch the shorter edge of the front seam by {n} cm at the elbow.	Vordere Naht: Dehne die kürzere Kante am Ellenbogen um {n} cm.
+	Ease the back seam of the upper sleeve in by {n} cm at the elbow.	Hintere Naht: Halte den Oberärmel am Ellenbogen um {n} cm ein.
+@msg	The cap is {cm} cm shorter than the armhole: take less off the ease	Die Kugel ist {cm} cm kürzer als das Armloch: Kürze die Einhalteweite weniger
+@msg	The cap is {cm} cm longer than the armhole, too much to be eased in: take more off the ease	Die Kugel ist {cm} cm länger als das Armloch. So viel lässt sich nicht einhalten: Kürze die Einhalteweite mehr
+@msg	The hem has to be at least {cm} cm wide here	Der Saum muss hier mindestens {cm} cm weit sein
+@msg	The hem can be at most {cm} cm wide here	Der Saum kann hier höchstens {cm} cm weit sein
+@msg	The sleeve has to be at least {cm} cm long for this kind	Bei dieser Ärmelart muss der Ärmel mindestens {cm} cm lang sein
+@msg	The upper arm cannot be that narrow at this armhole: the cap would get too high	So eng geht der Oberarm bei diesem Armloch nicht: Die Kugel würde zu hoch
+@msg	The upper arm cannot be that wide at this armhole: the cap would get too flat	So weit geht der Oberarm bei diesem Armloch nicht: Die Kugel würde zu flach
+@msg	A straight cuff is 2 to 8 cm high, laps over by 0.5 to 4 cm and goes 10 to 60 cm around the wrist	Ein gerades Bündchen ist 2 bis 8 cm hoch, hat 0,5 bis 4 cm Über- und Untertritt und ist geschlossen 10 bis 60 cm weit
+@msg	The cuff is wider than the hem of the sleeve: make the hem wider or the cuff narrower	Das Bündchen ist weiter als der Ärmelsaum: Mach den Saum weiter oder das Bündchen enger
+@msg	The slit can be at most 15 cm long	Der Schlitz kann höchstens 15 cm lang sein
+@msg	The back seam can bend out by at most 3 cm	Die hintere Naht lässt sich höchstens 3 cm wölben
 	Drafting	Entwurf
 	Pattern Pieces	Schnittmuster
 	Layout	Layout
