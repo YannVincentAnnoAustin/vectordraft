@@ -14,7 +14,13 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "schnitt.chooseBlock",
         "Choose Basic Block",
         "",
-        "{path?} open the pattern file path, or ask for one (.sm2d): its only draft block is inserted (schnitt.insertBlock), several are listed in the Pattern Cutting panel",
+        "{path?} open the pattern file path, or ask for one (.sm2d): its only draft block is inserted (schnitt.insertBlock), several are listed in the Pattern Cutting panel. A pattern whose blocks hang on formulas opens the Macro window instead",
+    ),
+    (
+        "schnitt.macroWindow",
+        "Macro…",
+        "",
+        "{path?: a pattern file, measures?: a table of measures (.xlsx or .smis), block?: the number of the draft block} open the Macro window: choose a basic block and measures, look at the pieces and insert them (schnitt.macro)",
     ),
     (
         "schnitt.layOut",
@@ -27,6 +33,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "Save Sheets as PDF",
         "",
         "{path?} write the sheets that schnitt.layout made, and no other artboard, as a PDF in true size, a page each, to path (asked when missing) → {path, bytes, warnings}",
+    ),
+    (
+        "schnitt.saveCollection",
+        "SVG Collection…",
+        "",
+        "{path?} write all steps side by side into one SVG (schnitt.collection) to path (asked when missing) → {path, bytes, steps, empty, warnings}",
+    ),
+    (
+        "schnitt.saveFolder",
+        "File for the Booklet…",
+        "",
+        "{path?} write one .ai file with an artboard for each step (schnitt.folder) to path (asked when missing) → {path, bytes, steps, empty, warnings}",
     ),
     (
         "schnitt.print",

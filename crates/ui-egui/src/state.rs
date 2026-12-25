@@ -995,6 +995,9 @@ pub struct UiState {
     /// kind starts there (the desktop host's file service).
     #[serde(default)]
     pub last_folders: HashMap<String, std::path::PathBuf>,
+    /// The folders and files the Macro window of pattern cutting had last.
+    #[serde(default)]
+    pub schnitt_macro: crate::schnitt::macro_window::Memory,
     /// Type → Recent Fonts, most recent first.
     #[serde(default)]
     pub recent_fonts: Vec<String>,
@@ -1827,6 +1830,7 @@ impl Default for UiState {
             recent_looked_up: HashSet::new(),
             recent_pending: HashMap::new(),
             last_folders: HashMap::new(),
+            schnitt_macro: Default::default(),
             recent_fonts: vec![],
             recent_commands: vec![],
             command_uses: Default::default(),

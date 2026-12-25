@@ -887,6 +887,7 @@ fn run_ui_part6(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
         crate::touch::TOGGLE_MODE => crate::touch::toggle_mode(app),
         crate::schnitt::COMMAND => crate::schnitt::open(app, p),
         crate::schnitt::CHOOSE_BLOCK => crate::schnitt::choose_block(app, p),
+        crate::schnitt::macro_window::OPEN => crate::schnitt::macro_window::open(app, p),
         crate::schnitt::layout::LAY_OUT => crate::schnitt::layout::lay_out(app, p),
         crate::schnitt::layout::SAVE_PDF => crate::schnitt::layout::save_pdf(app, p),
         crate::schnitt::export::SAVE_COLLECTION | crate::schnitt::export::SAVE_FOLDER => crate::schnitt::export::save(app, id, p),

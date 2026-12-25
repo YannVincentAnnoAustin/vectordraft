@@ -248,6 +248,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
         super::flatten::pump,
         super::preset_manager::pump,
         super::repeater_style::pump,
+        crate::schnitt::macro_window::pump,
         super::print::pump,
         super::javascript_files::pump,
         super::script_check::pump,

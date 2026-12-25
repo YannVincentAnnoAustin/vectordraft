@@ -10952,7 +10952,6 @@ file-filter	Applications	Anwendungen
 	Choose Basic Block	Grundschnitt wählen
 	Pattern File	Schnittdatei
 	Draft blocks in {file}. A click inserts one:	Entwurfsblöcke in {file}. Ein Klick fügt einen ein:
-	Grey ones are not independent yet: make them independent in Seamly, save, and choose the file again.	Graue sind noch nicht unabhängig: in Seamly „Block unabhängig machen“ wählen, speichern und die Datei neu wählen.
 	Close List	Liste schließen
 @msg	The file has no draft block	Die Datei hat keinen Entwurfsblock
 @msg	This is not a pattern file	Das ist keine Schnittdatei
@@ -10960,7 +10959,6 @@ file-filter	Applications	Anwendungen
 @msg	The unit of the pattern file is unknown: {unit}	Die Maßeinheit der Schnittdatei ist unbekannt: {unit}
 @msg	The pattern file has too many objects	Die Schnittdatei hat zu viele Objekte
 @msg	the pattern file is too large	Die Schnittdatei ist zu groß
-@msg	This draft block is not independent yet. Make it independent in Seamly, save it and choose the file again	Dieser Entwurfsblock ist noch nicht unabhängig. In Seamly „Block unabhängig machen“ wählen, speichern und die Datei neu wählen
 @msg	This draft block has no lines	Dieser Entwurfsblock hat keine Linien
 @msg	This draft block is too large for an artboard	Dieser Entwurfsblock ist zu groß für eine Zeichenfläche
 @msg	Some lines did not quite meet and were joined	Einige Linien trafen sich nicht ganz und wurden verbunden
@@ -11095,3 +11093,54 @@ file-filter	Applications	Anwendungen
 	All Steps in One File	Alle Schritte in einer Datei
 @msg	there is no step to export	Es gibt keinen Schritt zum Speichern: Alle Zeichenflächen sind leer oder ausgelegte Blätter
 @msg	this is the document's own file: choose another name	Das ist die Datei des Dokuments selbst: Wähle einen anderen Namen
+	Macro…	Makro …
+	Macro	Makro
+	Macro Window	Fenster „Makro“
+	Basic Block	Grundschnitt
+	Measures	Maße
+	Folder of Basic Blocks…	Ordner für Grundschnitte …
+	Folder of Measures…	Ordner für Maße …
+	Basic Block File…	Grundschnitt-Datei …
+	Measure File…	Maßdatei …
+	Reload	Neu laden
+	No basic block (.sm2d) in {folder}.	Kein Grundschnitt (.sm2d) in {folder}.
+	No measure file (.xlsx or .smis) in {folder}.	Keine Maßdatei (.xlsx oder .smis) in {folder}.
+	Draft Block	Entwurfsblock
+	Choose a basic block and a file of measures. The pieces show here before you insert them.	Wähle einen Grundschnitt und eine Maßdatei. Hier siehst du die Teile, bevor du sie einfügst.
+	This basic block needs no measures.	Dieser Grundschnitt braucht keine Maße.
+	Short Name	Kürzel
+	Value (cm)	Wert (cm)
+	Note	Hinweis
+	missing: enter it in the file of measures	fehlt: trag es in der Maßdatei ein
+	changed, this time only	geändert, nur dieses Mal
+	Does not follow {names}: change it here, too	Rechnet nicht mit {names} mit: auch hier ändern
+	Substitute {n} from the basic block	Ersatzwert {n} aus dem Grundschnitt
+	Empty: the basic block does without it	Leer: Der Grundschnitt rechnet ohne dieses Maß
+	Check: worked out with the empty {names}	Prüfen: mit leerem {names} berechnet
+	Choose a basic block first.	Wähle zuerst einen Grundschnitt.
+	Choose a file of measures first.	Wähle zuerst eine Maßdatei.
+	These measures are missing: {names}	Diese Maße fehlen: {names}
+	Parts of the basic block could not be worked out.	Teile des Grundschnitts lassen sich nicht berechnen.
+	This draft block has nothing to insert.	In diesem Entwurfsblock ist nichts zum Einfügen.
+	The file is open in Excel: what was saved last is read. Save it there, then choose Reload.	Die Datei ist in Excel offen: Gelesen wird der zuletzt gespeicherte Stand. Speichere sie dort und wähle „Neu laden“.
+	All together: {w} × {h} cm	Alles zusammen: {w} × {h} cm
+	Preview of the pieces. {size}	Vorschau der Teile. {size}
+	Table of Measures	Maßtabelle
+	Grey ones hang on formulas: insert them with Macro… and a file of measures.	Graue hängen an Formeln: Füge sie mit „Makro …“ und einer Maßdatei ein.
+@msg	This draft block is not independent yet. Insert it with Macro… and a file of measures	Dieser Entwurfsblock ist noch nicht unabhängig. Füge ihn mit „Makro …“ und einer Maßdatei ein
+@msg	This basic block needs a file of measures	Dieser Grundschnitt braucht eine Maßdatei
+@msg	This is not a measure file	Das ist keine Maßdatei
+@msg	This is not a measure file: {why}	Das ist keine Maßdatei: {why}
+@msg	The unit of the measure file is unknown: {unit}	Die Einheit der Maßdatei ist unbekannt: {unit}
+@msg	The measure file has too many measures	Die Maßdatei hat zu viele Maße
+@msg	This is not an Excel file that can be read: {why}	Diese Excel-Datei lässt sich nicht lesen: {why}
+@msg	Old Excel files (.xls) and files with a password cannot be read. Save it as .xlsx without a password	Alte Excel-Dateien (.xls) und Dateien mit Kennwort gehen nicht. Speichere sie als .xlsx ohne Kennwort
+@msg	The Excel file is too large	Die Excel-Datei ist zu groß
+@msg	The Excel file has no table of measures: a row with “Kürzel” and “Körpermaß” or “Konstruktionsmaß” is needed	In der Excel-Datei ist keine Maßtabelle: Es braucht eine Zeile mit den Überschriften „Kürzel“ und „Körpermaß“ oder „Konstruktionsmaß“
+@msg	The formula in cell {cell} has no value yet: open the file in Excel and save it once	Die Formel in Zelle {cell} ist noch nicht berechnet: Öffne die Datei in Excel und speichere sie einmal
+@msg	Cell {cell} shows the error {error}	Zelle {cell} zeigt den Fehler {error}
+@msg	Cell {cell} is no measure: {text}	Zelle {cell} ist kein Maß: {text}
+@msg	These measures are missing: {names}	Diese Maße fehlen: {names}
+@msg	These parts of the basic block could not be worked out: {names}	Diese Teile des Grundschnitts lassen sich nicht berechnen: {names}
+@msg	The basic block does not ask for the measure {name}	Der Grundschnitt fragt nicht nach dem Maß {name}
+@msg	Some objects of this draft block could not be worked out	Manches in diesem Entwurfsblock ließ sich nicht berechnen

@@ -34,6 +34,7 @@ pub(crate) mod draft;
 pub mod export;
 mod label;
 pub mod layout;
+pub mod macro_window;
 pub(crate) mod notice;
 use label::label_section;
 use layout::layout_section;
@@ -54,6 +55,7 @@ pub fn menu() -> Vec<Node> {
     items.extend([
         Sep,
         c("Insert Basic Block…", CHOOSE_BLOCK),
+        c("Macro…", macro_window::OPEN),
         c("New Step", "schnitt.step"),
         c("Lay Out Pieces", layout::LAY_OUT),
         c("Save Sheets as PDF…", layout::SAVE_PDF),
@@ -124,6 +126,12 @@ fn blocks_of(app: &mut VectorcraftApp, file: String, source: Value) -> Result<Va
     if blocks.is_empty() {
         return Err(tl!("The file has no draft block").to_owned());
     }
+    // Blocks that hang on formulas are worked out with measures, which the Macro window asks for.
+    if blocks.iter().all(|b| b["free"] != true) && app.session.execute("schnitt.macroPreview", &source).is_ok_and(|p| p["parametric"] == true) {
+        let mut p = source;
+        p["name"] = json!(file);
+        return macro_window::open(app, &p);
+    }
     let only = blocks.len() == 1;
     if let Some(ctx) = &app.ui_ctx {
         let id = blocks_id();
@@ -155,11 +163,16 @@ fn show_blocks(app: &mut VectorcraftApp) -> Result<(), String> {
 
 /// The blocks of the file chosen last, each with a button that inserts it.
 fn blocks_section(app: &mut VectorcraftApp, ui: &mut Ui) {
-    if clicked(&Button::new(tl!("Insert Basic Block…")).show(ui))
-        && let Err(e) = choose_block(app, &Value::Null)
-    {
-        app.status(e);
-    }
+    let _ = Row::new().wrap(true).show(ui, |ui, _| {
+        if clicked(&Button::new(tl!("Insert Basic Block…")).show(ui))
+            && let Err(e) = choose_block(app, &Value::Null)
+        {
+            app.status(e);
+        }
+        if clicked(&Button::new(tl!("Macro…")).show(ui)) {
+            run(app, macro_window::OPEN, json!({}));
+        }
+    });
     let id = blocks_id();
     let Some(Blocks { source, file, blocks }) = ui.data(|d| d.get_temp::<Blocks>(id)) else { return };
     Text::new(crate::i18n::fmt(tl!("Draft blocks in {file}. A click inserts one:"), &[("file", &file)])).show(ui);
@@ -176,7 +189,7 @@ fn blocks_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         }
     });
     if dependent {
-        Text::new(tl!("Grey ones are not independent yet: make them independent in Seamly, save, and choose the file again.")).show(ui);
+        Text::new(tl!("Grey ones hang on formulas: insert them with Macro… and a file of measures.")).show(ui);
     }
     if clicked(&Button::new(tl!("Close List")).show(ui)) {
         ui.data_mut(|d| d.remove::<Blocks>(id));
@@ -203,7 +216,7 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
     let made = done["pieces"].as_array().is_some_and(|p| !p.is_empty());
     if !done["warning"].is_string() && made {
         match id {
-            "schnitt.insertBlock" => app.status(tl!("The pieces are ready to be changed. The draft stays beside them.")),
+            "schnitt.insertBlock" | "schnitt.macro" => app.status(tl!("The pieces are ready to be changed. The draft stays beside them.")),
             "schnitt.take" => app.status(tl!("The pieces were taken from the draft. The draft stays beside them.")),
             _ => {}
         }
@@ -212,7 +225,7 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
         draft::undone(app);
     }
     let index = match id {
-        "schnitt.step" | "schnitt.testPiece" | "schnitt.insertBlock" | "schnitt.copyOut" => &done["index"],
+        "schnitt.step" | "schnitt.testPiece" | "schnitt.insertBlock" | "schnitt.macro" | "schnitt.copyOut" => &done["index"],
         "schnitt.layout" => {
             layout::laid_out(app, done);
             &done["artboards"][0]["index"]
