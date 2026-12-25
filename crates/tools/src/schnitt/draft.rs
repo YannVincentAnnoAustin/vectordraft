@@ -153,6 +153,7 @@ pub fn copyable_at(doc: &Document, isolation: Option<NodeId>, at: Point) -> Draf
     draft
 }
 
-fn is_dashed(doc: &Document, id: NodeId) -> bool {
+/// Is path `id` drawn dashed, as construction lines are?
+pub fn is_dashed(doc: &Document, id: NodeId) -> bool {
     doc.node(id).and_then(|n| n.appearance.stroke()).is_some_and(|s| s.dash.is_some())
 }

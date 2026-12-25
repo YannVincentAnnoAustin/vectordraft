@@ -339,3 +339,20 @@ fn a_piece_that_is_gone_has_no_pocket() {
     assert_eq!(t.s.tool_options()["placed"], false);
     t.key(ToolKey::Enter);
 }
+
+/// Why it can't be drawn is about the measures it was said for, and Escape ends it, too.
+#[test]
+fn what_the_tool_said_goes_once_it_fits() {
+    let (mut t, _) = skirt();
+    t.s.select_tool(TOOL, ViewInfo::default()).unwrap();
+    t.option_values(TOOL, json!({ "kind": "trousers", "waist": 25 }));
+    t.click(cm(21.0, 0.0));
+    assert!(t.s.tool_said().is_some() && t.s.tool_options()["error"].is_string(), "{}", t.s.tool_options());
+    assert_eq!(t.option(TOOL, "waist", json!(4.5))["error"], Value::Null);
+    assert_eq!(t.s.tool_said(), None);
+    t.key(ToolKey::Escape);
+    t.click(cm(10.0, 30.0));
+    assert!(t.s.tool_said().is_some());
+    t.key(ToolKey::Escape);
+    assert_eq!(t.s.tool_said(), None);
+}

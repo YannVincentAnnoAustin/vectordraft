@@ -1,7 +1,6 @@
 //! The Pocket tool in the panel: the kind first, then what belongs to it, then the measures that matter.
 
-use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, Entry, Show as _, ShowContainer as _};
 use craft::ui::display::Text;
 use craft::ui::form::Field as Row;
 use craft::ui::pickers::Select;
@@ -105,19 +104,13 @@ pub(super) fn pocket_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     Row::new(tl!("Kind of Pocket")).show(ui, |ui, _| {
         if let Some(kind) = Select::new(tl!("Kind of Pocket"), Bind::given(kind.key()), &kinds).show(ui).events.committed() {
             set = Some(json!({ "kind": kind }));
-            // Chosen with the mouse, the list lets go of the keys, so that Enter draws the pocket
-            // and does not open the list again.
-            if ui.input(|i| i.pointer.any_released())
-                && let Some(id) = ui.memory(|m| m.focused())
-            {
-                ui.memory_mut(|m| m.surrender_focus(id));
-            }
+            super::let_go_after_click(ui);
         }
     });
     Text::new(hint(kind, &o)).show(ui);
     for (tick, _) in kind.ticks() {
         let key = tick.key();
-        let on = Checkbox::new(Bind::given(o[key] == true)).label(tl!(tick_name(*tick))).show(ui).value().copied();
+        let on = super::tick(ui, o[key] == true, tl!(tick_name(*tick)));
         set = on.map(|on| json!({ key: on })).or(set);
     }
     // The tool tells only the measures that matter with what is ticked.

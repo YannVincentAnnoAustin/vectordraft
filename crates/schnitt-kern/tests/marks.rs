@@ -68,6 +68,10 @@ fn the_arrow_of_a_grain_line_points_down_the_page_unless_told_otherwise() {
         assert_eq!(marks::grain_between(g.nodes[1].p, g.nodes[4].p, Arrow::Down).unwrap(), down);
     }
     assert_eq!(marks::grain(&l, at, Vec2::new(1.0, 1.0)).unwrap(), down);
+    // Next to nothing is drawn a second time at the end without a head: the shaft and one head are there.
+    let (one, two) = (schnitt_kern::measure::length(&down), schnitt_kern::measure::length(&both));
+    let shaft = down.nodes[1].p.distance(down.nodes[4].p);
+    assert!((two - one - (one - shaft)).abs() < 0.1 && one > shaft, "{one} {two} {shaft}");
     assert!(marks::grain_between(at, at, Arrow::Down).is_none());
 }
 

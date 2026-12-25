@@ -171,3 +171,22 @@ fn of_two_lines_beside_each_other_the_middle_stays() {
     }
     near(length(&mid), 20.0_f64.hypot(0.5), TENTH);
 }
+
+/// A dashed construction line that runs along the armhole, nearer to the click than the edge is.
+#[test]
+fn the_edge_of_a_piece_comes_before_a_construction_line_beside_it() {
+    let mut t = sheet();
+    let id = front(&mut t);
+    let beside = path(&mut t, &d(&[("M", &[(16.15, 6.0)]), ("L", &[(16.15, 13.0)])]));
+    t.run("select.set", json!({ "ids": [beside.0] }));
+    t.run("stroke.set", json!({ "dash": [4.0, 4.0] }));
+    t.s.select_tool(TOOL, ViewInfo::default()).unwrap();
+    t.click(cm(16.15, 11.0));
+    t.click(cm(19.5, 20.0));
+    assert_eq!(t.s.tool_options()["found"], "along", "{:?}", t.s.tool_said());
+    let kinked = kink(&outline(&t, id));
+    t.key(ToolKey::Enter);
+    let now = outline(&t, id);
+    assert!(now.closed && kinked > 10.0 && now.nodes.len() == 7, "{now:?}");
+    assert!(t.doc().node(beside).is_some());
+}

@@ -20,9 +20,12 @@ const WIDEST: f32 = 300.0;
 fn said(app: &VectorcraftApp) -> Option<String> {
     let id = app.session.tool_id();
     let text = app.session.tool_said().filter(|_| TOOLS.iter().any(|t| t.id == id))?;
-    // The user asked for nothing by a command's name: only the reason counts.
-    let reason = text.strip_prefix("invalid parameters for `schnitt.").and_then(|t| t.split_once("`: ")).map_or(text, |(_, why)| why);
-    Some(crate::i18n::msg(reason))
+    Some(crate::i18n::msg(reason(text)))
+}
+
+/// An error without the name of the command: the user asked for nothing by that name.
+pub(super) fn reason(text: &str) -> &str {
+    text.strip_prefix("invalid parameters for `schnitt.").and_then(|t| t.split_once("`: ")).map_or(text, |(_, why)| why)
 }
 
 /// The message at the top of the panel.

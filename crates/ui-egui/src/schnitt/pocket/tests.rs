@@ -43,6 +43,7 @@ fn the_list_chooses_the_kind_and_a_tick_brings_its_measure() {
     panel.click_role(tick_name(Tick::Facing), Role::CHECK_BOX);
     panel.frame();
     assert!(panel.shows(width));
+    assert_eq!(panel.ctx().memory(|m| m.focused()), None, "Enter would change the tick again");
 }
 
 #[test]

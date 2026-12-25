@@ -125,7 +125,7 @@ fn file_blocks(app: &mut VectorcraftApp, path: &std::path::Path) -> Result<Value
 
 /// The only draft block of a file is inserted at once; of several the panel lists the names.
 fn blocks_of(app: &mut VectorcraftApp, file: String, source: Value) -> Result<Value, String> {
-    let listed = app.run("schnitt.blocks", source.clone())?;
+    let listed = app.run("schnitt.blocks", source.clone()).map_err(|e| notice::reason(&e).to_owned())?;
     let blocks = listed["blocks"].as_array().cloned().unwrap_or_default();
     if blocks.is_empty() {
         return Err(tl!("The file has no draft block").to_owned());
@@ -343,7 +343,7 @@ fn copy_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let mut set = None;
     Text::new(tl!("Click the pieces you want, or drag across them. With Alt you take single areas, which make one piece together. Enter copies them onto a new step.")).show(ui);
     let lines = o["lines"] == true;
-    if let Some(on) = Checkbox::new(Bind::given(lines)).label(tl!("Copy the Lines Inside Too")).show(ui).value().copied() {
+    if let Some(on) = tick(ui, lines, tl!("Copy the Lines Inside Too")) {
         set = Some(json!({ "lines": on }));
     }
     let some = o["areas"].as_u64().unwrap_or(0) > 0;
@@ -429,7 +429,7 @@ fn spread_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     if drawn == 2 {
         set = number(ui, "Lines, Evenly Spread", o["count"].as_f64(), 0).map(|v| json!({ "count": v })).or(set);
     }
-    let round = Checkbox::new(Bind::given(o["round"] == true)).label(tl!("Round the Edge Across the Gaps")).show(ui).value().copied();
+    let round = tick(ui, o["round"] == true, tl!("Round the Edge Across the Gaps"));
     if let Some(on) = round {
         set = Some(json!({ "round": on }));
     }
@@ -525,7 +525,7 @@ fn placket_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     field(ui, "Overlap (cm)", "overlap", 2);
     field(ui, "Width of the Facing (cm)", "facing", 2);
     field(ui, "Facing on the Shoulder (cm)", "shoulder", 2);
-    let on = Checkbox::new(Bind::given(o["attached"] == true)).label(tl!("Facing Cut in One")).show(ui).value().copied();
+    let on = tick(ui, o["attached"] == true, tl!("Facing Cut in One"));
     field(ui, "Buttons", "buttons", 0);
     field(ui, "First Button from the Top (cm)", "first", 2);
     field(ui, "Between Buttons (cm)", "spacing", 2);
@@ -598,7 +598,7 @@ fn sleeve_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     field(ui, "Less Ease by (cm)", "less");
     let switches = [("Elbow Dart", "dart"), ("Hem Width Comes Out by Itself", "freeHem"), ("Marks on the Armholes, Too", "marks")];
     for (label, key) in switches.into_iter().filter(|(_, key)| o[*key].is_boolean()) {
-        let on = Checkbox::new(Bind::given(o[key] == true)).label(tl!(label)).show(ui).value().copied();
+        let on = tick(ui, o[key] == true, tl!(label));
         set = on.map(|on| json!({ key: on })).or(set);
     }
     let of = |key: &str| c[key].as_f64().unwrap_or_default();
@@ -660,7 +660,7 @@ fn allowance_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let hem = o["hem"] == true;
     let width = |v: f64, hem: bool| if hem { json!({ "hemWidth": v }) } else { json!({ "width": v }) };
     let mut set = number(ui, "Width (cm)", o["width"].as_f64(), 2).map(|v| width(v, hem));
-    let folded = Checkbox::new(Bind::given(hem)).label(tl!("Folded Over as a Hem")).show(ui).value().copied();
+    let folded = tick(ui, hem, tl!("Folded Over as a Hem"));
     if let Some(on) = folded {
         set = Some(json!({ "hem": on }));
     }
@@ -673,7 +673,7 @@ fn allowance_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     ];
     set = buttons(ui, &presets).or(set);
     if o["darts"] == true {
-        let other = Checkbox::new(Bind::given(o["otherSide"] == true)).label(tl!("Dart Lies to the Other Side")).show(ui).value().copied();
+        let other = tick(ui, o["otherSide"] == true, tl!("Dart Lies to the Other Side"));
         set = other.map(|on| json!({ "otherSide": on })).or(set);
     }
     for note in o["notes"].as_array().into_iter().flatten().filter_map(Value::as_str) {
@@ -720,8 +720,17 @@ fn corner_section(ui: &mut Ui, o: &Value) -> Option<Value> {
     buttons(ui, &sharp).or(set)
 }
 
-/// Chosen with the mouse, a list lets go of the keys, so that Enter goes to the tool and does not open
-/// the list again.
+/// A tick with a label; whether it is on now when this pass changed it.
+fn tick(ui: &mut Ui, on: bool, label: &'static str) -> Option<bool> {
+    let now = Checkbox::new(Bind::given(on)).label(label).show(ui).value().copied();
+    if now.is_some() {
+        let_go_after_click(ui);
+    }
+    now
+}
+
+/// Chosen with the mouse, a list or a tick lets go of the keys, so that Enter goes to the tool and does
+/// not open the list or change the tick again.
 fn let_go_after_click(ui: &Ui) {
     if ui.input(|i| i.pointer.any_released())
         && let Some(id) = ui.memory(|m| m.focused())

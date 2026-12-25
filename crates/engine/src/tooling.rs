@@ -1554,6 +1554,9 @@ impl Session {
             }
             return Ok(vec![]);
         }
+        if key == ToolKey::Escape {
+            self.tool_said = None;
+        }
         let acts = self.with_tool_cx(view, |t, cx| t.key(cx, key, mods));
         self.take_tool_panic()?;
         // A key that cancels a gesture may put back options the gesture changed (Escape on an
@@ -1976,6 +1979,10 @@ impl Session {
         let first = |k: &str| k == "queue" || k == "kind";
         let ordered = || values.iter().filter(|(k, _)| first(k)).chain(values.iter().filter(|(k, _)| !first(k)));
         let mut other = (!active).then(|| self.make_tool(id.unwrap_or_default()));
+        if active {
+            // What the tool said was about how it was set before.
+            self.tool_said = None;
+        }
         let t = other.as_deref_mut().unwrap_or(self.tool.as_mut());
         for (k, v) in ordered() {
             t.set_option(k, v);

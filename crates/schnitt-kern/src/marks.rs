@@ -118,7 +118,8 @@ pub fn grain_pointing(outline: &Line, at: Point, along: Vec2, arrow: Arrow) -> O
 
 /// The grain line drawn from `a` to `b`, as one path of eight points: its ends are the second and the
 /// fifth, whatever the arrow, so that the line keeps the way it was drawn and layout finds its ends.
-/// The points of a head that is left out lie on the line.
+/// The points of a head that is left out lie on the line right at its end: farther in, the line would be
+/// drawn twice there and look thick, and on the end itself they would be taken for one point with it.
 pub fn grain_between(a: Point, b: Point, arrow: Arrow) -> Option<Line> {
     if !(a.is_finite() && b.is_finite() && a.distance(b) > SAME) {
         return None;
@@ -131,8 +132,9 @@ pub fn grain_between(a: Point, b: Point, arrow: Arrow) -> Option<Line> {
         Arrow::Both => (true, true),
     };
     let side = Vec2::new(-along.y, along.x) * (0.35 * HEAD);
-    let head = along * HEAD;
     let spread = |there: bool| if there { side } else { Vec2::ZERO };
+    let back = |there: bool| along * if there { HEAD } else { 0.01 };
     let (sa, sb) = (spread(at_a), spread(at_b));
-    Some(Line::polyline([a + head + sa, a, a + head - sa, a, b, b - head + sb, b, b - head - sb]))
+    let (ha, hb) = (back(at_a), back(at_b));
+    Some(Line::polyline([a + ha + sa, a, a + ha - sa, a, b, b - hb + sb, b, b - hb - sb]))
 }

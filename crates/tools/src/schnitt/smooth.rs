@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use vectorcraft_doc::{Document, NodeId};
 
 use super::bridge::{self, PT_PER_CM, to_cm, to_pt};
+use super::draft::is_dashed;
 use super::pick::{lines_at, seam_at};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
@@ -119,6 +120,8 @@ fn under(cx: &ToolContext, p: Point, first: Option<Picked>) -> Option<Picked> {
     // The outline of a piece goes before a line that lies on it.
     let mut all: Vec<(f64, NodeId, bool)> = edge.into_iter().chain(drawn).collect();
     all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // A construction line beside it, which is drawn dashed, comes after both.
+    all.sort_by_key(|(_, id, _)| is_dashed(cx.doc, *id));
     let fits = |id: NodeId, closed: bool| first.is_none_or(|f| f.id == id || (!closed && line(cx.doc, f.id).is_some_and(|l| !l.closed)));
     let found = all.iter().find(|(_, id, closed)| fits(*id, *closed)).or_else(|| all.first())?;
     Some(Picked { id: found.1, at: p })
