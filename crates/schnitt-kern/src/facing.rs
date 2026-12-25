@@ -305,3 +305,45 @@ pub(crate) fn run_through(outline: &Line, line: &Line, p: Point) -> Option<Line>
     let part = parts.into_iter().min_by(|a, b| of(a).total_cmp(&of(b)))?;
     (of(&part) < ON && on_edge(part.nodes.first()) && on_edge(part.nodes.last())).then_some(part)
 }
+
+/// Fold the facing `f` out over the edge from `a` to `b` that closes `outline`: its mirror image goes on
+/// from there, so that `a`-`b` is a fold. `segments` tells what each segment of the outline comes from;
+/// the facing's name those of the outline.
+pub(crate) fn fold_out(outline: &mut Line, segments: &mut Vec<Option<usize>>, f: &Facing, [a, b]: [Point; 2]) -> Option<()> {
+    let mirror = Affine::reflect(a, b - a);
+    let (image, from, [at_b, at_a]) = image(f, a, b, mirror)?;
+    segments.pop();
+    segments.extend(from.into_iter().map(|i| i.and_then(|i| segments.get(i).copied().flatten())).collect::<Vec<_>>());
+    // A curve that ends on the fold goes on in its mirror image, as long as it is on the facing.
+    let bent = |own: Point, p: Point, h: Point| if h == p { own } else { mirror * h };
+    if let Some(k) = outline.nodes.first_mut() {
+        k.h_in = bent(k.p, at_b.p, at_b.h_out);
+    }
+    if let Some(k) = outline.nodes.last_mut() {
+        k.h_out = bent(k.p, at_a.p, at_a.h_in);
+    }
+    outline.nodes.extend(image);
+    Some(())
+}
+
+/// Points, the segment each edge between them mirrors, and the facing's own two points at the fold.
+type Image = (Vec<Node>, Vec<Option<usize>>, [Node; 2]);
+
+/// The edge of the facing `f` mirrored, from the fold's start `a` round to its end `b`, without these
+/// two points; the segment of the wide piece that each of its segments mirrors; and the facing's own
+/// points at `b` and `a`.
+fn image(f: &Facing, a: Point, b: Point, mirror: Affine) -> Option<Image> {
+    let nodes = &f.piece.outline.nodes;
+    let n = nodes.len();
+    let at = |p: Point| nodes.iter().position(|k| k.p.distance(p) < 1e-6);
+    let (from, to) = (at(b)?, at(a)?);
+    // On the facing the edge runs from the fold's end to its start; mirrored it runs back.
+    let steps = (to + n - from) % n;
+    let mirrored = |k: &Node| {
+        let m = k.turned(mirror);
+        Node { h_in: m.h_out, h_out: m.h_in, ..m }
+    };
+    let between = (1..steps).rev().filter_map(|k| nodes.get((from + k) % n)).map(mirrored).collect();
+    let segments = (0..steps).rev().map(|k| f.segments.get((from + k) % n).copied().flatten()).collect();
+    Some((between, segments, [*nodes.get(from)?, *nodes.get(to)?]))
+}

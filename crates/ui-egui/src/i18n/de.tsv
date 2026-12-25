@@ -10959,6 +10959,8 @@ file-filter	Applications	Anwendungen
 	 the front armhole, then the back one  |  	 auf das vordere, dann auf das hintere Armloch  |  
 	 draws the sleeve  |  	 zeichnet den Ärmel  |  
 	 from where the pocket opening starts in its direction  |  	 vom Anfang des Eingriffs in seine Richtung zeichnet die Tasche  |  
+	 the waist, then the side seam, or the seam the pocket goes into  |  	 auf die Taille, dann auf die Seitennaht, oder auf die Naht mit der Tasche  |  
+	 draws the pocket  |  	 zeichnet die Tasche  |  
 	 cancels	 bricht ab
 	Width of the Facing (cm)	Belegbreite (cm)
 	Facing on the Shoulder (cm)	Beleg an der Schulter (cm)
@@ -10972,9 +10974,10 @@ file-filter	Applications	Anwendungen
 @msg	This edge is not straight: it bends most {cm} cm from its upper end. Move the point there until the edge is straight, or divide the piece there	Diese Kante ist nicht gerade: {cm} cm unter ihrem oberen Ende hat sie einen Knick. Schieb den Punkt dort, bis die Kante gerade ist, oder teile das Teil an dieser Stelle
 @msg	The facing does not fit on the piece	Der Beleg passt nicht auf das Teil
 @msg	Not all buttons have room	Nicht alle Knöpfe haben Platz
-	Welt Pocket Tool	Paspeltasche
+	Pocket Tool	Tasche
+	Pocket	Tasche
 	Welt Pocket	Paspeltasche
-	Draws a welt pocket with your measures on a pattern piece, with its bag and strip.	Zeichnet eine Paspeltasche mit deinen Maßen auf ein Schnittteil, dazu Taschenbeutel und Paspelstreifen.
+	Draws a pocket of the kind you choose on a pattern piece, with the pieces to cut for it.	Zeichnet eine Tasche der gewählten Art auf ein Schnittteil, dazu alle Teile zum Zuschneiden.
 	Press where the opening begins and drag the way it runs. Shift keeps it straight.	Drück dort, wo der Eingriff beginnt, und zieh in seine Richtung. Mit ⇧ bleibt er gerade.
 	Length of the Opening (cm)	Eingrifflänge (cm)
 	Width of a Welt (cm)	Breite einer Paspel (cm)
@@ -10982,8 +10985,70 @@ file-filter	Applications	Anwendungen
 	Past the Opening (cm)	Überstand am Eingriff (cm)
 	Width of the Strip (cm)	Breite des Streifens (cm)
 	Bag on the Other Side	Beutel auf die andere Seite
-	Draw Bag and Strip as Pieces	Beutel und Streifen als Teile zeichnen
+	Draw the Pieces Beside It	Teile daneben zeichnen
 @msg	The measures of the pocket must be larger than 0	Die Maße der Tasche müssen größer als 0 sein
+@msg	Click the waist first, then the side seam beside it	Klick zuerst auf die Taille, dann auf die Seitennaht daneben
+@msg	Click the seam the pocket goes into	Klick auf die Naht, in die die Tasche kommt
+@msg	There is a dart here. Click the seam beside it	Hier ist ein Abnäher. Klick auf die Naht daneben
+@msg	The seam is too short for this pocket	Die Naht ist für diese Tasche zu kurz
+@msg	The opening leaves the piece	Der Eingriff läuft aus dem Teil heraus
+@msg	The opening runs through a dart. Start it beside the dart, or turn the dart to another place first	Der Eingriff läuft durch einen Abnäher. Fang ihn neben dem Abnäher an oder dreh den Abnäher vorher an eine andere Stelle
+@msg	A dart in the pocket bag cannot be closed. Turn it to another place first, or make the bag smaller	Ein Abnäher im Taschenbeutel lässt sich nicht schließen. Dreh ihn vorher an eine andere Stelle oder mach den Beutel kleiner
+@msg	The bag must reach deeper than the opening	Der Beutel muss tiefer reichen als der Eingriff
+@msg	The bag does not fit here. Change its measures	Der Beutel passt hier nicht. Ändere seine Maße
+@msg	The turn-in does not fit here. Make it narrower, or take a facing instead	Der Umschlag passt hier nicht. Mach ihn schmaler oder nimm einen Beleg
+@msg	The pocket reaches beyond the edge of the piece	Die Tasche ragt über den Rand des Teils hinaus
+	Single-Welt Pocket	Leistentasche
+	Flap Pocket	Klappentasche
+	Front Opening, Slanted	Eingriff vorne, schräg
+	Trouser Pocket, Slanted	Hosentasche, schräg
+	Front Opening, Round	Eingriff vorne, rund
+	Front Opening, Square	Eingriff vorne, eckig
+	Jeans Pocket at the Front	Jeanstasche vorne
+	Patch Pocket	Aufgesetzte Tasche
+	Pocket in the Seam	Nahttasche
+	Kind of Pocket	Taschenart
+	Width at the Top (cm)	Breite oben (cm)
+	Width of the Broad Welt (cm)	Breite der Leiste (cm)
+	Height of the Flap (cm)	Klappenhöhe (cm)
+	Point in the Middle, 0 for None (cm)	Spitze in der Mitte, 0 für keine (cm)
+	At the Waist, from the Corner (cm)	An der Taille, ab der Ecke (cm)
+	At the Side Seam, from the Corner (cm)	An der Seitennaht, ab der Ecke (cm)
+	Roundness of the Opening (%)	Rundung des Eingriffs (%)
+	Straight Down (cm)	Gerade nach unten (cm)
+	Bag Past the Opening at the Waist (cm)	Beutel an der Taille neben dem Eingriff (cm)
+	Bag Below the Opening (cm)	Beutel unter dem Eingriff (cm)
+	Bag Down the Centre Front (cm)	Beutel an der vorderen Mitte entlang (cm)
+	Small Bag off the Centre Front (cm)	Kleiner Beutel ab der vorderen Mitte (cm)
+	Width of the Turn-In (cm)	Breite des Umschlags (cm)
+	Cloth Behind the Opening (cm)	Stoffbeleg hinter dem Eingriff (cm)
+	Coin Pocket: Width (cm)	Münztasche: Breite (cm)
+	Coin Pocket: Height (cm)	Münztasche: Höhe (cm)
+	Coin Pocket: Below the Waist (cm)	Münztasche: unter der Taille (cm)
+	Coin Pocket: off the Side Seam (cm)	Münztasche: ab der Seitennaht (cm)
+	Width at the Bottom (cm)	Breite unten (cm)
+	Height in the Middle (cm)	Höhe in der Mitte (cm)
+	From the Upper End of the Seam (cm)	Ab dem oberen Ende der Naht (cm)
+	Width of the Bag (cm)	Breite des Beutels (cm)
+	Pocket Bag	Taschenbeutel
+	Strip for the Welts	Paspelstreifen
+	Welt to Be Cut	Leiste zum Zuschneiden
+	Welt Cut Double, with a Fold	Leiste doppelt, mit Umbruch
+	Pocket Flap	Klappe
+	Ends Run with the Grain	Enden laufen im Fadenlauf
+	Small Pocket Bag	Kleiner Taschenbeutel
+	Large Pocket Bag	Großer Taschenbeutel
+	Turn-In at the Opening	Umschlag am Eingriff
+	Facing Along the Opening	Beleg am Eingriff
+	Cloth on the Large Bag	Stoffbeleg auf dem großen Beutel
+	Coin Pocket	Münztasche
+	Draw Pocket	Tasche zeichnen
+	Length of the opening: {n} cm	Eingrifflänge: {n} cm
+	Click the waist where the opening begins, then the side seam where it ends. Or drag from one to the other. A click on the corner takes the measures typed here.	Klick auf die Taille, wo der Eingriff beginnt, dann auf die Seitennaht, wo er endet. Oder zieh von der einen zur anderen. Ein Klick auf die Ecke nimmt die Maße, die hier stehen.
+	Now click the side seam where the opening ends.	Klick jetzt auf die Seitennaht, wo der Eingriff endet.
+	Drag an end of the opening or type how far it is from the corner. Enter draws the pocket.	Zieh an einem Ende des Eingriffs oder tippe seinen Abstand zur Ecke ein. Enter zeichnet die Tasche.
+	Click the seam the pocket goes into.	Klick auf die Naht, in die die Tasche kommt.
+	Change the measures until it is right. Enter draws the pocket.	Ändere die Maße, bis alles passt. Enter zeichnet die Tasche.
 	Dart Lies to the Other Side	Abnäher liegt zur anderen Seite
 @msg	There is no room for a roof over the dart	Für ein Dach über dem Abnäher ist kein Platz. Dort läuft die Schnittlinie gerade
 @msg	The piece has no cutting line now	Das Teil hat jetzt keine Schnittlinie

@@ -53,7 +53,7 @@ fn seam_of(p: &Value, found: &Found, c: &str) -> Result<usize> {
 }
 
 /// What the seams of `found` were given, for those of `new`, whose segments come from these.
-fn given_for(found: &Found, new: &Line, segments: &[Option<usize>]) -> Option<Vec<keep::Given>> {
+pub(super) fn given_for(found: &Found, new: &Line, segments: &[Option<usize>]) -> Option<Vec<keep::Given>> {
     let from: Vec<usize> = segments.iter().map(|s| s.unwrap_or(usize::MAX)).collect();
     found.given.as_ref().map(|given| keep::by_segment((&found.piece.outline, given), new, &from))
 }

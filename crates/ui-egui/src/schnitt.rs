@@ -24,7 +24,7 @@ use craft::ui::text::NumberField;
 use egui::Ui;
 use serde_json::{Value, json};
 use vectorcraft_tools::Overlay;
-use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, facing, marks, placket, pocket, seams, sleeve, split, spread, turn, unfold};
+use vectorcraft_tools::schnitt::{TOOLS, allowance, copy, facing, marks, placket, seams, sleeve, split, spread, turn, unfold};
 
 use self::areas::Area;
 use crate::VectorcraftApp;
@@ -40,9 +40,11 @@ pub mod macro_menu;
 pub mod macro_window;
 pub(crate) mod notice;
 pub(crate) mod overlap;
+mod pocket;
 mod smooth;
 use label::label_section;
 use layout::layout_section;
+use pocket::pocket_section;
 use smooth::smooth_section;
 
 /// The panel's id (`window.panel {panel: "schnitt"}`).
@@ -279,7 +281,7 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         facing::ID => facing_section(app, ui),
         placket::ID => placket_section(app, ui),
         sleeve::ID => sleeve_section(app, ui),
-        pocket::ID => pocket_section(app, ui),
+        vectorcraft_tools::schnitt::pocket::ID => pocket_section(app, ui),
         _ => {}
     }
 }
@@ -639,26 +641,6 @@ fn sleeve_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         Text::new(fact).show(ui);
     }
     set_options(app, sleeve::ID, set);
-}
-
-fn pocket_section(app: &mut VectorcraftApp, ui: &mut Ui) {
-    let o = app.session.tool_options();
-    Text::new(tl!("Press where the opening begins and drag the way it runs. Shift keeps it straight.")).show(ui);
-    let mut set = None;
-    for (label, key) in [
-        ("Length of the Opening (cm)", "length"),
-        ("Width of a Welt (cm)", "welt"),
-        ("Depth of the Bag (cm)", "depth"),
-        ("Past the Opening (cm)", "beyond"),
-        ("Width of the Strip (cm)", "strip"),
-    ] {
-        set = number(ui, label, o[key].as_f64(), 2).map(|v| json!({ key: v })).or(set);
-    }
-    for (label, key) in [("Bag on the Other Side", "flip"), ("Draw Bag and Strip as Pieces", "pieces")] {
-        let on = Checkbox::new(Bind::given(o[key] == true)).label(tl!(label)).show(ui).value().copied();
-        set = on.map(|on| json!({ key: on })).or(set);
-    }
-    set_options(app, pocket::ID, set);
 }
 
 fn allowance_section(app: &mut VectorcraftApp, ui: &mut Ui) {

@@ -1,9 +1,9 @@
 //! The button stand: the piece goes on past its centre front by the overlap, and its facing is cut
 //! in one with it, mirrored at the fold.
 
-use kurbo::{Affine, Point, Vec2};
+use kurbo::{Point, Vec2};
 
-use crate::facing::{Facing, FacingError, part_with, run_through};
+use crate::facing::{Facing, FacingError, fold_out, part_with, run_through};
 use crate::measure::{Bend, Seam, bend_of, place_on, seams};
 use crate::shape::{Line, Node, Piece, STRAIGHT, bend, crosses_itself};
 
@@ -143,20 +143,8 @@ pub fn placket(piece: &Piece, seam: usize, m: &Measures) -> Result<Placket, Plac
     let mut outline = wide.outline;
     let attached = facing.as_ref().filter(|_| m.attached);
     if let Some(f) = attached {
-        let mirror = Affine::reflect(a + by, along);
-        let (image, from, [at_b, at_a]) = image(f, a + by, b + by, mirror).ok_or(PlacketError::NoFacing)?;
         // The new edge is the fold now, and the facing's edge goes round to where it began.
-        segments.pop();
-        segments.extend(from.into_iter().map(|i| i.and_then(|i| segments.get(i).copied().flatten())).collect::<Vec<_>>());
-        // A curve that ends on the fold goes on in its mirror image, as long as it is on the facing.
-        let bent = |own: Point, p: Point, h: Point| if h == p { own } else { mirror * h };
-        if let Some(k) = outline.nodes.first_mut() {
-            k.h_in = bent(k.p, at_b.p, at_b.h_out);
-        }
-        if let Some(k) = outline.nodes.last_mut() {
-            k.h_out = bent(k.p, at_a.p, at_a.h_in);
-        }
-        outline.nodes.extend(image);
+        fold_out(&mut outline, &mut segments, f, [a + by, b + by]).ok_or(PlacketError::NoFacing)?;
         if crosses_itself(&outline) {
             return Err(PlacketError::NoFacing);
         }
@@ -208,26 +196,4 @@ fn facing_edge(outline: &Line, (top, down, length): (Point, Vec2, f64), out: Vec
         None => vec![Node::corner(swing - beyond * down), Node::corner(swing), end],
     };
     run_through(outline, &Line { nodes, closed: false }, swing)
-}
-
-/// Points, the segment each edge between them mirrors, and the facing's own two points at the fold.
-type Image = (Vec<Node>, Vec<Option<usize>>, [Node; 2]);
-
-/// The edge of the facing `f` mirrored, from the fold's start `a` round to its end `b`, without these
-/// two points; the segment of the wide piece that each of its segments mirrors; and the facing's own
-/// points at `b` and `a`.
-fn image(f: &Facing, a: Point, b: Point, mirror: Affine) -> Option<Image> {
-    let nodes = &f.piece.outline.nodes;
-    let n = nodes.len();
-    let at = |p: Point| nodes.iter().position(|k| k.p.distance(p) < 1e-6);
-    let (from, to) = (at(b)?, at(a)?);
-    // On the facing the edge runs from the fold's end to its start; mirrored it runs back.
-    let steps = (to + n - from) % n;
-    let mirrored = |k: &Node| {
-        let m = k.turned(mirror);
-        Node { h_in: m.h_out, h_out: m.h_in, ..m }
-    };
-    let between = (1..steps).rev().filter_map(|k| nodes.get((from + k) % n)).map(mirrored).collect();
-    let segments = (0..steps).rev().map(|k| f.segments.get((from + k) % n).copied().flatten()).collect();
-    Some((between, segments, [*nodes.get(from)?, *nodes.get(to)?]))
 }

@@ -51,7 +51,7 @@ fn pieces(t: &Sheet) -> Vec<NodeId> {
 }
 
 /// No two pieces lie on each other or nearer than `gap`, allowances included, and all are on the artboard.
-fn lie_apart(t: &Sheet, gap: f64) {
+pub(super) fn lie_apart(t: &Sheet, gap: f64) {
     let d = t.doc();
     let skin = |id: NodeId| {
         let f = piece_of(&d, id).unwrap();
