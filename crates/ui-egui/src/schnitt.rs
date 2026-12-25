@@ -37,6 +37,7 @@ mod label;
 pub mod layout;
 pub mod macro_window;
 pub(crate) mod notice;
+pub(crate) mod overlap;
 use label::label_section;
 use layout::layout_section;
 
@@ -268,6 +269,7 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         spread::ID => spread_section(app, ui),
         unfold::ID => {
             Text::new(tl!("Click the straight edge that lies on the fold: the half piece becomes a whole one.")).show(ui);
+            Text::new(tl!("If the edge bends, the straight stretch under the pointer is the fold. The rest of the edge stays.")).show(ui);
         }
         seams::ID => seams_section(app, ui),
         allowance::ID => allowance_section(app, ui),

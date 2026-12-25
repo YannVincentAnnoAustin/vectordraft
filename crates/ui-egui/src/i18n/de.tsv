@@ -10834,7 +10834,7 @@ file-filter	Applications	Anwendungen
 @msg	There is no seam to change	Hier ist keine Naht
 @msg	Click a seam of a piece	Klicke eine Naht eines Teils an
 @msg	Click a piece or one of its seams	Klicke ein Teil oder eine seiner Nähte an
-@msg	The seam line crosses itself	Die Nahtlinie kreuzt sich selbst
+@msg	The seam line crosses itself. Correct the outline there, then the seam allowance can be drawn	Die Nahtlinie kreuzt sich selbst. Korrigiere dort den Umriss, dann lässt sich die Nahtzugabe zeichnen
 @msg	The allowances of this piece lie on each other in a way that gives no cutting line	Die Nahtzugaben liegen so übereinander, dass keine Schnittlinie entsteht
 	Copies whole pieces, or areas that the lines of a draft enclose, onto the artboard of the next step.	Kopiert ganze Teile oder Flächen, die von den Linien eines Entwurfs eingeschlossen sind, auf die Zeichenfläche des nächsten Schritts.
 	Divides a pattern piece in two along a straight or a drawn line.	Teilt ein Schnittteil an einer geraden oder gezeichneten Linie.
@@ -10882,7 +10882,11 @@ file-filter	Applications	Anwendungen
 	Label	Beschriftung
 @msg	Click the straight edge that lies on the fold	Klicke die gerade Kante am Stoffbruch an
 @msg	The fold must be a straight seam	Der Stoffbruch muss eine gerade Kante sein
-@msg	The piece lies on both sides of the fold	Das Teil liegt auf beiden Seiten vom Stoffbruch
+@msg	The edge is curved here. Click a straight stretch of it	Hier ist die Kante gebogen. Klicke ein gerades Stück davon an
+	If the edge bends, the straight stretch under the pointer is the fold. The rest of the edge stays.	Hat die Kante einen Knick, ist das gerade Stück unter dem Mauszeiger der Stoffbruch. Der Rest der Kante bleibt.
+@msg	The two halves lie on each other where the edge is marked red. Correct the outline there. Only then can a seam allowance be drawn	Die beiden Hälften liegen dort übereinander, wo die Kante rot ist. Korrigiere den Umriss an dieser Stelle. Erst dann lässt sich eine Nahtzugabe zeichnen
+	The halves lie on each other here	Hier liegen die Hälften übereinander
+	The outline crosses itself, correct it before you cut: {names}	Der Umriss kreuzt sich selbst, korrigiere ihn vor dem Zuschneiden: {names}
 	Distance from the Corner (cm)	Abstand zur Ecke (cm)
 	Counted from the nearer end of the seam. 0 puts the notch where you click.	Gezählt vom näheren Ende der Naht. Bei 0 sitzt der Knips, wo du klickst.
 	Facing Tool	Beleg

@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use craft_geom::{Affine, Anchor, PathData, Point, Rect, SubPath, Vec2};
 use schnitt_kern::Line;
+use schnitt_kern::allowance::crosses_itself;
 use schnitt_kern::lay::{Layout, Sheet, Turns, free_spots, lay_out};
 use serde_json::{Value, json};
 use vectorcraft_color::Paint;
@@ -42,7 +43,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Lay Out Pieces",
             [],
             None,
-            "{sheet?: \"A0\" (default)|\"A1\"|\"A2\"|\"A3\", landscape?: false (that sheet on its long side), or width: cm with length?: cm (without it the sheet is as long as the pieces need, as on a roll), margin?: cm=1, gap?: cm=0.5, turns?: \"quarter\" (default, on paper)|\"half\"|\"never\" (for cloth: each piece is turned so that its grain line runs along the length), check?: false (on each sheet a square of 10 × 10 cm to measure the print with, or a line of 10 cm where a square has no room), add?: false (true keeps the sheets laid out before; otherwise these take their place)} copies the selected pieces, or every piece of the active artboard, onto new artboards of that size right of all others, close together and never on each other. On a sheet laid out before, its pieces are taken anew from where they were copied. A piece takes up its cutting line, or its outline when it has none. The pieces themselves stay where they are → {artboards: [{index, name, width, length: cm}], pieces: how many were laid out, tooLarge: [the outlines of those that fit on no sheet], tooLargeNames, elsewhere: [{name, artboard}] (finished pieces on other artboards that no sheet has a copy of; left out), without_allowance: [names] (chosen pieces that have no seam allowance; laid out anyway), warning?, elsewhere: [{name, artboard}] of finished pieces on other pages that are on no sheet, without_allowance: names of pieces laid out without seam allowance, notices: both in words}",
+            "{sheet?: \"A0\" (default)|\"A1\"|\"A2\"|\"A3\", landscape?: false (that sheet on its long side), or width: cm with length?: cm (without it the sheet is as long as the pieces need, as on a roll), margin?: cm=1, gap?: cm=0.5, turns?: \"quarter\" (default, on paper)|\"half\"|\"never\" (for cloth: each piece is turned so that its grain line runs along the length), check?: false (on each sheet a square of 10 × 10 cm to measure the print with, or a line of 10 cm where a square has no room), add?: false (true keeps the sheets laid out before; otherwise these take their place)} copies the selected pieces, or every piece of the active artboard, onto new artboards of that size right of all others, close together and never on each other. On a sheet laid out before, its pieces are taken anew from where they were copied. A piece takes up its cutting line, or its outline when it has none. The pieces themselves stay where they are → {artboards: [{index, name, width, length: cm}], pieces: how many were laid out, tooLarge: [the outlines of those that fit on no sheet], tooLargeNames, elsewhere: [{name, artboard}] (finished pieces on other artboards that no sheet has a copy of; left out), without_allowance: [names] (chosen pieces that have no seam allowance; laid out anyway), warning?, elsewhere: [{name, artboard}] of finished pieces on other pages that are on no sheet, without_allowance: names of pieces laid out without seam allowance, crossed: names of pieces whose outline crosses itself, notices: all three in words}",
             has_doc,
             layout
         ),
@@ -51,7 +52,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Sheets Laid Out",
             [],
             None,
-            "{} the artboards that schnitt.layout made and that still hold what it laid out → {artboards: [{index, name, width, length: cm}], range: their numbers as document.exportPdf and print.setup take them (\"3-4\"; empty without any), pieces: how many lie on them, elsewhere and without_allowance: as schnitt.layout gives them for the pieces now, before laying out}",
+            "{} the artboards that schnitt.layout made and that still hold what it laid out → {artboards: [{index, name, width, length: cm}], range: their numbers as document.exportPdf and print.setup take them (\"3-4\"; empty without any), pieces: how many lie on them, elsewhere, without_allowance and crossed: as schnitt.layout gives them for the pieces now, before laying out}",
             has_doc,
             sheets
         ),
@@ -227,6 +228,8 @@ struct Notes {
     elsewhere: Vec<(String, String)>,
     /// The chosen pieces that have no seam allowance at all.
     without: Vec<String>,
+    /// The chosen pieces whose outline crosses itself.
+    crossed: Vec<String>,
 }
 
 /// The names of the pieces on the sheets, `laid` being what lies on them.
@@ -270,7 +273,13 @@ fn notes(d: &Document, isolation: Option<NodeId>, before: &Earlier, chosen: &[No
             (found.given.is_none()).then(|| name_of_piece(d, *c, &found).unwrap_or_else(|| UNNAMED.into()))
         })
         .collect();
-    Notes { elsewhere, without }
+    let crosses = |c: &&NodeId| {
+        let doubled = d.node(**c).is_some_and(|n| !bridge::doubled(n).is_empty());
+        doubled || bridge::piece_of(d, **c).is_some_and(|f| crosses_itself(&f.piece.outline))
+    };
+    let crossed =
+        chosen.iter().filter(crosses).filter_map(|c| Some(name_of_piece(d, *c, &bridge::piece_of(d, *c)?).unwrap_or_else(|| UNNAMED.into())));
+    Notes { elsewhere, without, crossed: crossed.collect() }
 }
 
 /// The notes in words, English as a `warning` is. They are kept apart from it: nothing went wrong.
@@ -287,6 +296,9 @@ fn notice(n: &Notes) -> Vec<String> {
     }
     if !n.without.is_empty() {
         out.push(format!("Without seam allowance: {}", n.without.join(", ")));
+    }
+    if !n.crossed.is_empty() {
+        out.push(format!("The outline crosses itself, correct it before you cut: {}", n.crossed.join(", ")));
     }
     out
 }
@@ -371,6 +383,7 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
     out["notices"] = json!(notice(&notes));
     out["elsewhere"] = elsewhere_json(&notes);
     out["without_allowance"] = json!(notes.without);
+    out["crossed"] = json!(notes.crossed);
     Ok(out)
 }
 
@@ -515,6 +528,7 @@ fn sheets(s: &mut Session, _p: &Value) -> Result<Value> {
         "pieces": pieces,
         "elsewhere": elsewhere_json(&notes),
         "without_allowance": notes.without,
+        "crossed": notes.crossed,
     }))
 }
 

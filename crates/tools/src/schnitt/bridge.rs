@@ -17,6 +17,9 @@ pub const FOLDED: &str = "schnitt-abnaeher-andere-seite";
 /// The object data that marks a path as the cutting line of the piece it is grouped with.
 pub const CUTTING: &str = "schnitt-schnittlinie";
 
+/// The object data that marks an outline whose two halves lay on each other when it was unfolded.
+pub const DOUBLED: &str = "schnitt-ueberlappt";
+
 /// The object data that marks a closed path as drawn on a piece: it is never a piece itself.
 pub const INNER: &str = "schnitt-innen";
 
@@ -97,6 +100,14 @@ pub fn is_label(n: &Node) -> bool {
 
 pub fn is_grain(n: &Node) -> bool {
     data(n, MARK) == Some(GRAIN)
+}
+
+/// Where the halves of the unfolded outline `n` still lie on each other, as rows of points around it
+/// (pt). Empty once the outline is corrected, and for any other path.
+pub fn doubled(n: &Node) -> Vec<Vec<Point>> {
+    let outline = outline_path(n).filter(|_| data(n, DOUBLED).is_some());
+    let rows = outline.map(|sp| schnitt_kern::overlap::overlaps(&line_of(sp))).unwrap_or_default();
+    rows.into_iter().map(|row| row.into_iter().map(to_pt).collect()).collect()
 }
 
 /// A place on the piece that tells which part of it mark `n` belongs to: just inside the seam for a

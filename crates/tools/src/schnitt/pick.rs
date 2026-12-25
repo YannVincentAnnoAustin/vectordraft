@@ -21,6 +21,8 @@ pub struct AtSeam {
     pub found: Found,
     /// Its number in [`seams`].
     pub index: usize,
+    /// The segment of the outline under the pointer.
+    pub seg: usize,
     /// The pointer is nearer to its end than to its start.
     pub at_end: bool,
     /// How far the pointer's place on the seam is from that end, along the seam (cm).
@@ -83,7 +85,7 @@ pub fn seam_at(cx: &ToolContext, p: Point) -> Option<AtSeam> {
     let into = outline.into_segment(&place);
     let at_end = 2.0 * (before + into) >= seam.length;
     let from_end = if at_end { (seam.length - before - into).max(0.0) } else { before + into };
-    Some(AtSeam { found, index, at_end, from_end })
+    Some(AtSeam { found, index, seg: place.seg, at_end, from_end })
 }
 
 /// The path along `seam` on the page (pt).

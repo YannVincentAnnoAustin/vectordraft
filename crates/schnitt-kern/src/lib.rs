@@ -17,6 +17,7 @@ pub mod marks;
 pub mod measure;
 pub mod meet;
 pub mod over;
+pub mod overlap;
 pub mod placket;
 pub mod pocket;
 pub mod recipe;

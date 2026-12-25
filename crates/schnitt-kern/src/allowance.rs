@@ -172,7 +172,7 @@ pub enum AllowanceError {
     NotFinite,
     #[error("The seam line surrounds no area")]
     NoArea,
-    #[error("The seam line crosses itself")]
+    #[error("The seam line crosses itself. Correct the outline there, then the seam allowance can be drawn")]
     CrossesItself,
     #[error("The piece has {seams} seams, but {widths} widths are given")]
     SeamCount { seams: usize, widths: usize },
@@ -292,7 +292,7 @@ fn checked(outline: &Line, plan: &Plan) -> Result<Vec<Seam>, AllowanceError> {
 
 /// Do two segments cross away from their ends? Passing through one point twice is no crossing: a
 /// piece with two darts at one tip does.
-fn crosses_itself(outline: &Line) -> bool {
+pub fn crosses_itself(outline: &Line) -> bool {
     let segs: Vec<Seg> = outline.iter_segments().map(Seg::new).collect();
     let inner = |s: &Seg, u: f64| s.at(u).distance(s.start()).min(s.at(u).distance(s.end())) > 1e-4;
     let meets = |a: &Seg, b: &Seg| {
