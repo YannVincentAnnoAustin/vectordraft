@@ -1,14 +1,13 @@
 //! The Pocket tool in the panel: the kind first, then what belongs to it, then the measures that matter.
 
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Entry, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
 use craft::ui::display::Text;
 use craft::ui::form::Field as Row;
 use craft::ui::pickers::Select;
 use egui::Ui;
-use schnitt_kern::pocket::{Field, Kind, Tick};
 use serde_json::{Value, json};
-use vectorcraft_tools::schnitt::pocket::ID;
+use vectorcraft_tools::schnitt::pocket::{Field, ID, Kind, Tick};
 
 use super::{buttons, decimal, number, set_options};
 use crate::VectorcraftApp;

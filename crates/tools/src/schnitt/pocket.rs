@@ -8,7 +8,9 @@ use std::cell::RefCell;
 use craft_geom::kurbo::Affine;
 use craft_geom::{Point, Vec2};
 use schnitt_kern::measure::{length, seams};
-use schnitt_kern::pocket::{At, Corner, Field, Kind, Made, STANDS_OUT, Settings, Tick, What, pocket};
+use schnitt_kern::pocket::{At, Corner, Made, STANDS_OUT, Settings, What, pocket};
+/// What the panel shows.
+pub use schnitt_kern::pocket::{Field, Kind, Tick};
 use schnitt_kern::{Line, shape};
 use serde_json::{Map, Value, json};
 use vectorcraft_doc::NodeId;
