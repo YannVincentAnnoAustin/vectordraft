@@ -6,6 +6,7 @@ pub mod bridge;
 pub mod copy;
 pub mod draft;
 pub mod facing;
+pub mod hover;
 pub mod label;
 pub mod marks;
 pub mod pick;

@@ -137,6 +137,7 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/ui-egui/src/lib.rs`, `panels.rs`, `state.rs` | Das Fenster „Schnitt“. |
 | `crates/ui-egui/src/menus/tree.rs`, `menus/run.rs`, `menus/state.rs`, `menus/ui_commands.rs`, `menus/tests.rs` | Das Menü „Schnitt“ und seine Befehle. |
 | `crates/ui-egui/src/menus/tree.rs`, `menus/model.rs`, `menus/labels.rs`, `menus/invoke.rs`, `menus/native.rs`, `chrome.rs`, `app.rs`, `state.rs`, `palette.rs` | Das Menü „Makro“ mit den Grundschnitten aus dem Ordner; „Datei“ → „Importieren“ und die zwei Schnitt-Exporte unter „Exportieren“. |
+| `crates/tools/src/xform/measure.rs`, `crates/ui-egui/src/canvas/overlays.rs`, `chrome/hints.rs` | Das Messen-Werkzeug zeigt beim Darüberfahren die Länge einer Linie (eigene Datei `schnitt/hover.rs`); seine Anzeige ist übersetzt. |
 | `crates/ui-egui/src/dialogs/print.rs` | `open_with`: öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. |
 | `crates/ui-egui/src/custom_toolbars/items.rs` | Die Werkzeuge für eigene Werkzeugleisten. |
 | `crates/ui-egui/src/icon_data.rs` | Ihre Symbole. |

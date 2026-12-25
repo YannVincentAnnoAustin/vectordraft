@@ -10861,6 +10861,10 @@ file-filter	Applications	Anwendungen
 	Both Ways	In beide Richtungen
 	Click a grain line to turn its arrow this way.	Klicke einen Fadenlauf an, um seinen Pfeil so zu drehen.
 @msg	The arrow of this grain line already points that way	Der Pfeil dieses Fadenlaufs zeigt schon so
+	Segment	Abschnitt
+	Whole seam	Ganze Naht
+	 between two points to measure  |  	 zwischen zwei Punkten misst den Abstand  |  
+	 in 45° steps  |  rest on a line to read its length	 in 45°-Schritten  |  Maus auf einer Linie zeigt ihre Länge
 	Click a seam to set a notch. Click a notch to take it away.	Klicke auf eine Naht, um einen Knips zu setzen. Ein Klick auf einen Knips entfernt ihn.
 	Sets notches on seams and the grain line on a pattern piece.	Setzt Knipse an Nähte und den Fadenlauf auf ein Schnittteil.
 @msg	Click inside a piece	Klicke in ein Teil

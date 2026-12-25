@@ -791,8 +791,12 @@ fn turn_section(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// `overlays` with the lengths our tools write on the canvas as the interface language writes numbers.
-pub(crate) fn localized<'a>(ui: &Ui, overlays: &'a [Overlay]) -> Cow<'a, [Overlay]> {
+/// With `measuring`, the Measure tool's readouts are put into its words, too.
+pub(crate) fn localized<'a>(ui: &Ui, overlays: &'a [Overlay], measuring: bool) -> Cow<'a, [Overlay]> {
     let written = |text: &str| {
+        if measuring {
+            return Some(readout(ui, text)).filter(|new| new != text);
+        }
         let number = text.strip_suffix(" cm").filter(|n| n.contains('.'))?;
         let digits = number.rsplit('.').next().map_or(0, str::len);
         Some(format!("{} cm", decimal(ui, number.parse().ok()?, digits)))
@@ -813,6 +817,28 @@ pub(crate) fn localized<'a>(ui: &Ui, overlays: &'a [Overlay]) -> Cow<'a, [Overla
         o
     });
     Cow::Owned(changed.collect())
+}
+
+/// The Measure tool's readout, a `name: value` line each, in the interface language.
+fn readout(ui: &Ui, text: &str) -> String {
+    let line = |line: &str| {
+        let Some((name, value)) = line.split_once(": ") else { return line.to_owned() };
+        let name = match name {
+            "Length" => tl!("Length"),
+            "Segment" => tl!("Segment"),
+            "Whole seam" => tl!("Whole seam"),
+            "D" => tl!("Distance"),
+            "Angle" => tl!("Angle"),
+            other => other,
+        };
+        // The number ends before its unit, or before the degree sign.
+        let end = value.find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '-'))).unwrap_or(value.len());
+        let (number, unit) = value.split_at(end);
+        let digits = number.split_once('.').map_or(0, |(_, after)| after.len());
+        let number = number.parse().map_or_else(|_| number.to_owned(), |v| decimal(ui, v, digits));
+        format!("{name}: {number}{unit}")
+    };
+    text.lines().map(line).collect::<Vec<_>>().join("\n")
 }
 
 /// `v` with `digits` decimals, as the interface language writes numbers.

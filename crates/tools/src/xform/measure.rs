@@ -2,12 +2,15 @@
 //! 45°). The result stays on screen (and in the tool options, for agents) until the next drag; the
 //! document is never changed. Escape during a drag cancels it: the result of the drag before
 //! comes back.
+//!
+//! Resting the pointer on a line reads its length there without a click ([`hover`]).
 
 use craft_geom::{Point, Vec2};
 use serde_json::{Value, json};
 
 use super::CYAN;
 use crate::guides::DrawSnap;
+use crate::schnitt::hover;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
 #[derive(Default)]
@@ -16,6 +19,8 @@ pub struct MeasureTool {
     dragging: bool,
     /// The line measured before the drag under way, which Escape puts back.
     before: Option<(Point, Point)>,
+    /// The line under the resting pointer and what it reads.
+    hover: Option<hover::Reading>,
     /// Snapping for both ends, its targets kept while nothing they depend on changes.
     snap: DrawSnap,
 }
@@ -67,11 +72,13 @@ impl Tool for MeasureTool {
 
     fn pointer(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
         match ev.kind {
+            PointerKind::Move if !self.dragging => self.hover = hover::read(cx, ev.pos),
             PointerKind::Down => {
                 let p = self.snap.measure(cx, ev.pos, None);
                 self.before = self.line;
                 self.line = Some((p, p));
                 self.dragging = true;
+                self.hover = None;
             }
             PointerKind::Drag | PointerKind::Up if self.dragging => {
                 if let Some((a, _)) = self.line {
@@ -92,9 +99,19 @@ impl Tool for MeasureTool {
         vec![]
     }
 
+    fn hover_ended(&mut self, _cx: &ToolContext) {
+        self.hover = None;
+    }
+
+    /// What lies under a still pointer changes with the view and the document.
+    fn wants_rehover(&self) -> bool {
+        self.hover.is_some()
+    }
+
     fn overlays(&self, cx: &ToolContext) -> Vec<Overlay> {
         let guides = self.snap.guides().iter().filter(|_| self.dragging).cloned();
-        let Some((a, b)) = self.line.filter(|(a, b)| a != b) else { return guides.collect() };
+        let hovered = self.hover.iter().flat_map(hover::Reading::overlays);
+        let Some((a, b)) = self.line.filter(|(a, b)| a != b) else { return guides.chain(hovered).collect() };
         let mut out = vec![Overlay::Line { a, b, color: CYAN, dashed: false }];
         // Measurement Labels decides the readout; the line the tool draws stays.
         if cx.measurement_labels {
@@ -105,6 +122,7 @@ impl Tool for MeasureTool {
             });
         }
         out.extend(guides);
+        out.extend(hovered);
         out
     }
 
@@ -595,5 +613,120 @@ mod tests {
         tool.key(&on, ToolKey::Escape, Mods::default());
         assert!((tool.options()["y"].as_f64().unwrap() - first.0.y).abs() < 1e-9);
         assert_eq!(measured(&mut tool, &on, Point::new(300.0, 60.0), to, false).1, Point::new(450.0, base));
+    }
+
+    /// A document in centimetres for a hover: every shape given as points in cm, closed or open.
+    fn drawing(shapes: &[(&[(f64, f64)], bool)]) -> (Document, Vec<vectorcraft_doc::NodeId>) {
+        let mut d = Document::new(1000.0, 1000.0);
+        let layer = d.layers[0].id;
+        let ids = shapes
+            .iter()
+            .map(|(points, closed)| {
+                let cm = |(x, y): &(f64, f64)| (x * 72.0 / 2.54, y * 72.0 / 2.54);
+                let mut path = craft_geom::BezPath::new();
+                path.move_to(cm(&points[0]));
+                points[1..].iter().for_each(|p| path.line_to(cm(p)));
+                if *closed {
+                    path.close_path();
+                }
+                let id = d.alloc_id();
+                let node = Node::path(id, craft_geom::PathData::from_bezpath(&path), vectorcraft_doc::Appearance::default_art());
+                d.insert(Some(layer), 0, node).unwrap();
+                id
+            })
+            .collect();
+        (d, ids)
+    }
+
+    fn at(x: f64, y: f64) -> Point {
+        Point::new(x * 72.0 / 2.54, y * 72.0 / 2.54)
+    }
+
+    /// The readout and the highlighted paths' lengths (cm) when the pointer rests at `p`.
+    fn hovering(tool: &mut MeasureTool, cx: &ToolContext, p: Point) -> (String, Vec<f64>) {
+        assert!(tool.pointer(cx, &PointerEvent::new(PointerKind::Move, p.x, p.y)).is_empty(), "looking changes nothing");
+        let (mut text, mut lengths) = (String::new(), vec![]);
+        for o in tool.overlays(cx) {
+            match o {
+                Overlay::Measure { text: t, .. } => text = t,
+                Overlay::Path { path, .. } => {
+                    lengths.push(path.segments().map(|s| craft_geom::kurbo::ParamCurveArclen::arclen(&s, 1e-6)).sum::<f64>() * 2.54 / 72.0);
+                }
+                _ => {}
+            }
+        }
+        (text, lengths)
+    }
+
+    /// A rectangle 8 × 10 cm whose right side has a point in it, 4 cm down.
+    const PIECE: [(f64, f64); 5] = [(1.0, 1.0), (9.0, 1.0), (9.0, 5.0), (9.0, 11.0), (1.0, 11.0)];
+
+    #[test]
+    fn hovering_a_line_reads_its_length_and_the_whole_seam() {
+        let (d, _) = drawing(&[(&PIECE, true)]);
+        let (s, p) = (Selection::default(), paint());
+        let cx = ToolContext { unit: vectorcraft_doc::Unit::Centimeters, ..cx(&d, &s, &p) };
+        let mut t = MeasureTool::default();
+        // The top edge is one segment from corner to corner.
+        let (text, lit) = hovering(&mut t, &cx, at(4.0, 1.1));
+        assert_eq!(text, "Length: 8.00 cm");
+        assert!(lit.len() == 1 && (lit[0] - 8.0).abs() < 1e-6, "{lit:?}");
+        assert!(t.wants_rehover());
+        // The right side is two: the one under the pointer, and both.
+        let (text, lit) = hovering(&mut t, &cx, at(9.1, 7.0));
+        assert_eq!(text, "Segment: 6.00 cm\nWhole seam: 10.00 cm");
+        assert!(lit.len() == 2 && (lit[0] - 10.0).abs() < 1e-6 && (lit[1] - 6.0).abs() < 1e-6, "{lit:?}");
+        // Away from every line there is nothing, also once the pointer has left the canvas.
+        assert_eq!(hovering(&mut t, &cx, at(4.0, 6.0)), (String::new(), vec![]));
+        hovering(&mut t, &cx, at(4.0, 1.0));
+        t.hover_ended(&cx);
+        assert!(t.overlays(&cx).is_empty() && !t.wants_rehover());
+    }
+
+    #[test]
+    fn hovering_reads_open_locked_grouped_and_guide_lines_but_no_hidden_one() {
+        let (mut d, ids) = drawing(&[(&[(1.0, 1.0), (4.0, 5.0)], false), (&[(10.0, 1.0), (10.0, 8.0)], false), (&PIECE, true)]);
+        let (s, p) = (Selection::default(), paint());
+        // The first is locked inside a group, the second a guide.
+        let layer = d.layers[0].id;
+        let group = d.alloc_id();
+        let mut member = std::sync::Arc::unwrap_or_clone(d.remove(ids[0]).unwrap());
+        member.locked = true;
+        let mut g = Node::group(group, vec![std::sync::Arc::new(member)]);
+        g.locked = true;
+        d.insert(Some(layer), 0, g).unwrap();
+        if let Some(NodeKind::Path { guide, .. }) = d.node_mut(ids[1]).map(|n| &mut n.kind) {
+            *guide = true;
+        }
+        let shown = ToolContext { unit: vectorcraft_doc::Unit::Centimeters, guides_visible: true, ..cx(&d, &s, &p) };
+        let mut t = MeasureTool::default();
+        assert_eq!(hovering(&mut t, &shown, at(2.5, 3.0)).0, "Length: 5.00 cm");
+        assert_eq!(hovering(&mut t, &shown, at(10.0, 4.0)).0, "Length: 7.00 cm");
+        let hidden = ToolContext { guides_visible: false, ..shown };
+        assert_eq!(hovering(&mut t, &hidden, at(10.0, 4.0)).0, "");
+        d.node_mut(group).unwrap().visible = false;
+        let cx = ToolContext { unit: vectorcraft_doc::Unit::Centimeters, ..cx(&d, &s, &p) };
+        assert_eq!(hovering(&mut t, &cx, at(2.5, 3.0)).0, "");
+    }
+
+    /// A drag still reads the straight distance, its ends on the anchors near them.
+    #[test]
+    fn a_drag_over_lines_reads_the_straight_distance_between_anchors() {
+        let (d, _) = drawing(&[(&PIECE, true)]);
+        let (s, p) = (Selection::default(), paint());
+        let mut cx = cx(&d, &s, &p);
+        cx.unit = vectorcraft_doc::Unit::Centimeters;
+        let mut t = MeasureTool::default();
+        hovering(&mut t, &cx, at(4.0, 1.0));
+        let near = Vec2::new(1.5, -1.5);
+        for (kind, p) in [(PointerKind::Down, at(1.0, 1.0) + near), (PointerKind::Drag, at(9.0, 11.0) + near)] {
+            t.pointer(&cx, &PointerEvent::new(kind, p.x, p.y));
+            assert!(t.overlays(&cx).iter().all(|o| !matches!(o, Overlay::Measure { text, .. } if text.starts_with("Length"))));
+        }
+        let up = at(9.0, 11.0) + near;
+        t.pointer(&cx, &PointerEvent::new(PointerKind::Up, up.x, up.y));
+        let read = t.options()["distance"].as_f64().unwrap() * 2.54 / 72.0;
+        assert!((read - 164f64.sqrt()).abs() < 1e-9, "{read}");
+        assert!(t.overlays(&cx).iter().any(|o| matches!(o, Overlay::Measure { text, .. } if text.starts_with("D: 12.81 cm"))));
     }
 }

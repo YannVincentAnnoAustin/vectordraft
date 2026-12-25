@@ -42,6 +42,14 @@ die Änderung zurück, dann die Kopie.
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
 | Drucken … | Öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. Ist ein Blatt größer als dein Papier, kommt es in Teilen, die sich zum Kleben 1 cm überlappen. |
 
+## Messen
+
+Werkzeug **Messen** wählen. Fahr mit der Maus auf eine Linie, ohne zu klicken: Sie leuchtet auf, und am
+Mauszeiger steht ihre Länge. Besteht die Naht aus mehreren Stücken, siehst du zwei Zahlen: den
+**Abschnitt** unter der Maus und die **ganze Naht** bis zu den nächsten Ecken. Das geht an Umrissen, offenen
+Linien, Hilfslinien (auch gesperrten) und in Gruppen. Ziehst du stattdessen, misst das Werkzeug den geraden
+Abstand zwischen zwei Punkten und rastet an Ankerpunkten ein. In die Zeichnung wird nichts geschrieben.
+
 ## Makro
 
 Ein **Makro** ist ein Grundschnitt aus Seamly, dessen Punkte an Formeln hängen. Du wählst den

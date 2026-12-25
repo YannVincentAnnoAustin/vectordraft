@@ -460,7 +460,12 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
             ("Alt+Click", true),
             (" a mesh point to remove it", false),
         ],
-        "measure" => &[("Drag", true), (" between two points to measure  |  ", false), ("Shift+Drag", true), (" in 45° steps", false)],
+        "measure" => &[
+            ("Drag", true),
+            (" between two points to measure  |  ", false),
+            ("Shift+Drag", true),
+            (" in 45° steps  |  rest on a line to read its length", false),
+        ],
         vectorcraft_tools::addons::measure_inspect::ID => &[
             ("Drag", true),
             (" between two points to measure  |  ", false),
