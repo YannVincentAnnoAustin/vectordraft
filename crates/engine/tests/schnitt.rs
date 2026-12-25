@@ -22,6 +22,10 @@ mod formulas;
 #[path = "schnitt/unfolding.rs"]
 mod unfolding;
 
+/// One rounded line in place of two.
+#[path = "schnitt/smoothing.rs"]
+mod smoothing;
+
 /// The shape of the corners of the seam allowance.
 #[path = "schnitt/corners.rs"]
 mod corners;

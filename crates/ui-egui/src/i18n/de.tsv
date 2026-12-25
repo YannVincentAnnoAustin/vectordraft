@@ -10839,6 +10839,26 @@ file-filter	Applications	Anwendungen
 	Copies whole pieces, or areas that the lines of a draft enclose, onto the artboard of the next step.	Kopiert ganze Teile oder Flächen, die von den Linien eines Entwurfs eingeschlossen sind, auf die Zeichenfläche des nächsten Schritts.
 	Divides a pattern piece in two along a straight or a drawn line.	Teilt ein Schnittteil an einer geraden oder gezeichneten Linie.
 	Measures two seams and makes one as long as the other.	Misst zwei Nähte und macht eine so lang wie die andere.
+	Round Out Lines Tool	Linien ausrunden
+	Round Out Lines	Linien ausrunden
+	Puts one rounded line in place of two that follow each other or run beside each other.	Macht aus zwei Linien, die aufeinander folgen oder nebeneinander liegen, eine runde.
+	Click two lines. One rounded line takes their place.	Klicke zwei Linien an. Aus beiden wird eine runde Linie.
+	Now click the second line.	Klicke jetzt die zweite Linie an.
+	The green line is the new one. Enter puts it there.	Die grüne Linie ist die neue. Mit Enter übernimmst du sie.
+	The Lines Lie	Die Linien liegen
+	One After the Other	Hintereinander
+	Beside Each Other	Nebeneinander
+	Low keeps the line near the old ones, high makes it rounder.	Niedrig bleibt nah an den alten Linien, hoch wird runder.
+	Before: {n} cm	Vorher: {n} cm
+	Before: {a} cm and {b} cm	Vorher: {a} cm und {b} cm
+	After: {n} cm	Nachher: {n} cm
+@msg	Click the first line, then the second one	Klicke die erste Linie an, dann die zweite
+@msg	Choose two parts of the edge of one piece, or two lines drawn on their own	Wähle zwei Stücke vom Rand eines Teils oder zwei einzeln gezeichnete Linien
+@msg	Choose two lines, or two parts of an edge with a kink between them	Wähle zwei Linien oder zwei Stücke einer Kante mit einem Knick dazwischen
+@msg	This line has no ends	Diese Linie hat keine Enden
+@msg	The two lines are too far apart to become one	Die beiden Linien liegen zu weit auseinander, um eine zu werden
+@msg	These two edges of the piece run back to back. Only edges that follow each other can become one	Diese beiden Kanten liegen sich am Teil gegenüber. Nur Kanten, die aufeinander folgen, können eine werden
+@msg	The rounded line would cross the edge of the piece	Die runde Linie würde den Rand des Teils kreuzen
 	Gives every seam of a pattern piece its own allowance.	Gibt jeder Naht eines Schnittteils ihre eigene Nahtzugabe.
 	Lay Out Pieces	Teile auslegen
 	Cloth, Grain Lengthwise	Stoff, Fadenlauf längs
@@ -10919,6 +10939,8 @@ file-filter	Applications	Anwendungen
 	 a seam, then the one it is sewn to  |  	 auf eine Naht, dann auf die, an die sie genäht wird  |  
 	 adds the seam beside it  |  	 nimmt die Naht daneben dazu  |  
 	 a piece or single seams, then type the width  |  	 auf ein Teil oder einzelne Nähte, dann die Breite tippen  |  
+	 two lines that become one rounded line  |  	 auf zwei Linien, die eine runde werden  |  
+	 applies it  |  	 übernimmt sie  |  
 	 adds a seam  |  	 nimmt eine Naht dazu  |  
 	 applies the width	 übernimmt die Breite
 	 a seam for a notch, or inside a piece for a grain line	 auf eine Naht setzt einen Knips, ins Teil einen Fadenlauf

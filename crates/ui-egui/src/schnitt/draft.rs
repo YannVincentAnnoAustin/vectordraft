@@ -12,7 +12,7 @@ use vectorcraft_doc::NodeId;
 use vectorcraft_engine::ViewInfo;
 use vectorcraft_tools::schnitt::draft::{Draft, board_at, draft_at, draft_without, on_piece};
 use vectorcraft_tools::schnitt::pick::LINE_REACH;
-use vectorcraft_tools::schnitt::{TOOLS, copy, label, turn};
+use vectorcraft_tools::schnitt::{TOOLS, copy, label, smooth, turn};
 use vectorcraft_tools::{Mods, Overlay, PointerEvent, PointerKind};
 
 use crate::VectorcraftApp;
@@ -45,7 +45,7 @@ pub(crate) struct Taken {
 /// tool works on pieces and has not begun anything, and there is a draft but no piece at `at`.
 fn loose(app: &mut VectorcraftApp, at: Point, view: ViewInfo) -> Option<(Arc<Draft>, usize)> {
     let tool = app.session.tool_id();
-    if tool == copy::ID || tool == label::ID || !TOOLS.iter().any(|t| t.id == tool) || !at.is_finite() {
+    if [copy::ID, label::ID, smooth::ID].contains(&tool) || !TOOLS.iter().any(|t| t.id == tool) || !at.is_finite() {
         return None;
     }
     if app.session.tool_busy() || app.session.tool_ends_on_escape(view) {

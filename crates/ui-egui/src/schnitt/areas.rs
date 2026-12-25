@@ -10,7 +10,7 @@ use craft::keymap::CommandRef;
 use craft::ui::primitives::IconSpec;
 use craft::ui::rails::{RailTool, SlotId};
 use serde::{Deserialize, Serialize};
-use vectorcraft_tools::schnitt::{allowance, copy, facing, label, marks, placket, pocket, seams, sleeve, split, spread, turn, unfold};
+use vectorcraft_tools::schnitt::{allowance, copy, facing, label, marks, placket, pocket, seams, sleeve, smooth, split, spread, turn, unfold};
 use vectorcraft_tools::tool_info;
 
 use super::layout::{LAY_OUT, PRINT, SAVE_PDF};
@@ -55,7 +55,7 @@ impl Area {
     /// The toolbar's tools and commands, in groups under their captions.
     pub(crate) fn groups(self) -> Groups {
         match self {
-            // An even number in each group fills the rows of the two columns.
+            // An even number in a group fills the rows of the two columns.
             Area::Drafting => &[
                 ("Select", &["selection", "directSelection"]),
                 ("Draw", &["pen", "curvature", "lineSegment", "rectangle", "ellipse", "scissors"]),
@@ -71,6 +71,7 @@ impl Area {
                         split::ID,
                         spread::ID,
                         seams::ID,
+                        smooth::ID,
                         sleeve::ID,
                         facing::ID,
                         placket::ID,

@@ -38,8 +38,10 @@ pub mod layout;
 pub mod macro_window;
 pub(crate) mod notice;
 pub(crate) mod overlap;
+mod smooth;
 use label::label_section;
 use layout::layout_section;
+use smooth::smooth_section;
 
 /// The panel's id (`window.panel {panel: "schnitt"}`).
 pub const ID: &str = "schnitt";
@@ -272,6 +274,7 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
             Text::new(tl!("If the edge bends, the straight stretch under the pointer is the fold. The rest of the edge stays.")).show(ui);
         }
         seams::ID => seams_section(app, ui),
+        vectorcraft_tools::schnitt::smooth::ID => smooth_section(app, ui),
         allowance::ID => allowance_section(app, ui),
         marks::ID => marks_section(app, ui),
         vectorcraft_tools::schnitt::label::ID => label_section(app, ui),
@@ -548,13 +551,7 @@ fn sleeve_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     Field::new(tl!("Kind of Sleeve")).show(ui, |ui, _| {
         if let Some(kind) = Select::new(tl!("Kind of Sleeve"), Bind::given(kind), &kinds).show(ui).events.committed() {
             set = Some(json!({ "kind": kind }));
-            // Chosen with the mouse, the list lets go of the keys, so that Enter draws the sleeve
-            // and does not open the list again.
-            if ui.input(|i| i.pointer.any_released())
-                && let Some(id) = ui.memory(|m| m.focused())
-            {
-                ui.memory_mut(|m| m.surrender_focus(id));
-            }
+            let_go_after_click(ui);
         }
     });
     let mut field = |ui: &mut Ui, label: &'static str, key: &'static str| {
@@ -734,6 +731,16 @@ fn corner_section(ui: &mut Ui, o: &Value) -> Option<Value> {
     buttons(ui, &sharp).or(set)
 }
 
+/// Chosen with the mouse, a list lets go of the keys, so that Enter goes to the tool and does not open
+/// the list again.
+fn let_go_after_click(ui: &Ui) {
+    if ui.input(|i| i.pointer.any_released())
+        && let Some(id) = ui.memory(|m| m.focused())
+    {
+        ui.memory_mut(|m| m.surrender_focus(id));
+    }
+}
+
 /// A number field with a label; the value typed or stepped to this pass.
 fn number(ui: &mut Ui, label: &'static str, value: Option<f64>, digits: usize) -> Option<f64> {
     let field = |ui: &mut Ui| {
@@ -788,10 +795,13 @@ fn turn_section(app: &mut VectorcraftApp, ui: &mut Ui) {
 
 /// `overlays` with the lengths our tools write on the canvas as the interface language writes numbers.
 pub(crate) fn localized<'a>(ui: &Ui, overlays: &'a [Overlay]) -> Cow<'a, [Overlay]> {
-    let written = |text: &str| {
-        let number = text.strip_suffix(" cm").filter(|n| n.contains('.'))?;
-        let digits = number.rsplit('.').next().map_or(0, str::len);
-        Some(format!("{} cm", decimal(ui, number.parse().ok()?, digits)))
+    let number = |text: &str| {
+        let digits = text.rsplit_once('.')?.1.len();
+        Some(decimal(ui, text.parse().ok()?, digits))
+    };
+    let written = |text: &str| match text.strip_suffix(" cm").and_then(number) {
+        Some(n) => Some(format!("{n} cm")),
+        None => smooth::length_text(text, number),
     };
     let of = |o: &Overlay| match o {
         Overlay::Measure { text, .. } | Overlay::Label { text, .. } => written(text),

@@ -25,6 +25,7 @@ pub mod sample;
 pub mod seam;
 pub mod shape;
 pub mod sleeve;
+pub mod smooth;
 pub mod split;
 pub mod spread;
 pub mod unfold;

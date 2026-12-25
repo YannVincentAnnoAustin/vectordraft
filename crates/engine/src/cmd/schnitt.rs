@@ -31,6 +31,7 @@ mod pocket;
 mod room;
 mod round;
 mod sleeve;
+mod smooth;
 mod spread;
 mod take;
 mod unfold;
@@ -87,6 +88,7 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(block::specs());
     specs.extend(export::specs());
     specs.extend(sleeve::specs());
+    specs.extend(smooth::specs());
     specs
 }
 

@@ -13,6 +13,7 @@ pub mod placket;
 pub mod pocket;
 pub mod seams;
 pub mod sleeve;
+pub mod smooth;
 pub mod split;
 pub mod spread;
 pub mod turn;
@@ -28,6 +29,7 @@ pub const TOOLS: &[ToolInfo] = &[
     ToolInfo { id: spread::ID, label: "Spread Tool", shortcut: None, icon: "dc-schnitt-spread" },
     ToolInfo { id: unfold::ID, label: "Unfold Tool", shortcut: None, icon: "dc-schnitt-unfold" },
     ToolInfo { id: seams::ID, label: "Match Seams Tool", shortcut: None, icon: "dc-schnitt-seams" },
+    ToolInfo { id: smooth::ID, label: "Round Out Lines Tool", shortcut: None, icon: "dc-schnitt-smooth" },
     ToolInfo { id: allowance::ID, label: "Seam Allowance Tool", shortcut: None, icon: "dc-schnitt-allowance" },
     ToolInfo { id: marks::ID, label: "Marks Tool", shortcut: None, icon: "dc-schnitt-marks" },
     ToolInfo { id: label::ID, label: "Label Tool", shortcut: None, icon: "dc-schnitt-label" },
@@ -49,6 +51,7 @@ pub fn create(id: &str) -> Option<Box<dyn Tool>> {
         pocket::ID => Box::new(pocket::PocketTool::default()),
         seams::ID => Box::new(seams::SeamTool::default()),
         sleeve::ID => Box::new(sleeve::SleeveTool::default()),
+        smooth::ID => Box::new(smooth::SmoothTool::default()),
         split::ID => Box::new(split::SplitTool::default()),
         spread::ID => Box::new(spread::SpreadTool::default()),
         turn::ID => Box::new(turn::TurnTool::default()),
