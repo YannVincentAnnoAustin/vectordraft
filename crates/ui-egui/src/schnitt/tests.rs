@@ -114,9 +114,23 @@ fn a_kind_of_sleeve_shows_its_own_fields() {
         app.run("tool.setOption", json!({ "tool": sleeve::ID, "values": { "kind": kind.0 } })).unwrap();
         let mut panel = Panel::new(app, body);
         panel.frame();
-        assert!(panel.shows("Sleeve Length (cm)") && panel.shows(kind.1), "{kind:?}");
+        assert!(panel.shows("Sleeve Length (cm)"), "{kind:?}");
+        assert_eq!(panel.value_role("Kind of Sleeve", Role::COMBO_BOX).as_deref(), Some(kind.1));
         assert_eq!(fields.map(|f| panel.shows(f)), shown, "{kind:?}");
     }
+}
+
+#[test]
+fn the_list_of_sleeves_chooses_the_kind() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("tool.select", json!({ "tool": sleeve::ID })).unwrap();
+    let mut panel = Panel::new(app, body);
+    panel.click_role("Kind of Sleeve", Role::COMBO_BOX);
+    panel.click("Wide with a Cuff");
+    panel.frame();
+    assert_eq!(panel.app().session.tool_options()["kind"], "cuff");
+    assert!(panel.shows("Cuff Height (cm)"));
 }
 
 #[test]

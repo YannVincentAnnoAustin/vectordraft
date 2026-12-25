@@ -523,7 +523,7 @@ fn sleeve_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     if let [front] = lengths.as_slice() {
         facts.push(fmt(ui, tl!("Front armhole: {n} cm"), *front, 0.0));
     }
-    let kind = o["kind"].as_str().unwrap_or("half");
+    let kind = SLEEVES.iter().map(|(key, _)| *key).find(|key| o["kind"] == *key).unwrap_or("half");
     let c = &o["check"];
     let mut set = None;
     let kinds: Vec<Entry<&str>> = SLEEVES.iter().map(|(key, name)| Entry::new(*key, tl!(name).to_owned())).collect();
