@@ -14,6 +14,10 @@ use vectorcraft_engine::*;
 #[path = "schnitt/dividing.rs"]
 mod dividing;
 
+/// Basic blocks worked out with measures.
+#[path = "schnitt/formulas.rs"]
+mod formulas;
+
 /// The shape of the corners of the seam allowance.
 #[path = "schnitt/corners.rs"]
 mod corners;

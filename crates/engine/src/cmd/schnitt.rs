@@ -21,6 +21,7 @@ use crate::{EngineError, Result, Session};
 mod allowance;
 mod block;
 mod export;
+mod formulas;
 mod label;
 mod layout;
 mod marks;
@@ -78,6 +79,7 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(marks::specs());
     specs.extend(spread::specs());
     specs.extend(take::specs());
+    specs.extend(formulas::specs());
     specs.extend(unfold::specs());
     specs.extend(pocket::specs());
     specs.extend(round::specs());

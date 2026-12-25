@@ -84,16 +84,22 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
     if index >= all.len() {
         return Err(bad(INSERT, "the file has no such draft block"));
     }
-    let mut block = all.swap_remove(index);
+    let block = all.swap_remove(index);
     if block.dependent > 0 {
-        return Err(bad(INSERT, "This draft block is not independent yet. Make it independent in Seamly, save it and choose the file again"));
+        return Err(bad(INSERT, "This draft block is not independent yet. Insert it with Macro… and a file of measures"));
     }
+    place(s, block, names, with_pieces, INSERT)
+}
+
+/// Draw a block whose places are all known on the page, for the command `c`: the draft on an
+/// artboard, its pieces on a second one beside it, as one undo step.
+pub(super) fn place(s: &mut Session, mut block: Block, names: bool, with_pieces: bool, c: &str) -> Result<Value> {
     let done = block.tidy();
-    let bounds = block.bounds().ok_or_else(|| bad(INSERT, "This draft block has no lines"))?;
+    let bounds = block.bounds().ok_or_else(|| bad(c, "This draft block has no lines"))?;
     let name = if block.name.is_empty() { "Grundschnitt".to_owned() } else { block.name.clone() };
     let need = bounds.size() * PT_PER_CM + craft_geom::Size::new(2.0 * MARGIN * PT_PER_CM, 2.0 * MARGIN * PT_PER_CM);
     if !(need.width < 16_000.0 && need.height < 16_000.0) {
-        return Err(bad(INSERT, "This draft block is too large for an artboard"));
+        return Err(bad(c, "This draft block is too large for an artboard"));
     }
     let size = craft_geom::Size::new(need.width.max(SHEET.0).ceil(), need.height.max(SHEET.1).ceil());
 
@@ -122,7 +128,7 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
     let untold = block.untold;
     let pieces: Vec<DraftPiece> = block.pieces.iter().map(of).collect();
 
-    let texts = if names { label_texts(s, &block)? } else { vec![] };
+    let texts = if names { label_texts(s, &block, c)? } else { vec![] };
     let parent = s.doc()?.target_parent()?;
     let (id, draft, index, made) = s.edit("Insert Basic Block", |d, sel| {
         let draft = if taken.is_some() {
@@ -170,8 +176,8 @@ fn insert(s: &mut Session, p: &Value) -> Result<Value> {
 }
 
 /// The names of the block's points as text, each with the place it goes to (pt).
-fn label_texts(s: &Session, block: &Block) -> Result<Vec<(TextObject, Point)>> {
-    let style = new_type_style(s, &json!({ "size": NAMES }), INSERT)?;
+fn label_texts(s: &Session, block: &Block, c: &str) -> Result<Vec<(TextObject, Point)>> {
+    let style = new_type_style(s, &json!({ "size": NAMES }), c)?;
     let system = s.doc()?.doc.setup.system_layout;
     let text = |l: &block::Label| {
         let mut object = TextObject::point(Point::ZERO, &l.name, style.clone());
