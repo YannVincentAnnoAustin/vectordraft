@@ -283,6 +283,12 @@ fn a_patch_pocket_has_the_measures_typed_and_its_turn_in_fits_on_it() {
         let folded = Point::new(p.x, 18.0 - p.y);
         near(on.nearest(folded).unwrap().distance, 0.0, 1e-9);
     }
+    // With round corners it is only the corners that go.
+    let mut round = set.clone();
+    round.set(Field::Rounding, 2.0);
+    let round = pocket(&piece, At::Opening { start: Point::new(3.0, 9.0), along: Vec2::new(1.0, 0.0) }, &round, DOWN).unwrap();
+    let less = area(own) - area(&part(&round, What::Patch).outline);
+    assert!(less > 0.1 && less < 2.0, "{less}");
 }
 
 #[test]

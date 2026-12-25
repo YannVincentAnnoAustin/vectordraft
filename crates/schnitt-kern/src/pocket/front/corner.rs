@@ -126,7 +126,8 @@ impl Corner {
         Line { nodes: (0..=count).filter_map(|k| self.outline.nodes.get((from + k) % n).copied()).collect(), closed: false }
     }
 
-    pub(super) fn point(&self) -> Point {
+    /// Where waist and side seam meet.
+    pub fn point(&self) -> Point {
         self.waist.first().and_then(|i| self.seams.all.get(*i)).map(|s| s.end).unwrap_or_default()
     }
 

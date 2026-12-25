@@ -48,7 +48,7 @@ pub(super) fn front(piece: &Piece, c: &Corner, set: &Settings, down: Vec2) -> Re
     let kept = bags.free.nodes.first().map(|n| n.p).ok_or(PocketError::Bag)?;
     let corner = joined(&[edge(&line, a, b).ok_or(PocketError::NoOutline)?, backwards(&opening)]);
 
-    let mut made = Made::default();
+    let mut made = Made { opening: Some(opening.clone()), ..Made::default() };
     let rest = part_with(piece, &opening, kept)?;
     let mut rest = Rest { piece: rest.piece, from: rest.from, segments: rest.segments, corner: corner.clone() };
     // For the facing, darts that are drawn as lines are open, too, so that it closes them.

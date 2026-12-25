@@ -33,7 +33,9 @@ pub(super) fn patch(start: Point, along: Vec2, set: &Settings, down: Vec2) -> Re
             return Err(PocketError::TurnIn);
         }
         let above = [at(narrower, -w), at(l - narrower, -w)].map(crate::shape::Node::corner);
-        part.outline.nodes.splice(1..1, above);
+        // Rounding its lower corners may have moved where the outline begins.
+        let first = part.outline.nodes.iter().position(|n| n.p.distance(start) < 1e-9).ok_or(PocketError::TurnIn)?;
+        part.outline.nodes.splice(first + 1..first + 1, above);
         part.lines.push((What::Fold, Line::polyline([at(0.0, 0.0), at(l, 0.0)])));
     }
     Ok(Made { drawn: vec![(What::Patch, vec![outline])], parts: vec![part], ..Made::default() })

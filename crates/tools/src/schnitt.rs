@@ -34,7 +34,7 @@ pub const TOOLS: &[ToolInfo] = &[
     ToolInfo { id: facing::ID, label: "Facing Tool", shortcut: None, icon: "dc-schnitt-facing" },
     ToolInfo { id: placket::ID, label: "Button Stand Tool", shortcut: None, icon: "dc-schnitt-placket" },
     ToolInfo { id: sleeve::ID, label: "Sleeve Tool", shortcut: None, icon: "dc-schnitt-sleeve" },
-    ToolInfo { id: pocket::ID, label: "Welt Pocket Tool", shortcut: None, icon: "dc-schnitt-pocket" },
+    ToolInfo { id: pocket::ID, label: "Pocket Tool", shortcut: None, icon: "dc-schnitt-pocket" },
 ];
 
 /// Create a pattern-cutting tool by id (None = not one of them).

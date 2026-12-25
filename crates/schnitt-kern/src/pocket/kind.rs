@@ -151,6 +151,13 @@ impl Kind {
         }
     }
 
+    /// An error when `key` names a measure or a part that this kind doesn't have.
+    pub fn takes(self, key: &str) -> Result<(), String> {
+        let measure = Field::from_key(key).is_some_and(|f| !self.fields().iter().any(|(own, _, _)| *own == f));
+        let part = Tick::from_key(key).is_some_and(|t| !self.ticks().iter().any(|(own, _)| *own == t));
+        if measure || part { Err(format!("`{key}` does not belong to a pocket of the kind \"{}\"", self.key())) } else { Ok(()) }
+    }
+
     /// What can belong to it, and whether that is usual.
     pub fn ticks(self) -> &'static [(Tick, bool)] {
         match self {

@@ -30,6 +30,10 @@ mod layout;
 #[path = "schnitt/export.rs"]
 mod export;
 
+/// Pockets of every kind, by command and with the tool.
+#[path = "schnitt/pockets.rs"]
+mod pockets;
+
 /// 0.1 mm.
 const TENTH: f64 = 0.01;
 

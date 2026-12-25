@@ -176,6 +176,7 @@ mod tests {
             (&["schnittLabel"], &["piece", "label"]),
             (&["schnittAllowance"], &["piece", "drawn", "seams", "darts", "notes"]),
             (&["schnittCopy"], &["areas"]),
+            (&["schnittPocket"], &["first", "placed", "opening"]),
             (&["schnittSeams", "schnittSleeve"], &["lengths"]),
             (&["schnittSplit"], &["points", "sewn"]),
             (&["schnittSpread"], &["lines"]),

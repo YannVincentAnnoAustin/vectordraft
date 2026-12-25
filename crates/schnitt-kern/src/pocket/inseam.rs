@@ -57,7 +57,7 @@ pub(super) fn inseam(piece: &Piece, seam: usize, set: &Settings, down: Vec2) -> 
     if crosses_itself(&bag) {
         return Err(PocketError::Bag);
     }
-    let mut made = Made::default();
+    let mut made = Made { opening: Some(open.clone()), ..Made::default() };
     if set.has(Tick::Bag) {
         // The one behind is its mirror image.
         let mirrored = bag.turned(Affine::reflect(from, down));

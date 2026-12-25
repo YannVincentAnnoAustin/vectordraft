@@ -123,6 +123,8 @@ pub struct Rest {
 pub struct Made {
     /// What is left of the piece; none when it stays as it is.
     pub rest: Option<Rest>,
+    /// The edge that stays open, where the pocket lies between two seams or in one.
+    pub opening: Option<Line>,
     /// The lines on the piece.
     pub drawn: Vec<(What, Vec<Line>)>,
     pub parts: Vec<Part>,
