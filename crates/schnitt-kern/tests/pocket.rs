@@ -49,3 +49,7 @@ fn a_measure_of_nothing_is_refused() {
     assert_eq!(welt_pocket(Point::ZERO, Vec2::new(1.0, 0.0), false, &m), Err(PocketError::Measures));
     assert_eq!(welt_pocket(Point::ZERO, Vec2::ZERO, false, &Measures::default()), Err(PocketError::Measures));
 }
+
+/// Every kind of pocket on invented pieces.
+#[path = "pocket/kinds.rs"]
+mod kinds;
