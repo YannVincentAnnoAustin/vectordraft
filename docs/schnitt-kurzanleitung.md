@@ -41,6 +41,51 @@ die Änderung zurück, dann die Kopie.
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
 | Drucken … | Öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. Ist ein Blatt größer als dein Papier, kommt es in Teilen, die sich zum Kleben 1 cm überlappen. |
 
+## Makro
+
+Ein **Makro** ist ein Grundschnitt aus Seamly, dessen Punkte an Formeln hängen. Du wählst den
+Grundschnitt und eine Maßdatei, und das Programm rechnet ihn aus. Menü „Schnitt“ → **Makro …**, oder
+der Knopf „Makro …“ im Fenster „Schnitt“. Wählst du bei „Grundschnitt einfügen …“ eine solche Datei,
+geht dasselbe Fenster auf.
+
+1. **Grundschnitt:** „Ordner für Grundschnitte …“ wählst du einmal. Danach stehen alle `.sm2d`-Dateien
+   darin zur Auswahl.
+2. **Maße:** Ebenso für die Maßdateien (`.xlsx` oder `.smis`), auch in Unterordnern. Die Datei, die der
+   Grundschnitt selbst nennt, ist vorausgewählt. Das Programm merkt sich beides.
+3. **Tabelle:** Hier stehen nur die Maße, die dieser Grundschnitt braucht. Du kannst einen Wert ändern,
+   mit Komma. Das gilt nur für dieses Einfügen, die Datei bleibt, wie sie ist. „… zurücksetzen“ nimmt
+   den Wert aus der Datei wieder. Jede Zeile gilt für sich: Änderst du `Bu`, rechnet `Konstr_Bu` nicht
+   mit. Der Hinweis sagt dir das.
+   - **fehlt:** Ohne dieses Maß geht es nicht.
+   - **Ersatzwert … aus dem Grundschnitt:** Das Maß ist leer, der Grundschnitt hat einen eigenen Wert.
+4. **Vorschau:** Die Teile mit Breite und Höhe von allem zusammen.
+5. **Einfügen:** Die Teile liegen fertig und frei auf der Seite, wie bei „Grundschnitt einfügen“. ⌘Z
+   nimmt alles in einem Schritt zurück. Fehlt ein Maß, wird nichts eingefügt.
+
+Hast du die Excel-Datei geändert, speichere sie und wähle **Neu laden**. Das passiert auch, wenn du
+zum Programm zurückkommst. Gelesen wird immer der zuletzt gespeicherte Stand.
+
+### So muss die Excel-Tabelle aussehen
+
+Eine Zeile mit Überschriften, darunter je Maß eine Zeile:
+
+| Kürzel | Name | Körpermaß | Zugabe | Konstruktionsmaß |
+|---|---|---|---|---|
+| Bu | Brustumfang | 90 | 4 | 94 |
+| Rl | Rückenlänge | 41 | | 41 |
+
+- Nötig sind „Kürzel“ und „Körpermaß“ oder „Konstruktionsmaß“. „Name“, „Zugabe“ und „Bemerkung“ sind
+  freiwillig. Die Tabelle darf auf jedem Blatt und an jeder Stelle stehen.
+- **Einheit** ist cm. Für mm schreib sie in die Überschrift („Körpermaß (mm)“) oder in eine Zelle
+  „Einheit“ mit `mm` daneben.
+- **Welchen Wert der Grundschnitt nimmt:** bei Bu, Tu, Hu, Rh, Rb, Ad und Bb das **Körpermaß**
+  (ist es leer, das Konstruktionsmaß). Fragt er nach `Konstr_Bu` und so weiter, das
+  **Konstruktionsmaß** (ist es leer, Körpermaß + Zugabe). Bei allen anderen Maßen das
+  Konstruktionsmaß (oder Körpermaß + Zugabe).
+- Eine leere Zelle oder 0 heißt: nicht gemessen.
+- Formeln sind erlaubt. Die Datei muss in Excel gespeichert sein, sonst fehlt das Ergebnis.
+- Alte `.xls`-Dateien und Dateien mit Kennwort gehen nicht: als `.xlsx` speichern.
+
 ## Alle Schritte in einer Datei
 
 Beide Befehle stehen im Menü „Schnitt“ und unten im Fenster „Schnitt“. Sie nehmen jede Zeichenfläche,
@@ -102,8 +147,8 @@ auch nach Speichern, Drehen, Teilen und Aufklappen (gespiegelt wechselt die Naht
   „Frühere Blätter behalten“. Was du selbst auf ein Blatt gezeichnet hast, bleibt immer stehen. Änderungen
   an den ausgelegten Kopien gehen beim neuen Auslegen verloren, ändere also immer das Teil selbst.
 - Bei einem runden Saum ist die gespiegelte Ecke nur angenähert.
-- „Grundschnitt einfügen …“ nimmt nur Blöcke, die in Seamly mit „Block unabhängig machen“ frei gemacht
-  und gespeichert sind. Lücken unter 1 mm zwischen den Linien des Entwurfs werden geschlossen.
+- „Grundschnitt einfügen …“ nimmt Blöcke, die in Seamly mit „Block unabhängig machen“ frei gemacht
+  und gespeichert sind. Blöcke mit Formeln gehen über „Makro …“. Lücken unter 1 mm zwischen den Linien des Entwurfs werden geschlossen.
 - Schnittteile aus der Datei kommen genau so an, wie sie in Seamly sind. Änderst du danach Linien am Entwurf,
   nimmt das Programm beim nächsten Mal die Flächen, die die durchgezogenen Linien umschließen. Schmale Streifen am
   Rand, etwa zwischen zwei Schulterlinien, lässt es dann weg und sagt es dir. Mit „Rauskopieren“ und ⌥-Klick

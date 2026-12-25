@@ -149,6 +149,8 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `ASSETS.md` | Die Herkunft der eigenen Symbole. |
 | `crates/ui-egui/src/i18n/de.tsv` | Ihre deutschen Texte. |
 | `crates/mcp/src/ui_catalog.rs` | Wird mit `cargo xtask ui-commands` erzeugt. |
+| `crates/ui-egui/src/state.rs` | Merkt sich die Ordner und Dateien des Fensters „Makro“ bei den Einstellungen. |
+| `crates/ui-egui/src/dialogs/host.rs` | Bedient das Fenster „Makro“ zwischen den Bildern. |
 | `crates/ui-egui/src/shortcut_editor.rs`, `menus/tests.rs` | Tests an den neuen Namen und den neuen ersten Reiter angepasst. |
 | `crates/ui-egui/src/panel_docking/native_tests.rs`, `tests/selectall.rs`, `tests/scrub.rs`, `tests/type_keys.rs`, `tests/numfields.rs`, `panels/properties/tests.rs`, `panels/tests_selected_text.rs` | Tests an den neuen ersten Reiter angepasst. |
 | `crates/ui-egui/src/edit_toolbar/tests.rs` | Test kennt die Schnitt-Werkzeuge in der Liste aller Werkzeuge. |
