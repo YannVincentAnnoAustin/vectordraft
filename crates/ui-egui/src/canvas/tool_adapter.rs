@@ -1240,6 +1240,7 @@ pub(super) fn show_overlays(app: &mut VectorcraftApp, ui: &mut Ui, space: &super
             extra.extend(super::marks::curvature_comb_overlays(app, space.view.zoom));
         }
     }
+    extra.extend(crate::schnitt::overlap::marks(app));
     super::value_box::announce(app, ui.ctx(), &craft::ui::runtime::env::Env::of(ui).units(), &list);
     super::overlays::show(app, ui, space, &list, &extra);
     // The loaded place cursor shows its current file and the files left beside the pointer, while the canvas has the

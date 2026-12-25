@@ -108,6 +108,7 @@ fn built_in_tree(english_names: bool, listed: &Listed) -> Vec<(&'static str, Vec
                         c("Export as SVG Collection…", crate::schnitt::export::SAVE_COLLECTION),
                         c("Export for the Booklet…", crate::schnitt::export::SAVE_FOLDER),
                         c("Export As PNG…", "file.export.png"),
+                        c("Export Pattern Pieces as DXF…", crate::schnitt::dxf::SAVE),
                         c("Save for Web (Legacy)…", "file.saveForWeb"),
                     ],
                 ),

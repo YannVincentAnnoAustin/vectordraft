@@ -3,10 +3,10 @@
 
 use craft_geom::PathData;
 use schnitt_kern::allowance::keep::{self, Given};
-use schnitt_kern::allowance::{Corner, Note, NoteKind, allowance, corners};
+use schnitt_kern::allowance::{Allowance, AllowanceError, Corner, Note, NoteKind, Plan, allowance, corners};
 use schnitt_kern::{Line, measure};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Document, NodeId};
+use vectorcraft_doc::{Document, Node, NodeId};
 use vectorcraft_tools::schnitt::bridge::{self, CUTTING, FOLDED, GIVEN, subpath_of, to_pt};
 
 use super::super::{CommandSpec, bad, cmd, has_doc};
@@ -35,11 +35,20 @@ pub(super) fn warn(s: &Session, id: NodeId, out: &mut Value) {
     let Some(found) = s.doc().ok().and_then(|st| bridge::piece_of(&st.doc, id)) else { return };
     let Some(given) = &found.given else { return };
     let outline = &found.piece.outline;
-    match allowance(outline, &keep::plan_for(given, outline, found.other_side)) {
+    match cut_line(s.doc().ok().and_then(|st| st.doc.node(id)), outline, &keep::plan_for(given, outline, found.other_side)) {
         Err(e) => out["warning"] = json!(e.to_string()),
         Ok(_) if found.cutting.is_none() => out["warning"] = json!("The piece has no cutting line now"),
         Ok(made) => warn_of(&made.notes, given, out),
     }
+}
+
+/// The allowance of the outline `n`. Halves of an unfolded piece that lie on each other get none, also
+/// where the outline crosses itself right at a point, which the calculation takes for two darts.
+fn cut_line(n: Option<&Node>, outline: &Line, plan: &Plan) -> std::result::Result<Allowance, AllowanceError> {
+    if n.is_some_and(|n| !bridge::doubled(n).is_empty()) {
+        return Err(AllowanceError::CrossesItself);
+    }
+    allowance(outline, plan)
 }
 
 /// Of what is worth knowing about a cutting line, a person must hear about the dart without a roof,
@@ -66,7 +75,7 @@ pub(super) fn renew(d: &mut Document, id: NodeId, old: Option<NodeId>, outline: 
         bridge::set_data(n, GIVEN, Some(bridge::given_text(&given)));
     }
     let other = d.node(id).is_some_and(|n| bridge::data(n, FOLDED).is_some());
-    let Ok(made) = allowance(&read, &keep::plan_for(&given, &read, other)) else {
+    let Ok(made) = cut_line(d.node(id), &read, &keep::plan_for(&given, &read, other)) else {
         if let Some(old) = old {
             d.remove(old)?;
         }
@@ -142,7 +151,7 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
             keep::choose(&mut given, i, Some(kind));
         }
     }
-    if let Err(e) = allowance(outline, &keep::plan_for(&given, outline, other)) {
+    if let Err(e) = cut_line(s.doc()?.doc.node(found.outline), outline, &keep::plan_for(&given, outline, other)) {
         return Err(bad(COMMAND, e.to_string()));
     }
     let made = s.edit("Seam Allowance", |d, _| {

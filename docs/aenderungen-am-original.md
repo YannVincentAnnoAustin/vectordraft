@@ -130,12 +130,12 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/tools/src/settings.rs` | Merkt sich, was „Beschriften“ zuletzt geschrieben hat. |
 | `crates/engine/src/cmd.rs` | Meldet die Schnitt-Befehle an. |
 | `crates/engine/Cargo.toml` (Tests) | `roxmltree` liest in den Tests die SVG-Sammlung. |
-| `crates/ui-egui/src/palette.rs` | Die Befehlssuche öffnet bei „SVG-Sammlung“ und „Datei für die Mappe“ den Speichern-Dialog. |
+| `crates/ui-egui/src/palette.rs` | Die Befehlssuche öffnet bei „SVG-Sammlung“, „Datei für die Mappe“ und „Schnittteile als DXF“ den Speichern-Dialog. |
 | `crates/engine/src/cmd/draw2.rs`, `cmd/draw2/common.rs` | Zwei Hilfsfunktionen auch für die Schnitt-Befehle freigegeben. |
 | `crates/engine/src/tooling.rs`, `lib.rs`, `session/documents.rs` | Ruft `Tool::options_set` auf und reicht weiter, was das Werkzeug dabei meldet. Nach einem gelungenen Schnitt-Befehl verschwindet die alte Meldung. `Session::tool_said` merkt sich, was ein Werkzeug zuletzt gemeldet hat, damit das Fenster es zeigen kann. Neu ist `UiRequest::Artboard`: Die Ansicht springt zu einer Zeichenfläche. |
-| `crates/mcp/src/headless.rs`, `crates/ui-egui/src/canvas/tool_adapter.rs` | Kennen `UiRequest::Artboard`. |
+| `crates/mcp/src/headless.rs`, `crates/ui-egui/src/canvas/tool_adapter.rs` | Kennen `UiRequest::Artboard`. Die Zeichenfläche zeigt rot, wo aufgeklappte Hälften übereinander liegen. |
 | `crates/ui-egui/src/lib.rs`, `panels.rs`, `state.rs` | Das Fenster „Schnitt“. |
-| `crates/ui-egui/src/menus/tree.rs`, `menus/run.rs`, `menus/state.rs`, `menus/ui_commands.rs`, `menus/tests.rs` | Das Menü „Schnitt“ und seine Befehle. |
+| `crates/ui-egui/src/menus/tree.rs`, `menus/run.rs`, `menus/state.rs`, `menus/ui_commands.rs`, `menus/tests.rs` | Das Menü „Schnitt“ und seine Befehle. „Schnittteile als DXF exportieren“ steht bei „Datei“ → „Exportieren“. |
 | `crates/ui-egui/src/menus/tree.rs`, `menus/model.rs`, `menus/labels.rs`, `menus/invoke.rs`, `menus/native.rs`, `chrome.rs`, `app.rs`, `state.rs`, `palette.rs` | Das Menü „Makro“ mit den Grundschnitten aus dem Ordner; „Datei“ → „Importieren“ und die zwei Schnitt-Exporte unter „Exportieren“. |
 | `crates/tools/src/xform/measure.rs`, `crates/ui-egui/src/canvas/overlays.rs`, `chrome/hints.rs` | Das Messen-Werkzeug zeigt beim Darüberfahren die Länge einer Linie (eigene Datei `schnitt/hover.rs`); seine Anzeige ist übersetzt. |
 | `crates/ui-egui/src/dialogs/print.rs` | `open_with`: öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. |

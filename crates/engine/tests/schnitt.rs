@@ -18,6 +18,14 @@ mod dividing;
 #[path = "schnitt/formulas.rs"]
 mod formulas;
 
+/// Unfolding at a stretch of an edge that bends.
+#[path = "schnitt/unfolding.rs"]
+mod unfolding;
+
+/// One rounded line in place of two.
+#[path = "schnitt/smoothing.rs"]
+mod smoothing;
+
 /// The shape of the corners of the seam allowance.
 #[path = "schnitt/corners.rs"]
 mod corners;
@@ -25,6 +33,10 @@ mod corners;
 /// What laying out says before and after it lays out.
 #[path = "schnitt/layout.rs"]
 mod layout;
+
+/// The pieces for programs that sew in 3D.
+#[path = "schnitt/dxf.rs"]
+mod dxf;
 
 /// All steps in one file.
 #[path = "schnitt/export.rs"]
@@ -1304,7 +1316,7 @@ fn what_was_left_out_or_is_gone_is_said() {
     // Turned past closed the seam line crosses itself: there is no cutting line, and that is said.
     t.run("schnitt.allowance", json!({"id": t.outline.0, "all": 1}));
     let r = t.turn("percent", 120.0);
-    assert_eq!(r["warning"], "The seam line crosses itself");
+    assert!(r["warning"].as_str().unwrap().starts_with("The seam line crosses itself"), "{r}");
     assert!(piece_of(&t.doc(), t.outline).unwrap().cutting.is_none());
     // Turned back, it is there again.
     t.run("edit.undo", json!({}));
@@ -2178,7 +2190,7 @@ fn an_edge_with_a_slight_bend_says_where_it_is() {
     let d = [(0.0, 0.0), (20.0, 0.0), (20.0, 40.0), (0.0, 40.0), (0.5, 12.0)].map(|(x, y)| p(x, y)).join("L");
     t.run("path.create", json!({ "d": format!("M{d}Z") }));
     let steps = t.undo_steps();
-    for tool in ["schnittPlacket", "schnittUnfold"] {
+    for tool in ["schnittPlacket"] {
         t.s.select_tool(tool, ViewInfo::default()).unwrap();
         let p = cm(0.35, 22.0);
         t.click(p);

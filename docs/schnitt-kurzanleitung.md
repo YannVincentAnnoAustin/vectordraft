@@ -27,7 +27,8 @@ die Änderung zurück, dann die Kopie.
 | Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. ⇧ hält sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel. Dann das Teil anklicken, das sich drehen soll: Der Abnäher geht zu. Oder am Teil ziehen, oder cm bzw. Prozent eintippen. Auf den Millimeter genau: Zeichne die Linie vorher mit dem Zeichenstift oder Liniensegment-Werkzeug und klicke sie an, dann wird genau auf ihr geschnitten. Sie muss gerade sein und bis zur Abnäherspitze und zum Rand reichen (ohne Abnäher von Kante zu Kante; höchstens 1 mm daneben, was über den Rand steht, zählt nicht). Nach dem Drehen ist die gezeichnete Linie weg. In einem losen Entwurf ohne Abnäher zeichne sie gestrichelt. |
 | Teil teilen | Von Kante zu Kante ziehen, oder eine gezeichnete Linie anklicken, die über das Teil läuft. Lässt du mitten im Teil los, geht die Linie mit jedem Klick weiter; am Rand oder mit Enter ist sie fertig, ⌫ nimmt die letzte Ecke zurück, Esc verwirft sie. ⇧ hält sie senkrecht, waagerecht oder in 45°. Danach stehen beide neuen Nähte mit Länge und Unterschied im Fenster. |
 | Sperren | Eine oder mehrere Linien von Kante zu Kante ziehen. Öffnung am Anfang und am Ende eintippen, 0 ist der Drehpunkt, unter 0 schiebt übereinander. Bei zwei Linien lassen sich weitere gleichmäßig dazwischenlegen. Enter. |
-| Stoffbruch aufklappen | Gerade Kante am Stoffbruch anklicken. Aus dem halben Teil wird ein ganzes, die Mittellinie bleibt stehen. |
+| Stoffbruch aufklappen | Gerade Kante am Stoffbruch anklicken. Aus dem halben Teil wird ein ganzes, die Mittellinie bleibt stehen. Hat die Kante einen Knick, zählt nur das gerade Stück unter dem Mauszeiger, es leuchtet dick auf. Der Rest der Kante bleibt an beiden Hälften. Liegen die Hälften danach ein Stück übereinander, ist die Stelle rot markiert. Korrigiere dort den Umriss, erst dann bekommt das Teil eine Nahtzugabe. |
+| Linien ausrunden | Zwei Linien nacheinander anklicken, etwa die beiden Hälften eines Armlochs mit Knick. Eine grüne Vorschau zeigt die neue Linie, daneben stehen die Länge vorher und nachher. „Rundheit“ niedrig bleibt nah an den alten Linien, hoch wird runder. Enter oder „Fertig“ übernimmt, Esc verwirft. Liegen die Linien nebeneinander, entsteht genau die Mitte. Rät das Programm falsch, stellst du „Die Linien liegen“ um. |
 | Nähte angleichen | Erste Naht anklicken, dann die zweite. ⇧-Klick nimmt die Naht daneben dazu, auch hinter einem offenen Abnäher. Dann verlängern oder kürzen. |
 | Nahtzugabe | Teil anklicken, Breite tippen, Enter. Einzelne Nähte anklicken und ihnen genauso eine andere Breite geben. „Saum (wird umgeschlagen)“ spiegelt die Ecken. Treffen sich zwei Säume, etwa Saum und Schlitz, entsteht eine Briefecke. Über einem Abnäher bekommt die Schnittlinie ein Dach: senkrechte Abnäher sind zur Mitte hin gefaltet, waagerechte wie der Brustabnäher in der Seitennaht nach unten. Bei einem aufgeklappten Teil sind beide Seiten gleich. „Abnäher liegt zur anderen Seite“ dreht das um. |
 | Markierungen | Knips oder Fadenlauf. Art wählen, dann eine Naht oder ins Teil klicken. Ein Knips kann in genauem Abstand zur Ecke sitzen. Beim Fadenlauf wählst du, wohin der Pfeil zeigt: nach unten (so ist es normalerweise), nach oben oder in beide Richtungen. Unten heißt unten auf der Seite; liegt der Fadenlauf waagerecht, zeigt „nach unten“ in die Richtung, in die du gezogen hast, „nach oben“ dagegen. Ein Klick auf einen vorhandenen Fadenlauf dreht nur seinen Pfeil. |
@@ -113,6 +114,24 @@ Zeichenflächen fehlen. Dein Dokument bleibt unverändert, und seine eigene Date
   dir, mit denselben Namen. Vorgeschlagen wird „<Dokument>-Mappe.ai“. Diese Datei wählst du in deinem
   InDesign-Skript für die Schnittmappe. Die Schrittnamen holt das Skript über Illustrator. Läuft
   Illustrator nicht, zählt es nur die Seiten.
+
+## Schnittteile in CLO 3D testen
+
+„Datei“ → „Exportieren“ → **Schnittteile als DXF exportieren …** schreibt die fertigen Teile in eine DXF-Datei.
+Du musst nichts mehr nachzeichnen.
+
+1. Wähle die Teile aus, die du brauchst. Ohne Auswahl kommen alle Teile der Zeichenfläche mit.
+2. „Mit Nahtzugabe“ lässt du für die Passform aus: CLO 3D näht am Umriss entlang. Mit Haken ist die Schnittlinie der
+   Umriss, die Nahtlinie liegt innen.
+3. „Teile im Stoffbruch aufklappen“ macht aus halben Teilen ganze. Das gilt für Teile, deren Beschriftung „im
+   Stoffbruch“ sagt, und für unbeschriftete, bei denen genau eine gerade Kante die Nahtzugabe 0 hat. Dein Dokument
+   bleibt, wie es ist. Ist nicht klar, welche Kante der Stoffbruch ist, kommt das Teil halb mit und das Programm sagt es.
+4. In CLO 3D: Datei → Importieren → DXF (AAMA/ASTM), bei „Scale“ **mm**. Miss danach eine Kante nach.
+
+Mit in der Datei sind Knipse, Fadenlauf, die Linien auf dem Teil und aus der Beschriftung Name, Größe, Anzahl,
+Material und Hinweise. Umlaute werden ausgeschrieben (Rückenteil → Rueckenteil), weil das Format sie nicht sicher
+kennt. Rundungen bestehen in der Datei aus vielen kurzen Geraden, höchstens 0,04 mm neben deiner Linie. Kleine
+Kreise bis 1 cm werden Bohrlöcher.
 
 ## Ecken der Nahtzugabe
 

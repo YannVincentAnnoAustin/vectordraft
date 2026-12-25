@@ -549,6 +549,7 @@ fn ui_enabled(app: &VectorcraftApp, id: &str, document_shown: impl FnOnce() -> b
         "file.export.pdf" | "ui.savePdfDialog" | "ui.fileInfoDialog" => app.session.active().is_some(),
         crate::schnitt::export::SAVE_COLLECTION
         | crate::schnitt::export::SAVE_FOLDER
+        | crate::schnitt::dxf::SAVE
         | crate::schnitt::layout::LAY_OUT
         | crate::schnitt::layout::SAVE_PDF
         | crate::schnitt::layout::PRINT => app.session.active().is_some(),

@@ -24,11 +24,19 @@ fn kind(id: &str) -> (&'static str, &'static str, &'static str, &'static str) {
 /// `schnitt.saveCollection {path?}` and `schnitt.saveFolder {path?}`.
 pub fn save(app: &mut VectorcraftApp, id: &str, p: &Value) -> Result<Value, String> {
     let (command, label, ext, suffix) = kind(id);
-    if let Some(path) = p["path"].as_str() {
-        return write(app, command, path);
+    let p = p["path"].as_str().map_or_else(|| json!({}), |path| json!({ "path": path }));
+    save_as(app, command, (label, ext, suffix), p)
+}
+
+/// Run `command` with `p`, asking where to save when that has no path. `file` is the type the save panel
+/// shows, its ending, and what follows the document's name in the suggested one.
+pub(super) fn save_as(app: &mut VectorcraftApp, command: &'static str, file: (&'static str, &'static str, &str), p: Value) -> Result<Value, String> {
+    let (label, ext, suffix) = file;
+    if p["path"].is_string() {
+        return write(app, command, p);
     }
     // What stops the export is said before a place to save is asked for.
-    app.session.execute(command, &json!({})).map_err(|e| e.to_string())?;
+    app.session.execute(command, &p).map_err(|e| e.to_string())?;
     let st = app.session.active();
     let title = st.map(|d| d.path.clone().unwrap_or_else(|| d.doc.title.clone())).unwrap_or_default();
     let folder = st.and_then(|d| d.path.as_deref()).and_then(|p| std::path::Path::new(p).parent()).map(|p| p.to_string_lossy().into_owned());
@@ -44,13 +52,18 @@ pub fn save(app: &mut VectorcraftApp, id: &str, p: &Value) -> Result<Value, Stri
         (ext.to_owned(), |_| false),
         |path| Ok(path.to_string_lossy().into_owned()),
         None::<fn(&mut VectorcraftApp, &str)>,
-        move |app, path| write(app, command, &path),
+        move |app, path| {
+            let mut p = p;
+            p["path"] = json!(path);
+            write(app, command, p)
+        },
     ))
 }
 
-fn write(app: &mut VectorcraftApp, command: &str, path: &str) -> Result<Value, String> {
-    let done = app.run(command, json!({ "path": path }))?;
-    crate::io::report_saved(app, path, &done);
+fn write(app: &mut VectorcraftApp, command: &str, p: Value) -> Result<Value, String> {
+    let path = p["path"].as_str().unwrap_or_default().to_owned();
+    let done = app.run(command, p)?;
+    crate::io::report_saved(app, &path, &done);
     Ok(done)
 }
 

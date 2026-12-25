@@ -177,6 +177,7 @@ mod tests {
             (&["schnittAllowance"], &["piece", "drawn", "seams", "darts", "notes"]),
             (&["schnittCopy"], &["areas"]),
             (&["schnittSeams", "schnittSleeve"], &["lengths"]),
+            (&["schnittSmooth"], &["lengths", "after", "found", "picked"]),
             (&["schnittSplit"], &["points", "sewn"]),
             (&["schnittSpread"], &["lines"]),
             (&["schnittTurn"], &["cut"]),

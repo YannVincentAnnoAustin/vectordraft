@@ -249,6 +249,10 @@ pub(super) fn notice_lines(made: &Value) -> Vec<String> {
     if !without.is_empty() {
         out.push(crate::i18n::fmt(tl!("Without seam allowance: {names}"), &[("names", &names_of(&without))]));
     }
+    let crossed: Vec<String> = made["crossed"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
+    if !crossed.is_empty() {
+        out.push(crate::i18n::fmt(tl!("The outline crosses itself, correct it before you cut: {names}"), &[("names", &names_of(&crossed))]));
+    }
     out
 }
 

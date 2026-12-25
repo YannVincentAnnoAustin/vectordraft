@@ -237,6 +237,8 @@ mod tests_plugin_import;
 mod tests_raster_formats;
 #[cfg(test)]
 mod tests_raster_supplied_options;
+#[cfg(test)]
+mod tests_schnitt_dxf;
 
 #[cfg(test)]
 mod tests_custom_rows;

@@ -63,16 +63,30 @@ fn the_menu_chooses_the_tool_and_shows_the_panel() {
 #[test]
 fn every_text_has_a_german_translation() {
     let de = include_str!("../i18n/de.tsv");
-    let source = concat!(include_str!("../schnitt.rs"), include_str!("label.rs"), include_str!("layout.rs"));
+    let source = concat!(
+        include_str!("../schnitt.rs"),
+        include_str!("label.rs"),
+        include_str!("layout.rs"),
+        include_str!("smooth.rs"),
+        include_str!("dxf.rs")
+    );
     // Every text of the panel, in `tl!(…)` or in a list of buttons, and every tool's and menu item's name.
     let mut texts: Vec<&str> = source.split("tl!(\"").skip(1).filter_map(|s| s.split('"').next()).collect();
     texts.extend(source.split("(\"").skip(1).filter(|s| s.contains(", json!") || s.contains(", width(")).filter_map(|s| s.split('"').next()));
     texts.extend(source.split("(ui, \"").skip(1).filter_map(|s| s.split('"').next()));
-    texts.extend(label::NAMES.iter().chain(&label::MATERIALS).copied().chain(label::CUTS.map(|c| c.0)));
+    texts.extend(label::NAMES.iter().chain(&label::MATERIALS).copied().chain(label::CUTS.map(|c| c.0)).chain(smooth::WAY_NAMES));
     texts.extend(SLEEVES.map(|(_, name)| name));
     texts.retain(|t| t.contains(' ') || t.starts_with(char::is_uppercase));
     texts.extend(TOOLS.iter().map(|t| t.label));
-    texts.extend(["Insert Test Piece", "Insert Basic Block…", "Choose Basic Block", "New Step", "Pattern Cutting Panel", "Pattern Cutting"]);
+    texts.extend([
+        "Insert Test Piece",
+        "Insert Basic Block…",
+        "Choose Basic Block",
+        "New Step",
+        "Pattern Cutting Panel",
+        "Pattern Cutting",
+        "Export Pattern Pieces as DXF…",
+    ]);
     assert!(texts.len() > 40, "{texts:?}");
     for text in texts {
         assert!(de.contains(&format!("\t{text}\t")), "{text}");
@@ -502,4 +516,46 @@ fn what_is_left_on_other_pages_follows_the_active_artboard() {
         assert!(said.contains(&format!("({})", names[other])) && !said.contains(&format!("({})", names[active])), "{said}");
         assert!(said.is_empty() || said.split(" Without").next().is_some_and(|line| panel.shows(line)), "the panel says it, too: {said}");
     }
+}
+
+/// Two parts of an armhole that bends where they meet: the panel shows the lengths while the roundness is
+/// changed, and its button puts the new line there.
+#[test]
+fn the_panel_rounds_two_lines() {
+    use vectorcraft_tools::schnitt::smooth::ID;
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("file.new", json!({ "width": "50 cm", "height": "50 cm", "units": "Centimeters" })).unwrap();
+    for (a, b, c, d) in [((20.0, 5.0), (18.5, 9.0), (18.0, 12.0), (18.0, 15.0)), ((18.0, 15.0), (19.5, 19.0), (22.0, 22.0), (26.0, 23.0))] {
+        let p = |(x, y): (f64, f64)| format!("{} {}", at(x, y).x, at(x, y).y);
+        app.run("path.create", json!({ "d": format!("M{}C{} {} {}", p(a), p(b), p(c), p(d)) })).unwrap();
+    }
+    app.run("tool.select", json!({ "tool": ID })).unwrap();
+    app.sync_views();
+    let mut panel = Panel::new(app, body);
+    panel.frame();
+    assert!(panel.shows("Click two lines. One rounded line takes their place.") && !panel.enabled("Done"));
+    send(&mut panel.app(), PointerKind::Down, at(18.4375, 10.375));
+    panel.frame();
+    assert!(panel.shows("Now click the second line."));
+    send(&mut panel.app(), PointerKind::Down, at(21.0625, 20.125));
+    panel.frame();
+    let after = panel.app().session.tool_options()["after"].as_f64().expect("a line");
+    let steps = undo_steps(&panel.app());
+    panel.app().run("tool.setOption", json!({ "tool": ID, "values": { "roundness": 100 } })).unwrap();
+    panel.frame();
+    assert!((panel.app().session.tool_options()["after"].as_f64().unwrap() - after).abs() > 1e-3);
+    assert_eq!(undo_steps(&panel.app()), steps);
+    panel.click_role("Done", Role::BUTTON);
+    assert_eq!(undo_steps(&panel.app()), steps + 1);
+    panel.frame();
+    assert!(!panel.enabled("Done"));
+}
+
+/// What a tool writes on the canvas is said in the interface language, with its numbers.
+#[test]
+fn lengths_before_and_after_are_read_as_such() {
+    let number = |n: &str| Some(n.replace('.', ","));
+    assert_eq!(smooth::length_text("Before: 22.70 cm", number).as_deref(), Some("Before: 22,70 cm"));
+    assert_eq!(smooth::length_text("After: 21.00 cm", number).as_deref(), Some("After: 21,00 cm"));
+    assert_eq!(smooth::length_text("Name: 3 cm", number), None);
 }

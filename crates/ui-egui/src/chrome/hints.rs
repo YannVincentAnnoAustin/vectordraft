@@ -810,6 +810,14 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
             ("Esc", true),
             (" starts anew", false),
         ],
+        "schnittSmooth" => &[
+            ("Click", true),
+            (" two lines that become one rounded line  |  ", false),
+            ("Enter", true),
+            (" applies it  |  ", false),
+            ("Esc", true),
+            (" starts anew", false),
+        ],
         "schnittAllowance" => &[
             ("Click", true),
             (" a piece or single seams, then type the width  |  ", false),

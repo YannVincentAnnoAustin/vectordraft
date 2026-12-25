@@ -178,6 +178,7 @@ const DESCRIPTIONS: &[(&str, &str)] = &[
     (crate::schnitt::placket::ID, "Gives a pattern piece a button stand with overlap, facing, buttons and buttonholes."),
     (crate::schnitt::pocket::ID, "Draws a welt pocket with your measures on a pattern piece, with its bag and strip."),
     (crate::schnitt::seams::ID, "Measures two seams and makes one as long as the other."),
+    (crate::schnitt::smooth::ID, "Puts one rounded line in place of two that follow each other or run beside each other."),
     (crate::schnitt::allowance::ID, "Gives every seam of a pattern piece its own allowance."),
     (crate::schnitt::marks::ID, "Sets notches on seams and the grain line on a pattern piece."),
     (crate::schnitt::label::ID, "Writes a pattern piece's name, cutting instructions, size and model on it."),

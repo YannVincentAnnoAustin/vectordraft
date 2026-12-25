@@ -1,12 +1,13 @@
-//! The Unfold tool: a click on a straight edge that lies on the fold makes the whole piece.
+//! The Unfold tool: a click on a straight edge that lies on the fold makes the whole piece. Of an edge
+//! that bends it takes the straight stretch under the pointer.
 
 use craft_geom::kurbo::{Affine, BezPath};
-use schnitt_kern::unfold::{UnfoldError, unfold};
+use schnitt_kern::unfold::{UnfoldError, stretch_at, unfold_at};
 use serde_json::json;
 use vectorcraft_doc::NodeId;
 
-use super::bridge::{PT_PER_CM, to_pt};
-use super::pick::seam_at;
+use super::bridge::PT_PER_CM;
+use super::pick::{path_of, seam_at};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext};
 use craft_geom::Point;
 
@@ -15,13 +16,13 @@ pub const COMMAND: &str = "schnitt.unfold";
 pub const NO_FOLD: &str = "Click the straight edge that lies on the fold";
 
 const COLOR: [u8; 3] = [0, 120, 215];
-const BAD: [u8; 3] = [200, 30, 30];
 
 /// What a click would do.
 struct Would {
     outline: NodeId,
     seam: usize,
-    made: Result<BezPath, UnfoldError>,
+    /// The stretch that is the fold, and the whole piece (pt).
+    made: Result<(BezPath, BezPath), UnfoldError>,
 }
 
 #[derive(Default)]
@@ -31,7 +32,11 @@ pub struct UnfoldTool {
 
 fn look(cx: &ToolContext, p: Point) -> Option<Would> {
     let at = seam_at(cx, p)?;
-    let made = unfold(&at.found.piece, at.index).map(|u| Affine::scale(PT_PER_CM) * u.piece.outline.to_path());
+    let outline = &at.found.piece.outline;
+    let made = stretch_at(outline, at.seg).and_then(|fold| {
+        let whole = unfold_at(&at.found.piece, &fold)?.piece.outline.to_path();
+        Ok((path_of(outline, &fold), Affine::scale(PT_PER_CM) * whole))
+    });
     Some(Would { outline: at.found.outline, seam: at.index, made })
 }
 
@@ -47,13 +52,14 @@ impl Tool for UnfoldTool {
         match ev.kind {
             PointerKind::Move => self.would = look(cx, ev.pos),
             PointerKind::Down => {
-                // Refused, the place where the edge bends stays marked.
-                self.would = look(cx, ev.pos).filter(|w| w.made.is_err());
-                return match look(cx, ev.pos) {
-                    Some(Would { outline, seam, made: Ok(_) }) => vec![Action::Exec(COMMAND.into(), json!({ "id": outline.0, "seam": seam }))],
-                    Some(Would { made: Err(e), .. }) => vec![Action::Status(e.to_string())],
-                    None => vec![Action::Status(NO_FOLD.into())],
-                };
+                self.would = None;
+                return vec![match look(cx, ev.pos) {
+                    Some(Would { outline, seam, made: Ok(_) }) => {
+                        Action::Exec(COMMAND.into(), json!({ "id": outline.0, "seam": seam, "at": [ev.pos.x, ev.pos.y] }))
+                    }
+                    Some(Would { made: Err(e), .. }) => Action::Status(e.to_string()),
+                    None => Action::Status(NO_FOLD.into()),
+                }];
             }
             _ => {}
         }
@@ -61,11 +67,9 @@ impl Tool for UnfoldTool {
     }
 
     fn overlays(&self, _cx: &ToolContext) -> Vec<Overlay> {
-        if let Some(Would { made: Err(UnfoldError::Bends(b)), .. }) = &self.would {
-            return vec![Overlay::Anchor { p: to_pt(b.at), color: BAD, filled: true, size: 9.0 }];
-        }
-        let path = self.would.as_ref().and_then(|w| w.made.as_ref().ok());
-        path.map(|p| Overlay::Path { path: p.clone(), color: COLOR, width: 2.0, dashed: false }).into_iter().collect()
+        let Some((fold, whole)) = self.would.as_ref().and_then(|w| w.made.as_ref().ok()) else { return vec![] };
+        let path = |path: &BezPath, width| Overlay::Path { path: path.clone(), color: COLOR, width, dashed: false };
+        vec![path(whole, 1.5), path(fold, 4.0)]
     }
 
     fn cursor(&self, _cx: &ToolContext, _p: Point, _mods: Mods) -> Cursor {
