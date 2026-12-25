@@ -12,10 +12,11 @@ use craft::menu::Node;
 use craft::ui::buttons::{Button, ToggleButton};
 use craft::ui::canvas::{ViewCommands, ViewRequest};
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Props as _, Scroll, Show as _, ShowContainer as _, Sizing, clicked};
+use craft::ui::contract::{Bind, Entry, Props as _, Scroll, Show as _, ShowContainer as _, Sizing, clicked};
 use craft::ui::display::{Divider, Icon, Text};
 use craft::ui::form::Field;
 use craft::ui::layout_components::{Row, Stack};
+use craft::ui::pickers::Select;
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Env;
 use craft::ui::style::{TypeRole, Variant};
@@ -516,6 +517,16 @@ fn placket_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     set_options(app, placket::ID, set);
 }
 
+/// The kinds of sleeves by the names the panel gives them.
+const SLEEVES: [(&str, &str); 6] = [
+    ("half", "Half Wide, One Seam"),
+    ("narrow", "Narrow, One Seam"),
+    ("twoSeams", "Upper and Under Sleeve"),
+    ("cuff", "Wide with a Cuff"),
+    ("short", "Short Sleeve"),
+    ("elbow", "Elbow-Length Sleeve"),
+];
+
 fn sleeve_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     let lengths: Vec<f64> = o["lengths"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
@@ -525,23 +536,53 @@ fn sleeve_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     if let [front] = lengths.as_slice() {
         facts.push(fmt(ui, tl!("Front armhole: {n} cm"), *front, 0.0));
     }
+    let kind = SLEEVES.iter().map(|(key, _)| *key).find(|key| o["kind"] == *key).unwrap_or("half");
+    let c = &o["check"];
     let mut set = None;
+    let kinds: Vec<Entry<&str>> = SLEEVES.iter().map(|(key, name)| Entry::new(*key, tl!(name).to_owned())).collect();
+    Field::new(tl!("Kind of Sleeve")).show(ui, |ui, _| {
+        if let Some(kind) = Select::new(tl!("Kind of Sleeve"), Bind::given(kind), &kinds).show(ui).events.committed() {
+            set = Some(json!({ "kind": kind }));
+        }
+    });
     let mut field = |ui: &mut Ui, label: &'static str, key: &'static str| {
         if let Some(v) = number(ui, label, o[key].as_f64(), 2) {
             set = Some(json!({ key: v }));
         }
     };
     field(ui, "Sleeve Length (cm)", "length");
-    if o["dart"] == true {
+    // Without a dart, and where it comes out by itself, there is no hem to be typed.
+    if o["dart"] != false && o["hem"].is_number() {
         field(ui, "Hem Width (cm)", "hem");
     }
+    match kind {
+        "cuff" => {
+            field(ui, "Cuff Around the Wrist (cm)", "cuff");
+            field(ui, "Cuff Height (cm)", "cuffHeight");
+            field(ui, "Overlap at Each End (cm)", "overlap");
+            field(ui, "Slit (cm)", "slit");
+        }
+        "twoSeams" => field(ui, "Back Seam Bends Out by (cm)", "bend"),
+        _ => {}
+    }
+    // The width there is now; another one moves the cap up or down.
+    if let Some(arm) = c["arm"].as_f64()
+        && let Some(v) = number(ui, "Upper Arm Width (cm)", Some(arm), 1)
+    {
+        set = Some(json!({ "arm": v }));
+    }
+    let mut field = |ui: &mut Ui, label: &'static str, key: &'static str| {
+        if let Some(v) = number(ui, label, o[key].as_f64(), 2) {
+            set = Some(json!({ key: v }));
+        }
+    };
     field(ui, "Flatter Cap by (cm)", "lower");
     field(ui, "Less Ease by (cm)", "less");
-    for (label, key) in [("Elbow Dart", "dart"), ("Marks on the Armholes, Too", "marks")] {
+    let switches = [("Elbow Dart", "dart"), ("Hem Width Comes Out by Itself", "freeHem"), ("Marks on the Armholes, Too", "marks")];
+    for (label, key) in switches.into_iter().filter(|(_, key)| o[*key].is_boolean()) {
         let on = Checkbox::new(Bind::given(o[key] == true)).label(tl!(label)).show(ui).value().copied();
         set = on.map(|on| json!({ key: on })).or(set);
     }
-    let c = &o["check"];
     let of = |key: &str| c[key].as_f64().unwrap_or_default();
     if c.is_object() {
         facts.push(fmt(ui, tl!("Around the armhole: {n} cm"), of("round"), 0.0));
@@ -549,6 +590,27 @@ fn sleeve_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         facts.push(fmt(ui, tl!("Sleeve width folded: {n} cm, {m} more than the armhole (usual: 4 to 6)"), of("width"), of("width") - of("across")));
         facts.push(fmt(ui, tl!("Cap height: {n} cm, {m} less than the width (usual: 1.5 to 3)"), of("cap"), of("width") - of("cap")));
         facts.push(fmt(ui, tl!("Upper arm: {n} cm, hem: {m} cm"), of("arm"), of("hem")));
+        if kind != "half" && of("elbow") > 0.0 {
+            facts.push(fmt(ui, tl!("Around the elbow: {n} cm"), of("elbow"), 0.0));
+        }
+        if kind == "cuff" {
+            facts.push(fmt(
+                ui,
+                tl!("Cuff: {n} cm long with both laps. {m} cm of the hem are gathered or pleated into it."),
+                of("cuff"),
+                of("gather"),
+            ));
+            facts.push(
+                tl!("The sleeve length counts down to the lower edge of the cuff. Half the cuff's height stays on the sleeve, which falls over it.")
+                    .to_owned(),
+            );
+        }
+        if kind == "narrow" || kind == "twoSeams" {
+            facts.push(fmt(ui, tl!("Stretch the shorter edge of the front seam by {n} cm at the elbow."), of("stretch"), 0.0));
+        }
+        if kind == "twoSeams" {
+            facts.push(fmt(ui, tl!("Ease the back seam of the upper sleeve in by {n} cm at the elbow."), of("backEase"), 0.0));
+        }
     }
     // The tool said it once; it stays true while the measures change.
     for key in ["error", "warning"] {

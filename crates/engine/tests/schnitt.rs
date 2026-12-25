@@ -1723,6 +1723,135 @@ fn a_seam_that_is_no_armhole_gives_no_sleeve() {
     assert!(e.contains("no armhole"), "{e}");
 }
 
+/// The kinds of sleeves with what their artboards and pieces are called.
+const SLEEVES: [(&str, &str, &[&str]); 6] = [
+    ("half", "Ärmel", &["Ärmel"]),
+    ("narrow", "Ärmel eng", &["Ärmel"]),
+    ("twoSeams", "Zweinahtärmel", &["Oberärmel", "Unterärmel"]),
+    ("cuff", "Ärmel mit Bündchen", &["Ärmel", "Bündchen"]),
+    ("short", "Ärmel kurz", &["Ärmel"]),
+    ("elbow", "Ärmel halblang", &["Ärmel"]),
+];
+
+#[test]
+fn every_kind_of_sleeve_is_drawn_as_pieces_in_one_step() {
+    use vectorcraft_tools::schnitt::bridge::{is_grain, is_notch, piece_of, to_cm, to_pt};
+    let mut t = sheet();
+    let [(front, front_seam), (back, back_seam)] = front_and_back(&mut t);
+    let armholes = json!({ "front": front, "frontSeam": front_seam, "back": back, "backSeam": back_seam });
+    for (kind, board, names) in SLEEVES {
+        let mut p = armholes.clone();
+        p["kind"] = json!(kind);
+        let (steps, boards) = (t.undo_steps(), t.doc().artboards.len());
+        let r = t.run("schnitt.sleeve", p);
+        let doc = t.doc();
+        assert_eq!((t.undo_steps(), doc.artboards.len()), (steps + 1, boards + 1), "{kind}: one step");
+        let sheet = doc.artboards.last().unwrap();
+        assert_eq!(sheet.name, board);
+        let pieces = r["pieces"].as_array().unwrap();
+        assert_eq!(pieces.iter().map(|p| p["name"].as_str().unwrap()).collect::<Vec<_>>(), names);
+        assert_eq!((&r["id"], &r["outline"]), (&pieces[0]["id"], &pieces[0]["outline"]));
+        for piece in pieces {
+            let id = NodeId(piece["outline"].as_u64().unwrap());
+            assert_eq!(doc.node(NodeId(piece["id"].as_u64().unwrap())).unwrap().name.as_deref(), piece["name"].as_str());
+            let found = piece_of(&doc, id).unwrap();
+            let marks = |is: fn(&Node) -> bool| found.others.iter().filter(|(id, _)| is(doc.node(*id).unwrap())).count();
+            assert!(marks(is_notch) >= 2 && marks(is_grain) == 1, "{kind}");
+            let bounds = doc.node(id).unwrap().geometric_bounds().unwrap();
+            assert!(sheet.rect.contains(bounds.origin()) && sheet.rect.contains(Point::new(bounds.x1, bounds.y1)), "{kind}");
+            // Each piece takes an allowance, and can be cut across, like any other.
+            let a = t.run("schnitt.allowance", json!({ "id": id.0, "all": 1.0 }));
+            assert!(a["warning"].is_null(), "{kind}: {a}");
+            let edge = |x: f64| to_pt(found.piece.outline.nearest(to_cm(Point::new(x, bounds.center().y))).unwrap().p);
+            let (a, b) = (edge(bounds.x0), edge(bounds.x1));
+            let cut = t.run("schnitt.split", json!({ "id": id.0, "start": [a.x, a.y], "end": [b.x, b.y] }));
+            assert!(cut.is_object(), "{kind}: {cut}");
+            t.run("edit.undo", json!({}));
+            t.run("edit.undo", json!({}));
+        }
+        t.run("edit.undo", json!({}));
+        assert_eq!(t.doc().artboards.len(), boards, "{kind}: one undo takes all of it away");
+    }
+}
+
+#[test]
+fn a_sleeve_without_a_kind_is_the_half_wide_one_and_a_wrong_kind_is_none() {
+    let mut t = sheet();
+    let [(front, front_seam), (back, back_seam)] = front_and_back(&mut t);
+    let mut p = json!({ "front": front, "frontSeam": front_seam, "back": back, "backSeam": back_seam });
+    let numbers = |r: &serde_json::Value| ["round", "width", "cap", "ease", "arm", "hem", "stretch"].map(|k| r[k].as_f64().unwrap());
+    let plain = t.run("schnitt.sleeve", p.clone());
+    p["kind"] = json!("half");
+    assert_eq!(numbers(&plain), numbers(&t.run("schnitt.sleeve", p.clone())));
+    // The arm that is asked for is the arm it gets.
+    p["arm"] = json!(plain["arm"].as_f64().unwrap() + 1.0);
+    let wider = t.run("schnitt.sleeve", p.clone());
+    near(wider["arm"].as_f64().unwrap(), plain["arm"].as_f64().unwrap() + 1.0, 0.01);
+    for (key, value, why) in [
+        ("kind", json!("raglan"), "`kind` must be one of"),
+        ("arm", json!(90), "too flat"),
+        ("hem", json!(60), "too wide"),
+        ("length", json!("long"), "`length` must be a number"),
+    ] {
+        let mut bad = p.clone();
+        bad[key] = value;
+        let steps = t.undo_steps();
+        let e = t.s.execute("schnitt.sleeve", &bad).unwrap_err().to_string();
+        assert!(e.contains(why), "{e}");
+        assert_eq!(t.undo_steps(), steps);
+    }
+}
+
+#[test]
+fn the_sleeve_tool_shows_the_kind_chosen_while_its_measures_change() {
+    use vectorcraft_tools::schnitt::bridge::{piece_of, to_pt};
+    const TOOL: &str = "schnittSleeve";
+    let mut t = sheet();
+    let [(front, _), (back, _)] = front_and_back(&mut t);
+    t.s.select_tool(TOOL, ViewInfo::default()).unwrap();
+    let at = |t: &Sheet, id: u64, p: Point| to_pt(piece_of(&t.doc(), NodeId(id)).unwrap().piece.outline.nearest(p).unwrap().p);
+    // The kind can be chosen before the armholes.
+    assert_eq!(t.option(TOOL, "kind", json!("short"))["length"], 24.0);
+    let (a, b) = (at(&t, front, Point::new(22.4, 19.0)), at(&t, back, Point::new(47.7, 19.0)));
+    t.click(a);
+    t.click(b);
+    let hem = |o: &serde_json::Value| o["check"]["hem"].as_f64().unwrap();
+    let o = t.s.tool_options();
+    assert!(o["freeHem"] == true && o["hem"].is_null() && hem(&o) > 25.0, "{o}");
+    // The hem goes on from where it was.
+    let free = hem(&o);
+    let o = t.option(TOOL, "freeHem", json!(false));
+    assert!((o["hem"].as_f64().unwrap() - free).abs() <= 0.1, "{o}");
+    let o = t.option(TOOL, "hem", json!(free + 5.0));
+    near(hem(&o), free + 5.0, 1e-3);
+    let o = t.option(TOOL, "hem", json!(9));
+    assert!(o["error"].as_str().unwrap().starts_with("The hem has to be at least"), "{o}");
+
+    // A kind and its measures in one go, whatever comes first.
+    let set = json!({ "tool": TOOL, "values": { "cuff": 20, "hem": 50, "kind": "cuff", "slit": 6 } });
+    let o = t.s.set_tool_option_cmd(&set).unwrap();
+    assert_eq!((o["kind"].as_str(), o["cuff"].as_f64(), o["slit"].as_f64(), o["length"].as_f64()), (Some("cuff"), Some(20.0), Some(6.0), Some(60.0)));
+    near(hem(&o), 50.0, 1e-3);
+    near(o["check"]["gather"].as_f64().unwrap(), 30.0, 1e-3);
+    // What was settled about the cap stays with the next kind, its own hem comes with it.
+    t.option(TOOL, "less", json!(0.2));
+    let o = t.option(TOOL, "kind", json!("twoSeams"));
+    assert_eq!((o["less"].as_f64(), o["hem"].as_f64()), (Some(0.2), Some(18.0)));
+    assert!(o["cuff"].is_null() && o["freeHem"].is_null() && o["bend"].is_number(), "{o}");
+    let arm = o["check"]["arm"].as_f64().unwrap();
+    let o = t.option(TOOL, "arm", json!(arm + 1.0));
+    near(o["check"]["arm"].as_f64().unwrap(), arm + 1.0, 0.01);
+    assert!(o["lower"].as_f64().unwrap() > 1.0);
+
+    t.key(ToolKey::Enter);
+    let doc = t.doc();
+    assert_eq!(doc.artboards.last().unwrap().name, "Zweinahtärmel");
+    // What was shown is what is drawn.
+    let mut names = vec![];
+    doc.walk(|n| names.extend(n.name.clone()));
+    assert!(["Oberärmel", "Unterärmel"].iter().all(|n| names.iter().any(|m| m == n)));
+}
+
 /// The invented front with a dart whose second leg is `longer` (cm); its shoulder is straight once the
 /// dart is closed. Drawn as a path of its own, in centimetres from the corner of the page.
 fn front_with_dart(t: &mut Sheet, longer: f64) -> NodeId {
