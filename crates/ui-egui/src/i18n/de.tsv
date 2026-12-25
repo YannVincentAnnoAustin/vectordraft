@@ -10855,6 +10855,12 @@ file-filter	Applications	Anwendungen
 	Notch	Knips
 	Grain Line	Fadenlauf
 	Click inside a piece: the grain line runs lengthwise. Drag to give it another direction.	Klicke in ein Teil, dann läuft der Fadenlauf längs. Ziehe, um ihm eine andere Richtung zu geben.
+	Arrow Points	Der Pfeil zeigt
+	Down	Nach unten
+	Up	Nach oben
+	Both Ways	In beide Richtungen
+	Click a grain line to turn its arrow this way.	Klicke einen Fadenlauf an, um seinen Pfeil so zu drehen.
+@msg	The arrow of this grain line already points that way	Der Pfeil dieses Fadenlaufs zeigt schon so
 	Click a seam to set a notch. Click a notch to take it away.	Klicke auf eine Naht, um einen Knips zu setzen. Ein Klick auf einen Knips entfernt ihn.
 	Sets notches on seams and the grain line on a pattern piece.	Setzt Knipse an Nähte und den Fadenlauf auf ein Schnittteil.
 @msg	Click inside a piece	Klicke in ein Teil

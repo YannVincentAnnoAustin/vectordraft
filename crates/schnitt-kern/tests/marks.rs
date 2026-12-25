@@ -32,6 +32,45 @@ fn a_grain_line_lies_in_the_piece() {
     assert!(marks::grain(&l, Point::new(7.0, 10.0), Vec2::ZERO).is_none());
 }
 
+/// Whether there is a head at the end drawn from and at the end drawn to.
+fn heads(line: &Line) -> (bool, bool) {
+    let (a, b) = (line.nodes[1].p, line.nodes[4].p);
+    let along = (b - a).normalize();
+    let off = |i: usize| along.cross(line.nodes[i].p - a).abs() > 0.1;
+    (off(0) && off(2), off(5) && off(7))
+}
+
+#[test]
+fn the_arrow_of_a_grain_line_points_down_the_page_unless_told_otherwise() {
+    use marks::Arrow;
+    let l = Line::polygon([(0.0, 0.0), (30.0, 0.0), (30.0, 50.0), (0.0, 50.0)]);
+    let at = Point::new(15.0, 25.0);
+    let made = |along: (f64, f64), arrow| marks::grain_pointing(&l, at, along.into(), arrow).unwrap();
+    // Drawn downward or upward, straight or slanted: down is the lower end.
+    for along in [(0.0, 1.0), (0.0, -1.0), (1.0, 1.0), (-1.0, -0.5)] {
+        for (arrow, lower, upper) in [(Arrow::Down, true, false), (Arrow::Up, false, true), (Arrow::Both, true, true)] {
+            let g = made(along, arrow);
+            let (from, to) = heads(&g);
+            let to_is_lower = g.nodes[4].p.y > g.nodes[1].p.y;
+            let (at_lower, at_upper) = if to_is_lower { (to, from) } else { (from, to) };
+            assert_eq!((at_lower, at_upper), (lower, upper), "{along:?} {arrow:?}");
+        }
+    }
+    // A level line, also one drawn by hand a little off the level, points the way it was drawn.
+    for along in [(1.0, 0.0), (-1.0, 0.0), (1.0, -0.02), (-1.0, 0.02)] {
+        assert_eq!(heads(&made(along, Arrow::Down)), (false, true), "{along:?}");
+        assert_eq!(heads(&made(along, Arrow::Up)), (true, false), "{along:?}");
+    }
+    // The ends stay where they are and keep their places in the path, and the plain call points down.
+    let [down, up, both] = Arrow::ALL.map(|a| made((1.0, 1.0), a));
+    for g in [&up, &both] {
+        assert!([1, 4].iter().all(|i| g.nodes[*i].p.distance(down.nodes[*i].p) < 1e-9 && g.nodes.len() == 8));
+        assert_eq!(marks::grain_between(g.nodes[1].p, g.nodes[4].p, Arrow::Down).unwrap(), down);
+    }
+    assert_eq!(marks::grain(&l, at, Vec2::new(1.0, 1.0)).unwrap(), down);
+    assert!(marks::grain_between(at, at, Arrow::Down).is_none());
+}
+
 /// At the mouth of a dart and on its legs a notch must not run across the dart into the piece.
 #[test]
 fn a_notch_at_a_dart_goes_to_the_seam_beside_it() {

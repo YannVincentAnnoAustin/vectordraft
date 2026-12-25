@@ -1239,6 +1239,60 @@ fn on_cloth_the_grain_line_runs_lengthwise() {
 }
 
 #[test]
+fn a_click_on_a_grain_line_turns_its_arrow_and_layout_reads_every_kind() {
+    use vectorcraft_tools::schnitt::bridge::is_grain;
+    let mut t = sheet();
+    let grains = |t: &Sheet| {
+        let mut all = vec![];
+        t.doc().walk(|n| {
+            if is_grain(n) {
+                all.push((n.id, n.path_data().unwrap().subpaths[0].anchors.iter().map(|a| a.p).collect::<Vec<_>>()));
+            }
+        });
+        all
+    };
+    // Whether there is a head at the upper end and at the lower one, of a line drawn downward.
+    let heads = |a: &[Point]| ((a[0].x - a[1].x).abs() > 1.0, (a[5].x - a[4].x).abs() > 1.0);
+    t.s.select_tool("schnittMarks", ViewInfo::default()).unwrap();
+    t.option("schnittMarks", "kind", json!("grain"));
+    t.click(cm(8.0, 30.0));
+    let first = grains(&t);
+    assert_eq!(heads(&first[0].1), (false, true), "down is the default");
+    for (arrow, shown) in [("up", (true, false)), ("both", (true, true)), ("down", (false, true))] {
+        t.option("schnittMarks", "arrow", json!(arrow));
+        let steps = t.undo_steps();
+        t.click(cm(8.0, 33.0));
+        let now = grains(&t);
+        assert_eq!((now.len(), now[0].0, t.undo_steps()), (1, first[0].0, steps + 1), "{arrow}: the same line, one step");
+        assert_eq!((now[0].1[1], now[0].1[4]), (first[0].1[1], first[0].1[4]), "{arrow}: its ends stay");
+        assert_eq!(heads(&now[0].1), shown, "{arrow}");
+    }
+    // A click that changes nothing is no step, and neither is a command that changes nothing.
+    let steps = t.undo_steps();
+    t.click(cm(8.0, 33.0));
+    t.run("schnitt.mark", json!({"change": first[0].0.0, "arrow": "down"}));
+    assert_eq!(t.undo_steps(), steps);
+    assert!(t.s.execute("schnitt.mark", &json!({"change": t.outline.0, "arrow": "up"})).is_err());
+    assert!(t.s.execute("schnitt.mark", &json!({"change": first[0].0.0, "arrow": "left"})).is_err());
+    // Laid out for cloth the piece stands upright by its grain line, whatever its arrow, and the copy
+    // keeps the arrow.
+    for arrow in ["down", "up", "both"] {
+        let at = cm(16.0, 32.0);
+        t.run("schnitt.mark", json!({"id": t.outline.0, "kind": "grain", "at": [at.x, at.y], "along": [1, 1], "arrow": arrow}));
+        let before = t.doc();
+        t.run("schnitt.layout", json!({"width": 140, "turns": "half"}));
+        let laid: Vec<_> = grains(&t).into_iter().filter(|(id, _)| before.node(*id).is_none()).map(|(_, a)| a).collect();
+        assert_eq!(laid.len(), 1, "{arrow}");
+        let a = &laid[0];
+        assert!((a[4].x - a[1].x).abs() < 1e-6, "{arrow}: upright");
+        let head = |i: usize, tip: usize| a[i].distance(a[tip]) > 0.0 && (a[i].x - a[tip].x).abs() > 1.0;
+        let count = [head(0, 1), head(5, 4)].iter().filter(|h| **h).count();
+        assert_eq!(count, if arrow == "both" { 2 } else { 1 });
+        t.run("edit.undo", json!({}));
+    }
+}
+
+#[test]
 fn what_was_left_out_or_is_gone_is_said() {
     use vectorcraft_tools::schnitt::bridge::piece_of;
     let mut t = sheet();

@@ -476,6 +476,15 @@ fn marks_section(app: &mut VectorcraftApp, ui: &mut Ui) {
             set = Some(json!({ "kind": kind }));
         }
     }
+    if o["kind"] == "grain" {
+        Text::new(tl!("Arrow Points")).role(TypeRole::BodyStrong).show(ui);
+        for (label, arrow) in [("Down", "down"), ("Up", "up"), ("Both Ways", "both")] {
+            if ToggleButton::new(tl!(label), Bind::given(o["arrow"] == arrow)).sizing(Sizing::FillWidth).show(ui).value().is_some() {
+                set = Some(json!({ "arrow": arrow }));
+            }
+        }
+        Text::new(tl!("Click a grain line to turn its arrow this way.")).show(ui);
+    }
     let text = match o["kind"].as_str() {
         Some("grain") => tl!("Click inside a piece: the grain line runs lengthwise. Drag to give it another direction."),
         _ => tl!("Click a seam to set a notch. Click a notch to take it away."),

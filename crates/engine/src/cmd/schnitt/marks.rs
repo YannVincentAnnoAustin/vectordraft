@@ -2,6 +2,7 @@
 //! is on the seam line; it is drawn anew when the allowance changes.
 
 use craft_geom::{PathData, Point, Vec2};
+use schnitt_kern::marks::Arrow;
 use schnitt_kern::{Line, marks};
 use serde_json::{Value, json};
 use vectorcraft_doc::{Document, NodeId};
@@ -22,7 +23,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Mark Piece",
         [],
         None,
-        "{id: the outline of a pattern piece, kind: \"notch\"|\"grain\", at: [x, y] pt (a notch goes on the seam nearest to it, the grain line through it), along?: [x, y] (the grain line's direction, down the page by default)} or {remove: the id of a mark}: marks the piece. A notch runs square from the seam line to the cutting line and follows both; a piece has one grain line → {id: the mark, or null}",
+        "{id: the outline of a pattern piece, kind: \"notch\"|\"grain\", at: [x, y] pt (a notch goes on the seam nearest to it, the grain line through it), along?: [x, y] (the grain line's direction, down the page by default), arrow?: \"down\" (default)|\"up\"|\"both\" (where the grain line's arrow points; a level line points the way of along for down, against it for up)} or {change: the id of a grain line, arrow?} or {remove: the id of a mark}: marks the piece, turns a grain line's arrow without moving the line, or takes a mark away. A notch runs square from the seam line to the cutting line and follows both; a piece has one grain line → {id: the mark, or null}",
         has_doc,
         mark
     )]
@@ -41,6 +42,13 @@ fn mark(s: &mut Session, p: &Value) -> Result<Value> {
         })?;
         return Ok(json!({ "id": null }));
     }
+    let arrow = match str_param(p, "arrow") {
+        Some(key) => Arrow::named(key).ok_or_else(|| bad(COMMAND, "`arrow` must be \"down\", \"up\" or \"both\""))?,
+        None => Arrow::default(),
+    };
+    if let Some(id) = id_param(p, "change") {
+        return change(s, id, arrow);
+    }
     let found = piece(s, p, COMMAND)?;
     let doc = &s.doc()?.doc;
     if !doc.is_editable(found.outline) {
@@ -55,7 +63,7 @@ fn mark(s: &mut Session, p: &Value) -> Result<Value> {
         }
         Some("grain") => {
             let along = if p.get("along").is_some_and(|v| !v.is_null()) { point(p, "along", COMMAND)?.to_vec2() } else { Vec2::new(0.0, 1.0) };
-            (marks::grain(outline, at, along), bridge::GRAIN, "Fadenlauf")
+            (marks::grain_pointing(outline, at, along, arrow), bridge::GRAIN, "Fadenlauf")
         }
         _ => return Err(bad(COMMAND, "`kind` must be \"notch\" or \"grain\"")),
     };
@@ -70,6 +78,20 @@ fn mark(s: &mut Session, p: &Value) -> Result<Value> {
         sel.prune(d);
         Ok(id)
     })?;
+    Ok(json!({ "id": id.0 }))
+}
+
+/// Turn the arrow of the grain line `id` as `arrow` says; its ends stay where they are.
+fn change(s: &mut Session, id: NodeId, arrow: Arrow) -> Result<Value> {
+    let d = &s.doc()?.doc;
+    let old = d.node(id).filter(|n| d.is_editable(id) && bridge::is_grain(n)).and_then(|_| line_of(d, id));
+    let ends = old.as_ref().and_then(|l| Some((l.nodes.get(1)?.p, l.nodes.get(4)?.p)));
+    let line = ends.and_then(|(a, b)| marks::grain_between(a, b, arrow));
+    let line = line.ok_or_else(|| bad(COMMAND, "`change` must be a grain line that is not locked"))?;
+    let path = PathData::single(subpath_of(&line));
+    if d.node(id).and_then(|n| n.path_data()) != Some(&path) {
+        s.edit("Mark Piece", |d, _| set_geometry(d, id, path))?;
+    }
     Ok(json!({ "id": id.0 }))
 }
 

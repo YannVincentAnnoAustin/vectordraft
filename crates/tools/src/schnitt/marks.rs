@@ -1,12 +1,14 @@
 //! The Marks tool: notches on seams and the grain line. A click on a seam sets a notch, a click on
-//! one takes it away. For the grain line a click sets it lengthwise, a drag gives its direction.
+//! one takes it away. For the grain line a click sets it lengthwise, a drag gives its direction, and
+//! a click on one that is there turns its arrow the chosen way.
 
 use craft_geom::kurbo::{Affine, BezPath};
 use craft_geom::{Point, Vec2};
+use schnitt_kern::marks::Arrow;
 use schnitt_kern::measure::seams;
 use schnitt_kern::{Line, marks};
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeId;
+use vectorcraft_doc::{Node, NodeId};
 
 use super::bridge::{self, Found, PT_PER_CM, to_cm};
 use super::pick::{pieces_at, place_on, seam_at};
@@ -23,6 +25,7 @@ const DRAG: f64 = 12.0;
 const NEAR: f64 = 6.0;
 pub const NO_SEAM: &str = "Click a seam of a piece";
 pub const NO_PIECE: &str = "Click inside a piece";
+pub const SAME_ARROW: &str = "The arrow of this grain line already points that way";
 /// How near a corner or drawn point of the edge, or the end of a line on it, catches a notch (screen pixels).
 const POINT: f64 = 9.0;
 /// How far a line may end off the edge to end on it (cm).
@@ -38,11 +41,15 @@ struct Would {
     params: Value,
     /// How far a notch is from the seam's end, and where that is written.
     distance: Option<(Point, f64)>,
+    /// The mark is like this already.
+    already: bool,
 }
 
 pub struct MarkTool {
     /// One of [`KINDS`].
     kind: &'static str,
+    /// Where the arrow of a grain line points.
+    arrow: Arrow,
     /// Notches lie so far from the seam's end near the click (cm); 0 puts them where the click is.
     distance: f64,
     would: Option<Would>,
@@ -57,12 +64,12 @@ fn cutting_line(cx: &ToolContext, f: &Found) -> Option<Line> {
     f.cutting.and_then(|id| cx.doc.node(id)).and_then(|n| n.path_data()).and_then(|p| p.subpaths.first()).map(bridge::line_of)
 }
 
-/// The notch at `p`, and the line it is.
-fn notch_at(cx: &ToolContext, p: Point) -> Option<(NodeId, Line)> {
+/// The mark of the kind `which` asks for at `p`, and the line it is.
+fn mark_at(cx: &ToolContext, p: Point, which: fn(&Node) -> bool) -> Option<(NodeId, Line)> {
     let reach = cx.tol(NEAR);
     let near = |f: Found| {
         f.others.into_iter().find_map(|(id, _)| {
-            let n = cx.doc.node(id).filter(|n| bridge::is_notch(n))?;
+            let n = cx.doc.node(id).filter(|n| which(n))?;
             let line = bridge::line_of(n.path_data()?.subpaths.first()?);
             (line.nearest(to_cm(p))?.distance * PT_PER_CM <= reach).then_some((id, line))
         })
@@ -85,23 +92,37 @@ fn point_near(cx: &ToolContext, p: Point) -> Option<Point> {
 
 impl Default for MarkTool {
     fn default() -> Self {
-        Self { kind: KINDS[0], distance: 0.0, would: None, from: None }
+        Self { kind: KINDS[0], arrow: Arrow::default(), distance: 0.0, would: None, from: None }
     }
 }
 
 impl MarkTool {
+    /// The grain line at `p` with its arrow as chosen.
+    fn turned_at(&self, cx: &ToolContext, p: Point) -> Option<Would> {
+        let (id, old) = mark_at(cx, p, bridge::is_grain)?;
+        let line = marks::grain_between(old.nodes.get(1)?.p, old.nodes.get(4)?.p, self.arrow)?;
+        let already = old.nodes.len() == line.nodes.len() && old.nodes.iter().zip(&line.nodes).all(|(a, b)| a.p.distance(b.p) < 1e-6);
+        let params = json!({ "change": id.0, "arrow": self.arrow.key() });
+        Some(Would { path: on_page(&line), away: false, params, distance: None, already })
+    }
+
     fn look(&self, cx: &ToolContext, p: Point) -> Option<Would> {
         if self.kind == "grain" {
             let from = self.from.unwrap_or(p);
-            let along = if from.distance(p) >= cx.tol(DRAG) { p - from } else { Vec2::new(0.0, 1.0) };
+            let dragged = from.distance(p) >= cx.tol(DRAG);
+            if !dragged && let Some(turned) = self.turned_at(cx, from) {
+                return Some(turned);
+            }
+            let along = if dragged { p - from } else { Vec2::new(0.0, 1.0) };
             return pieces_at(cx, from).find_map(|f| {
-                let line = marks::grain(&f.piece.outline, to_cm(from), along)?;
-                let params = json!({ "id": f.outline.0, "kind": "grain", "at": [from.x, from.y], "along": [along.x, along.y] });
-                Some(Would { path: on_page(&line), away: false, params, distance: None })
+                let line = marks::grain_pointing(&f.piece.outline, to_cm(from), along, self.arrow)?;
+                let params =
+                    json!({ "id": f.outline.0, "kind": "grain", "at": [from.x, from.y], "along": [along.x, along.y], "arrow": self.arrow.key() });
+                Some(Would { path: on_page(&line), away: false, params, distance: None, already: false })
             });
         }
-        if let Some((id, line)) = notch_at(cx, p) {
-            return Some(Would { path: on_page(&line), away: true, params: json!({ "remove": id.0 }), distance: None });
+        if let Some((id, line)) = mark_at(cx, p, bridge::is_notch) {
+            return Some(Would { path: on_page(&line), away: true, params: json!({ "remove": id.0 }), distance: None, already: false });
         }
         // Without a typed distance a point near the click catches the notch: a corner, a point drawn on
         // the edge, or where a line like the waist ends on it.
@@ -119,6 +140,7 @@ impl MarkTool {
             away: false,
             params: json!({ "id": f.outline.0, "kind": "notch", "at": [p.x, p.y] }),
             distance: Some((p, distance)),
+            already: false,
         })
     }
 }
@@ -144,6 +166,7 @@ impl Tool for MarkTool {
         }
         self.from = None;
         match self.would.take() {
+            Some(w) if w.already => vec![Action::Status(SAME_ARROW.into())],
             Some(w) => vec![Action::Exec(COMMAND.into(), w.params)],
             None => vec![Action::Status(if self.kind == "grain" { NO_PIECE } else { NO_SEAM }.into())],
         }
@@ -166,22 +189,28 @@ impl Tool for MarkTool {
         Cursor::Crosshair
     }
 
-    /// `kind`: `notch` or `grain`; `distance`: how far notches are from the seam's end (cm, 0:
-    /// where the click is).
+    /// `kind`: `notch` or `grain`; `arrow`: where a grain line's arrow points, `down`, `up` or
+    /// `both`; `distance`: how far notches are from the seam's end (cm, 0: where the click is).
     fn options(&self) -> Value {
-        json!({ "kind": self.kind, "distance": self.distance })
+        json!({ "kind": self.kind, "arrow": self.arrow.key(), "distance": self.distance })
     }
 
     fn check_option(&self, key: &str, value: &Value) -> Result<(), String> {
         match key {
             "kind" if value.as_str().is_some_and(|k| KINDS.contains(&k)) => Ok(()),
             "kind" => Err("`kind` must be \"notch\" or \"grain\"".into()),
+            "arrow" if value.as_str().is_some_and(|k| Arrow::named(k).is_some()) => Ok(()),
+            "arrow" => Err("`arrow` must be \"down\", \"up\" or \"both\"".into()),
             "distance" => crate::option_check::number(key, value, 0.0, 1_000.0),
             _ => Err(crate::option_check::unknown(key)),
         }
     }
 
     fn set_option(&mut self, key: &str, value: &Value) {
+        if let ("arrow", Some(arrow)) = (key, value.as_str().and_then(Arrow::named)) {
+            self.arrow = arrow;
+            self.would = None;
+        }
         if let ("distance", Some(v)) = (key, value.as_f64()) {
             self.distance = v.clamp(0.0, 1_000.0);
         }

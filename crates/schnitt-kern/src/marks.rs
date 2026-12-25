@@ -9,6 +9,8 @@ use crate::shape::{Line, SAME, inside};
 pub const INWARD: f64 = 0.5;
 /// How long the arrow heads of a grain line are (cm).
 const HEAD: f64 = 1.0;
+/// A grain line that leans less than this against the level (the sine of 5 degrees) is level.
+const LEVEL: f64 = 0.087;
 /// The widest an allowance can be (cm).
 const FARTHEST: f64 = 200.0;
 /// How near a corner counts as at it (cm).
@@ -63,9 +65,41 @@ pub fn notch(outline: &Line, cut_line: Option<&Line>, at: Point) -> Option<Line>
     Some(Line::polyline([near.p, end]))
 }
 
-/// The grain line through `at`, in the direction of `along`: as one line with an arrow head at each
-/// end, on the stretch of the piece around `at`.
+/// Where the arrow of a grain line points. Down is down the page as the line is drawn now; a level
+/// line, which has no lower end, points the way it was drawn for Down and against it for Up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Arrow {
+    #[default]
+    Down,
+    Up,
+    Both,
+}
+
+impl Arrow {
+    pub const ALL: [Self; 3] = [Self::Down, Self::Up, Self::Both];
+
+    /// What commands and tool options call it.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Down => "down",
+            Self::Up => "up",
+            Self::Both => "both",
+        }
+    }
+
+    pub fn named(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|a| a.key() == key)
+    }
+}
+
+/// The grain line through `at`, in the direction of `along`, on the stretch of the piece around
+/// `at`, with its arrow pointing down.
 pub fn grain(outline: &Line, at: Point, along: Vec2) -> Option<Line> {
+    grain_pointing(outline, at, along, Arrow::Down)
+}
+
+/// [`grain`] with its arrow pointing as `arrow` says.
+pub fn grain_pointing(outline: &Line, at: Point, along: Vec2, arrow: Arrow) -> Option<Line> {
     if !(along.hypot() > SAME && at.is_finite()) || !inside(&outline.to_path(), at) {
         return None;
     }
@@ -79,8 +113,26 @@ pub fn grain(outline: &Line, at: Point, along: Vec2) -> Option<Line> {
         return None;
     }
     let middle = at + along * (0.5 * (before + after));
-    let (a, b) = (middle - along * (0.5 * length), middle + along * (0.5 * length));
+    grain_between(middle - along * (0.5 * length), middle + along * (0.5 * length), arrow)
+}
+
+/// The grain line drawn from `a` to `b`, as one path of eight points: its ends are the second and the
+/// fifth, whatever the arrow, so that the line keeps the way it was drawn and layout finds its ends.
+/// The points of a head that is left out lie on the line.
+pub fn grain_between(a: Point, b: Point, arrow: Arrow) -> Option<Line> {
+    if !(a.is_finite() && b.is_finite() && a.distance(b) > SAME) {
+        return None;
+    }
+    let along = (b - a).normalize();
+    let downward = along.y.abs() < LEVEL || along.y > 0.0;
+    let (at_a, at_b) = match arrow {
+        Arrow::Down => (!downward, downward),
+        Arrow::Up => (downward, !downward),
+        Arrow::Both => (true, true),
+    };
     let side = Vec2::new(-along.y, along.x) * (0.35 * HEAD);
     let head = along * HEAD;
-    Some(Line::polyline([a + head + side, a, a + head - side, a, b, b - head + side, b, b - head - side]))
+    let spread = |there: bool| if there { side } else { Vec2::ZERO };
+    let (sa, sb) = (spread(at_a), spread(at_b));
+    Some(Line::polyline([a + head + sa, a, a + head - sa, a, b, b - head + sb, b, b - head - sb]))
 }
