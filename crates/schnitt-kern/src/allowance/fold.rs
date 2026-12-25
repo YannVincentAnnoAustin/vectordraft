@@ -1,7 +1,7 @@
 //! Which side a closed dart is folded to: towards the centre front or back, where that can be told
-//! from the outline alone.
+//! from the outline alone, and down where it lies across.
 
-use kurbo::Point;
+use kurbo::{Point, Shape as _};
 
 use super::Fold;
 use crate::measure::directions;
@@ -15,21 +15,47 @@ const GOES_ON: f64 = 0.6;
 /// The centre is no farther off a straight line than this share of its length.
 const STRAIGHT: f64 = 0.04;
 
-/// The corners of the darts of `outline` that go to [`Fold::End`] to lie towards the centre. All others
-/// go to [`Fold::Start`]: also where the centre can't be told, or the dart runs across to it.
+/// Both halves of an opened piece are mirror images this closely (cm).
+const ALIKE: f64 = 0.02;
+
+/// The corners of the darts of `outline` that go to [`Fold::End`] to lie towards the centre, or down
+/// when they lie across an upright piece, as a bust dart in the side seam does. All others go to
+/// [`Fold::Start`]: also where the centre can't be told.
 pub fn towards_centre(outline: &Line) -> Vec<usize> {
     let at = Seams::of(outline);
     if at.darts.is_empty() {
         return vec![];
     }
-    let Some((a, b)) = centre(outline, &at) else { return vec![] };
-    let off = |p: Point| ((p - a).cross(b - a) / (b - a).hypot()).abs();
+    let middle = middle(outline);
+    let known = centre(outline, &at).or(middle);
+    let size = outline.to_path().bounding_box();
+    let upright = known.is_some() || size.height() > size.width();
     let n = at.all.len();
     let to_end = |d: &&super::DartAt| {
-        let mouth = at.all.get(d.corner).zip(at.all.get((d.corner + 1) % n)).map(|(first, second)| (first.start, second.end));
-        mouth.is_some_and(|(first, second)| off(first) - off(second) > 0.5 * first.distance(second))
+        let Some((first, second)) = at.all.get(d.corner).zip(at.all.get((d.corner + 1) % n)).map(|(first, second)| (first.start, second.end)) else {
+            return false;
+        };
+        let wide = first.distance(second);
+        let out = first.midpoint(second) - d.tip;
+        // Down is more.
+        if upright && out.x.abs() > out.y.abs() {
+            return second.y - first.y > 0.5 * wide;
+        }
+        known.is_some_and(|(a, b)| {
+            let off = |p: Point| ((p - a).cross(b - a) / (b - a).hypot()).abs();
+            off(first) - off(second) > 0.5 * wide
+        })
     };
     at.darts.iter().filter(to_end).map(|d| d.corner).collect()
+}
+
+/// The centre of a piece that was opened out: the upright line its two halves mirror each other in.
+fn middle(outline: &Line) -> Option<(Point, Point)> {
+    let size = outline.to_path().bounding_box();
+    let x = size.center().x;
+    let there = |p: Point| outline.nodes.iter().any(|n| n.p.distance(p) < ALIKE);
+    let alike = outline.nodes.iter().all(|n| there(Point::new(2.0 * x - n.p.x, n.p.y)));
+    alike.then_some((Point::new(x, size.y1), Point::new(x, size.y0)))
 }
 
 /// The ends of the centre front or back of a piece that stands upright (y points down): of the two

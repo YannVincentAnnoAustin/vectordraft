@@ -361,6 +361,20 @@ fn window_menu_panel_rows_show_their_panels_shortcuts() {
     assert!(with_keys > 0, "some listed panels have a default key");
 }
 
+/// The framework's bars have a Commit and a Cancel of their own, on Enter and Escape. No bar here shows them, so
+/// their keys say nothing in the status bar: Enter draws a sleeve without an error beside it.
+#[test]
+fn the_keys_of_a_bars_own_buttons_report_no_error() {
+    use craft::ui::runtime::commands::{FirePhase, FireSource, Fired};
+    let mut app = new_app();
+    let ctx = ready(&mut app);
+    app.status("Before");
+    for id in ["bar.commit", "bar.cancel"] {
+        crate::shortcuts::run_fired(&mut app, &ctx, &Fired::new(craft::keymap::CommandRef::new(id), FireSource::Key, FirePhase::Press, 0.0));
+        assert_eq!(app.ui.status, "Before", "{id}");
+    }
+}
+
 /// A click on a Window menu row toggles its panel: it puts a showing panel away and shows it again. Libraries is
 /// docked in front with no function key, so neither its flyout nor its shortcut toggles it.
 #[test]

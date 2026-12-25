@@ -28,6 +28,11 @@ pub(crate) fn run_fired(app: &mut VectorcraftApp, ctx: &egui::Context, fired: &F
     if fired.command.id.starts_with("rawDevelop.") {
         return;
     }
+    // Nor does any bar here have the framework's own Commit and Cancel buttons, whose keys a bar fires while it
+    // has the keyboard: Enter and Escape reach the tool or the window all the same.
+    if fired.command.id.starts_with("bar.") {
+        return;
+    }
     // Paste while a drawing tool's on-canvas value box has the keys types in its value instead of pasting objects
     // ([`crate::canvas::value_box::paste_command`]).
     if crate::canvas::value_box::paste_command(app, ctx, fired) {

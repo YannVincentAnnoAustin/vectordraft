@@ -208,3 +208,31 @@ fn darts_are_folded_towards_the_centre_where_it_can_be_told() {
     let plan = keep::plan_for(&given, &back, true);
     assert_eq!((plan.fold, plan.over.len()), (Fold::End, 1));
 }
+
+/// An invented front, 40 cm wide and opened out, with a dart in either side seam right below the armhole.
+fn opened() -> Line {
+    let right = [(8.0, 0.0), (18.0, 4.0), (16.0, 14.0), (20.0, 20.0), (10.0, 23.0), (20.5, 24.0), (21.0, 60.0)];
+    let left = right.iter().rev().map(|(x, y)| (-x, *y));
+    Line::polygon(right.into_iter().chain(left).collect::<Vec<_>>())
+}
+
+#[test]
+fn both_darts_of_an_opened_piece_are_folded_down_and_the_allowance_is_the_same_on_both_sides() {
+    let front = opened();
+    let all = seams(&front);
+    let mut found = darts(&front);
+    found.retain(|d| (d.tip.y - 23.0).abs() < 1e-9);
+    assert_eq!(found.len(), 2);
+    // Going round, one dart is reached from above and the other from below: only the first goes on to the end.
+    let over = towards_centre(&front);
+    let from_above = |c: usize| all[c].start.y < all[(c + 1) % all.len()].end.y;
+    for d in &found {
+        assert_eq!(over.contains(&d.corner), from_above(d.corner));
+    }
+    let given = keep::first(&front);
+    let line = schnitt_kern::allowance::allowance(&front, &keep::plan_for(&given, &front, false)).unwrap().cut_line;
+    for n in &line.nodes {
+        let there = Point::new(-n.p.x, n.p.y);
+        near(line.nearest(there).unwrap().distance, 0.0, 1e-3);
+    }
+}
