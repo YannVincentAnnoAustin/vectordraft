@@ -93,11 +93,17 @@ pub(super) fn laid_out(app: &VectorcraftApp, done: &Value) {
     ctx.data_mut(|d| d.insert_temp(left_out_id(), left));
 }
 
-/// What `schnitt.sheets` says of the document, asked again when that has changed.
+/// What an answer of `schnitt.sheets` holds for: the document's state, artboard and selection.
+type Asked = ((u64, u64), Option<u32>, Vec<vectorcraft_doc::NodeId>);
+
+/// What `schnitt.sheets` says of the document, asked again when that has changed, or when other
+/// pieces would be laid out: those of the active artboard, or the selected ones.
 fn sheets(app: &mut VectorcraftApp) -> Value {
-    let Some(at) = app.session.active().map(|d| (d.uid, d.revision)) else { return Value::Null };
+    // The view knows which artboard was gone to; the document learns it only now.
+    crate::io::remember_active_artboard(app);
+    let Some(at) = app.session.active().map(|d| ((d.uid, d.revision), d.active_artboard, d.selection.objects.clone())) else { return Value::Null };
     let id = egui::Id::unique("schnitt.sheets");
-    let known = app.ui_ctx.as_ref().and_then(|ctx| ctx.data(|d| d.get_temp::<((u64, u64), Value)>(id)));
+    let known = app.ui_ctx.as_ref().and_then(|ctx| ctx.data(|d| d.get_temp::<(Asked, Value)>(id)));
     if let Some((_, known)) = known.filter(|(when, _)| *when == at) {
         return known;
     }
@@ -223,7 +229,7 @@ fn names_of(names: &[String]) -> String {
 
 /// What a layout would leave out, from what `schnitt.sheets` gives: finished pieces on other
 /// pages, and pieces without seam allowance.
-fn notice_lines(made: &Value) -> Vec<String> {
+pub(super) fn notice_lines(made: &Value) -> Vec<String> {
     let mut out = vec![];
     let elsewhere: Vec<String> = made["elsewhere"]
         .as_array()

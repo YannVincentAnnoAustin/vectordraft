@@ -229,6 +229,9 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
         "schnitt.step" | "schnitt.testPiece" | "schnitt.insertBlock" | "schnitt.macro" | "schnitt.copyOut" => &done["index"],
         "schnitt.layout" => {
             layout::laid_out(app, done);
+            if !done["warning"].is_string() {
+                app.status(layout::notice_lines(done).join(" · "));
+            }
             &done["artboards"][0]["index"]
         }
         _ => return,
@@ -543,6 +546,13 @@ fn sleeve_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     Field::new(tl!("Kind of Sleeve")).show(ui, |ui, _| {
         if let Some(kind) = Select::new(tl!("Kind of Sleeve"), Bind::given(kind), &kinds).show(ui).events.committed() {
             set = Some(json!({ "kind": kind }));
+            // Chosen with the mouse, the list lets go of the keys, so that Enter draws the sleeve
+            // and does not open the list again.
+            if ui.input(|i| i.pointer.any_released())
+                && let Some(id) = ui.memory(|m| m.focused())
+            {
+                ui.memory_mut(|m| m.surrender_focus(id));
+            }
         }
     });
     let mut field = |ui: &mut Ui, label: &'static str, key: &'static str| {

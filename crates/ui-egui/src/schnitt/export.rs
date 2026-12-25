@@ -18,7 +18,7 @@ pub const SAVE_FOLDER: &str = "schnitt.saveFolder";
 /// The command that writes the file, the type the save panel shows, and what follows the
 /// document's name in the suggested one.
 fn kind(id: &str) -> (&'static str, &'static str, &'static str, &'static str) {
-    if id == SAVE_FOLDER { ("schnitt.folder", "Illustrator", "ai", "-Mappe") } else { ("schnitt.collection", "SVG", "svg", "-Schritte") }
+    if id == SAVE_FOLDER { ("schnitt.folder", "AI", "ai", "-Mappe") } else { ("schnitt.collection", "SVG", "svg", "-Schritte") }
 }
 
 /// `schnitt.saveCollection {path?}` and `schnitt.saveFolder {path?}`.

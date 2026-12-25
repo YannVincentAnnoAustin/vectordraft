@@ -486,3 +486,20 @@ fn the_layout_panel_says_a_piece_without_seam_allowance_before_and_after_laying_
     panel.frame();
     assert!(panel.shows("Without seam allowance: Schnittteil"), "it is laid out anyway, and still said");
 }
+
+#[test]
+fn what_is_left_on_other_pages_follows_the_active_artboard() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("schnitt.step", json!({})).unwrap();
+    crate::workspaces::switch(&mut app, areas::Area::Layout.name()).unwrap();
+    let names: Vec<String> = app.session.doc().unwrap().doc.artboards.iter().map(|a| a.name.clone()).collect();
+    let mut panel = Panel::new(app, body);
+    for (active, other) in [(0, 1), (1, 0), (0, 1)] {
+        show_board(&mut panel.app(), active);
+        panel.frame();
+        let said = layout::notice_lines(&panel.app().session.execute("schnitt.sheets", &json!({})).unwrap()).join(" ");
+        assert!(said.contains(&format!("({})", names[other])) && !said.contains(&format!("({})", names[active])), "{said}");
+        assert!(said.is_empty() || said.split(" Without").next().is_some_and(|line| panel.shows(line)), "the panel says it, too: {said}");
+    }
+}

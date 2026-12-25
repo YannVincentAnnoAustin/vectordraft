@@ -42,7 +42,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Lay Out Pieces",
             [],
             None,
-            "{sheet?: \"A0\" (default)|\"A1\"|\"A2\"|\"A3\", landscape?: false (that sheet on its long side), or width: cm with length?: cm (without it the sheet is as long as the pieces need, as on a roll), margin?: cm=1, gap?: cm=0.5, turns?: \"quarter\" (default, on paper)|\"half\"|\"never\" (for cloth: each piece is turned so that its grain line runs along the length), check?: false (on each sheet a square of 10 × 10 cm to measure the print with, or a line of 10 cm where a square has no room), add?: false (true keeps the sheets laid out before; otherwise these take their place)} copies the selected pieces, or every piece of the active artboard, onto new artboards of that size right of all others, close together and never on each other. On a sheet laid out before, its pieces are taken anew from where they were copied. A piece takes up its cutting line, or its outline when it has none. The pieces themselves stay where they are → {artboards: [{index, name, width, length: cm}], pieces: how many were laid out, tooLarge: [the outlines of those that fit on no sheet], tooLargeNames, elsewhere: [{name, artboard}] (finished pieces on other artboards that no sheet has a copy of; left out), without_allowance: [names] (chosen pieces that have no seam allowance; laid out anyway), warning?}",
+            "{sheet?: \"A0\" (default)|\"A1\"|\"A2\"|\"A3\", landscape?: false (that sheet on its long side), or width: cm with length?: cm (without it the sheet is as long as the pieces need, as on a roll), margin?: cm=1, gap?: cm=0.5, turns?: \"quarter\" (default, on paper)|\"half\"|\"never\" (for cloth: each piece is turned so that its grain line runs along the length), check?: false (on each sheet a square of 10 × 10 cm to measure the print with, or a line of 10 cm where a square has no room), add?: false (true keeps the sheets laid out before; otherwise these take their place)} copies the selected pieces, or every piece of the active artboard, onto new artboards of that size right of all others, close together and never on each other. On a sheet laid out before, its pieces are taken anew from where they were copied. A piece takes up its cutting line, or its outline when it has none. The pieces themselves stay where they are → {artboards: [{index, name, width, length: cm}], pieces: how many were laid out, tooLarge: [the outlines of those that fit on no sheet], tooLargeNames, elsewhere: [{name, artboard}] (finished pieces on other artboards that no sheet has a copy of; left out), without_allowance: [names] (chosen pieces that have no seam allowance; laid out anyway), warning?, elsewhere: [{name, artboard}] of finished pieces on other pages that are on no sheet, without_allowance: names of pieces laid out without seam allowance, notices: both in words}",
             has_doc,
             layout
         ),
@@ -273,7 +273,7 @@ fn notes(d: &Document, isolation: Option<NodeId>, before: &Earlier, chosen: &[No
     Notes { elsewhere, without }
 }
 
-/// The notice lines for the notes, English as the command's `warning` has them.
+/// The notes in words, English as a `warning` is. They are kept apart from it: nothing went wrong.
 fn notice(n: &Notes) -> Vec<String> {
     let mut out = vec![];
     if !n.elsewhere.is_empty() {
@@ -365,10 +365,10 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
     } else if spots.iter().any(Option::is_none) {
         warnings.push("A sheet had no room for the check square".to_owned());
     }
-    warnings.extend(notice(&notes));
     if !warnings.is_empty() {
         out["warning"] = json!(warnings.join(". "));
     }
+    out["notices"] = json!(notice(&notes));
     out["elsewhere"] = elsewhere_json(&notes);
     out["without_allowance"] = json!(notes.without);
     Ok(out)

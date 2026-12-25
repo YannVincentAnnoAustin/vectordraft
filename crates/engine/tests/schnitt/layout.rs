@@ -81,9 +81,9 @@ fn a_piece_on_another_artboard_and_one_without_allowance_are_both_said() {
     let r = t.run("schnitt.layout", json!({}));
     assert_eq!(r["elsewhere"], json!([{"name": "Ärmel", "artboard": board_name(&t, second)}]));
     assert_eq!(r["without_allowance"], json!(["Beleg"]));
-    let warning = r["warning"].as_str().unwrap();
-    assert!(warning.contains("1 piece on another page is not laid out: Ärmel"), "{warning}");
-    assert!(warning.contains("Without seam allowance: Beleg"), "{warning}");
+    let said = r["notices"].as_array().unwrap();
+    assert!(said[0].as_str().unwrap().contains("1 piece on another page is not laid out: Ärmel"), "{r}");
+    assert!(said[1].as_str().unwrap().contains("Without seam allowance: Beleg"), "{r}");
     // Laid out anyway: the two pieces of the active artboard are on a sheet.
     assert_eq!(r["pieces"], json!(2));
 }
@@ -101,7 +101,7 @@ fn nothing_is_said_when_every_piece_is_on_the_artboard_and_has_allowance() {
     let r = t.run("schnitt.layout", json!({}));
     assert_eq!(r["elsewhere"], json!([]));
     assert_eq!(r["without_allowance"], json!([]));
-    assert!(r.get("warning").is_none(), "{r}");
+    assert!(r.get("warning").is_none() && r["notices"] == json!([]), "{r}");
     assert!(elsewhere(&mut t).is_empty() && without(&mut t).is_empty());
 }
 
@@ -123,7 +123,7 @@ fn a_copy_already_on_the_sheets_under_the_same_name_is_not_missing() {
     t.s.doc_mut().unwrap().active_artboard = Some(first);
     let r = t.run("schnitt.layout", json!({"add": true}));
     assert_eq!(r["elsewhere"], json!([]), "the sleeve is on a sheet already: {r}");
-    assert!(r.get("warning").is_none(), "{r}");
+    assert!(r.get("warning").is_none() && r["notices"] == json!([]), "{r}");
 }
 
 #[test]

@@ -10754,9 +10754,9 @@ file-filter	Applications	Anwendungen
 @msg	The line runs outside the piece	Die Linie läuft außerhalb des Teils
 @msg	The line has a corner: cut along a straight line	Die Linie hat eine Ecke: Schneide entlang einer geraden Linie
 @msg	The line is curved: cut along a straight line	Die Linie ist gebogen: Schneide entlang einer geraden Linie
-@msg	The line ends {_1} mm before the dart's tip	Die Linie endet {_1} mm vor der Abnäherspitze
-@msg	The line passes {_1} mm beside the dart's tip	Die Linie läuft {_1} mm neben der Abnäherspitze vorbei
-@msg	The line ends {_1} mm before the edge	Die Linie endet {_1} mm vor der Kante
+@msg	The line ends {mm} mm before the dart's tip	Die Linie endet {mm} mm vor der Abnäherspitze
+@msg	The line passes {mm} mm beside the dart's tip	Die Linie läuft {mm} mm neben der Abnäherspitze vorbei
+@msg	The line ends {mm} mm before the edge	Die Linie endet {mm} mm vor der Kante
 @msg	There is no dart at the end of the line	Am Ende der Linie ist kein Abnäher
 @msg	The opening is wider than the line allows	So weit lässt sich das Teil nicht öffnen
 @msg	this is not a pattern piece: it needs a closed outline in one part	Das ist kein Schnittteil. Es braucht einen geschlossenen Umriss aus einem Stück

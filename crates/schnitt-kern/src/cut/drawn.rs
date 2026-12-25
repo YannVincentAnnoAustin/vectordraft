@@ -23,11 +23,11 @@ pub enum DrawnError {
     Corner,
     #[error("The line is curved: cut along a straight line")]
     Curved,
-    #[error("The line ends {} mm before the dart's tip", millimetres(.0))]
+    #[error("The line ends {mm} mm before the dart's tip", mm = millimetres(.0))]
     ShortOfTip(f64),
-    #[error("The line passes {} mm beside the dart's tip", millimetres(.0))]
+    #[error("The line passes {mm} mm beside the dart's tip", mm = millimetres(.0))]
     BesideTip(f64),
-    #[error("The line ends {} mm before the edge", millimetres(.0))]
+    #[error("The line ends {mm} mm before the edge", mm = millimetres(.0))]
     ShortOfEdge(f64),
     #[error(transparent)]
     Cut(#[from] CutError),

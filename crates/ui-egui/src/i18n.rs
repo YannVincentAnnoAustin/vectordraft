@@ -618,7 +618,7 @@ fn message_in(catalog: &I18n, lang: Lang, s: &str) -> String {
             (!value.strip_suffix(" files").is_some_and(|count| count.parse::<usize>().is_ok())).then(|| value.to_string())
         }
         // A length in a message of the pattern tools, with the decimal sign of the panel's numbers.
-        "cm" => decimal_text(value),
+        "cm" | "mm" => decimal_text(value),
         "e" | "error" | "why" => script_file_message(lang, value),
         "file" | "folder" | "fonts" | "ident" | "name" | "names" | "path" | "script" | "specifier" | "title" | "workspace" => Some(value.to_string()),
         "from" if m.english == "no preset named {from}" => Some(value.to_string()),
