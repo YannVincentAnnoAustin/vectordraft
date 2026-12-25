@@ -34,6 +34,10 @@ mod corners;
 #[path = "schnitt/layout.rs"]
 mod layout;
 
+/// The pieces for programs that sew in 3D.
+#[path = "schnitt/dxf.rs"]
+mod dxf;
+
 /// All steps in one file.
 #[path = "schnitt/export.rs"]
 mod export;

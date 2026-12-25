@@ -39,6 +39,7 @@ const WRAPPED: &[(&str, &str)] = &[
     ("schnitt.layout", "schnitt.layOut"),
     ("schnitt.collection", "schnitt.saveCollection"),
     ("schnitt.folder", "schnitt.saveFolder"),
+    ("schnitt.dxf", "schnitt.saveDxf"),
 ];
 
 /// Engine commands that [`crate::shortcut_editor::needs_a_value`] marks and that a pick, which

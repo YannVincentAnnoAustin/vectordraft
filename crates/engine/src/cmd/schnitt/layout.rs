@@ -153,15 +153,15 @@ fn upright(d: &Document, found: &bridge::Found) -> Affine {
 
 /// The outlines to lay out, and the artboard they were taken from when it is all of its pieces: the
 /// selected ones, or those of the active artboard. Sheets laid out before stand for the pieces that
-/// were copied onto them.
-fn chosen(s: &Session, before: &Earlier) -> Result<(Vec<NodeId>, Option<u32>)> {
+/// were copied onto them. With `all`, what is selected does not count.
+fn chosen(s: &Session, before: &Earlier, all: bool) -> Result<(Vec<NodeId>, Option<u32>)> {
     let st = s.doc()?;
     let d = &st.doc;
     let laid: HashMap<NodeId, Laid> = before.laid.iter().copied().collect();
     let copy_of = |outline: NodeId| [Some(outline), Some(root_of(d, outline))].into_iter().flatten().find_map(|id| laid.get(&id));
     let (copies, own): (Vec<NodeId>, Vec<NodeId>) = bridge::outlines(d, st.isolation).into_iter().partition(|id| copy_of(*id).is_some());
     let selected: Vec<NodeId> = own.iter().copied().filter(|id| [*id, root_of(d, *id)].iter().any(|id| st.selection.contains(*id))).collect();
-    if !selected.is_empty() {
+    if !selected.is_empty() && !all {
         return Ok((selected, None));
     }
     let centre = |outline: NodeId| d.node(outline).and_then(|n| n.geometric_bounds()).map(|b| b.center());
@@ -212,13 +212,13 @@ fn root_of(d: &Document, id: NodeId) -> NodeId {
 }
 
 /// The name of a piece: the one it was given, or else the text of its label. None when it has neither.
-fn name_of_piece(d: &Document, outline: NodeId, found: &bridge::Found) -> Option<String> {
+pub(super) fn name_of_piece(d: &Document, outline: NodeId, found: &bridge::Found) -> Option<String> {
     let label = || Some(vectorcraft_tools::schnitt::label::Label::of(d.node(bridge::label_of(d, found)?)?).name).filter(|n| !n.is_empty());
     bridge::name_of(d, outline).map(str::to_owned).or_else(label)
 }
 
 /// The name a piece has in a notice when it has none.
-const UNNAMED: &str = "Schnittteil";
+pub(super) const UNNAMED: &str = "Schnittteil";
 
 /// What a layout would leave as it is or lay out without seam allowance. Only the names count: a
 /// piece without a name never matches a copy, so it is always reported.
@@ -282,6 +282,20 @@ fn notes(d: &Document, isolation: Option<NodeId>, before: &Earlier, chosen: &[No
     Notes { elsewhere, without, crossed: crossed.collect() }
 }
 
+/// The outlines of the pieces to export, chosen as for a layout, and those left out on other artboards,
+/// as "name (artboard)". Of selected pieces nothing is left out.
+pub(super) fn to_export(s: &Session, all: bool) -> Result<(Vec<NodeId>, Vec<String>)> {
+    let st = s.doc()?;
+    let before = earlier(&st.doc);
+    let (chosen, from) = chosen(s, &before, all)?;
+    if from.is_none() {
+        return Ok((chosen, vec![]));
+    }
+    let kept: Vec<String> = chosen.iter().filter_map(|c| name_of_piece(&st.doc, *c, &bridge::piece_of(&st.doc, *c)?)).collect();
+    let left = notes(&st.doc, st.isolation, &before, &chosen, &kept).elsewhere;
+    Ok((chosen, left.into_iter().map(|(name, board)| format!("{name} ({board})")).collect()))
+}
+
 /// The notes in words, English as a `warning` is. They are kept apart from it: nothing went wrong.
 fn notice(n: &Notes) -> Vec<String> {
     let mut out = vec![];
@@ -313,7 +327,7 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let (check, add) = (switch_or(p, "check", false, COMMAND)?, switch_or(p, "add", false, COMMAND)?);
     let mut before = earlier(&s.doc()?.doc);
-    let (chosen, from) = chosen(s, &before)?;
+    let (chosen, from) = chosen(s, &before, false)?;
     let pieces = pieces(&s.doc()?.doc, &chosen, turns != Turns::Quarter);
     if pieces.is_empty() {
         return Err(bad(COMMAND, "there is no pattern piece to lay out"));
@@ -506,7 +520,7 @@ fn elsewhere_json(n: &Notes) -> Value {
 fn sheets(s: &mut Session, _p: &Value) -> Result<Value> {
     let all = earlier(&s.doc()?.doc);
     // What a layout now would leave out: the pieces as they are, with the sheets laid out so far.
-    let (chosen, _) = chosen(s, &all)?;
+    let (chosen, _) = chosen(s, &all, false)?;
     let st = s.doc()?;
     let kept = laid_names(&st.doc, &all.laid);
     let notes = notes(&st.doc, st.isolation, &all, &chosen, &kept);

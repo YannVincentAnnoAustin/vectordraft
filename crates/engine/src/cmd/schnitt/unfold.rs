@@ -98,7 +98,7 @@ fn centre_line(d: &mut Document, found: &Found, made: &Unfolded) -> Result<()> {
 }
 
 /// Put `made` in place of the piece `found`. Returns the paths that changed.
-fn write(d: &mut Document, found: &Found, made: &Unfolded) -> Result<Vec<NodeId>> {
+pub(super) fn write(d: &mut Document, found: &Found, made: &Unfolded) -> Result<Vec<NodeId>> {
     let mut ids = vec![found.outline];
     set_geometry(d, found.outline, PathData::single(subpath_of(&made.piece.outline)))?;
     // Noted before the allowance is drawn, which leaves such a piece without a cutting line.

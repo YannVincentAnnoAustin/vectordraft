@@ -126,7 +126,7 @@ fn check(s: &Session, doc: &Document, format: &str, c: &str) -> Result<()> {
 }
 
 /// Write `bytes` to `path`, but never over the file the document came from.
-fn save(s: &Session, path: &str, bytes: &[u8], c: &str) -> Result<()> {
+pub(super) fn save(s: &Session, path: &str, bytes: &[u8], c: &str) -> Result<()> {
     let st = s.doc()?;
     if [st.path.as_deref(), st.imported_from.as_deref()].into_iter().flatten().any(|own| same_file(own, path)) {
         return Err(bad(c, "this is the document's own file: choose another name"));

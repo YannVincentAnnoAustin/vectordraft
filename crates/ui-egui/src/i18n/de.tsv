@@ -11148,6 +11148,21 @@ file-filter	Applications	Anwendungen
 	 a piece to label it or to change its label  |  	 in ein Teil beschriftet es oder ändert seine Beschriftung  |  
 	 the label to move it	 an der Beschriftung verschiebt sie
 	SVG Collection…	SVG-Sammlung …
+	Export Pattern Pieces as DXF…	Schnittteile als DXF exportieren …
+	Export Pattern Pieces as DXF	Schnittteile als DXF exportieren
+	No window to show the dialog in.	Hier gibt es kein Fenster für den Dialog.
+	Only the Selected Pieces	Nur die ausgewählten Teile
+	All on This Artboard	Alle auf dieser Zeichenfläche
+	Pieces:	Teile:
+	With Seam Allowance	Mit Nahtzugabe
+	CLO 3D sews along the outline. Leave the allowance off to test the fit.	CLO 3D näht am Umriss entlang. Lass die Nahtzugabe weg, wenn du die Passform testen willst.
+	Unfold Pieces Cut on the Fold	Teile im Stoffbruch aufklappen
+	The file is in millimetres. In CLO 3D choose File, Import, DXF (AAMA/ASTM) and set Scale to mm.	Die Datei ist in Millimetern. Wähle in CLO 3D Datei, Importieren, DXF (AAMA/ASTM) und stelle bei „Scale“ mm ein.
+@msg	there is no pattern piece to export	Hier ist kein Schnittteil zum Exportieren
+@msg	The outline crosses itself, correct it before you sew: {names}	Der Umriss kreuzt sich selbst, korrigiere ihn vor dem Nähen: {names}
+@msg	Exported as a half, as the fold is not clear: {names}. Unfold the piece first, or give the fold an allowance of 0	Nur halb exportiert, weil der Stoffbruch nicht klar ist: {names}. Klappe das Teil vorher auf oder gib dem Stoffbruch die Nahtzugabe 0
+@msg	These pieces have no seam allowance: {names}	Diese Teile haben keine Nahtzugabe: {names}
+@msg	Not exported, as they are on another artboard: {names}	Nicht exportiert, weil auf einer anderen Zeichenfläche: {names}
 	File for the Booklet…	Datei für die Mappe …
 	All Steps in One File	Alle Schritte in einer Datei
 @msg	there is no step to export	Es gibt keinen Schritt zum Speichern: Alle Zeichenflächen sind leer oder ausgelegte Blätter

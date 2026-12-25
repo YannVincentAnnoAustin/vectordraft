@@ -47,6 +47,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{path?} write one .ai file with an artboard for each step (schnitt.folder) to path (asked when missing) → {path, bytes, steps, empty, warnings}",
     ),
     (
+        "schnitt.saveDxf",
+        "Export Pattern Pieces as DXF…",
+        "",
+        "{path?, all?, allowance?, unfold?} write the pattern pieces as a DXF for programs that sew in 3D (schnitt.dxf) to path; without one a dialog asks which pieces, with or without seam allowance, and then where → {path, bytes, pieces, warnings}",
+    ),
+    (
         "schnitt.print",
         "Print Sheets",
         "",

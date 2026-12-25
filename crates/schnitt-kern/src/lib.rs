@@ -11,6 +11,7 @@ pub mod areas;
 pub mod block;
 pub mod cut;
 pub mod draft;
+pub mod dxf;
 pub mod facing;
 pub mod lay;
 pub mod marks;

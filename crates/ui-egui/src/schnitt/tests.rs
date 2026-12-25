@@ -67,7 +67,8 @@ fn every_text_has_a_german_translation() {
         include_str!("../schnitt.rs"),
         include_str!("label.rs"),
         include_str!("layout.rs"),
-        include_str!("smooth.rs")
+        include_str!("smooth.rs"),
+        include_str!("dxf.rs")
     );
     // Every text of the panel, in `tl!(…)` or in a list of buttons, and every tool's and menu item's name.
     let mut texts: Vec<&str> = source.split("tl!(\"").skip(1).filter_map(|s| s.split('"').next()).collect();
@@ -84,6 +85,7 @@ fn every_text_has_a_german_translation() {
         "New Step",
         "Pattern Cutting Panel",
         "Pattern Cutting",
+        "Export Pattern Pieces as DXF…",
     ]);
     assert!(texts.len() > 40, "{texts:?}");
     for text in texts {

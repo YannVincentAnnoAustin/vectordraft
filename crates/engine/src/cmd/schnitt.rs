@@ -20,6 +20,7 @@ use crate::{EngineError, Result, Session};
 
 mod allowance;
 mod block;
+mod dxf;
 mod export;
 mod formulas;
 mod label;
@@ -87,6 +88,7 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(placket::specs());
     specs.extend(block::specs());
     specs.extend(export::specs());
+    specs.extend(dxf::specs());
     specs.extend(sleeve::specs());
     specs.extend(smooth::specs());
     specs

@@ -101,6 +101,24 @@ Zeichenflächen fehlen. Dein Dokument bleibt unverändert, und seine eigene Date
   InDesign-Skript für die Schnittmappe. Die Schrittnamen holt das Skript über Illustrator. Läuft
   Illustrator nicht, zählt es nur die Seiten.
 
+## Schnittteile in CLO 3D testen
+
+„Datei“ → „Exportieren“ → **Schnittteile als DXF exportieren …** schreibt die fertigen Teile in eine DXF-Datei.
+Du musst nichts mehr nachzeichnen.
+
+1. Wähle die Teile aus, die du brauchst. Ohne Auswahl kommen alle Teile der Zeichenfläche mit.
+2. „Mit Nahtzugabe“ lässt du für die Passform aus: CLO 3D näht am Umriss entlang. Mit Haken ist die Schnittlinie der
+   Umriss, die Nahtlinie liegt innen.
+3. „Teile im Stoffbruch aufklappen“ macht aus halben Teilen ganze. Das gilt für Teile, deren Beschriftung „im
+   Stoffbruch“ sagt, und für unbeschriftete, bei denen genau eine gerade Kante die Nahtzugabe 0 hat. Dein Dokument
+   bleibt, wie es ist. Ist nicht klar, welche Kante der Stoffbruch ist, kommt das Teil halb mit und das Programm sagt es.
+4. In CLO 3D: Datei → Importieren → DXF (AAMA/ASTM), bei „Scale“ **mm**. Miss danach eine Kante nach.
+
+Mit in der Datei sind Knipse, Fadenlauf, die Linien auf dem Teil und aus der Beschriftung Name, Größe, Anzahl,
+Material und Hinweise. Umlaute werden ausgeschrieben (Rückenteil → Rueckenteil), weil das Format sie nicht sicher
+kennt. Rundungen bestehen in der Datei aus vielen kurzen Geraden, höchstens 0,04 mm neben deiner Linie. Kleine
+Kreise bis 1 cm werden Bohrlöcher.
+
 ## Ecken der Nahtzugabe
 
 Ist ein Teil im Werkzeug Nahtzugabe gewählt, hat jede Ecke ein kleines Quadrat. Klick darauf (mit ⇧ auch

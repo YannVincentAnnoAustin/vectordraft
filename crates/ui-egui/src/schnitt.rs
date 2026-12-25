@@ -32,6 +32,7 @@ use crate::file_asks::{self, Owner};
 use crate::menus::{Sep, c, cp};
 
 pub(crate) mod draft;
+pub mod dxf;
 pub mod export;
 mod label;
 pub mod layout;
