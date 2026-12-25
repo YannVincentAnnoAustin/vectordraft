@@ -827,9 +827,16 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
             ("Esc", true),
             (" starts anew", false),
         ],
-        "schnittPocket" => {
-            &[("Drag", true), (" from where the pocket opening starts in its direction  |  ", false), ("Esc", true), (" cancels", false)]
-        }
+        "schnittPocket" => &[
+            ("Drag", true),
+            (" from where the pocket opening starts in its direction  |  ", false),
+            ("Click", true),
+            (" the waist, then the side seam, or the seam the pocket goes into  |  ", false),
+            ("Enter", true),
+            (" draws the pocket  |  ", false),
+            ("Esc", true),
+            (" cancels", false),
+        ],
         _ => return None,
     })
 }

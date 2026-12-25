@@ -34,7 +34,7 @@ die Änderung zurück, dann die Kopie.
 | Beleg | Breite eintippen, dann die Naht anklicken. Der Streifen liegt als eigenes Teil daneben. Liegt ein Abnäher im Weg, zählt er als geschlossen, und der Beleg ist ein Stück. |
 | Knopfleiste | Übertritt, Beleg und Knöpfe eintippen, dann die gerade vordere Mitte anklicken. Der Beleg ist angeschnitten und am Umbruch gespiegelt, oder ein eigenes Teil. |
 | Ärmel | Die Ärmelart wählen (siehe „Ärmelarten“). Dann erst das vordere Armloch anklicken, dann das hintere. Das Fenster zeigt Einhalteweite, Ärmelbreite, Kugelhöhe und Oberarmweite mit den üblichen Werten, während du die Maße änderst. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche und setzt die passenden Knipse an die Armlöcher. |
-| Paspeltasche | Drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Maße stehen im Fenster. |
+| Tasche | Erst die Taschenart wählen, dann anhaken, was dazugehört (siehe „Taschen“). Paspel, Leiste, Klappe und aufgesetzte Tasche: drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Eingriff vorne: erst auf die Taille klicken, dann auf die Seitennaht. Nahttasche: die Naht anklicken. Enter zeichnet. |
 | Grundschnitt einfügen … | Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe auf eine eigene Zeichenfläche, mit Hilfslinien und Punktnamen. Hat die Datei Schnittteile, liegen sie auf der Zeichenfläche daneben, mit Abnähern, Knipsen und Hilfslinien, bereit zum Abändern. |
 | Neuer Schritt | Kopiert die Zeichenfläche nach rechts und springt dorthin. Der Schritt davor bleibt stehen. |
 | Teile auslegen | Blatt wählen: A0 bis A3 hoch oder quer, A0 Überlänge von der Rolle, eigene Größe oder Stoffbreite. Rand und Abstand sind einstellbar. Die Teile werden als Kopien auf neue Zeichenflächen gelegt. Das Fenster sagt, wie viele Blätter es sind, wie lang die Rolle wird und welche Teile auf kein Blatt passen. Es warnt auch, wenn Teile auf anderen Seiten nicht mit ausgelegt werden oder ein Teil keine Nahtzugabe hat; ausgelegt wird trotzdem. |
@@ -142,6 +142,46 @@ Alle Ärmel werden am Armloch gemessen und haben dieselbe Kugel. Sie unterscheid
 - Beim engen Ärmel und beim Zweinahtärmel sind die beiden Kanten einer Naht nicht ganz gleich lang. Das Fenster
   sagt, was du am Ellenbogen dehnst oder einhältst, immer zwischen den beiden Knipsen der Naht.
 - Geht eine Weite nicht, sagt das Fenster, wie weit oder eng es höchstens geht.
+
+## Taschen
+
+Wähle zuerst die **Taschenart**. Darunter stehen dann nur die Haken und Maße, die zu ihr gehören. Alle Maße
+kannst du ändern, jede Taschenart merkt sich ihre eigenen, solange das Programm läuft.
+
+| Taschenart | Was du bekommst | So setzt du sie |
+|---|---|---|
+| Paspeltasche | Zwei schmale Paspeln mit Einschnitt, Beutel, Paspelstreifen, auf Wunsch eine Klappe | Vom Anfang des Eingriffs in seine Richtung ziehen |
+| Leistentasche | Eine breite Leiste, einfach oder doppelt mit Umbruch, und der Beutel. Darf schräg liegen. | ebenso |
+| Klappentasche | Klappe mit Spitze, gerade oder rund, und der Beutel | ebenso |
+| Eingriff vorne, schräg | Gerader Eingriff von der Taille zur Seitennaht | Taille anklicken, dann Seitennaht |
+| Hosentasche, schräg | Dasselbe für die Hose, der große Beutel geht bis zur vorderen Mitte | ebenso |
+| Eingriff vorne, rund oder eckig | Dasselbe mit rundem oder eckigem Eingriff und Beleg | ebenso |
+| Jeanstasche vorne | Runder Eingriff, Beleg, Stoffbeleg auf dem großen Beutel und Münztasche | ebenso |
+| Aufgesetzte Tasche | Die Tasche für das Gesäß, mit Spitze oder gerader Unterkante, oben mit Umschlag | Die Oberkante ziehen |
+| Nahttasche | Zwei Beutel und ein Beleg, Knipse an beiden Enden des Eingriffs | Die Naht anklicken |
+
+**Eingriff vorne:** Hier wird das Vorderteil wirklich zugeschnitten. Die Ecke zwischen Taille und Seitennaht fällt
+weg und liegt auf dem großen Beutel. Der kleine Beutel geht nur bis zum Eingriff.
+
+1. Klick auf die Taille, wo der Eingriff beginnt, dann auf die Seitennaht, wo er endet. Du kannst auch von der
+   einen zur anderen ziehen. Ein Klick genau auf die Ecke nimmt die Maße, die im Fenster stehen.
+2. Die Vorschau zeigt blau, was sich am Teil ändert, und orange, was du dafür zuschneidest. Zieh an den
+   Endpunkten oder tippe die Abstände zur Ecke ein.
+3. Enter oder „Tasche zeichnen“. Esc verwirft alles.
+
+- Der Eingriff ist am Vorderteil, am kleinen Beutel und am Beleg gleich lang. Das Fenster zeigt die Länge.
+- Ein Taillenabnäher, der in der Ecke oder im Beutel liegt, ist im Beutel geschlossen. Liegt er neben dem
+  Eingriff, bleibt er im Vorderteil stehen und wird dort ganz normal genäht. Läuft der Eingriff durch einen
+  Abnäher, wird nichts gezeichnet, und das Fenster sagt dir, was du tun kannst.
+- „Umschlag am Eingriff“ schneidet einen Streifen zum Umschlagen an das Vorderteil an. „Beleg am Eingriff“ macht
+  daraus ein eigenes Teil. Bei runden und eckigen Eingriffen gibt es nur den Beleg.
+- Hat das Vorderteil eine Nahtzugabe, geht die Schnittlinie mit. Der Eingriff bekommt erst einmal 1 cm.
+
+**Die Teile** liegen frei neben dem Schnittteil, jedes als eigene Gruppe mit Namen und Fadenlauf. Nahtzugabe,
+Beschriften und Auslegen gehen damit wie mit jedem anderen Teil. Nichts hängt mehr zusammen: Änderst du das
+Vorderteil später, zeichne die Tasche neu. „Teile daneben zeichnen“ ohne Haken zeichnet nur auf das Schnittteil.
+
+Hat das Teil einen Fadenlauf, hängt der Beutel danach. Ohne Fadenlauf hängt er gerade nach unten.
 
 ## Wiener Naht
 
