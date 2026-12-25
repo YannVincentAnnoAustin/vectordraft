@@ -36,7 +36,7 @@ const MOST_LOOKED: usize = 5000;
 const MOST_FILES: usize = 300;
 /// The measure files that are offered.
 const TABLES: [&str; 2] = ["xlsx", "smis"];
-const BLOCKS: [&str; 2] = ["sm2d", "val"];
+pub(super) const BLOCKS: [&str; 2] = ["sm2d", "val"];
 
 /// What the window remembers from one time to the next, kept with the preferences.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -73,9 +73,9 @@ impl Source {
 
 /// A file offered in a list.
 #[derive(Clone, Debug)]
-struct Offered {
-    path: PathBuf,
-    label: String,
+pub(super) struct Offered {
+    pub(super) path: PathBuf,
+    pub(super) label: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -156,7 +156,7 @@ fn show(app: &mut VectorcraftApp, block: Option<Source>, measures: Option<Source
 
 /// The files below `folder` that end in one of `ends`, with their paths from there as labels. Lock
 /// files that Excel leaves beside an open workbook and hidden files are left out.
-fn look(folder: &Path, ends: &[&str]) -> Vec<Offered> {
+pub(super) fn look(folder: &Path, ends: &[&str]) -> Vec<Offered> {
     let mut out = vec![];
     let mut looked = 0;
     let mut waiting = vec![(folder.to_path_buf(), 0)];

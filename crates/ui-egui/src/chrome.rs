@@ -112,8 +112,10 @@ fn leading(ui: &mut Ui, app: &mut VectorcraftApp) {
     // decides whether a lone Alt and Alt with a letter reach this bar; F10 and clicks reach it either way.
     let alt_keys = app.session.prefs.alt_selects_menu_bar;
     if app.services.native_menu.is_none() && MenuBarUi::new(&app.menus.laid).alt_keys(alt_keys).show(ui).opened {
-        // A menu opened: File › Scripts lists the Scripts folder as it is now.
+        // A menu opened: File › Scripts lists the Scripts folder as it is now, and Macro its basic blocks.
         crate::scripts_menu::refresh(app, ui.ctx());
+        crate::schnitt::macro_menu::refresh(app);
+        ui.ctx().request_repaint();
     }
 }
 

@@ -998,6 +998,9 @@ pub struct UiState {
     /// The folders and files the Macro window of pattern cutting had last.
     #[serde(default)]
     pub schnitt_macro: crate::schnitt::macro_window::Memory,
+    /// The basic blocks the Macro menu lists, as the folder was read last.
+    #[serde(skip)]
+    pub(crate) macro_blocks: crate::schnitt::macro_menu::Listing,
     /// Type → Recent Fonts, most recent first.
     #[serde(default)]
     pub recent_fonts: Vec<String>,
@@ -1831,6 +1834,7 @@ impl Default for UiState {
             recent_pending: HashMap::new(),
             last_folders: HashMap::new(),
             schnitt_macro: Default::default(),
+            macro_blocks: Default::default(),
             recent_fonts: vec![],
             recent_commands: vec![],
             command_uses: Default::default(),

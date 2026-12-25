@@ -180,6 +180,7 @@ pub(crate) fn shows_a_name(id: &str, label: &str) -> bool {
                 | "svgFilter.apply"
                 | crate::scripts_menu::COMMAND
                 | crate::dialogs::proof_setup::LOAD
+                | crate::schnitt::macro_menu::BLOCK
         )
         || vectorcraft_engine::cmd::plugin::is_command_id(id)
         || (id == "window.workspace" && !crate::workspaces::builtins().iter().any(|w| w.name.eq_ignore_ascii_case(label.trim())))

@@ -7,7 +7,8 @@ Oben rechts wählst du, woran du gerade arbeitest:
 - **Layout**: Teile auslegen, als PDF speichern, drucken.
 
 Links stehen die Werkzeuge dafür, rechts im Fenster „Schnitt“ die Einstellungen des gewählten Werkzeugs.
-Umschalten ändert nie etwas an deiner Datei. Alles steht auch im Menü „Schnitt“. Maße sind in cm. Jeder Schritt lässt sich mit
+Umschalten ändert nie etwas an deiner Datei. Die Werkzeuge stehen auch im Menü „Schnitt“, die Grundschnitte im
+Menü „Makro“, Importieren und Exportieren im Menü „Datei“. Maße sind in cm. Jeder Schritt lässt sich mit
 ⌘Z zurücknehmen. Nach jeder Funktion ist das Ergebnis frei: Du kannst alles mit den normalen
 Werkzeugen weiterzeichnen.
 
@@ -35,7 +36,7 @@ die Änderung zurück, dann die Kopie.
 | Knopfleiste | Übertritt, Beleg und Knöpfe eintippen, dann die gerade vordere Mitte anklicken. Der Beleg ist angeschnitten und am Umbruch gespiegelt, oder ein eigenes Teil. |
 | Ärmel | Die Ärmelart wählen (siehe „Ärmelarten“). Dann erst das vordere Armloch anklicken, dann das hintere. Das Fenster zeigt Einhalteweite, Ärmelbreite, Kugelhöhe und Oberarmweite mit den üblichen Werten, während du die Maße änderst. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche und setzt die passenden Knipse an die Armlöcher. |
 | Paspeltasche | Drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Maße stehen im Fenster. |
-| Grundschnitt einfügen … | Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe auf eine eigene Zeichenfläche, mit Hilfslinien und Punktnamen. Hat die Datei Schnittteile, liegen sie auf der Zeichenfläche daneben, mit Abnähern, Knipsen und Hilfslinien, bereit zum Abändern. |
+| Grundschnitt einfügen … | Menü „Datei“ → „Importieren“ (oder der Knopf links). Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe auf eine eigene Zeichenfläche, mit Hilfslinien und Punktnamen. Hat die Datei Schnittteile, liegen sie auf der Zeichenfläche daneben, mit Abnähern, Knipsen und Hilfslinien, bereit zum Abändern. |
 | Neuer Schritt | Kopiert die Zeichenfläche nach rechts und springt dorthin. Der Schritt davor bleibt stehen. |
 | Teile auslegen | Blatt wählen: A0 bis A3 hoch oder quer, A0 Überlänge von der Rolle, eigene Größe oder Stoffbreite. Rand und Abstand sind einstellbar. Die Teile werden als Kopien auf neue Zeichenflächen gelegt. Das Fenster sagt, wie viele Blätter es sind, wie lang die Rolle wird und welche Teile auf kein Blatt passen. Es warnt auch, wenn Teile auf anderen Seiten nicht mit ausgelegt werden oder ein Teil keine Nahtzugabe hat; ausgelegt wird trotzdem. |
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
@@ -44,9 +45,13 @@ die Änderung zurück, dann die Kopie.
 ## Makro
 
 Ein **Makro** ist ein Grundschnitt aus Seamly, dessen Punkte an Formeln hängen. Du wählst den
-Grundschnitt und eine Maßdatei, und das Programm rechnet ihn aus. Menü „Schnitt“ → **Makro …**, oder
-der Knopf „Makro …“ im Fenster „Schnitt“. Wählst du bei „Grundschnitt einfügen …“ eine solche Datei,
-geht dasselbe Fenster auf.
+Grundschnitt und eine Maßdatei, und das Programm rechnet ihn aus.
+
+Oben in der Menüleiste steht das Menü **Makro**. Darin findest du alle Grundschnitte aus deinem Ordner mit
+ihrem Namen; ein Klick öffnet das Fenster „Makro“ mit diesem Grundschnitt. **Makro …** öffnet das Fenster
+so, wie du es zuletzt hattest (auch der Knopf im Fenster „Schnitt“ tut das). Mit **Ordner für
+Grundschnitte …** wählst du den Ordner. Neue Dateien darin erscheinen von selbst, sobald du das Menü
+wieder öffnest. Wählst du bei „Grundschnitt einfügen …“ eine solche Datei, geht dasselbe Fenster auf.
 
 1. **Grundschnitt:** „Ordner für Grundschnitte …“ wählst du einmal. Danach stehen alle `.sm2d`-Dateien
    darin zur Auswahl.
@@ -88,7 +93,8 @@ Eine Zeile mit Überschriften, darunter je Maß eine Zeile:
 
 ## Alle Schritte in einer Datei
 
-Beide Befehle stehen im Menü „Schnitt“ und unten im Fenster „Schnitt“. Sie nehmen jede Zeichenfläche,
+Beide Befehle stehen im Menü „Datei“ → „Exportieren“ („Als SVG-Sammlung exportieren …“ und „Für Mappe
+exportieren …“) und unten im Fenster „Schnitt“. Sie nehmen jede Zeichenfläche,
 auf der etwas gezeichnet ist, in der Reihenfolge der Zeichenflächen. Ausgelegte Blätter und leere
 Zeichenflächen fehlen. Dein Dokument bleibt unverändert, und seine eigene Datei wird nie überschrieben.
 

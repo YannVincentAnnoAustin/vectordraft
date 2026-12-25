@@ -28,9 +28,11 @@ pub(crate) fn run(app: &mut VectorcraftApp, ctx: &egui::Context) {
     let Some(menu) = app.services.native_menu.as_mut() else { return };
     menu.set_gate(gate);
     let clicks = menu.take_clicks(ctx);
-    // A menu opening reads the Scripts folder again.
+    // A menu opening reads the Scripts folder and the folder of basic blocks again.
     if menu.take_opened() {
         crate::scripts_menu::refresh(app, ctx);
+        crate::schnitt::macro_menu::refresh(app);
+        ctx.request_repaint();
     }
     let time = ctx.input(|i| i.time);
     for command in clicks {

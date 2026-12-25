@@ -552,6 +552,8 @@ fn ui_enabled(app: &VectorcraftApp, id: &str, document_shown: impl FnOnce() -> b
         | crate::schnitt::layout::LAY_OUT
         | crate::schnitt::layout::SAVE_PDF
         | crate::schnitt::layout::PRINT => app.session.active().is_some(),
+        // The browser only picks files.
+        crate::schnitt::macro_menu::FOLDER => !crate::io::is_web(app),
         "ui.rasterEffectsSettingsDialog" | "ui.svgFilterDialog" | "ui.importSvgFilter" => document_shown(),
         crate::dialogs::save_pdf::SAVE_SUMMARY => crate::dialogs::save_pdf::summary_open(app),
         "ui.missingFontsDialog" => document_shown() && !cfg!(target_arch = "wasm32"),

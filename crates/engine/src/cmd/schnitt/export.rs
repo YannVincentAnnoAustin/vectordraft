@@ -25,7 +25,7 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         cmd!(
             query "schnitt.collection",
-            "SVG Collection…",
+            "Export as SVG Collection…",
             [],
             None,
             "{path?: the .svg file, artboards?: [index…] (which artboards; all but the sheets laid out by default)} one SVG in true size (width and height in mm) with all steps side by side in the order of their artboards, never on each other, each a group named after its artboard. Artboards without art are left out. Never writes over the document's own file → {path, bytes, steps: [names], empty: [names left out], warnings}; without path {data: the SVG's text, steps, empty, warnings}",
@@ -34,7 +34,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         cmd!(
             query "schnitt.folder",
-            "File for the Booklet…",
+            "Export for the Booklet…",
             [],
             None,
             "{path?: the .ai file, artboards?: [index…] (which artboards; all but the sheets laid out by default)} one PDF-compatible .ai file with a page for each step in true size, the artboards keeping their names in the file's editing data. Artboards without art are left out. Never writes over the document's own file → {path, bytes, steps: [names], empty: [names left out], warnings}; without path {dataBase64, steps, empty, warnings}",

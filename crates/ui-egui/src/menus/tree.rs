@@ -35,6 +35,8 @@ pub struct Listed {
     pub svg_filters: Vec<String>,
     /// Type › Recent Fonts: the font names in slot order. While the list is empty, a disabled "No Recent Fonts" row shows.
     pub recent_fonts: Vec<String>,
+    /// The Macro menu: the basic blocks of the remembered folder, by name and path.
+    pub macro_blocks: Vec<(String, String)>,
 }
 
 impl Listed {
@@ -46,6 +48,7 @@ impl Listed {
             toolbars: app.ui.custom_toolbars.iter().map(|b| b.name.clone()).collect(),
             svg_filters: app.session.active().map(|st| crate::dialogs::svg_filter::own_names(&st.doc.svg_filters)).unwrap_or_default(),
             recent_fonts: app.recent_fonts().to_vec(),
+            macro_blocks: app.ui.macro_blocks.blocks.clone(),
         }
     }
 }
@@ -94,6 +97,7 @@ fn built_in_tree(english_names: bool, listed: &Listed) -> Vec<(&'static str, Vec
                 c("Save Changes to File Automatically", "file.saveToFileAutomatically"),
                 Sep,
                 c("Place…", "file.place"),
+                sub("Import", vec![c("Insert Basic Block…", crate::schnitt::CHOOSE_BLOCK)]),
                 Sep,
                 sub(
                     "Export",
@@ -101,6 +105,8 @@ fn built_in_tree(english_names: bool, listed: &Listed) -> Vec<(&'static str, Vec
                         c("Export for Screens…", "file.exportForScreens"),
                         c("Export As…", "file.exportAs"),
                         c("Export As SVG…", "file.export.svg"),
+                        c("Export as SVG Collection…", crate::schnitt::export::SAVE_COLLECTION),
+                        c("Export for the Booklet…", crate::schnitt::export::SAVE_FOLDER),
                         c("Export As PNG…", "file.export.png"),
                         c("Save for Web (Legacy)…", "file.saveForWeb"),
                     ],
@@ -477,6 +483,7 @@ fn built_in_tree(english_names: bool, listed: &Listed) -> Vec<(&'static str, Vec
             ],
         ),
         (crate::schnitt::NAME, crate::schnitt::menu()),
+        (crate::schnitt::macro_menu::NAME, crate::schnitt::macro_menu::menu(&listed.macro_blocks)),
         (
             "Type",
             vec![

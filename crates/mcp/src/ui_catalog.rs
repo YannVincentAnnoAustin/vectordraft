@@ -23,6 +23,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{path?: a pattern file, measures?: a table of measures (.xlsx or .smis), block?: the number of the draft block} open the Macro window: choose a basic block and measures, look at the pieces and insert them (schnitt.macro)",
     ),
     (
+        "schnitt.macroBlock",
+        "Basic Block in the Macro Window",
+        "",
+        "{path: a pattern file} open the Macro window with this basic block, as its Macro menu item does",
+    ),
+    (
+        "schnitt.macroFolder",
+        "Folder of Basic Blocks…",
+        "",
+        "{path?} choose the folder (asked when missing) whose basic blocks (.sm2d) the Macro menu lists → {folder, blocks: how many it lists}",
+    ),
+    (
         "schnitt.layOut",
         "Lay Out Pieces",
         "",
@@ -36,13 +48,13 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     (
         "schnitt.saveCollection",
-        "SVG Collection…",
+        "Export as SVG Collection…",
         "",
         "{path?} write all steps side by side into one SVG (schnitt.collection) to path (asked when missing) → {path, bytes, steps, empty, warnings}",
     ),
     (
         "schnitt.saveFolder",
-        "File for the Booklet…",
+        "Export for the Booklet…",
         "",
         "{path?} write one .ai file with an artboard for each step (schnitt.folder) to path (asked when missing) → {path, bytes, steps, empty, warnings}",
     ),

@@ -155,6 +155,7 @@ fn rows_key(app: &VectorcraftApp, input: Option<u64>) -> u64 {
     (app.any_dialog_open(), recording_shortcut(app), app.ui.palette_open, app.ui.home.is_some()).hash(&mut h);
     (crate::i18n::current().code(), plugin_revision(), crate::scripts_menu::revision(), crate::dialogs::proof_setup::saved_revision()).hash(&mut h);
     hash_listed_names(&app.ui, &mut h);
+    app.ui.macro_blocks.revision.hash(&mut h);
     let fonts = vectorcraft_text::FontDb::global();
     (fonts.generation(), fonts.installed_fonts_ready()).hash(&mut h);
     // What the in-window labels read.

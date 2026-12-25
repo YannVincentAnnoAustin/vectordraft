@@ -35,6 +35,7 @@ pub(crate) mod draft;
 pub mod export;
 mod label;
 pub mod layout;
+pub mod macro_menu;
 pub mod macro_window;
 pub(crate) mod notice;
 use label::label_section;
@@ -55,14 +56,10 @@ pub fn menu() -> Vec<Node> {
     let mut items: Vec<Node> = TOOLS.iter().map(|t| cp(t.label, COMMAND, json!({ "tool": t.id }))).collect();
     items.extend([
         Sep,
-        c("Insert Basic Block…", CHOOSE_BLOCK),
-        c("Macro…", macro_window::OPEN),
         c("New Step", "schnitt.step"),
         c("Lay Out Pieces", layout::LAY_OUT),
         c("Save Sheets as PDF…", layout::SAVE_PDF),
         c("Print Sheets…", layout::PRINT),
-        c("SVG Collection…", export::SAVE_COLLECTION),
-        c("File for the Booklet…", export::SAVE_FOLDER),
         c("Insert Test Piece", "schnitt.testPiece"),
         Sep,
         cp("Pattern Cutting Panel", "window.panel", json!({ "panel": ID })),
