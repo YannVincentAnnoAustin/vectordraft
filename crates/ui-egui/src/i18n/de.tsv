@@ -10844,6 +10844,9 @@ file-filter	Applications	Anwendungen
 	Cloth, Grain Lengthwise	Stoff, Fadenlauf längs
 	Sheet Width (cm)	Breite (cm)
 	Takes the pieces you selected, or all of the artboard. They are copied onto new artboards.	Nimmt die ausgewählten Teile oder alle der Zeichenfläche. Sie werden auf neue Zeichenflächen kopiert.
+	and {n} more	und {n} weitere
+	Without seam allowance: {names}	Ohne Nahtzugabe: {names}
+@plural	{n} piece on another page is not laid out: {names}|{n} pieces on other pages are not laid out: {names}	{n} Teil auf einer anderen Seite ist nicht ausgelegt: {names}|{n} Teile auf anderen Seiten sind nicht ausgelegt: {names}
 @msg	there is no pattern piece to lay out	Hier ist kein Schnittteil zum Auslegen
 @msg	The sheet is too small, or a measure of it is not a length	Der Bogen ist zu klein oder ein Maß stimmt nicht
 	Marks Tool	Markierungen

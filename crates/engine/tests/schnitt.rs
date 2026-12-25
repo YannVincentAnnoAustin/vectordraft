@@ -22,6 +22,10 @@ mod formulas;
 #[path = "schnitt/corners.rs"]
 mod corners;
 
+/// What laying out says before and after it lays out.
+#[path = "schnitt/layout.rs"]
+mod layout;
+
 /// All steps in one file.
 #[path = "schnitt/export.rs"]
 mod export;
@@ -2252,7 +2256,8 @@ fn pieces_too_large_are_named_and_a_piece_of_a_shared_group_gets_its_own() {
     }
     let r = t.run("schnitt.layout", json!({"sheet": "A3"}));
     assert_eq!((r["pieces"].clone(), r["tooLargeNames"].clone()), (json!(1), json!(["Bund"])), "{r}");
-    assert!(r["warning"].as_str().unwrap().ends_with(": Bund"));
+    // The pieces here have no seam allowance either, which the warning says too.
+    assert!(r["warning"].as_str().unwrap().contains("Too large for the sheet and left out: Bund"), "{r}");
     assert_eq!(on_sheets(&mut t).0, [Some("Tasche".to_owned())]);
     // The group of both holds what it held.
     let d = t.doc();

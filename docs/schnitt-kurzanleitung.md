@@ -37,7 +37,7 @@ die Änderung zurück, dann die Kopie.
 | Paspeltasche | Drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Maße stehen im Fenster. |
 | Grundschnitt einfügen … | Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe auf eine eigene Zeichenfläche, mit Hilfslinien und Punktnamen. Hat die Datei Schnittteile, liegen sie auf der Zeichenfläche daneben, mit Abnähern, Knipsen und Hilfslinien, bereit zum Abändern. |
 | Neuer Schritt | Kopiert die Zeichenfläche nach rechts und springt dorthin. Der Schritt davor bleibt stehen. |
-| Teile auslegen | Blatt wählen: A0 bis A3 hoch oder quer, A0 Überlänge von der Rolle, eigene Größe oder Stoffbreite. Rand und Abstand sind einstellbar. Die Teile werden als Kopien auf neue Zeichenflächen gelegt. Das Fenster sagt, wie viele Blätter es sind, wie lang die Rolle wird und welche Teile auf kein Blatt passen. |
+| Teile auslegen | Blatt wählen: A0 bis A3 hoch oder quer, A0 Überlänge von der Rolle, eigene Größe oder Stoffbreite. Rand und Abstand sind einstellbar. Die Teile werden als Kopien auf neue Zeichenflächen gelegt. Das Fenster sagt, wie viele Blätter es sind, wie lang die Rolle wird und welche Teile auf kein Blatt passen. Es warnt auch, wenn Teile auf anderen Seiten nicht mit ausgelegt werden oder ein Teil keine Nahtzugabe hat; ausgelegt wird trotzdem. |
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
 | Drucken … | Öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. Ist ein Blatt größer als dein Papier, kommt es in Teilen, die sich zum Kleben 1 cm überlappen. |
 

@@ -42,7 +42,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Lay Out Pieces",
             [],
             None,
-            "{sheet?: \"A0\" (default)|\"A1\"|\"A2\"|\"A3\", landscape?: false (that sheet on its long side), or width: cm with length?: cm (without it the sheet is as long as the pieces need, as on a roll), margin?: cm=1, gap?: cm=0.5, turns?: \"quarter\" (default, on paper)|\"half\"|\"never\" (for cloth: each piece is turned so that its grain line runs along the length), check?: false (on each sheet a square of 10 × 10 cm to measure the print with, or a line of 10 cm where a square has no room), add?: false (true keeps the sheets laid out before; otherwise these take their place)} copies the selected pieces, or every piece of the active artboard, onto new artboards of that size right of all others, close together and never on each other. On a sheet laid out before, its pieces are taken anew from where they were copied. A piece takes up its cutting line, or its outline when it has none. The pieces themselves stay where they are → {artboards: [{index, name, width, length: cm}], pieces: how many were laid out, tooLarge: [the outlines of those that fit on no sheet], tooLargeNames, warning?}",
+            "{sheet?: \"A0\" (default)|\"A1\"|\"A2\"|\"A3\", landscape?: false (that sheet on its long side), or width: cm with length?: cm (without it the sheet is as long as the pieces need, as on a roll), margin?: cm=1, gap?: cm=0.5, turns?: \"quarter\" (default, on paper)|\"half\"|\"never\" (for cloth: each piece is turned so that its grain line runs along the length), check?: false (on each sheet a square of 10 × 10 cm to measure the print with, or a line of 10 cm where a square has no room), add?: false (true keeps the sheets laid out before; otherwise these take their place)} copies the selected pieces, or every piece of the active artboard, onto new artboards of that size right of all others, close together and never on each other. On a sheet laid out before, its pieces are taken anew from where they were copied. A piece takes up its cutting line, or its outline when it has none. The pieces themselves stay where they are → {artboards: [{index, name, width, length: cm}], pieces: how many were laid out, tooLarge: [the outlines of those that fit on no sheet], tooLargeNames, elsewhere: [{name, artboard}] (finished pieces on other artboards that no sheet has a copy of; left out), without_allowance: [names] (chosen pieces that have no seam allowance; laid out anyway), warning?}",
             has_doc,
             layout
         ),
@@ -51,7 +51,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Sheets Laid Out",
             [],
             None,
-            "{} the artboards that schnitt.layout made and that still hold what it laid out → {artboards: [{index, name, width, length: cm}], range: their numbers as document.exportPdf and print.setup take them (\"3-4\"; empty without any), pieces: how many lie on them}",
+            "{} the artboards that schnitt.layout made and that still hold what it laid out → {artboards: [{index, name, width, length: cm}], range: their numbers as document.exportPdf and print.setup take them (\"3-4\"; empty without any), pieces: how many lie on them, elsewhere and without_allowance: as schnitt.layout gives them for the pieces now, before laying out}",
             has_doc,
             sheets
         ),
@@ -199,8 +199,7 @@ fn pieces(d: &Document, chosen: &[NodeId], along_grain: bool) -> Vec<Piece> {
             },
             |group| vec![group],
         );
-        let label = || Some(vectorcraft_tools::schnitt::label::Label::of(d.node(bridge::label_of(d, &found)?)?).name).filter(|n| !n.is_empty());
-        let name = bridge::name_of(d, outline).map(str::to_owned).or_else(label);
+        let name = name_of_piece(d, outline, &found);
         Some(Piece { roots, outline, name, edge, upright })
     };
     chosen.iter().filter_map(piece).collect()
@@ -209,6 +208,87 @@ fn pieces(d: &Document, chosen: &[NodeId], along_grain: bool) -> Vec<Piece> {
 /// The group that is the piece with outline `id`, or the path itself.
 fn root_of(d: &Document, id: NodeId) -> NodeId {
     d.parent_of(id).filter(|p| d.node(*p).is_some_and(|n| matches!(n.kind, NodeKind::Group { clip: false, .. }))).unwrap_or(id)
+}
+
+/// The name of a piece: the one it was given, or else the text of its label. None when it has neither.
+fn name_of_piece(d: &Document, outline: NodeId, found: &bridge::Found) -> Option<String> {
+    let label = || Some(vectorcraft_tools::schnitt::label::Label::of(d.node(bridge::label_of(d, found)?)?).name).filter(|n| !n.is_empty());
+    bridge::name_of(d, outline).map(str::to_owned).or_else(label)
+}
+
+/// The name a piece has in a notice when it has none.
+const UNNAMED: &str = "Schnittteil";
+
+/// What a layout would leave as it is or lay out without seam allowance. Only the names count: a
+/// piece without a name never matches a copy, so it is always reported.
+#[derive(Default)]
+struct Notes {
+    /// The finished pieces on other artboards that no sheet has a copy of, with the artboard they lie on.
+    elsewhere: Vec<(String, String)>,
+    /// The chosen pieces that have no seam allowance at all.
+    without: Vec<String>,
+}
+
+/// The names of the pieces on the sheets, `laid` being what lies on them.
+fn laid_names(d: &Document, laid: &[(NodeId, Laid)]) -> Vec<String> {
+    laid.iter()
+        .filter_map(|(copy, l)| match l.piece {
+            Some(source) => bridge::piece_of(d, source).and_then(|f| name_of_piece(d, source, &f)),
+            None => d.node(*copy).and_then(|n| n.name.as_deref()).map(str::trim).filter(|n| !n.is_empty()).map(str::to_owned),
+        })
+        .collect()
+}
+
+/// The notes for laying out `chosen`, with `kept` the names of the pieces that will be on the
+/// sheets besides them. A piece on a sheet is a copy, never a finished piece on another page.
+fn notes(d: &Document, isolation: Option<NodeId>, before: &Earlier, chosen: &[NodeId], kept: &[String]) -> Notes {
+    let page = |outline: NodeId| {
+        let at = d.node(outline)?.geometric_bounds()?.center();
+        d.artboards.iter().position(|a| a.rect.contains(at))
+    };
+    // The pages that the chosen pieces lie on: what is on them is chosen with them, or left on purpose.
+    let taken: Vec<usize> = chosen.iter().filter_map(|c| page(*c)).collect();
+    let mut elsewhere = vec![];
+    for outline in bridge::outlines(d, isolation) {
+        let Some(at) = page(outline) else { continue };
+        if chosen.contains(&outline) || before.boards.contains(&at) || taken.contains(&at) {
+            continue;
+        }
+        let Some(found) = bridge::piece_of(d, outline) else { continue };
+        let name = name_of_piece(d, outline, &found);
+        if name.as_ref().is_some_and(|n| kept.contains(n)) {
+            continue;
+        }
+        let board = d.artboards.get(at).map_or_else(String::new, |a| a.name.clone());
+        elsewhere.push((name.unwrap_or_else(|| UNNAMED.into()), board));
+    }
+    let without = chosen
+        .iter()
+        .filter_map(|c| {
+            let found = bridge::piece_of(d, *c)?;
+            // Widths of 0 on every side are a choice of the user; only a piece that was never given any is listed.
+            (found.given.is_none()).then(|| name_of_piece(d, *c, &found).unwrap_or_else(|| UNNAMED.into()))
+        })
+        .collect();
+    Notes { elsewhere, without }
+}
+
+/// The notice lines for the notes, English as the command's `warning` has them.
+fn notice(n: &Notes) -> Vec<String> {
+    let mut out = vec![];
+    if !n.elsewhere.is_empty() {
+        let names: Vec<String> = n.elsewhere.iter().map(|(name, board)| format!("{name} ({board})")).collect();
+        let text = if names.len() == 1 {
+            format!("1 piece on another page is not laid out: {}", names[0])
+        } else {
+            format!("{} pieces on other pages are not laid out: {}", names.len(), names.join(", "))
+        };
+        out.push(text);
+    }
+    if !n.without.is_empty() {
+        out.push(format!("Without seam allowance: {}", n.without.join(", ")));
+    }
+    out
 }
 
 fn layout(s: &mut Session, p: &Value) -> Result<Value> {
@@ -226,6 +306,11 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
     if pieces.is_empty() {
         return Err(bad(COMMAND, "there is no pattern piece to lay out"));
     }
+    // Without `add` the sheets laid out before go, and their copies with them.
+    let mut kept = if add { laid_names(&s.doc()?.doc, &before.laid) } else { vec![] };
+    kept.extend(pieces.iter().filter_map(|p| p.name.clone()));
+    let isolation = s.doc()?.isolation;
+    let notes = notes(&s.doc()?.doc, isolation, &before, &chosen, &kept);
     if add {
         before = Earlier::default();
     }
@@ -274,11 +359,18 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
     let names: Vec<&str> = too_large.iter().map(|p| p.name.as_deref().unwrap_or("Schnittteil")).collect();
     let outlines: Vec<u64> = too_large.iter().map(|p| p.outline.0).collect();
     let mut out = json!({ "artboards": boards, "pieces": laid.placed.len(), "tooLarge": outlines, "tooLargeNames": names });
+    let mut warnings = vec![];
     if !names.is_empty() {
-        out["warning"] = json!(format!("Too large for the sheet and left out: {}", names.join(", ")));
+        warnings.push(format!("Too large for the sheet and left out: {}", names.join(", ")));
     } else if spots.iter().any(Option::is_none) {
-        out["warning"] = json!("A sheet had no room for the check square");
+        warnings.push("A sheet had no room for the check square".to_owned());
     }
+    warnings.extend(notice(&notes));
+    if !warnings.is_empty() {
+        out["warning"] = json!(warnings.join(". "));
+    }
+    out["elsewhere"] = elsewhere_json(&notes);
+    out["without_allowance"] = json!(notes.without);
     Ok(out)
 }
 
@@ -393,9 +485,19 @@ fn put_check(d: &mut Document, parent: Option<NodeId>, marks: Vec<Node>, sheet: 
     Ok(())
 }
 
+/// The finished pieces on other artboards, as `{name, artboard}`.
+fn elsewhere_json(n: &Notes) -> Value {
+    n.elsewhere.iter().map(|(name, artboard)| json!({ "name": name, "artboard": artboard })).collect()
+}
+
 fn sheets(s: &mut Session, _p: &Value) -> Result<Value> {
-    let d = &s.doc()?.doc;
-    let all = earlier(d);
+    let all = earlier(&s.doc()?.doc);
+    // What a layout now would leave out: the pieces as they are, with the sheets laid out so far.
+    let (chosen, _) = chosen(s, &all)?;
+    let st = s.doc()?;
+    let kept = laid_names(&st.doc, &all.laid);
+    let notes = notes(&st.doc, st.isolation, &all, &chosen, &kept);
+    let d = &st.doc;
     let ids: Vec<u32> = all.boards.iter().filter_map(|i| d.artboards.get(*i)).map(|a| a.id).collect();
     let mut range: Vec<(usize, usize)> = vec![];
     for i in all.boards.iter().map(|i| i + 1) {
@@ -407,7 +509,13 @@ fn sheets(s: &mut Session, _p: &Value) -> Result<Value> {
     let written = |(a, b): &(usize, usize)| if a == b { a.to_string() } else { format!("{a}-{b}") };
     let range: Vec<String> = range.iter().map(written).collect();
     let pieces = all.laid.iter().filter(|(_, l)| l.piece.is_some()).count();
-    Ok(json!({ "artboards": boards_json(d, |a| ids.contains(&a.id)), "range": range.join(", "), "pieces": pieces }))
+    Ok(json!({
+        "artboards": boards_json(d, |a| ids.contains(&a.id)),
+        "range": range.join(", "),
+        "pieces": pieces,
+        "elsewhere": elsewhere_json(&notes),
+        "without_allowance": notes.without,
+    }))
 }
 
 /// An artboard for each sheet, side by side right of all others.
