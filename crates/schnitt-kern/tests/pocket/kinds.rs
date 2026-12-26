@@ -1,5 +1,5 @@
 use super::near;
-use kurbo::{ParamCurve, Point, Shape, Vec2};
+use kurbo::{ParamCurve, ParamCurveArclen, Point, Shape, Vec2};
 use schnitt_kern::allowance::darts;
 use schnitt_kern::measure::{area, length, seams};
 use schnitt_kern::meet::inside;
@@ -342,6 +342,49 @@ fn every_measure_and_part_has_its_own_name() {
         }
         for (t, _) in kind.ticks() {
             assert_eq!(Tick::from_key(t.key()), Some(*t));
+        }
+    }
+}
+
+/// The smooth edge through the lowest place of a bag, from corner to corner: how far it swings back
+/// against the way it turns (degrees), how long it is and how low it comes.
+fn free_edge(bag: &Line) -> (f64, f64, f64) {
+    let all: Vec<_> = bag.iter_segments().filter(|s| s.p0.distance(s.p3) > 1e-4).collect();
+    let n = all.len();
+    let way = |i: usize, t: f64| (all[i].eval(t + 1e-4) - all[i].eval(t - 1e-4)).atan2();
+    let turn = |a: f64, b: f64| ((b - a).to_degrees() + 540.0) % 360.0 - 180.0;
+    let corner = |i: usize| turn(way(i, 0.999), way((i + 1) % n, 0.001)).abs() > 8.0;
+    let low = |i: usize| (0..=20).map(|k| all[i].eval(f64::from(k) / 20.0).y).fold(f64::MIN, f64::max);
+    let mut first = (0..n).max_by(|a, b| low(*a).total_cmp(&low(*b))).unwrap();
+    let lowest = low(first);
+    while !corner((first + n - 1) % n) {
+        first = (first + n - 1) % n;
+    }
+    let mut run = vec![first];
+    while !corner(run[run.len() - 1]) {
+        run.push((run[run.len() - 1] + 1) % n);
+    }
+    let ways: Vec<f64> = run.iter().flat_map(|i| (0..=100).map(|k| way(*i, 0.001 + 0.00998 * f64::from(k)))).collect();
+    let turns: Vec<f64> = ways.windows(2).map(|w| turn(w[0], w[1])).collect();
+    let back = turns.iter().filter(|t| **t * turns.iter().sum::<f64>() < 0.0).map(|t| t.abs()).sum();
+    (back, run.iter().map(|i| all[*i].arclen(1e-6)).sum(), lowest)
+}
+
+/// Closing a dart in a bag turns a part of it. The free edge stays one clean curve all the same, as long on
+/// both bags, and comes down as far as before.
+#[test]
+fn a_closed_dart_leaves_no_dent_in_the_free_edge() {
+    for (x, past, depth) in [(8.0, 7.0, 22.0), (9.0, 8.0, 22.0), (9.0, 8.0, 24.0), (10.0, 8.0, 23.0)] {
+        for kind in [Kind::Slant, Kind::Round, Kind::Trousers] {
+            let set = with(kind, &[(Field::Past, past), (Field::Depth, depth), (Field::Waist, 5.0)], &[]);
+            let [dart, plain] = [Some(x), None].map(|d| at_corner(&skirt(d), &set).unwrap_or_else(|e| panic!("{x} {kind:?}: {e}")));
+            let [large, small] = [What::LargeBag, What::SmallBag].map(|w| free_edge(&part(&dart, w).outline));
+            let [large0, small0] = [What::LargeBag, What::SmallBag].map(|w| free_edge(&part(&plain, w).outline));
+            for (now, before) in [(large, large0), (small, small0)] {
+                assert!(now.0 <= before.0 + 1.0, "{x} {past} {depth} {kind:?}: swings back {} degrees, uncut {}", now.0, before.0);
+                assert!(now.2 >= before.2 - 0.3, "{x} {past} {depth} {kind:?}: comes down to {}, uncut {}", now.2, before.2);
+            }
+            near(large.1 - small.1, large0.1 - small0.1, 0.05);
         }
     }
 }

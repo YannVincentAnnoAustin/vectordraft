@@ -206,6 +206,7 @@ weg und liegt auf dem großen Beutel. Der kleine Beutel geht nur bis zum Eingrif
 - Ein Taillenabnäher, der in der Ecke oder im Beutel liegt, ist im Beutel geschlossen. Liegt er neben dem
   Eingriff, bleibt er im Vorderteil stehen und wird dort ganz normal genäht. Läuft der Eingriff durch einen
   Abnäher, wird nichts gezeichnet, und das Fenster sagt dir, was du tun kannst.
+  Hinterlässt das Schließen unten im Beutel eine Delle, wird die Rundung dort neu gezogen.
 - „Umschlag am Eingriff“ schneidet einen Streifen zum Umschlagen an das Vorderteil an. „Beleg am Eingriff“ macht
   daraus ein eigenes Teil. Bei runden und eckigen Eingriffen gibt es nur den Beleg.
 - Hat das Vorderteil eine Nahtzugabe, geht die Schnittlinie mit. Der Eingriff bekommt erst einmal 1 cm.

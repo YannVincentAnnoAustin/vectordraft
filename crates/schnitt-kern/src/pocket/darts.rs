@@ -1,11 +1,11 @@
 //! Darts in the way of a pocket. In a bag they are closed: the bag opens at its lower edge instead,
 //! which only gives it more room there.
 
-use kurbo::{ParamCurveNearest, Point, Vec2};
+use kurbo::{ParamCurve, ParamCurveArclen, ParamCurveNearest, Point, Vec2};
 
 use super::{ON, What};
 use crate::cut::{Amount, Cut, Side, place};
-use crate::measure::directions;
+use crate::measure::{directions, segment_length};
 use crate::meet::hits;
 use crate::over::Seams;
 use crate::shape::{Line, Node, Piece, STRAIGHT, backwards, bend};
@@ -17,6 +17,15 @@ const REACH: f64 = 0.02;
 const MOUTH: f64 = 8.0;
 /// Legs that differ by less than this meet halfway in a bag, whose upper edge is caught in a seam (cm).
 const STEP: f64 = 0.5;
+/// A corner of an edge turns by more than this (degrees); a dent is evened out up to the corners only.
+const CORNER: f64 = 8.0;
+/// A stretch that turns by less than this is straight (degrees).
+const FLAT: f64 = 0.5;
+/// The way from one end of the evened edge to the other lies so far inside its turn, as a share of it.
+/// Outside of that the edge would curve in first.
+const INSIDE: f64 = 0.35;
+/// In such steps the evened stretch grows until it has no dent (cm).
+const WIDER: f64 = 0.25;
 /// Where the lower edge of a bag is looked for from the tip of a dart (degrees off its middle line).
 const WAYS: [f64; 9] = [0.0, 8.0, -8.0, 16.0, -16.0, 28.0, -28.0, 40.0, -40.0];
 
@@ -153,7 +162,92 @@ fn evened(mut outline: Line, tip: Point, starts: [Point; 2]) -> Option<Line> {
         (n.h_in, n.smooth) = (n.p - reach * leave, true);
     }
     outline.nodes.remove(i);
-    Some(outline)
+    let ends = [a, b].map(|k| at(&outline, if k > i { k - 1 } else { k }));
+    Some(without_dent(&outline, ends).unwrap_or(outline))
+}
+
+/// The edge of `outline` from `ends[0]` to `ends[1]` is what closing a dart added. Turned as they are, the
+/// parts of an edge don't always run into each other: the way across can lie outside the turn of the edge,
+/// which leaves a dent. Then one curve takes the place of the stretch around it, as short as it can be.
+/// None when the edge is clean as it is, or no stretch up to the corners beside it would be.
+fn without_dent(outline: &Line, ends: [Point; 2]) -> Option<Line> {
+    let node = |line: &Line, p: Point| (0..line.nodes.len()).find(|i| at(line, *i).distance(p) < ON);
+    let (from, to) = (node(outline, ends[0])?, node(outline, ends[1])?);
+    let (before, after) = (run(outline, from, false), run(outline, to, true));
+    // Farther than the longer way to a corner there is nothing to take in.
+    let steps = (before.max(after) / WIDER).ceil() as usize;
+    for k in 0..=steps {
+        let out = k as f64 * WIDER;
+        let mut line = outline.clone();
+        let a = place(&mut line, point_along(outline, from, out.min(before), false)?, ON)?;
+        let p = at(&line, a);
+        let b = place(&mut line, point_along(outline, to, out.min(after), true)?, ON)?;
+        // The second place may have moved the numbers: look both up anew.
+        let q = at(&line, b);
+        line.start_at(node(&line, p)?);
+        let b = node(&line, q)?;
+        let (leave, arrive) = (directions(&line, 0).1?, directions(&line, b).0?);
+        let way = at(&line, b) - p;
+        let turn = angle(leave, arrive);
+        let share = angle(leave, way) / turn;
+        if turn.abs() < FLAT || (INSIDE..=1.0 - INSIDE).contains(&share) {
+            if k == 0 {
+                return None;
+            }
+            // A handle that reaches past where the two directions meet would make the curve swing back.
+            let meet = |v: Vec2| (way.cross(v) / leave.cross(arrive)).abs();
+            let reach = |v: Vec2| (way.hypot() / 3.0).min(meet(v));
+            let (out, back) = if turn.abs() < FLAT { (way.hypot() / 3.0, way.hypot() / 3.0) } else { (reach(arrive), reach(leave)) };
+            line.nodes.drain(1..b);
+            if let Some(n) = line.nodes.get_mut(0) {
+                n.h_out = n.p + out * leave;
+            }
+            if let Some(n) = line.nodes.get_mut(1) {
+                n.h_in = n.p - back * arrive;
+            }
+            return Some(line);
+        }
+    }
+    None
+}
+
+/// The angle from `u` to `v` (degrees).
+fn angle(u: Vec2, v: Vec2) -> f64 {
+    u.cross(v).atan2(u.dot(v)).to_degrees()
+}
+
+/// How far the edge runs from point `i` on, or back, until it has a corner (cm).
+fn run(line: &Line, i: usize, on: bool) -> f64 {
+    let n = line.nodes.len().max(1);
+    let mut far = 0.0;
+    let mut k = i;
+    for _ in 1..n {
+        far += segment_length(line, if on { k } else { (k + n - 1) % n });
+        k = if on { (k + 1) % n } else { (k + n - 1) % n };
+        if let (Some(u), Some(v)) = directions(line, k)
+            && angle(u, v).abs() > CORNER
+        {
+            break;
+        }
+    }
+    far
+}
+
+/// The place `cm` along the edge from point `i`, or back from it.
+fn point_along(line: &Line, i: usize, cm: f64, on: bool) -> Option<Point> {
+    let n = line.nodes.len().max(1);
+    let (mut left, mut k) = (cm, i);
+    for _ in 0..n {
+        let seg = if on { k } else { (k + n - 1) % n };
+        let c = line.segment(seg)?;
+        let long = segment_length(line, seg);
+        if left <= long {
+            return Some(c.eval(c.inv_arclen(if on { left } else { long - left }, 1e-9)));
+        }
+        left -= long;
+        k = if on { (k + 1) % n } else { seg };
+    }
+    None
 }
 
 /// `outline` with the step evened out that a closed dart left between its first two points.
@@ -170,6 +264,6 @@ pub(super) fn on_bag(darts: &[Dart], bag: &Line) -> bool {
     let region = bag.to_path();
     darts.iter().flat_map(|d| d.legs.iter()).any(|l| {
         let l = backwards(l);
-        l.iter_segments().flat_map(|c| [0.1, 0.5, 0.9].map(|t| kurbo::ParamCurve::eval(&c, t))).any(|p| crate::meet::inside(&region, p))
+        l.iter_segments().flat_map(|c| [0.1, 0.5, 0.9].map(|t| c.eval(t))).any(|p| crate::meet::inside(&region, p))
     })
 }
