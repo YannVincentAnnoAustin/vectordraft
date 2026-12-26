@@ -283,7 +283,7 @@ impl Reader {
                 None => block.dependent += 1,
                 Some(line) => {
                     let line = drawn(line, pen);
-                    ids.extend(line.is_some().then(|| (block.lines.len(), e)));
+                    ids.extend(line.is_some().then_some((block.lines.len(), e)));
                     block.lines.extend(line);
                 }
             }

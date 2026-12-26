@@ -2190,7 +2190,8 @@ impl Session {
             self.finish_tool_edit_later().map_err(|e| e.to_string())?;
         }
         let set = self.set_tool_options(Some(id), &values);
-        if !active {
+        // Finishing the edit may have lent a selection tool: the options are still the named tool's.
+        if !active || self.tool.id() != id {
             return Ok(set);
         }
         self.tell_tool_history_moved();

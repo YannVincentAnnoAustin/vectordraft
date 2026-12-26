@@ -53,7 +53,20 @@ fn drag(tool: &str, x: f64, y: f64, escape: bool) -> (bool, bool) {
 
 /// The tools whose press edits: Escape keeps the anchor, pin or mesh line the press added, and
 /// ends only what the drag does with it.
-const EDITS_ON_PRESS: [&str; 8] = ["pen", "smartPen", "quickPen", "curvature", "addAnchor", "scissors", "puppetWarp", "mesh"];
+const EDITS_ON_PRESS: [&str; 11] = [
+    "pen",
+    "smartPen",
+    "quickPen",
+    "curvature",
+    "addAnchor",
+    "scissors",
+    "puppetWarp",
+    "mesh",
+    // Pattern tools that act on a click, not a drag.
+    "schnittPoint",
+    "schnittUnfold",
+    "schnittMarks",
+];
 
 /// Every drag that edits the document on these rectangles, from outside them, on an outline or
 /// inside one, edits nothing when Escape comes before its release.
