@@ -181,13 +181,14 @@ fn under(doc: &Document, line: &Line, lines: &[(NodeId, &Line)]) -> Option<NodeI
     first
 }
 
-/// `lines` of the document with how they are drawn and the pieces they are for.
+/// `lines` of the document with how they are drawn and the pieces they are for: those noted on them, or the
+/// piece that they are drawn on already.
 pub fn constructions(doc: &Document, lines: &[(NodeId, Line)]) -> Vec<Construction> {
-    let of = |id: NodeId| doc.node(id).and_then(|n| bridge::data(n, bridge::OF)).map(|names| names.split('\n').map(str::to_owned).collect());
-    lines
-        .iter()
-        .map(|(id, l)| Construction { line: l.clone(), dashed: !bounds(doc, *id), from: profiled(doc, *id), of: of(*id).unwrap_or_default() })
-        .collect()
+    let noted = |id: NodeId| doc.node(id).and_then(|n| bridge::data(n, bridge::OF)).map(|names| names.split('\n').map(str::to_owned).collect());
+    // Two pieces may have the same name, so its number tells which one it is.
+    let on = |id: NodeId| bridge::holder_of(doc, id).map(|outline| vec![format!("#{}", outline.0)]);
+    let of = |id: NodeId| noted(id).or_else(|| on(id)).unwrap_or_default();
+    lines.iter().map(|(id, l)| Construction { line: l.clone(), dashed: !bounds(doc, *id), from: profiled(doc, *id), of: of(*id) }).collect()
 }
 
 /// The pieces that the draft on artboard `board` was given, as long as all of them still fit its lines.

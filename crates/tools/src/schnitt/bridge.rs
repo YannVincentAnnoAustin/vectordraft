@@ -309,6 +309,15 @@ pub fn outline_of(doc: &Document, id: NodeId) -> Option<NodeId> {
     around.map(|(id, _)| id).or_else(|| outline_path(own).map(|_| id))
 }
 
+/// The outline of the piece that path `id` is drawn on: [`outline_of`] it, and for a line that lies mostly
+/// beside the piece the only one that its group holds.
+pub fn holder_of(doc: &Document, id: NodeId) -> Option<NodeId> {
+    outline_of(doc, id).or_else(|| {
+        let mut outlines = members(doc, id).into_iter().map(|n| n.id).filter(|n| outline_of(doc, *n) == Some(*n));
+        outlines.next().filter(|_| outlines.next().is_none())
+    })
+}
+
 /// The piece whose outline is path `id` (or the piece that path lies in).
 pub fn piece_of(doc: &Document, id: NodeId) -> Option<Found> {
     let outline = outline_of(doc, id)?;

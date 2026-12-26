@@ -1,7 +1,7 @@
 //! Copying a piece out by the lines that go around it: with the mouse, by command, and which lines come along.
 
 use schnitt_kern::measure::{area, length, seams};
-use vectorcraft_doc::{Document, NodeId};
+use vectorcraft_doc::{Document, NodeId, NodeKind};
 use vectorcraft_tools::Overlay;
 use vectorcraft_tools::schnitt::bridge::{self, Found, piece_of};
 
@@ -226,6 +226,44 @@ fn a_piece_that_the_draft_knows_keeps_its_name_darts_and_notches() {
         assert_eq!(notches(&copy, doc), 1);
         assert_eq!(copy.lines.len(), if lines { taken.lines.len() } else { 1 }, "the pleat always, the hip line with the tick");
     }
+}
+
+/// Front and back trousers are finished pieces that lie on each other, each with its own lines on it.
+#[test]
+fn of_two_finished_pieces_on_each_other_only_the_lines_of_the_one_come_along() {
+    let mut p = page(&[
+        &[(10.0, 5.0), (25.0, 5.0), (25.0, 45.0), (10.0, 45.0)],
+        &[(10.0, 20.0), (25.0, 20.0)],
+        // Drawn on the front, but mostly beside it.
+        &[(24.0, 30.0), (30.0, 31.0)],
+        &[(8.0, 4.0), (28.0, 4.0), (28.0, 45.0), (8.0, 45.0)],
+        &[(8.0, 12.0), (28.0, 13.0)],
+        &[(27.0, 25.0), (33.0, 26.0)],
+    ]);
+    for i in [0, 3] {
+        let id = p.ids[i];
+        let doc = std::sync::Arc::make_mut(&mut p.s.doc_mut().unwrap().doc);
+        let NodeKind::Path { path, .. } = &mut doc.node_mut(id).unwrap().kind else { unreachable!() };
+        path.subpaths[0].closed = true;
+    }
+    for ids in [p.ids[..3].to_vec(), p.ids[3..].to_vec()] {
+        let ids: Vec<u64> = ids.iter().map(|id| id.0).collect();
+        p.s.execute("select.set", &json!({ "ids": ids })).unwrap();
+        p.s.execute("object.group", &json!({})).unwrap();
+    }
+    // A line that is on neither lies on any.
+    p.s.execute("select.none", &json!({})).unwrap();
+    p.s.execute("path.create", &json!({ "d": format!("M{} {} L{} {}", 5.0 * PT_PER_CM, 40.0 * PT_PER_CM, 32.0 * PT_PER_CM, 40.0 * PT_PER_CM) })).unwrap();
+    p.s.select_tool("schnittCopy", ViewInfo::default()).unwrap();
+    let mut heights = |edges: [Point; 4]| {
+        let made = p.copy(json!({ "edges": edges.map(|p| [p.x, p.y]) }));
+        let bottom = made.piece.outline.nodes.iter().map(|n| n.p.y).fold(f64::MIN, f64::max);
+        let mut all: Vec<f64> = made.piece.inner.iter().map(|l| (45.0 + l.nodes[0].p.y - bottom).round()).collect();
+        all.sort_by(f64::total_cmp);
+        all
+    };
+    assert_eq!(heights([at(18.0, 5.0), at(25.0, 35.0), at(18.0, 45.0), at(10.0, 35.0)]), [20.0, 30.0, 40.0]);
+    assert_eq!(heights([at(18.0, 4.0), at(28.0, 35.0), at(9.0, 45.0), at(8.0, 35.0)]), [12.0, 25.0, 40.0]);
 }
 
 /// Two pieces drawn on each other, as front and back trousers are: hems of different length on one line, side
