@@ -22,6 +22,7 @@ const ROWS: &[Row] = &[
     (&["dimension"], None, &["mode", "style"]),
     // What the last label said goes on the next piece.
     (&[crate::schnitt::label::ID], None, &["lastName", "count", "cut", "material", "garmentSize", "model", "height"]),
+    (&[crate::schnitt::copy::ID], None, &["pick", "lines"]),
     (&[crate::quickpen::ID], None, &["action", "turn"]),
     // Global Brush Dimensions.
     (LIQUIFY, Some("liquify"), &["width", "height", "angle", "intensity", "usePressure", "showBrush"]),

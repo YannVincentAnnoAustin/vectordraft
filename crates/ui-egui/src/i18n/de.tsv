@@ -10774,6 +10774,12 @@ file-filter	Applications	Anwendungen
 	New Step	Neuer Schritt
 	Copies the artboard, so that you go on beside the step before.	Kopiert die Zeichenfläche. Du arbeitest daneben weiter, der Schritt davor bleibt stehen.
 	Click the pieces you want, or drag across them. With Alt you take single areas, which make one piece together. Enter copies them onto a new step.	Klicke die Teile an, die du willst, oder ziehe darüber. Mit Alt nimmst du einzelne Flächen, die zusammen ein Teil werden. Enter kopiert alles auf einen neuen Schritt.
+	Choose By	Auswählen
+	Whole Piece	Ganzes Teil
+	Right-click	Rechtsklick
+	Click the first line of the piece. Lines may cross and stick out: they are cut where they meet.	Klicke die erste Linie des Teils an. Linien dürfen sich kreuzen und überstehen: Geschnitten wird dort, wo sie sich treffen.
+	Right-click every further line. A right-click on a picked line takes it off again.	Klicke jede weitere Linie mit der rechten Maustaste an. Ein Rechtsklick auf eine gewählte Linie nimmt sie wieder weg.
+	Once the piece is tinted, click anywhere to copy it onto a new step. Red rings show where the outline is still open.	Sobald das Teil eingefärbt ist, kopiert ein Linksklick es auf einen neuen Schritt, egal wohin du klickst. Rote Ringe zeigen, wo der Umriss noch offen ist.
 	Copy the Lines Inside Too	Hilfslinien mitkopieren
 	Copy Out	Rauskopieren
 	Drag from edge to edge, or click a line that you drew over the piece from edge to edge.	Ziehe von Kante zu Kante. Oder klicke eine Linie an, die du von Kante zu Kante über das Teil gezeichnet hast.
@@ -10824,6 +10830,10 @@ file-filter	Applications	Anwendungen
 	Square All Sharp Corners	Alle spitzen Ecken auswinkeln
 @msg	A corner cannot be made that way; its edges run on until they meet	So geht diese Ecke nicht; die Kanten laufen weiter, bis sie sich treffen
 @msg	The lines do not enclose an area here	Hier schließen die Linien keine Fläche ein
+@msg	The outline is not closed yet. Go on at the marked places, or take off the line that does not belong	Der Umriss ist noch nicht geschlossen. Mach an den markierten Stellen weiter, oder nimm die Linie weg, die nicht dazugehört
+@msg	These lines enclose several parts that do not touch each other. Take off the lines that do not belong	Diese Linien umschließen mehrere Teile, die nicht zusammenhängen. Nimm die Linien weg, die nicht dazugehören
+@msg	There is no line here	Hier ist keine Linie
+@msg	This line is on another artboard. Escape clears the choice, then you can begin there	Diese Linie liegt auf einer anderen Zeichenfläche. Esc verwirft die Auswahl, dann kannst du dort anfangen
 @msg	The chosen areas do not touch each other	Die gewählten Flächen hängen nicht zusammen
 @msg	There are too many lines to look at	Das sind zu viele Linien auf einmal
 @msg	There is no line to divide the piece along	Es gibt keine Linie, an der das Teil geteilt werden kann
@@ -10836,7 +10846,7 @@ file-filter	Applications	Anwendungen
 @msg	Click a piece or one of its seams	Klicke ein Teil oder eine seiner Nähte an
 @msg	The seam line crosses itself. Correct the outline there, then the seam allowance can be drawn	Die Nahtlinie kreuzt sich selbst. Korrigiere dort den Umriss, dann lässt sich die Nahtzugabe zeichnen
 @msg	The allowances of this piece lie on each other in a way that gives no cutting line	Die Nahtzugaben liegen so übereinander, dass keine Schnittlinie entsteht
-	Copies whole pieces, or areas that the lines of a draft enclose, onto the artboard of the next step.	Kopiert ganze Teile oder Flächen, die von den Linien eines Entwurfs eingeschlossen sind, auf die Zeichenfläche des nächsten Schritts.
+	Copies the piece that the lines you pick go around, or whole pieces, onto the artboard of the next step.	Kopiert das Teil, das deine gewählten Linien umschließen, oder ganze Teile auf die Zeichenfläche des nächsten Schritts.
 	Divides a pattern piece in two along a straight or a drawn line.	Teilt ein Schnittteil an einer geraden oder gezeichneten Linie.
 	Measures two seams and makes one as long as the other.	Misst zwei Nähte und macht eine so lang wie die andere.
 	Round Out Lines Tool	Linien ausrunden
@@ -10933,9 +10943,9 @@ file-filter	Applications	Anwendungen
 	Gives a pattern piece a button stand with overlap, facing, buttons and buttonholes.	Gibt einem Schnittteil eine Knopfleiste mit Übertritt, Beleg, Knöpfen und Knopflöchern.
 	Set the measures, then click the straight centre front.	Stelle die Maße ein und klicke dann auf die gerade vordere Mitte.
 	Overlap (cm)	Übertritt (cm)
-	 or drag over pieces to take them  |  	 oder Ziehen über Teile nimmt sie auf  |  
-	 copies them onto a new step  |  	 kopiert sie auf einen neuen Schritt  |  
-	 takes a single area  |  	 nimmt eine einzelne Fläche  |  
+	 picks the first line of the piece  |  	 nimmt die erste Linie des Teils  |  
+	 again copies the piece onto a new step  |  	 kopiert dann das Teil auf einen neuen Schritt  |  
+	 picks each further line, or takes it off  |  	 nimmt jede weitere Linie dazu oder wieder weg  |  
 	 starts anew	 beginnt von vorn
 	 from the edge to the tip of a dart to cut, then drag the piece to turn it  |  	 vom Rand zur Abnäherspitze schneidet, dann am Teil ziehen und drehen  |  
 	 a line drawn there to cut exactly along it  |  	 eine dort gezeichnete Linie schneidet genau auf ihr  |  

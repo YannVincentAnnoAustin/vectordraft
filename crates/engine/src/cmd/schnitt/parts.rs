@@ -23,7 +23,7 @@ use super::super::panelcmds::{artboards_art, beside_artboards, copy_artboard};
 use super::super::{CommandSpec, bad, cmd, finite_numbers, has_doc, id_param, number_or, switch_or};
 use super::room::{Room, skin};
 use super::take::{self, Made};
-use super::{allowance, black, piece, point};
+use super::{allowance, black, picked, piece, point};
 use crate::{EngineError, Result, Session};
 
 const SPLIT: &str = "schnitt.split";
@@ -64,7 +64,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Copy Out Piece",
             [],
             None,
-            "{whole?: [[x, y] pt…], each on a piece of a loose draft (as schnitt.take finds them) or on a finished piece, points?: [[x, y] pt…], each in an area that lines of the draft enclose; one of the two at least, lines?: bool=true (the lines on them come along), by?: [x, y] pt (how far the copy is moved; onto a new artboard for the next step by default), name?} copies whole pieces out, each as a piece of its own, and the areas of `points` together as one piece: a closed outline, in a group with the lines on it. The draft stays as it is → {id: the first piece's group, outline, area: cm², ids: [all groups], index?: the new artboard's, warning?}",
+            "{edges?: [[x, y] pt…], each on a line of a draft or on an edge of a piece: together, in any order, the lines go around the piece to copy; they may cross and stick out, gaps under 1 mm are closed, and those that lie on the piece come along; reach?: pt=3 (how far a place may be off its line). Or without `edges`: whole?: [[x, y] pt…], each on a piece of a loose draft (as schnitt.take finds them) or on a finished piece, points?: [[x, y] pt…], each in an area that lines of the draft enclose; one of the two at least, lines?: bool=true (the lines on them come along), by?: [x, y] pt (how far the copy is moved; onto a new artboard for the next step by default), name?} copies whole pieces out, each as a piece of its own, and the areas of `points` together as one piece, or the piece inside `edges`, which gets the name, darts and notches of the piece the draft knows by that outline: a closed outline, in a group with the lines on it. The draft stays as it is → {id: the first piece's group, outline, area: cm², ids: [all groups], index?: the new artboard's, warning?}",
             has_doc,
             copy_out
         ),
@@ -309,12 +309,18 @@ fn places(p: &Value, key: &str) -> Result<Vec<Point>> {
         None | Some(Value::Null) => Some(vec![]),
         Some(v) => v.as_array().and_then(|all| all.iter().map(|v| finite_numbers::<2>(v).map(|[x, y]| Point::new(x, y))).collect()),
     };
-    all.ok_or_else(|| bad(COPY, format!("`{key}` must be points [x, y], each in an area to copy")))
+    all.ok_or_else(|| bad(COPY, format!("`{key}` must be points [x, y]")))
 }
 
 fn copy_out(s: &mut Session, p: &Value) -> Result<Value> {
     let (whole, points) = (places(p, "whole")?, places(p, "points")?);
-    let first = whole.first().or(points.first()).copied().ok_or_else(|| bad(COPY, "`whole` or `points` must name an area to copy"))?;
+    let edges = places(p, "edges")?;
+    if !edges.is_empty() && !(whole.is_empty() && points.is_empty()) {
+        return Err(bad(COPY, "`edges` can't be given together with `whole` or `points`"));
+    }
+    let first = edges.first().or(whole.first()).or(points.first()).copied();
+    let first = first.ok_or_else(|| bad(COPY, "`edges`, `whole` or `points` must name what to copy"))?;
+    let reach = number_or(p, "reach", 3.0, COPY)?.clamp(0.0, 100.0);
     let with_lines = switch_or(p, "lines", true, COPY)?;
     let name = p.get("name").and_then(Value::as_str).map(str::to_owned);
     let st = s.doc()?;
@@ -324,20 +330,25 @@ fn copy_out(s: &mut Session, p: &Value) -> Result<Value> {
         let at = whole.iter().map(|p| draft.piece_at(*p, 0.0)).collect::<Option<std::collections::BTreeSet<_>>>();
         let at = at.ok_or_else(|| bad(COPY, NO_AREA))?;
         pieces.extend(at.into_iter().filter_map(|i| draft.pieces.get(i).cloned()));
-        if !with_lines {
-            // Closed lines on a piece are its darts.
-            pieces.iter_mut().filter(|p| p.finished).for_each(|p| p.inner.retain(|(l, _)| l.closed));
-        }
-        if let Some(name) = &name {
-            pieces.iter_mut().for_each(|p| p.name = Some(name.clone()));
-        }
+    }
+    let mut lines = if with_lines { draft.lines.clone() } else { vec![] };
+    if !edges.is_empty() {
+        let made = picked::piece_of_lines(&st.doc, st.isolation, &draft, &edges, reach, with_lines).map_err(|e| bad(COPY, e))?;
+        pieces.push(made.0);
+        lines = made.1;
+    }
+    if !with_lines {
+        // Closed lines on a piece are its darts.
+        pieces.iter_mut().filter(|p| p.finished).for_each(|p| p.inner.retain(|(l, _)| l.closed));
+    }
+    if let Some(name) = &name {
+        pieces.iter_mut().for_each(|p| p.name = Some(name.clone()));
     }
     let areas = if points.is_empty() { None } else { Some(areas_out(s, &points, with_lines)?) };
     let by = p.get("by").filter(|v| !v.is_null()).map(|_| point(p, "by", COPY)).transpose()?.map(Point::to_vec2);
     let size = areas.as_ref().map(|(_, copy)| &copy.outline).into_iter().chain(pieces.iter().map(|p| &p.outline)).next().map(measure::area);
     let sheet = take::sheet_of(&s.doc()?.doc, &draft);
     let parent = s.doc()?.target_parent()?;
-    let lines = if with_lines { draft.lines.as_slice() } else { &[] };
     let (made, index) = s.edit("Copy Out Piece", |d, sel| {
         let (index, by) = match by {
             Some(by) => (None, by),
@@ -346,7 +357,7 @@ fn copy_out(s: &mut Session, p: &Value) -> Result<Value> {
                 (Some(index), by)
             }
         };
-        let mut made = take::write(d, parent, &pieces, lines, by)?;
+        let mut made = take::write(d, parent, &pieces, &lines, by)?;
         if let Some((sources, copy)) = &areas {
             made.push(write_areas(d, parent, sources, copy, name.unwrap_or_else(|| take::UNNAMED.into()), by)?);
         }
@@ -362,7 +373,7 @@ fn copy_out(s: &mut Session, p: &Value) -> Result<Value> {
         take::activate(s, index)?;
         out["index"] = json!(index);
     }
-    if draft.strips > 0 && pieces.iter().any(|p| !p.finished) {
+    if draft.strips > 0 && edges.is_empty() && pieces.iter().any(|p| !p.finished) {
         out["warning"] = json!(take::STRIPS);
     }
     Ok(out)

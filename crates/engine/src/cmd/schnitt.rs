@@ -28,6 +28,7 @@ mod label;
 mod layout;
 mod marks;
 mod parts;
+mod picked;
 mod placket;
 mod pocket;
 pub mod profiles;

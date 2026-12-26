@@ -344,12 +344,27 @@ fn buttons(ui: &mut Ui, all: &[(&'static str, Value, bool)]) -> Option<Value> {
 fn copy_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     let mut set = None;
-    Text::new(tl!("Click the pieces you want, or drag across them. With Alt you take single areas, which make one piece together. Enter copies them onto a new step.")).show(ui);
+    let whole = o["pick"] == "whole";
+    Text::new(tl!("Choose By")).role(TypeRole::BodyStrong).show(ui);
+    for (label, pick) in [("Lines", "lines"), ("Whole Piece", "whole")] {
+        if ToggleButton::new(tl!(label), Bind::given(o["pick"] == pick)).sizing(Sizing::FillWidth).show(ui).value().is_some() {
+            set = Some(json!({ "pick": pick }));
+        }
+    }
+    if whole {
+        Text::new(tl!("Click the pieces you want, or drag across them. With Alt you take single areas, which make one piece together. Enter copies them onto a new step.")).show(ui);
+    } else if o["picked"] == 0 {
+        Text::new(tl!("Click the first line of the piece. Lines may cross and stick out: they are cut where they meet.")).show(ui);
+    } else {
+        Text::new(tl!("Right-click every further line. A right-click on a picked line takes it off again.")).show(ui);
+        Text::new(tl!("Once the piece is tinted, click anywhere to copy it onto a new step. Red rings show where the outline is still open."))
+            .show(ui);
+    }
     let lines = o["lines"] == true;
     if let Some(on) = tick(ui, lines, tl!("Copy the Lines Inside Too")) {
         set = Some(json!({ "lines": on }));
     }
-    let some = o["areas"].as_u64().unwrap_or(0) > 0;
+    let some = o[if whole { "areas" } else { "picked" }].as_u64().unwrap_or(0) > 0;
     set = buttons(ui, &[("Copy Out", json!({ "do": "copy" }), some), ("Clear Selection", json!({ "do": "clear" }), some)]).or(set);
     set_options(app, copy::ID, set);
 }

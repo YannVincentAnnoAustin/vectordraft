@@ -50,6 +50,10 @@ mod pockets;
 #[path = "schnitt/profiles.rs"]
 mod profiles;
 
+/// Copying a piece out by its lines.
+#[path = "schnitt/copying.rs"]
+mod copying;
+
 /// 0.1 mm.
 const TENTH: f64 = 0.01;
 
@@ -570,6 +574,7 @@ fn areas_are_copied_out_with_and_without_the_lines() {
     let mut t = sheet();
     let (before, area) = (t.doc(), t.area());
     t.s.select_tool("schnittCopy", ViewInfo::default()).unwrap();
+    t.option("schnittCopy", "pick", json!("whole"));
     // With Alt single areas: from beside the piece over everything above the waist line, but not the square on it.
     let path = [cm(3.0, 5.0), cm(3.0, 15.0), cm(3.0, 24.0), cm(15.0, 30.0), cm(20.0, 23.0), cm(20.0, 10.0)];
     t.drag(&path, Mods { alt: true, ..Mods::default() });

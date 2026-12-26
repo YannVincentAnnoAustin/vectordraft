@@ -133,14 +133,7 @@ pub fn draft_at(doc: &Document, isolation: Option<NodeId>, at: Point) -> Draft {
 pub fn draft_without(doc: &Document, isolation: Option<NodeId>, at: Point, cut: Option<NodeId>) -> Draft {
     let loose = |id: NodeId| bridge::outline_of(doc, id).is_none();
     let all: Vec<(NodeId, Line)> = draft_lines(doc, isolation, Some(at)).into_iter().filter(|(id, _)| loose(*id)).collect();
-    let of = |id: NodeId| doc.node(id).and_then(|n| bridge::data(n, bridge::OF)).map(|names| names.split('\n').map(str::to_owned).collect());
-    let line = |(id, l): &(NodeId, Line)| Construction {
-        line: l.clone(),
-        dashed: !bounds(doc, *id),
-        from: profiled(doc, *id),
-        of: of(*id).unwrap_or_default(),
-    };
-    let lines: Vec<Construction> = all.iter().map(line).collect();
+    let lines = constructions(doc, &all);
     let board = board_at(doc, at);
     let known = known(doc, board, &lines);
     let dressed = |pieces: Vec<DraftPiece>| pieces.into_iter().map(|p| dressed(doc, p, &lines)).collect();
@@ -163,7 +156,7 @@ pub fn draft_without(doc: &Document, isolation: Option<NodeId>, at: Point, cut: 
 
 /// `piece` with the looks its lines get from those `lines` of the draft that have a profile. The lines
 /// of a piece are put together from the draft's, or lie on them.
-fn dressed(doc: &Document, mut piece: DraftPiece, lines: &[Construction]) -> DraftPiece {
+pub fn dressed(doc: &Document, mut piece: DraftPiece, lines: &[Construction]) -> DraftPiece {
     let lines: Vec<(NodeId, &Line)> = lines.iter().filter_map(|l| Some((l.from?, &l.line))).collect();
     let main: Vec<(NodeId, &Line)> = lines.iter().filter(|(id, _)| bounds(doc, *id)).copied().collect();
     piece.edge = piece.edge.or_else(|| under(doc, &piece.outline, &main));
@@ -190,6 +183,15 @@ fn under(doc: &Document, line: &Line, lines: &[(NodeId, &Line)]) -> Option<NodeI
         }
     }
     first
+}
+
+/// `lines` of the document with how they are drawn and the pieces they are for.
+pub fn constructions(doc: &Document, lines: &[(NodeId, Line)]) -> Vec<Construction> {
+    let of = |id: NodeId| doc.node(id).and_then(|n| bridge::data(n, bridge::OF)).map(|names| names.split('\n').map(str::to_owned).collect());
+    lines
+        .iter()
+        .map(|(id, l)| Construction { line: l.clone(), dashed: !bounds(doc, *id), from: profiled(doc, *id), of: of(*id).unwrap_or_default() })
+        .collect()
 }
 
 /// The pieces that the draft on artboard `board` was given, as long as all of them still fit its lines.
