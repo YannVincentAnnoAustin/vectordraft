@@ -87,7 +87,7 @@ pub fn context_items(app: &VectorcraftApp) -> Vec<Node> {
         }
         // What the lines are for, with a check mark at the profile they have.
         if app.session.takes_line_profile().is_ok() {
-            v.push(crate::schnitt::profiles::submenu(&crate::schnitt::profiles::saved_names(app)));
+            v.push(crate::schnitt::profiles::context_submenu(app));
         }
         let paths = any(|k| matches!(k, NodeKind::Path { .. }));
         v.push(c("Join", "path.join"));
@@ -329,7 +329,16 @@ pub(crate) fn shown_labels(app: &VectorcraftApp, items: &mut [Node]) {
                     i.label = shown;
                 }
             }
-            Node::Submenu { children, .. } => shown_labels(app, children),
+            Node::Submenu { label, english, children, .. } => {
+                // A plug-in's submenu shows its name as it is.
+                if !super::labels::holds_plugin_commands(children) {
+                    let shown = crate::i18n::tr(crate::i18n::current(), label).to_string();
+                    if shown != *label {
+                        english.get_or_insert_with(|| std::mem::replace(label, shown));
+                    }
+                }
+                shown_labels(app, children);
+            }
             _ => {}
         }
     }

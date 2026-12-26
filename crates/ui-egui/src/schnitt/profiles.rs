@@ -7,6 +7,7 @@ use craft::ui::contract::Bind;
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use craft::ui::runtime::env::UnitKind;
 use serde_json::{Map, Value, json};
+use vectorcraft_doc::{NodeId, NodeKind};
 use vectorcraft_engine::cmd::LineProfile;
 use vectorcraft_tools::schnitt::profile::Role;
 
@@ -20,7 +21,7 @@ use crate::menus::{Sep, c, cp, named, sub};
 pub const NAME: &str = "Line Profile";
 /// `schnitt.profile {name}`: the lines take the profile.
 pub const APPLY: &str = "schnitt.profile";
-/// `schnitt.saveProfile {name?}`: the selected line's look as a new profile.
+/// `schnitt.saveProfile {name?, ids?}`: the selected line's look as a new profile.
 pub const SAVE: &str = "schnitt.saveProfile";
 /// `schnitt.manageProfiles`: the list of the profiles.
 pub const MANAGE: &str = "schnitt.manageProfiles";
@@ -52,9 +53,40 @@ pub fn submenu(saved: &[String]) -> Node {
     sub(NAME, items)
 }
 
-/// Do all the selected lines have the profile that a menu item with the params `p` gives?
+/// The submenu in the canvas menu. After a right-click on a line of a group it is for that line alone, not for
+/// all lines of the piece.
+pub fn context_submenu(app: &VectorcraftApp) -> Node {
+    let mut menu = submenu(&saved_names(app));
+    let line = app.ui.context_line.filter(|(uid, id)| {
+        app.session.active().is_some_and(|st| st.uid == *uid && st.doc.node(*id).is_some_and(|n| matches!(n.kind, NodeKind::Path { .. })))
+    });
+    if let (Some((_, id)), Node::Submenu { children, .. }) = (line, &mut menu) {
+        for item in children {
+            let Node::Item(item) = item else { continue };
+            match (item.command.id.as_str(), &mut item.command.params) {
+                (APPLY | SAVE, Value::Object(p)) => {
+                    p.insert("ids".into(), json!([id.0]));
+                }
+                (SAVE, p) => *p = json!({ "ids": [id.0] }),
+                _ => {}
+            }
+        }
+    }
+    menu
+}
+
+/// The lines that the params `p` name, if they do.
+fn given(p: &Value) -> Option<Vec<NodeId>> {
+    p["ids"].as_array().map(|ids| ids.iter().filter_map(Value::as_u64).map(NodeId).collect())
+}
+
+/// Do all the lines that a menu item with the params `p` is for have the profile that it gives?
 pub fn is_current(app: &VectorcraftApp, p: &Value) -> bool {
-    p["name"].as_str().is_some_and(|name| app.session.line_profile_now().as_deref() == Some(name))
+    let now = match given(p) {
+        Some(ids) => app.session.line_profile_of(&ids),
+        None => app.session.line_profile_now(),
+    };
+    p["name"].as_str().is_some_and(|name| now.as_deref() == Some(name))
 }
 
 /// Run `id`; a refusal is told without the command's name.
@@ -62,21 +94,29 @@ fn run(app: &mut VectorcraftApp, id: &str, p: Value) -> Result<Value, String> {
     app.run(id, p).map_err(|e| notice::reason(&e).to_owned())
 }
 
-/// `schnitt.saveProfile {name?}`: with a name it saves, otherwise it asks for one.
+/// `schnitt.saveProfile {name?, ids?}`: with a name it saves, otherwise it asks for one.
 pub fn save(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+    let lines = given(p);
+    let params = {
+        let lines = lines.clone();
+        move |name: Value| match &lines {
+            Some(ids) => json!({ "name": name, "ids": ids.iter().map(|i| i.0).collect::<Vec<_>>() }),
+            None => json!({ "name": name }),
+        }
+    };
     if p["name"].is_string() {
-        return run(app, "schnitt.profileSave", json!({ "name": p["name"] }));
+        return run(app, "schnitt.profileSave", params(p["name"].clone()));
     }
     // What stops it is said before anything is asked.
-    app.session.line_look_selected()?;
+    app.session.line_look(lines.as_deref())?;
     let rows = vec![
         Param::new("name", tl!("Name"), ParamKind::text("")),
         Param::read_only_text("__what", "", tl!("Colour, weight, dashes, caps and corners are taken from the selected line.")),
     ];
     let fields = form::fields_of(&rows, &Map::from_iter([("name".to_owned(), json!(""))]));
-    let ok = |app: &mut VectorcraftApp, result: &ParamResult| {
+    let ok = move |app: &mut VectorcraftApp, result: &ParamResult| {
         let name = form::json_of(&[], &result.fields).remove("name").unwrap_or_default();
-        let saved = run(app, "schnitt.profileSave", json!({ "name": name })).map_err(|e| crate::i18n::msg(&e))?;
+        let saved = run(app, "schnitt.profileSave", params(json!(name))).map_err(|e| crate::i18n::msg(&e))?;
         let name = saved["name"].as_str().unwrap_or_default();
         app.status(crate::i18n::fmt(tl!("Saved the line profile {name}"), &[("name", name)]));
         Ok(())

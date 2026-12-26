@@ -723,6 +723,10 @@ pub struct UiState {
     /// is open. Not saved.
     #[serde(skip)]
     pub context_intertwine: Option<(u64, vectorcraft_doc::NodeId, craft_geom::Point, vectorcraft_doc::NodeId)>,
+    /// The line under the last right-click on the canvas when it lies in a selected group, with the document's
+    /// `uid`: the context menu's line profiles are for it alone. Not saved.
+    #[serde(skip)]
+    pub context_line: Option<(u64, vectorcraft_doc::NodeId)>,
     /// What the last right-click on the canvas with the Artboard tool measured, for the context menu
     /// while it is open ([`crate::panels::artboards::MenuFacts`]). Not saved.
     #[serde(skip)]
@@ -1759,6 +1763,7 @@ impl Default for UiState {
             shape_modes_compound: false,
             context_locked: None,
             context_intertwine: None,
+            context_line: None,
             context_artboards: None,
             context_spelling: None,
             link_statuses: Default::default(),

@@ -206,6 +206,13 @@ Die eigenen Teile sind `crates/schnitt-kern/src/points.rs`, `crates/tools/src/sc
 | `crates/tools/src/direct.rs` | Der weiße Pfeil lässt in solchen Pfaden die Kurvenpunkte aus und nimmt eine Kurve von Eckpunkt zu Eckpunkt. Andere Pfade verhalten sich wie im Original. |
 | `crates/ui-egui/src/canvas/selection.rs` | Die ausgelassenen Punkte werden nicht gezeichnet. |
 
+## Rechtsklick-Menü auf Deutsch
+
+| Datei | Was und warum |
+|---|---|
+| `crates/ui-egui/src/canvas/context_menu.rs` | Merkt sich die Linie unter der Maus, damit ein Linien-Profil nur ihr gegeben wird. Mit dem weißen Pfeil wählt der Rechtsklick in einem Schnitt die einzelne Linie aus, nicht die ganze Gruppe. |
+| `crates/ui-egui/src/menus/context.rs` | Die Namen der Untermenüs im Rechtsklick-Menü blieben im Original immer englisch. Sie werden jetzt übersetzt wie in der Menüleiste. |
+
 ## Ein Fehler in der Geometrie-Bibliothek
 
 Die Bibliothek `kurbo` (0.13.1, auch 0.13.2) rechnet ungenau, wo eine Gerade eine gleichmäßig

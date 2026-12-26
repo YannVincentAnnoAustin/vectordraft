@@ -4,7 +4,8 @@
 use craft_geom::Point;
 use craft_geom::kurbo::Affine;
 use schnitt_kern::Line;
-use schnitt_kern::measure::length;
+use schnitt_kern::allowance::keep::holds;
+use schnitt_kern::measure::seams;
 use schnitt_kern::points::{bent, moved, shapes};
 use serde_json::json;
 use vectorcraft_doc::NodeId;
@@ -58,6 +59,11 @@ pub fn bend(line: &Line, i: usize, grip: Grip, to: Point) -> Result<Line, String
         Grip::Out => bent(line, i, true, to),
     };
     made.map_err(|e| e.to_string())
+}
+
+/// How long the line is from corner to corner where it runs through point `i` (cm).
+fn seam_through(line: &Line, i: usize) -> Option<f64> {
+    seams(line).into_iter().find(|s| holds(line, s, i.min(line.segments().saturating_sub(1)))).map(|s| s.length)
 }
 
 struct Drag {
@@ -213,8 +219,10 @@ impl Tool for CurveTool {
         } else if let Some((l, _)) = self.hover.and_then(|p| line_at(cx, p)) {
             out.push(path(&l.line, POINT, 1.5));
         }
-        if let Some((d, line)) = &made {
-            out.push(Overlay::Measure { p: d.now, text: format!("{:.2} cm", length(line)) });
+        if let Some((d, line)) = &made
+            && let Some(cm) = seam_through(line, d.i)
+        {
+            out.push(Overlay::Measure { p: d.now, text: format!("{cm:.2} cm") });
         }
         out
     }

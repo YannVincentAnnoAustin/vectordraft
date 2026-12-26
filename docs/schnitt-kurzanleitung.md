@@ -48,7 +48,8 @@ die Änderung zurück, dann die Kopie.
 ## Linien-Profile
 
 Mit dem Auswahl-Werkzeug eine oder mehrere Linien auswählen, dann **Rechtsklick** → **Linien-Profil** (steht
-auch im Menü „Schnitt“). Der Haken zeigt, welches Profil die Auswahl hat.
+auch im Menü „Schnitt“). Der Haken zeigt, welches Profil die Auswahl hat. In einem Teil oder Entwurf gilt der
+Rechtsklick nur für die Linie unter der Maus. Das ganze Teil auf einmal änderst du über das Menü „Schnitt“.
 
 | Profil | Aussehen | Wofür |
 |---|---|---|

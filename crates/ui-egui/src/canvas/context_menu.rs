@@ -56,6 +56,7 @@ pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui, space: &CanvasSp
         app.ui.context_menu_at = None;
         app.ui.context_locked = None;
         app.ui.context_intertwine = None;
+        app.ui.context_line = None;
         app.ui.context_artboards = None;
         app.ui.context_spelling = None;
     }
@@ -141,14 +142,22 @@ fn prepare(app: &mut VectorcraftApp, space: &CanvasSpace, at: Pos2) {
     if on_artboards {
         crate::panels::artboards::right_click(app, p);
     }
+    app.ui.context_line = None;
     if !on_artboards
         && app.ui.context_intertwine.is_none()
         && let Some(st) = app.session.active()
-        && let Some(top) = selection_hit_at(app, p, zoom).map(|h| h.top_object(st.isolation))
-        && !st.selection.contains(top)
+        && let Some(hit) = selection_hit_at(app, p, zoom)
     {
-        // A locked or hidden object can't be selected; the menu is then for the selection as is.
-        let _ = app.run("select.set", json!({ "ids": [top.0] }));
+        let (uid, leaf, top) = (st.uid, hit.leaf, hit.top_object(st.isolation));
+        // The white arrow picks single lines of a pattern: a right-click keeps the one picked, or picks it.
+        let single = app.session.tool_id() == "directSelection" && st.doc.node(leaf).is_some_and(vectorcraft_tools::schnitt::bridge::tells_points);
+        let picked = if single { leaf } else { top };
+        if !st.selection.contains(picked) {
+            // A locked or hidden object can't be selected; the menu is then for the selection as is.
+            let _ = app.run("select.set", json!({ "ids": [picked.0] }));
+        }
+        let alone = app.session.active().is_some_and(|st| st.selection.objects == [top]);
+        app.ui.context_line = (alone && leaf != top).then_some((uid, leaf));
     }
 }
 
@@ -158,6 +167,7 @@ fn prepare(app: &mut VectorcraftApp, space: &CanvasSpace, at: Pos2) {
 fn prepare_key(app: &mut VectorcraftApp, space: &CanvasSpace) -> Pos2 {
     app.ui.context_locked = None;
     app.ui.context_intertwine = None;
+    app.ui.context_line = None;
     app.ui.context_spelling = None;
     let on_artboards = app.session.tool_id() == "artboard";
     let bounds = if on_artboards {

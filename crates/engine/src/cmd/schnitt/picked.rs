@@ -86,8 +86,21 @@ impl Chosen<'_> {
         self.picked.iter().zip(&self.made.lines).zip(&self.made.edge).filter_map(move |((i, line), edge)| Some((of(i)?, line, *edge)))
     }
 
-    /// The names of the pieces that all edges are for, or when there is none, that any is for.
+    /// The names of the pieces that the whole outline runs along the lines of, however the lines picked are
+    /// named: where two pieces lie on each other, an edge may be the other one's too. When there is none,
+    /// the pieces that all edges are for, or else that any is for.
     fn pieces(&self) -> Vec<String> {
+        let mut all: Vec<&String> = self.drawn.iter().flat_map(|l| &l.of).collect();
+        all.sort();
+        all.dedup();
+        let whole = |name: &String| {
+            let own: Vec<_> = self.drawn.iter().filter(|l| l.of.is_empty() || l.of.contains(name)).map(|l| l.line.clone()).collect();
+            off(&self.made.outline, &own) == 0
+        };
+        let along: Vec<String> = all.into_iter().filter(|name| whole(name)).cloned().collect();
+        if !along.is_empty() {
+            return along;
+        }
         let noted: Vec<&Vec<String>> =
             self.each().filter(|e| e.2).filter_map(|e| self.drawn.get(e.0)).map(|l| &l.of).filter(|of| !of.is_empty()).collect();
         let any: Vec<String> = noted.iter().flat_map(|of| of.iter().cloned()).collect();

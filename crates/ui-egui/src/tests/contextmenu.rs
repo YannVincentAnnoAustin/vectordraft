@@ -1079,3 +1079,46 @@ fn in_an_intertwine_group_the_type_drawn_on_top_is_the_one_right_clicked() {
     click(&mut app, &ctx, p, PointerButton::Secondary);
     assert!(app.ui.context_spelling.is_some(), "brought to the front there");
 }
+
+/// A right-click on a line of a piece gives that line the profile, not all lines of the piece. The white arrow
+/// picks the line.
+#[test]
+fn a_line_profile_goes_to_the_line_right_clicked_in_a_group() {
+    let mut app = app();
+    let ctx = crate::testing::ui_context();
+    let ids = ["M20 20L200 20", "M20 90L200 90"].map(|d| app.run("path.create", json!({ "d": d })).unwrap()["id"].as_u64().unwrap());
+    app.run("select.set", json!({ "ids": ids })).unwrap();
+    app.run("object.group", json!({})).unwrap();
+    app.run("select.none", json!({})).unwrap();
+    let selected = |app: &VectorcraftApp| app.session.active().unwrap().selection.objects.clone();
+    let give = |app: &mut VectorcraftApp, label: &str| {
+        let row = menus::context_entries(app).into_iter().find(|e| e.path == [crate::schnitt::profiles::NAME] && e.label == label).unwrap();
+        menus::invoke(app, row.command.as_deref().unwrap(), row.params);
+    };
+    let has = |app: &VectorcraftApp| ids.map(|id| app.session.line_profile_of(&[NodeId(id)]));
+    frame(&mut app, &ctx, vec![]);
+    let at = screen(&app, 60.0, 90.0);
+    click(&mut app, &ctx, at, PointerButton::Secondary);
+    assert!(selected(&app).len() == 1 && !ids.contains(&selected(&app)[0].0), "the group is selected");
+    give(&mut app, "Construction Line");
+    assert_eq!(has(&app), [None, Some("Construction Line".into())]);
+    // The two lines look different now: only one of them can be saved.
+    let row = menus::context_entries(&app).into_iter().find(|e| e.command.as_deref() == Some(crate::schnitt::profiles::SAVE)).unwrap();
+    let mut p = row.params;
+    p["name"] = json!("Mine");
+    app.run(crate::schnitt::profiles::SAVE, p).unwrap();
+    assert!(app.session.line_profile("Mine").is_some_and(|l| l.role == vectorcraft_tools::schnitt::profile::Role::Construction));
+    escape(&mut app, &ctx);
+
+    for id in ids {
+        let doc = std::sync::Arc::make_mut(&mut app.session.doc_mut().unwrap().doc);
+        vectorcraft_tools::schnitt::bridge::set_data(doc.node_mut(NodeId(id)).unwrap(), vectorcraft_tools::schnitt::bridge::POINTS, Some("1".into()));
+    }
+    app.run("select.none", json!({})).unwrap();
+    app.session.select_tool("directSelection", app.view_info()).unwrap();
+    let at = screen(&app, 60.0, 20.0);
+    click(&mut app, &ctx, at, PointerButton::Secondary);
+    assert_eq!(selected(&app), [NodeId(ids[0])]);
+    give(&mut app, "Cutting Line");
+    assert_eq!(has(&app), [Some("Cutting Line".into()), Some("Construction Line".into())]);
+}

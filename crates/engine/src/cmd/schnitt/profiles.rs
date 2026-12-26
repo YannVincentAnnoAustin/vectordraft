@@ -69,7 +69,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save as New Line Profile…",
             [],
             None,
-            "{name (unique, 60 letters at most), id?: a path (default: the selected lines, which must look alike)} saves the look of the line (stroke colour, width, dashes, caps and joins) as a new line profile, with what the line is for: a line without a profile is a construction line when it is dashed, else a main line. Kept with the preferences; the line stays as it is → {name, role}",
+            "{name (unique, 60 letters at most), id?: a path, or ids?: [paths or groups] (default: the selected lines; all of them must look alike)} saves the look of the line (stroke colour, width, dashes, caps and joins) as a new line profile, with what the line is for: a line without a profile is a construction line when it is dashed, else a main line. Kept with the preferences; the line stays as it is → {name, role}",
             has_doc,
             save
         ),
@@ -355,16 +355,22 @@ impl Session {
         editable(&st.doc, &st.selection.objects).map(|_| ())
     }
 
-    /// What the selected lines look like and are for, as a new line profile has it; or why they give none.
-    pub fn line_look_selected(&self) -> std::result::Result<(LineLook, Role), String> {
+    /// What the lines among `roots`, or the selected ones, look like and are for, as a new line profile has it;
+    /// or why they give none.
+    pub fn line_look(&self, roots: Option<&[NodeId]>) -> std::result::Result<(LineLook, Role), String> {
         let st = self.active().ok_or("no document open")?;
-        look_of(&st.doc, &st.selection.objects)
+        look_of(&st.doc, roots.unwrap_or(&st.selection.objects))
     }
 
     /// The name of the line profile that all the selected lines have.
     pub fn line_profile_now(&self) -> Option<String> {
+        self.line_profile_of(&self.active()?.selection.objects)
+    }
+
+    /// The name of the line profile that all lines among `roots` have.
+    pub fn line_profile_of(&self, roots: &[NodeId]) -> Option<String> {
         let st = self.active()?;
-        let (lines, _) = editable(&st.doc, &st.selection.objects).ok()?;
+        let (lines, _) = editable(&st.doc, roots).ok()?;
         let mut had = lines.into_iter().map(profile::profile_of);
         let (role, name) = had.next()??;
         if had.any(|p| p != Some((role, name))) {

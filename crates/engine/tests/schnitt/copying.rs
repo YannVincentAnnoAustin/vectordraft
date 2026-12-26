@@ -227,3 +227,50 @@ fn a_piece_that_the_draft_knows_keeps_its_name_darts_and_notches() {
         assert_eq!(copy.lines.len(), if lines { taken.lines.len() } else { 1 }, "the pleat always, the hip line with the tick");
     }
 }
+
+/// Two pieces drawn on each other, as front and back trousers are: hems of different length on one line, side
+/// seams close together, and a straight guide beside the curved side seam of the front one.
+#[test]
+fn of_lines_close_together_those_of_the_piece_begun_are_picked() {
+    let mut p = page(&[
+        &[(10.0, 5.0), (25.0, 5.0)],
+        &[(25.0, 5.0), (25.0, 45.0)],
+        &[(10.0, 5.0), (9.9, 25.0), (10.0, 45.0)],
+        &[(10.0, 45.0), (25.0, 45.0)],
+        &[(8.0, 45.0), (27.0, 45.0)],
+        &[(27.0, 45.0), (25.1, 5.0)],
+        &[(12.0, 5.0), (12.0, 20.0)],
+        &[(14.0, 5.0), (14.0, 20.0)],
+    ]);
+    for (i, of) in ["Vorne", "Vorne", "Vorne", "Vorne", "Hinten", "Hinten", "Vorne", "Hinten"].iter().enumerate() {
+        p.note(i, of);
+    }
+    p.left(18.0, 5.0);
+    // Nearer to the other piece's side seam than to its own.
+    p.right(25.13, 6.0);
+    p.right(18.0, 45.0);
+    p.right(9.9, 24.0);
+    assert!(p.tinted());
+    p.left(45.0, 50.0);
+    let piece = copied(&p.doc());
+    let height = 2.0 * 20.0_f64.hypot(0.1);
+    let around: f64 = seams(&piece.piece.outline).iter().map(|s| s.length).sum();
+    assert!((around - (15.0 + 40.0 + 15.0 + height)).abs() < 1e-6, "{around}");
+    assert_eq!(piece.piece.inner.len(), 1, "only its own line comes along");
+
+    // The longer hem can still be meant. The piece stays the one that all its edges run along.
+    let mut hem = page(&[
+        &[(10.0, 5.0), (25.0, 5.0), (25.0, 45.0)],
+        &[(10.0, 5.0), (10.0, 45.0)],
+        &[(8.0, 45.0), (27.0, 45.0)],
+        &[(10.0, 45.0), (25.0, 45.0)],
+        &[(14.0, 8.0), (14.0, 20.0)],
+    ]);
+    for (i, of) in ["Vorne", "Vorne", "Hinten", "Vorne", "Hinten"].iter().enumerate() {
+        hem.note(i, of);
+    }
+    let edges = [at(18.0, 5.0), at(25.0, 20.0), at(10.0, 20.0), at(8.5, 45.0)].map(|p| [p.x, p.y]);
+    let made = hem.copy(json!({ "edges": edges }));
+    assert!((area(&made.piece.outline) - 600.0).abs() < 1e-6);
+    assert!(made.piece.inner.is_empty(), "{:?}", made.piece.inner);
+}
