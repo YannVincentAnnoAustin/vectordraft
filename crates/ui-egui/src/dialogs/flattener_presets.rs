@@ -81,7 +81,7 @@ fn find(app: &VectorcraftApp, name: &str) -> Option<(FlattenerPreset, bool)> {
 fn run(app: &mut VectorcraftApp, event: &ManagerEvent, current: &str) -> Result<Option<String>, String> {
     let select = |saved: Value| saved["name"].as_str().map(str::to_owned);
     match event {
-        ManagerEvent::Select(_) | ManagerEvent::Action(ManagerAction::Edit) => Ok(None),
+        ManagerEvent::Select(_) | ManagerEvent::Action(ManagerAction::Edit | ManagerAction::Reset) => Ok(None),
         ManagerEvent::Action(ManagerAction::New) => Ok(select(app.run("flattener.presets.save", json!({ "preset": current }))?)),
         ManagerEvent::Action(ManagerAction::Delete) => {
             let i = app.session.prefs.flattener_presets.iter().position(|p| p.name == current);

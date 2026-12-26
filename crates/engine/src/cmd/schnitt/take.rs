@@ -11,7 +11,8 @@ use vectorcraft_color::Paint;
 use vectorcraft_doc::{Appearance, Dash, Document, Node, NodeId};
 use vectorcraft_tools::schnitt::bridge::{self, PT_PER_CM, subpath_of, to_cm};
 use vectorcraft_tools::schnitt::copy::NO_AREA;
-use vectorcraft_tools::schnitt::draft::{Construction, Draft, DraftPiece, Stroked, draft_without};
+use vectorcraft_tools::schnitt::draft::{Construction, Draft, DraftPiece, Drawn, Stroked, draft_without};
+use vectorcraft_tools::schnitt::profile;
 
 use super::super::panelcmds::beside_artboards;
 use super::super::{CommandSpec, bad, cmd, has_doc, id_param, switch_or};
@@ -117,10 +118,12 @@ pub(super) fn write(d: &mut Document, parent: Option<NodeId>, pieces: &[DraftPie
         let lines: Vec<&Construction> = lines.iter().filter(|l| l.goes_on(piece)).collect();
         let plain: Vec<Line> = lines.iter().map(|l| l.line.clone()).collect();
         let own: Vec<Line> = piece.inner.iter().map(|(l, _)| l.clone()).collect();
-        let construction = lines_on(&piece.outline, &own, &plain).into_iter().map(|(l, i)| (l, lines.get(i).is_some_and(|l| l.dashed)));
-        let inner: Vec<Stroked> = piece.inner.iter().cloned().chain(construction).map(|(l, dashed)| (l.turned(to), dashed)).collect();
+        let construction = lines_on(&piece.outline, &own, &plain)
+            .into_iter()
+            .map(|(l, i)| (l, lines.get(i).map_or_else(Drawn::default, |l| Drawn { dashed: l.dashed, from: l.from })));
+        let inner: Vec<Stroked> = piece.inner.iter().cloned().chain(construction).map(|(l, drawn)| (l.turned(to), drawn)).collect();
         let name = piece.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| UNNAMED.into());
-        let (group, outline) = group_with(d, &name, &piece.outline.turned(to), &inner);
+        let (group, outline) = group_with(d, &name, (&piece.outline.turned(to), piece.edge), &inner);
         let id = group.id;
         d.insert(parent, usize::MAX, group)?;
         for at in &piece.notches {
@@ -131,13 +134,16 @@ pub(super) fn write(d: &mut Document, parent: Option<NodeId>, pieces: &[DraftPie
     Ok(out)
 }
 
-/// A group called `name` with an outline and the lines on it, and the outline's id.
-fn group_with(d: &mut Document, name: &str, outline: &Line, inner: &[Stroked]) -> (Node, NodeId) {
-    let edge = drawn(d, outline, 1.0, false);
+/// A group called `name` with an outline, which looks like the path `look` if there is one, and the lines on it,
+/// and the outline's id.
+fn group_with(d: &mut Document, name: &str, (outline, look): (&Line, Option<NodeId>), inner: &[Stroked]) -> (Node, NodeId) {
+    let mut edge = drawn(d, outline, 1.0, false);
+    dress(d, &mut edge, look);
     let id = edge.id;
     let mut children = vec![Node { name: Some(OUTLINE.into()), ..edge }];
-    for (line, dashed) in inner {
-        let mut n = drawn(d, line, HAIR, *dashed);
+    for (line, how) in inner {
+        let mut n = drawn(d, line, HAIR, how.dashed);
+        dress(d, &mut n, how.from);
         if line.closed {
             bridge::set_data(&mut n, bridge::INNER, Some("1".into()));
         }
@@ -146,6 +152,16 @@ fn group_with(d: &mut Document, name: &str, outline: &Line, inner: &[Stroked]) -
     let mut group = Node::group(d.alloc_id(), children.into_iter().map(Arc::new).collect());
     group.name = Some(name.into());
     (group, id)
+}
+
+/// Give the line `n` the stroke and the line profile of path `from`.
+fn dress(d: &Document, n: &mut Node, from: Option<NodeId>) {
+    let Some(from) = from.and_then(|id| d.node(id)) else { return };
+    if let (Some(to), Some(stroke)) = (n.appearance.stroke_mut(), from.appearance.stroke()) {
+        to.clone_from(stroke);
+    }
+    n.appearance = (*n.appearance).clone().without_pressure().into();
+    profile::note(n, profile::profile_of(from));
 }
 
 /// A black line `width` pt wide.

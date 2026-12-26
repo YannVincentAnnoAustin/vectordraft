@@ -12,6 +12,7 @@ pub mod marks;
 pub mod pick;
 pub mod placket;
 pub mod pocket;
+pub mod profile;
 pub mod seams;
 pub mod sleeve;
 pub mod smooth;

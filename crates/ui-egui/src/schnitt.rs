@@ -41,6 +41,7 @@ pub mod macro_window;
 pub(crate) mod notice;
 pub(crate) mod overlap;
 mod pocket;
+pub mod profiles;
 mod smooth;
 use label::label_section;
 use layout::layout_section;
@@ -57,8 +58,8 @@ pub const COMMAND: &str = "schnitt.tool";
 /// Asks for a pattern file; a block of it is then inserted, or listed in the panel to choose from.
 pub const CHOOSE_BLOCK: &str = "schnitt.chooseBlock";
 
-/// The Pattern Cutting menu.
-pub fn menu() -> Vec<Node> {
+/// The Pattern Cutting menu; `line_profiles` are the names of the saved line profiles.
+pub fn menu(line_profiles: &[String]) -> Vec<Node> {
     let mut items: Vec<Node> = TOOLS.iter().map(|t| cp(t.label, COMMAND, json!({ "tool": t.id }))).collect();
     items.extend([
         Sep,
@@ -67,6 +68,8 @@ pub fn menu() -> Vec<Node> {
         c("Save Sheets as PDF…", layout::SAVE_PDF),
         c("Print Sheets…", layout::PRINT),
         c("Insert Test Piece", "schnitt.testPiece"),
+        Sep,
+        profiles::submenu(line_profiles),
         Sep,
         cp("Pattern Cutting Panel", "window.panel", json!({ "panel": ID })),
     ]);

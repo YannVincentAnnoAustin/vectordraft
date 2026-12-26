@@ -122,7 +122,8 @@ pub(super) fn place(s: &mut Session, mut block: Block, names: bool, with_pieces:
         name: Some(c.name.clone()),
         known_as: Some(c.name.clone()),
         outline: c.outline.clone(),
-        inner: c.inner.iter().map(|i| (i.line.clone(), i.dashed)).collect(),
+        edge: None,
+        inner: c.inner.iter().map(|i| (i.line.clone(), i.dashed.into())).collect(),
         notches: c.notches.clone(),
         finished: false,
     };
@@ -134,7 +135,8 @@ pub(super) fn place(s: &mut Session, mut block: Block, names: bool, with_pieces:
         let names = l.of.iter().filter_map(|i| block.pieces.get(*i)).map(|p| p.name.clone());
         if l.of.len() < block.pieces.len() { names.collect() } else { vec![] }
     };
-    let construction: Vec<Construction> = block.lines.iter().map(|l| Construction { line: l.line.clone(), dashed: l.dashed, of: of(l) }).collect();
+    let construction: Vec<Construction> =
+        block.lines.iter().map(|l| Construction { line: l.line.clone(), dashed: l.dashed, from: None, of: of(l) }).collect();
 
     let texts = if names { label_texts(s, &block, c)? } else { vec![] };
     let parent = s.doc()?.target_parent()?;

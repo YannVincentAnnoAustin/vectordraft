@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use vectorcraft_color::{Color, Paint};
 use vectorcraft_doc::{Appearance, Document, Node, NodeId, NodeKind, Scaling};
 use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of, to_cm, to_pt};
+use vectorcraft_tools::schnitt::profile;
 
 use super::draw2::{set_geometry, sibling_with};
 use super::panelcmds::beside_artboards;
@@ -29,6 +30,7 @@ mod marks;
 mod parts;
 mod placket;
 mod pocket;
+pub mod profiles;
 mod room;
 mod round;
 mod sleeve;
@@ -84,6 +86,7 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(formulas::specs());
     specs.extend(unfold::specs());
     specs.extend(pocket::specs());
+    specs.extend(profiles::specs());
     specs.extend(round::specs());
     specs.extend(placket::specs());
     specs.extend(block::specs());
@@ -207,8 +210,9 @@ fn turn(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(out)
 }
 
-/// Give `n` one stroke of a hairline's width, painted as its stroke was, and no fill.
+/// Give `n` one stroke of a hairline's width, painted as its stroke was, no fill and no line profile.
 fn hairline(n: &mut Node) {
+    profile::note(n, None);
     let paint = n.appearance.stroke().map_or_else(black, |s| s.paint.clone());
     n.appearance = Appearance::basic(Paint::None, paint, HAIR).into();
 }

@@ -894,6 +894,8 @@ fn run_ui_part6(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
         crate::schnitt::layout::SAVE_PDF => crate::schnitt::layout::save_pdf(app, p),
         crate::schnitt::export::SAVE_COLLECTION | crate::schnitt::export::SAVE_FOLDER => crate::schnitt::export::save(app, id, p),
         crate::schnitt::dxf::SAVE => crate::schnitt::dxf::save(app, p),
+        crate::schnitt::profiles::SAVE => crate::schnitt::profiles::save(app, p),
+        crate::schnitt::profiles::MANAGE => crate::schnitt::profiles::manage(app),
         crate::schnitt::layout::PRINT => crate::schnitt::layout::print(app),
         crate::addons::pathtools::corner::COMMAND => crate::addons::pathtools::corner::open(app),
         crate::addons::pathtools::shared_edge::COMMAND => crate::addons::pathtools::shared_edge::open(app),

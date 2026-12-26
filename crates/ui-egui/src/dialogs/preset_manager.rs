@@ -90,6 +90,8 @@ pub(crate) enum ManagerAction {
     Import,
     /// Save the selected preset to a file.
     Export,
+    /// Give a built-in preset that can be changed its first values back.
+    Reset,
 }
 
 impl ManagerAction {
@@ -103,6 +105,7 @@ impl ManagerAction {
             ManagerAction::Delete => (tl!("Delete"), None),
             ManagerAction::Import => (tl!("Import…"), None),
             ManagerAction::Export => (tl!("Export…"), Some(tl!("Save the selected preset to a file"))),
+            ManagerAction::Reset => (tl!("Reset"), None),
         };
         (label.to_string(), tip.map(|tip| tip.to_string()))
     }
@@ -110,6 +113,11 @@ impl ManagerAction {
     /// Whether the action changes the selected preset, so a built-in one refuses it.
     fn changes(self) -> bool {
         matches!(self, ManagerAction::Edit | ManagerAction::Delete)
+    }
+
+    /// Whether the selected preset takes the action.
+    fn enabled(self, built_in: bool) -> bool {
+        if built_in { !self.changes() } else { self != ManagerAction::Reset }
     }
 }
 
@@ -404,7 +412,7 @@ fn draw(
             Row::new().show(ui, |ui, _| {
                 for &action in source.actions {
                     let (label, tip) = action.words(source.editor);
-                    let mut button = Button::new(label).enabled(!(built_in && action.changes()));
+                    let mut button = Button::new(label).enabled(action.enabled(built_in));
                     if let Some(tip) = tip {
                         button = button.tooltip(tip);
                     }
@@ -489,7 +497,7 @@ fn show_detail(ui: &mut egui::Ui, detail: &mut [Detail], events: &mut Vec<Manage
 /// queue once, so a second pass of the same frame finds none.
 pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
     // PLAN: assumed `print_presets::SOURCE` (export-w20): a `static Source` like `pdf_presets::SOURCE`.
-    for source in [&pdf_presets::SOURCE, &print_presets::SOURCE, &flattener_presets::SOURCE] {
+    for source in [&pdf_presets::SOURCE, &print_presets::SOURCE, &flattener_presets::SOURCE, &crate::schnitt::profiles::SOURCE] {
         pump_source(app, ctx, source);
     }
 }

@@ -120,7 +120,7 @@ fn under(cx: &ToolContext, p: Point, first: Option<Picked>) -> Option<Picked> {
     // The outline of a piece goes before a line that lies on it.
     let mut all: Vec<(f64, NodeId, bool)> = edge.into_iter().chain(drawn).collect();
     all.sort_by(|a, b| a.0.total_cmp(&b.0));
-    // A construction line beside it, which is drawn dashed, comes after both.
+    // A construction line beside it, which is drawn dashed or has the profile of one, comes after both.
     all.sort_by_key(|(_, id, _)| is_dashed(cx.doc, *id));
     let fits = |id: NodeId, closed: bool| first.is_none_or(|f| f.id == id || (!closed && line(cx.doc, f.id).is_some_and(|l| !l.closed)));
     let found = all.iter().find(|(_, id, closed)| fits(*id, *closed)).or_else(|| all.first())?;

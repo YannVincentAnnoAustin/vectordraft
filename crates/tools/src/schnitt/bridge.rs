@@ -7,6 +7,8 @@ use schnitt_kern::allowance::keep::{self, Given};
 use schnitt_kern::{Line, Node as Knot, Piece};
 use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
 
+use super::profile::never_bounds;
+
 /// Points to a centimetre.
 pub const PT_PER_CM: f64 = 72.0 / 2.54;
 
@@ -191,10 +193,11 @@ pub fn subpath_of(line: &Line) -> SubPath {
     SubPath::new(line.nodes.iter().map(anchor).collect(), line.closed)
 }
 
-/// The path of node `n` when it can be the outline of a piece: closed and in one part.
+/// The path of node `n` when it can be the outline of a piece: closed, in one part and not given a
+/// line profile that bounds nothing.
 fn outline_path(n: &Node) -> Option<&SubPath> {
     match &n.kind {
-        NodeKind::Path { path, guide: false, clipping: false, .. } if !is_cutting_line(n) && data(n, INNER).is_none() => {
+        NodeKind::Path { path, guide: false, clipping: false, .. } if !is_cutting_line(n) && data(n, INNER).is_none() && !never_bounds(n) => {
             match path.subpaths.as_slice() {
                 [only] if only.closed && only.anchors.len() > 1 => Some(only),
                 _ => None,
