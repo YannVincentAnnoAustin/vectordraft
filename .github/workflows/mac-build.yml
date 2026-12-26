@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: read
+  # To delete the builds before this one.
+  actions: write
 
 concurrency:
   group: mac-build
@@ -96,6 +98,7 @@ jobs:
       - name: Zip the app
         run: ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/VectorDraft-mac-arm64.zip"
       - name: Keep the zip for 7 days
+        id: keep
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: VectorDraft-mac-arm64
@@ -103,3 +106,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+      # The storage is small: only the newest build stays, and only once it is safely kept.
+      - name: Delete the builds before this one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWEST: ${{ steps.keep.outputs.artifact-id }}
+        run: |
+          set -euo pipefail
+          test -n "$NEWEST"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=VectorDraft-mac-arm64&per_page=100" --jq '.artifacts[].id' |
+            while read -r id; do
+              if [ "$id" -lt "$NEWEST" ]; then
+                gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+              fi
+            done
