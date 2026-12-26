@@ -1799,6 +1799,20 @@ impl Session {
         self.with_tool_cx(view, |t, cx| t.ends_on_escape(cx))
     }
 
+    /// A click with the secondary button, when the active tool takes it itself (see
+    /// `Tool::secondary`); `None` leaves it to the canvas menu.
+    pub fn tool_secondary(&mut self, at: Point, mods: Mods, view: ViewInfo) -> Option<Result<Vec<UiRequest>>> {
+        if self.script_running() || !self.held_input.is_empty() || self.tool_edit_pending() {
+            return None;
+        }
+        self.last_view = view;
+        self.tell_tool_history_moved();
+        let acts = self.with_tool_cx(view, |t, cx| t.secondary(cx, at, mods))?;
+        let out = self.take_tool_panic().and_then(|()| self.apply_actions(acts));
+        self.tool_step = self.history_step();
+        Some(out)
+    }
+
     /// The point a path the active tool is drawing goes on from, and the direction the path
     /// arrives there in (see `Tool::drawing_end`).
     pub fn tool_drawing_end(&mut self, view: ViewInfo) -> Option<(Point, Option<craft_geom::Vec2>)> {

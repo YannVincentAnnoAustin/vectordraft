@@ -11,6 +11,7 @@ use kurbo::{Affine, Arc, CubicBez, PathEl, Point, Shape, Vec2};
 use roxmltree::Node as Element;
 
 use crate::areas::JOIN;
+use crate::origins::{self, Origins};
 use crate::shape::{Line, Node, SAME, backwards};
 
 /// So often at most the ends are looked at again.
@@ -26,6 +27,9 @@ pub struct Drawn {
     pub line: Line,
     /// It is drawn dashed or dotted, as construction lines are.
     pub dashed: bool,
+    /// The numbers of the [`Block::pieces`] it can lie on. None when the file doesn't tell: then all
+    /// that it runs over.
+    pub of: Vec<usize>,
 }
 
 /// The name of a point, and where it is written.
@@ -254,6 +258,7 @@ impl Reader {
 
     fn block(&self, draft: &Element<'_, '_>) -> Block {
         let mut block = Block { name: draft.attribute("name").unwrap_or_default().trim().to_owned(), ..Block::default() };
+        let mut ids = vec![];
         for e in calculated(draft) {
             let line = match e.tag_name().name() {
                 "point" => {
@@ -276,18 +281,33 @@ impl Reader {
             let pen = e.attribute("lineType").or_else(|| e.attribute("penStyle")).unwrap_or("solidLine");
             match line {
                 None => block.dependent += 1,
-                Some(line) => block.lines.extend(drawn(line, pen)),
+                Some(line) => {
+                    let line = drawn(line, pen);
+                    ids.extend(line.is_some().then(|| (block.lines.len(), e)));
+                    block.lines.extend(line);
+                }
             }
         }
         block.labels.retain(|l| !l.name.is_empty());
         let paths: HashMap<&str, Element<'_, '_>> =
             within(draft, "modeling").filter(|n| n.has_tag_name("path")).filter_map(|n| Some((n.attribute("id")?, n))).collect();
+        let mut origins = Origins::new(draft);
         for piece in within(draft, "pieces").filter(|n| n.has_tag_name("piece")) {
             match self.piece(&piece, &paths) {
-                Some(piece) => block.pieces.push(piece),
+                Some(cutout) => {
+                    block.pieces.push(cutout);
+                    let nodes = within(&piece, "nodes").filter_map(|n| self.used.get(n.attribute("idObject")?));
+                    origins.add_piece(nodes.map(String::as_str));
+                }
                 None => block.untold += 1,
             }
         }
+        for (i, e) in ids {
+            if let Some(d) = block.lines.get_mut(i) {
+                d.of = origins.pieces_of(&e, &d.line, &block.pieces);
+            }
+        }
+        origins::beside(&mut block);
         block
     }
 
@@ -391,7 +411,7 @@ impl Reader {
 
 /// `line` as the pen called `pen` draws it. No pen draws nothing.
 fn drawn(line: Line, pen: &str) -> Option<Drawn> {
-    (pen != "none" && line.nodes.len() > 1).then_some(Drawn { line, dashed: pen != "solidLine" })
+    (pen != "none" && line.nodes.len() > 1).then_some(Drawn { line, dashed: pen != "solidLine", of: vec![] })
 }
 
 impl Entry {

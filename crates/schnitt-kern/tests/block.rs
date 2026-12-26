@@ -206,3 +206,54 @@ fn a_piece_takes_from_its_curves_what_lies_between_its_points() {
     assert_eq!(turned.pieces[0].notches, [Point::new(23.0, 16.0)]);
     assert!(turned.pieces[0].outline.nodes[0].p.distance(piece.outline.nodes[0].p + (3.0, 4.0)) < 1e-9);
 }
+
+/// Two pieces that lie on each other, `apart` cm from side to side: a small one, and a larger one that is
+/// worked out from it.
+fn two_pieces(apart: f64) -> String {
+    let point = |id: u32, x: f64, y: f64| format!(r#"<point id="{id}" name="P{id}" type="single" x="{x}" y="{y}"/>"#);
+    let on = |id: u32, base: u32, angle: f64, length: f64| {
+        format!(r#"<point id="{id}" name="P{id}" type="endLine" basePoint="{base}" angle="{angle}" length="{length}" lineType="none"/>"#)
+    };
+    let line = |id: u32, a: u32, b: u32, pen: &str| format!(r#"<line id="{id}" firstPoint="{a}" secondPoint="{b}" lineType="{pen}"/>"#);
+    let calculation = [
+        // The small one: 1 to 4, with a point 5 of its own above it.
+        point(1, 0.0, 0.0),
+        on(2, 1, 0.0, 20.0),
+        on(3, 2, 270.0, 40.0),
+        on(4, 1, 270.0, 40.0),
+        on(5, 1, 0.0, 10.0),
+        // The large one begins at the small one's corner.
+        on(6, 1, 0.0, apart),
+        on(7, 6, 0.0, 24.0),
+        on(8, 7, 270.0, 44.0),
+        on(9, 6, 270.0, 44.0),
+        on(10, 6, 0.0, 12.0),
+        line(20, 5, 4, "dashLine"),
+        line(21, 10, 9, "dashLine"),
+        line(22, 1, 3, "dashLine"),
+        line(23, 6, 7, "solidLine"),
+    ]
+    .concat();
+    let used: String = (1..=9).map(|i| format!(r#"<point id="{}" idObject="{i}" type="modeling"/>"#, 100 + i)).collect();
+    let piece = |name: &str, ids: std::ops::RangeInclusive<u32>| {
+        let nodes: String = ids.map(|i| format!(r#"<node idObject="{}" type="NodePoint"/>"#, 100 + i)).collect();
+        format!(r#"<piece name="{name}"><nodes>{nodes}</nodes></piece>"#)
+    };
+    let pieces = format!("<modeling>{used}</modeling><pieces>{}{}</pieces>", piece("Vorn", 1..=4), piece("Hinten", 6..=9));
+    file("cm", &calculation).replace("<modeling/><pieces/>", &pieces)
+}
+
+#[test]
+fn a_piece_that_lies_on_another_keeps_its_own_construction_lines() {
+    let of = |apart: f64| {
+        let recipe = schnitt_kern::recipe::Recipe::read(&two_pieces(apart)).unwrap();
+        let solved = recipe.solve(&schnitt_kern::recipe::Measures::default()).unwrap();
+        assert_eq!(solved.unsolved, []);
+        solved.blocks[0].lines.iter().map(|d| d.of.clone()).collect::<Vec<_>>()
+    };
+    // The diagonal of the small one lies between points that the large one hangs on, too, but on the
+    // edge of the small one only.
+    assert_eq!(of(2.0), [vec![0], vec![1], vec![0], vec![1]]);
+    // Side by side, the lines of one may run on over the other.
+    assert!(of(30.0).iter().all(|of| of == &[0, 1]));
+}

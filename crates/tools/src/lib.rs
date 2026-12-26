@@ -263,6 +263,11 @@ pub trait Tool: Send {
     fn key_toggle_state(&self, _cx: &ToolContext, _key: ToolKey) -> Option<bool> {
         None
     }
+    /// A click with the secondary button at `at` that the tool takes itself; `None` opens the canvas
+    /// menu instead.
+    fn secondary(&mut self, _cx: &ToolContext, _at: Point, _mods: Mods) -> Option<Vec<Action>> {
+        None
+    }
     /// Has the tool started something that Escape ends while no button is pressed (a path being
     /// drawn, the Blend tool's first pick)? That Escape ends nothing else, such as isolation mode or
     /// a rotated view.

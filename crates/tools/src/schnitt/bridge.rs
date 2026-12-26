@@ -40,6 +40,9 @@ pub const LAID: &str = "schnitt-ausgelegt";
 /// lay on no line of the draft at first ([`schnitt_kern::draft::off`]).
 pub const WHOLE: &str = "schnitt-teil";
 
+/// The object data in which a line of a draft has the names of the pieces it was drawn for, one a row.
+pub const OF: &str = "schnitt-gehoert-zu";
+
 /// The names that tell nothing about a piece: what the tools call one that got no other yet.
 const NO_NAMES: [&str; 3] = ["Schnittteil", "Testschnitt", "Umriss"];
 

@@ -13,10 +13,29 @@ use super::copy::draft_lines;
 /// A line with whether it is drawn dashed, as construction lines are.
 pub type Stroked = (Line, bool);
 
+/// A line of a draft.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Construction {
+    pub line: Line,
+    /// It is drawn dashed, as construction lines are.
+    pub dashed: bool,
+    /// The pieces it was drawn for, as the pattern file names them. None when it lies on any.
+    pub of: Vec<String>,
+}
+
+impl Construction {
+    /// May it lie on `piece`?
+    pub fn goes_on(&self, piece: &DraftPiece) -> bool {
+        self.of.is_empty() || piece.known_as.as_ref().is_none_or(|name| self.of.contains(name))
+    }
+}
+
 /// A piece that a draft holds, in centimetres and at its place in the draft.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DraftPiece {
     pub name: Option<String>,
+    /// What the draft's lines call it, when it was given with them.
+    pub known_as: Option<String>,
     pub outline: Line,
     /// Its darts and other lines drawn on it.
     pub inner: Vec<Stroked>,
@@ -42,7 +61,7 @@ pub struct Draft {
     /// they belong to them. None when the draft knows its pieces.
     pub strips: usize,
     /// All its lines.
-    pub lines: Vec<Stroked>,
+    pub lines: Vec<Construction>,
 }
 
 impl Draft {
@@ -91,16 +110,19 @@ pub fn draft_at(doc: &Document, isolation: Option<NodeId>, at: Point) -> Draft {
 pub fn draft_without(doc: &Document, isolation: Option<NodeId>, at: Point, cut: Option<NodeId>) -> Draft {
     let loose = |id: NodeId| bridge::outline_of(doc, id).is_none();
     let all: Vec<(NodeId, Line)> = draft_lines(doc, isolation, Some(at)).into_iter().filter(|(id, _)| loose(*id)).collect();
-    let lines: Vec<Stroked> = all.iter().map(|(id, l)| (l.clone(), is_dashed(doc, *id))).collect();
+    let of = |id: NodeId| doc.node(id).and_then(|n| bridge::data(n, bridge::OF)).map(|names| names.split('\n').map(str::to_owned).collect());
+    let lines: Vec<Construction> =
+        all.iter().map(|(id, l)| Construction { line: l.clone(), dashed: is_dashed(doc, *id), of: of(*id).unwrap_or_default() }).collect();
     let board = board_at(doc, at);
     let known = known(doc, board, &lines);
     if !known.is_empty() {
         return Draft { board, pieces: known, strips: 0, lines };
     }
-    let solid: Vec<Line> = all.iter().zip(&lines).filter(|((id, _), (_, dashed))| !dashed && Some(*id) != cut).map(|(_, (l, _))| l.clone()).collect();
+    let solid: Vec<Line> = all.iter().zip(&lines).filter(|((id, _), l)| !l.dashed && Some(*id) != cut).map(|(_, l)| l.line.clone()).collect();
     let found = enclosed(&solid).unwrap_or_default();
     let piece = |e: schnitt_kern::draft::Enclosed| DraftPiece {
         name: None,
+        known_as: None,
         outline: e.outline,
         inner: e.darts.into_iter().map(|d| (d, false)).collect(),
         notches: vec![],
@@ -110,7 +132,7 @@ pub fn draft_without(doc: &Document, isolation: Option<NodeId>, at: Point, cut: 
 }
 
 /// The pieces that the draft on artboard `board` was given, as long as all of them still fit its lines.
-fn known(doc: &Document, board: Option<usize>, lines: &[Stroked]) -> Vec<DraftPiece> {
+fn known(doc: &Document, board: Option<usize>, lines: &[Construction]) -> Vec<DraftPiece> {
     let board = board.and_then(|i| doc.artboards.get(i)).map(|a| a.rect);
     let mut groups = vec![];
     doc.walk(|n| {
@@ -119,7 +141,7 @@ fn known(doc: &Document, board: Option<usize>, lines: &[Stroked]) -> Vec<DraftPi
             groups.push(n.id);
         }
     });
-    let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
+    let plain: Vec<Line> = lines.iter().map(|l| l.line.clone()).collect();
     let all: Option<Vec<DraftPiece>> = groups.into_iter().map(|id| known_piece(doc, id, &plain)).collect();
     all.unwrap_or_default()
 }
@@ -128,14 +150,14 @@ fn known_piece(doc: &Document, group: NodeId, lines: &[Line]) -> Option<DraftPie
     let n = doc.node(group)?;
     let was: usize = bridge::data(n, bridge::WHOLE)?.parse().ok()?;
     let found = bridge::piece_of(doc, n.children()?.first()?.id)?;
-    (off(&found.piece.outline, lines) <= was).then(|| drawn_piece(doc, found, n.name.clone()))
+    (off(&found.piece.outline, lines) <= was).then(|| DraftPiece { known_as: n.name.clone(), ..drawn_piece(doc, found, n.name.clone()) })
 }
 
 fn drawn_piece(doc: &Document, found: bridge::Found, name: Option<String>) -> DraftPiece {
     let on = |id: NodeId| doc.node(id).filter(|n| bridge::is_notch(n))?.path_data()?.subpaths.first()?.anchors.first().map(|a| to_cm(a.p));
     let notches = found.others.iter().filter_map(|(id, _)| on(*id)).collect();
     let inner = found.piece.inner.into_iter().zip(found.lines.iter().map(|(id, _)| is_dashed(doc, *id))).collect();
-    DraftPiece { name, outline: found.piece.outline, inner, notches, finished: false }
+    DraftPiece { name, known_as: None, outline: found.piece.outline, inner, notches, finished: false }
 }
 
 /// [`draft_at`] with the finished pieces of the artboard, too: what can be copied from it.

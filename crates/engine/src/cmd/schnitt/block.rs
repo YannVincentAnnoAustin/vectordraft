@@ -8,8 +8,8 @@ use schnitt_kern::Line;
 use schnitt_kern::block::{self, Block};
 use serde_json::{Value, json};
 use vectorcraft_doc::{Appearance, Node, NodeId, NodeKind, Scaling, TextObject};
-use vectorcraft_tools::schnitt::bridge::{PT_PER_CM, to_pt};
-use vectorcraft_tools::schnitt::draft::{DraftPiece, Stroked};
+use vectorcraft_tools::schnitt::bridge::{self, PT_PER_CM, to_pt};
+use vectorcraft_tools::schnitt::draft::{Construction, DraftPiece};
 
 use super::super::create::new_type_style;
 use super::super::fileio::read_file_head;
@@ -120,6 +120,7 @@ pub(super) fn place(s: &mut Session, mut block: Block, names: bool, with_pieces:
 
     let of = |c: &block::Cutout| DraftPiece {
         name: Some(c.name.clone()),
+        known_as: Some(c.name.clone()),
         outline: c.outline.clone(),
         inner: c.inner.iter().map(|i| (i.line.clone(), i.dashed)).collect(),
         notches: c.notches.clone(),
@@ -127,6 +128,13 @@ pub(super) fn place(s: &mut Session, mut block: Block, names: bool, with_pieces:
     };
     let untold = block.untold;
     let pieces: Vec<DraftPiece> = block.pieces.iter().map(of).collect();
+
+    // A line that may lie on all pieces needs no note.
+    let of = |l: &block::Drawn| {
+        let names = l.of.iter().filter_map(|i| block.pieces.get(*i)).map(|p| p.name.clone());
+        if l.of.len() < block.pieces.len() { names.collect() } else { vec![] }
+    };
+    let construction: Vec<Construction> = block.lines.iter().map(|l| Construction { line: l.line.clone(), dashed: l.dashed, of: of(l) }).collect();
 
     let texts = if names { label_texts(s, &block, c)? } else { vec![] };
     let parent = s.doc()?.target_parent()?;
@@ -140,8 +148,12 @@ pub(super) fn place(s: &mut Session, mut block: Block, names: bool, with_pieces:
             layout::add_artboard(d, name.clone(), sheet)
         };
         let mut children = vec![];
-        for drawn in &block.lines {
-            children.push(Arc::new(take::drawn(d, &drawn.line, HAIR, drawn.dashed)));
+        for l in &construction {
+            let mut n = take::drawn(d, &l.line, HAIR, l.dashed);
+            if !l.of.is_empty() {
+                bridge::set_data(&mut n, bridge::OF, Some(l.of.join("\n")));
+            }
+            children.push(Arc::new(n));
         }
         for (text, at) in texts {
             let mut n = Node::new(d.alloc_id(), NodeKind::Text(Box::new(text)));
@@ -160,7 +172,6 @@ pub(super) fn place(s: &mut Session, mut block: Block, names: bool, with_pieces:
             return Ok((id, draft, draft, vec![]));
         }
         let (index, by) = take::next_step(d, sheet);
-        let construction: Vec<Stroked> = block.lines.iter().map(|l| (l.line.clone(), l.dashed)).collect();
         let made = take::write(d, parent, &pieces, &construction, by)?;
         Ok((id, draft, index, made))
     })?;

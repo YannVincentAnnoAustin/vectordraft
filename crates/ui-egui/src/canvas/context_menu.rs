@@ -8,6 +8,8 @@ use craft_geom::Point;
 use egui::Pos2;
 use serde_json::json;
 
+use vectorcraft_tools::Mods;
+
 use super::marks;
 use super::outline::{hit_with, selection_hit_at};
 use crate::VectorcraftApp;
@@ -32,7 +34,7 @@ pub(crate) struct Request {
 /// Called on every pass after the canvas shows, with its response as `opener`: the menu is shown from the
 /// point stored in `ui.context_menu_at`, so a later pass without a request keeps it open.
 pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui, space: &CanvasSpace, opener: &egui::Response, request: Option<Request>) {
-    if let Some(request) = request {
+    if let Some(request) = request.filter(|r| !to_tool(app, ui, space, r)) {
         let at = if request.key {
             prepare_key(app, space)
         } else {
@@ -57,6 +59,21 @@ pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui, space: &CanvasSp
         app.ui.context_artboards = None;
         app.ui.context_spelling = None;
     }
+}
+
+/// A right-click goes to the tool when it takes it itself, as the pattern tools do that pick several lines; the
+/// Menu key still opens the menu. Whether it did.
+fn to_tool(app: &mut VectorcraftApp, ui: &egui::Ui, space: &CanvasSpace, request: &Request) -> bool {
+    if request.key {
+        return false;
+    }
+    let m = ui.input(|i| i.modifiers);
+    let mods = Mods { shift: m.shift, alt: m.alt, cmd: m.command, ctrl: m.ctrl, space: false };
+    let view = app.view_info();
+    let Some(done) = app.session.tool_secondary(space.view.to_doc(request.at), mods, view) else { return false };
+    super::tool_adapter::apply_requests(app, done);
+    ui.ctx().request_repaint();
+    true
 }
 
 /// The icon each canvas menu command shows in this menu, so a row can be found by its shape (#4602). A command

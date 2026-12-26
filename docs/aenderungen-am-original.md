@@ -183,6 +183,13 @@ Die eigenen Teile sind `crates/schnitt-kern/src/draft.rs`, `crates/tools/src/sch
 | `crates/ui-egui/src/canvas.rs`, `caches.rs`, `app.rs` | Die Ansicht geht im selben Moment zur Kopie, damit die Maus an derselben Stelle bleibt. |
 | `crates/engine/src/cmd/object/arrange.rs` | „Alles einblenden“ lässt die Umrisse verborgen, die ein eingefügter Grundschnitt für seine Teile mitführt. |
 
+## Rechte Maustaste in den Schnitt-Werkzeugen
+
+| Datei | Was und warum |
+|---|---|
+| `crates/tools/src/lib.rs`, `crates/engine/src/tooling.rs` | Ein Werkzeug kann den Klick mit der rechten Maustaste selbst nehmen (`Tool::secondary`, `Session::tool_secondary`). |
+| `crates/ui-egui/src/canvas/context_menu.rs` | Nimmt das Werkzeug den Klick, öffnet sich das Menü der Zeichenfläche nicht. |
+
 ## Ein Fehler in der Geometrie-Bibliothek
 
 Die Bibliothek `kurbo` (0.13.1, auch 0.13.2) rechnet ungenau, wo eine Gerade eine gleichmäßig

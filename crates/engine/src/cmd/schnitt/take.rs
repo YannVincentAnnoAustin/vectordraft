@@ -11,7 +11,7 @@ use vectorcraft_color::Paint;
 use vectorcraft_doc::{Appearance, Dash, Document, Node, NodeId};
 use vectorcraft_tools::schnitt::bridge::{self, PT_PER_CM, subpath_of, to_cm};
 use vectorcraft_tools::schnitt::copy::NO_AREA;
-use vectorcraft_tools::schnitt::draft::{Draft, DraftPiece, Stroked, draft_without};
+use vectorcraft_tools::schnitt::draft::{Construction, Draft, DraftPiece, Stroked, draft_without};
 
 use super::super::panelcmds::beside_artboards;
 use super::super::{CommandSpec, bad, cmd, has_doc, id_param, switch_or};
@@ -55,7 +55,7 @@ fn take(s: &mut Session, p: &Value) -> Result<Value> {
 pub(super) fn onto_step(s: &mut Session, label: &str, draft: &Draft, pieces: &[DraftPiece], with_lines: bool) -> Result<Value> {
     let from = sheet_of(&s.doc()?.doc, draft);
     let parent = s.doc()?.target_parent()?;
-    let lines: &[Stroked] = if with_lines { &draft.lines } else { &[] };
+    let lines: &[Construction] = if with_lines { &draft.lines } else { &[] };
     let (made, by, index) = s.edit(label, |d, sel| {
         let (index, by) = next_step(d, from);
         let made = write(d, parent, pieces, lines, by)?;
@@ -75,7 +75,7 @@ pub(super) fn sheet_of(d: &Document, draft: &Draft) -> Rect {
     use craft_geom::kurbo::Shape;
     let board = draft.board.and_then(|i| d.artboards.get(i)).map(|a| a.rect);
     board.unwrap_or_else(|| {
-        let boxes = draft.lines.iter().map(|(l, _)| (Affine::scale(PT_PER_CM) * l.to_path()).bounding_box());
+        let boxes = draft.lines.iter().map(|l| (Affine::scale(PT_PER_CM) * l.line.to_path()).bounding_box());
         boxes.reduce(|a, b| a.union(b)).unwrap_or_default().inflate(MARGIN * PT_PER_CM, MARGIN * PT_PER_CM)
     })
 }
@@ -110,13 +110,14 @@ pub(super) fn told(made: &[Made]) -> Vec<Value> {
 
 /// Draw `pieces` moved by `by` (pt), each as a group with its darts, the parts of `lines` on it and
 /// its notches.
-pub(super) fn write(d: &mut Document, parent: Option<NodeId>, pieces: &[DraftPiece], lines: &[Stroked], by: Vec2) -> Result<Vec<Made>> {
+pub(super) fn write(d: &mut Document, parent: Option<NodeId>, pieces: &[DraftPiece], lines: &[Construction], by: Vec2) -> Result<Vec<Made>> {
     let to = Affine::translate(to_cm(by.to_point()).to_vec2());
-    let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
     let mut out = vec![];
     for piece in pieces {
+        let lines: Vec<&Construction> = lines.iter().filter(|l| l.goes_on(piece)).collect();
+        let plain: Vec<Line> = lines.iter().map(|l| l.line.clone()).collect();
         let own: Vec<Line> = piece.inner.iter().map(|(l, _)| l.clone()).collect();
-        let construction = lines_on(&piece.outline, &own, &plain).into_iter().map(|(l, i)| (l, lines.get(i).is_some_and(|l| l.1)));
+        let construction = lines_on(&piece.outline, &own, &plain).into_iter().map(|(l, i)| (l, lines.get(i).is_some_and(|l| l.dashed)));
         let inner: Vec<Stroked> = piece.inner.iter().cloned().chain(construction).map(|(l, dashed)| (l.turned(to), dashed)).collect();
         let name = piece.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| UNNAMED.into());
         let (group, outline) = group_with(d, &name, &piece.outline.turned(to), &inner);
