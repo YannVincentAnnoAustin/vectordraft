@@ -253,7 +253,8 @@ fn of_two_finished_pieces_on_each_other_only_the_lines_of_the_one_come_along() {
     }
     // A line that is on neither lies on any.
     p.s.execute("select.none", &json!({})).unwrap();
-    p.s.execute("path.create", &json!({ "d": format!("M{} {} L{} {}", 5.0 * PT_PER_CM, 40.0 * PT_PER_CM, 32.0 * PT_PER_CM, 40.0 * PT_PER_CM) })).unwrap();
+    p.s.execute("path.create", &json!({ "d": format!("M{} {} L{} {}", 5.0 * PT_PER_CM, 40.0 * PT_PER_CM, 32.0 * PT_PER_CM, 40.0 * PT_PER_CM) }))
+        .unwrap();
     p.s.select_tool("schnittCopy", ViewInfo::default()).unwrap();
     let mut heights = |edges: [Point; 4]| {
         let made = p.copy(json!({ "edges": edges.map(|p| [p.x, p.y]) }));
