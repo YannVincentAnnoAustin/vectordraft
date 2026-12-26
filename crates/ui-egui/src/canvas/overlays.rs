@@ -123,6 +123,7 @@ fn is_control(o: &Overlay) -> bool {
         | Overlay::Measure { .. }
         | Overlay::ValueBox { .. }
         | Overlay::Highlight { .. }
+        | Overlay::Tint { .. }
         | Overlay::Swatch { .. }
         | Overlay::GridLine { .. }
         | Overlay::GridSnapGuide { .. }
@@ -329,6 +330,11 @@ fn paint(draw: &Draw<'_>, view: &CanvasView, overlays: &[Overlay], options: &Pat
             }
             Overlay::Highlight { quad, color } => {
                 draw.data_fill(&PaintShape::Polygon(quad.iter().map(|q| view.to_screen(*q)).collect()), data_rgba(*color));
+            }
+            Overlay::Tint { path, color } => {
+                for (points, _) in path_runs(view, path).into_iter().filter(|(points, _)| points.len() > 2) {
+                    draw.data_fill(&PaintShape::Polygon(points), data_rgba(*color));
+                }
             }
             Overlay::Measure { p, text } => {
                 let layout = draw.layout(&TextRun::new(text.as_str()).role(TypeRole::Caption).color(style.ink), f32::INFINITY);

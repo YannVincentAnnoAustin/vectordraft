@@ -189,6 +189,8 @@ Die eigenen Teile sind `crates/schnitt-kern/src/draft.rs`, `crates/tools/src/sch
 |---|---|
 | `crates/tools/src/lib.rs`, `crates/engine/src/tooling.rs` | Ein Werkzeug kann den Klick mit der rechten Maustaste selbst nehmen (`Tool::secondary`, `Session::tool_secondary`). |
 | `crates/ui-egui/src/canvas/context_menu.rs` | Nimmt das Werkzeug den Klick, öffnet sich das Menü der Zeichenfläche nicht. |
+| `crates/tools/src/lib.rs`, `crates/ui-egui/src/canvas/overlays.rs` | Ein Werkzeug kann eine Fläche einfärben (`Overlay::Tint`): „Rauskopieren“ zeigt so das Teil, das entsteht. |
+| `crates/tools/src/settings.rs`, `option_check.rs`, `catalog.rs`, `crates/ui-egui/src/chrome/hints.rs` | „Rauskopieren“ merkt sich, wie ausgewählt wird; neue Beschreibung und neue Hinweise. |
 
 ## Ein Fehler in der Geometrie-Bibliothek
 

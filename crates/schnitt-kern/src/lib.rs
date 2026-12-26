@@ -20,6 +20,7 @@ pub mod meet;
 mod origins;
 pub mod over;
 pub mod overlap;
+pub mod picked;
 pub mod placket;
 pub mod pocket;
 pub mod recipe;

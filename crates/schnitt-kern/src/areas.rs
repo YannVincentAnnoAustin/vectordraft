@@ -1,7 +1,7 @@
 //! The areas that lines enclose together, and the piece that some of them make: how a pattern
 //! piece is copied out of a draft, whose lines cross and end on each other.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::f64::consts::TAU;
 
 use kurbo::{BezPath, CubicBez, ParamCurve, ParamCurveNearest, Point, Rect, Shape};
@@ -67,6 +67,8 @@ pub struct CopiedOut {
     pub outline: Line,
     /// The lines on it, each with the number of the line it comes from.
     pub inner: Vec<(Line, usize)>,
+    /// The numbers of the lines its outline is made of.
+    pub edge: BTreeSet<usize>,
 }
 
 fn segment_part(c: &CubicBez, from: f64, to: f64) -> CubicBez {
@@ -231,7 +233,8 @@ impl Areas {
             return Err(AreaError::Apart);
         }
         let border: HashSet<usize> = largest.1.iter().map(|h| h / 2).collect();
-        Ok(CopiedOut { outline: self.line_of(&largest.1, true), inner: self.lines_on(&region, &border) })
+        let edge = border.iter().filter_map(|i| self.edges.get(*i)).map(|e| e.line).collect();
+        Ok(CopiedOut { outline: self.line_of(&largest.1, true), inner: self.lines_on(&region, &border), edge })
     }
 
     /// The parts of the lines that lie in `region` and are not its border.

@@ -2,8 +2,11 @@
 //! enclose, and copies them onto the next step's artboard, with or without the lines on them. The
 //! draft itself stays as it is.
 //!
-//! A click takes a piece or puts it back, with Alt a single area; a drag takes all it crosses, and
-//! Enter copies. The areas together make one piece.
+//! A piece is picked by its lines ([`lines`]): a click takes the first one, the right button each of the
+//! others, and the next click copies. Or whole pieces are taken: a click takes one or puts it back, with
+//! Alt a single area; a drag takes all it crosses, and Enter copies. The areas together make one piece.
+
+pub mod lines;
 
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -82,8 +85,14 @@ impl Target {
     }
 }
 
+/// What `pick` can be: a piece is picked by its lines, or taken as a whole.
+pub const BY: [&str; 2] = ["lines", "whole"];
+
 #[derive(Default)]
 pub struct CopyTool {
+    /// Whole pieces are taken, not lines.
+    whole: bool,
+    picks: lines::Picks,
     known: RefCell<Option<Known>>,
     hover: Option<Place>,
     /// A place in each piece or area taken, and the draft they are on.
@@ -129,7 +138,20 @@ impl CopyTool {
         self.taken.push(at);
     }
 
-    fn copy(&mut self) -> Vec<Action> {
+    fn clear(&mut self) {
+        self.taken.clear();
+        self.picks.clear();
+    }
+
+    /// How many lines, pieces or areas are chosen.
+    fn chosen(&self) -> usize {
+        if self.whole { self.taken.len() } else { self.picks.len() }
+    }
+
+    fn copy(&mut self, cx: &ToolContext) -> Vec<Action> {
+        if !self.whole {
+            return self.picks.copy(cx, !self.without_lines);
+        }
         if self.taken.is_empty() {
             return vec![];
         }
@@ -147,6 +169,9 @@ impl Tool for CopyTool {
     fn pointer(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
         if !ev.pos.is_finite() {
             return vec![];
+        }
+        if !self.whole {
+            return self.picks.pointer(cx, ev.kind, ev.pos, !self.without_lines);
         }
         let at = Place { p: ev.pos, whole: !self.dragging.unwrap_or(ev.mods.alt) };
         self.hover = Some(at);
@@ -180,26 +205,35 @@ impl Tool for CopyTool {
         }
     }
 
-    fn key(&mut self, _cx: &ToolContext, key: ToolKey, _mods: Mods) -> Vec<Action> {
+    /// The right button picks lines; for whole pieces it opens the canvas menu as usual.
+    fn secondary(&mut self, cx: &ToolContext, at: Point, _mods: Mods) -> Option<Vec<Action>> {
+        (!self.whole).then(|| self.picks.secondary(cx, at))
+    }
+
+    fn key(&mut self, cx: &ToolContext, key: ToolKey, _mods: Mods) -> Vec<Action> {
         match key {
-            ToolKey::Enter => self.copy(),
+            ToolKey::Enter => self.copy(cx),
             ToolKey::Escape => {
-                self.taken.clear();
-                vec![]
+                self.clear();
+                // What was said about the choice is over, too.
+                vec![Action::Status(String::new())]
             }
             _ => vec![],
         }
     }
 
     fn claims_key(&self, _cx: &ToolContext, key: ToolKey) -> bool {
-        !self.taken.is_empty() && matches!(key, ToolKey::Enter | ToolKey::Escape)
+        self.chosen() > 0 && matches!(key, ToolKey::Enter | ToolKey::Escape)
     }
 
     fn ends_on_escape(&self, _cx: &ToolContext) -> bool {
-        !self.taken.is_empty()
+        self.chosen() > 0
     }
 
     fn overlays(&self, cx: &ToolContext) -> Vec<Overlay> {
+        if !self.whole {
+            return self.picks.overlays(cx);
+        }
         let outline = |at: Place, color, width| {
             let path = self.target(cx, at)?.path()?;
             Some(Overlay::Path { path, color, width, dashed: false })
@@ -212,13 +246,16 @@ impl Tool for CopyTool {
         Cursor::Crosshair
     }
 
-    /// `lines`: the lines on the pieces come along; `do`: `copy` or `clear`.
+    /// `pick`: one of [`BY`]; `lines`: the lines on the pieces come along; `do`: `copy` or `clear`.
+    /// `picked` and `areas` count the lines and the pieces or areas chosen.
     fn options(&self) -> Value {
-        json!({ "lines": !self.without_lines, "areas": self.taken.len() })
+        let pick = if self.whole { BY[1] } else { BY[0] };
+        json!({ "pick": pick, "lines": !self.without_lines, "picked": self.picks.len(), "areas": self.taken.len() })
     }
 
     fn check_option(&self, key: &str, value: &Value) -> Result<(), String> {
         match key {
+            "pick" => crate::option_check::one_of(key, value, &BY),
             "lines" if value.is_boolean() => Ok(()),
             "lines" => Err("`lines` must be true or false".into()),
             "do" if matches!(value.as_str(), Some("copy" | "clear")) => Ok(()),
@@ -229,19 +266,26 @@ impl Tool for CopyTool {
 
     fn set_option(&mut self, key: &str, value: &Value) {
         match (key, value.as_str(), value.as_bool()) {
+            ("pick", Some(by), _) if BY.contains(&by) => {
+                let whole = by == BY[1];
+                if whole != self.whole {
+                    self.clear();
+                    self.whole = whole;
+                }
+            }
             ("lines", _, Some(lines)) => self.without_lines = !lines,
             ("do", Some(what), _) => self.asked.push(what == "copy"),
             _ => {}
         }
     }
 
-    fn options_set(&mut self, _cx: &ToolContext) -> Vec<Action> {
+    fn options_set(&mut self, cx: &ToolContext) -> Vec<Action> {
         let mut out = vec![];
         for copy in std::mem::take(&mut self.asked) {
             if copy {
-                out.extend(self.copy());
+                out.extend(self.copy(cx));
             } else {
-                self.taken.clear();
+                self.clear();
             }
         }
         out
@@ -250,6 +294,7 @@ impl Tool for CopyTool {
     fn deactivate(&mut self, _cx: &ToolContext) -> Vec<Action> {
         self.hover = None;
         self.taken.clear();
+        self.picks.leave();
         vec![]
     }
 }

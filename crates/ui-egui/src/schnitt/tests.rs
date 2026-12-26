@@ -559,3 +559,20 @@ fn lengths_before_and_after_are_read_as_such() {
     assert_eq!(smooth::length_text("After: 21.00 cm", number).as_deref(), Some("After: 21,00 cm"));
     assert_eq!(smooth::length_text("Name: 3 cm", number), None);
 }
+
+/// The Copy Out panel says what comes next while lines are picked, and switches to whole pieces.
+#[test]
+fn a_piece_is_picked_by_its_lines_or_as_a_whole() {
+    let mut app = loose_draft();
+    app.run("tool.select", json!({ "tool": copy::ID })).unwrap();
+    let view = app.view_info();
+    app.session.tool_secondary(at(5.0, 20.0), Mods::default(), view).unwrap().unwrap();
+    let mut panel = Panel::new(app, body);
+    panel.frame();
+    assert!(panel.shows("Right-click every further line. A right-click on a picked line takes it off again."));
+    panel.click_role("Whole Piece", Role::BUTTON);
+    panel.frame();
+    assert_eq!(panel.app().session.tool_options()["pick"], "whole");
+    assert_eq!(panel.app().session.tool_options()["picked"], 0);
+    assert!(!panel.shows("Right-click every further line. A right-click on a picked line takes it off again."));
+}

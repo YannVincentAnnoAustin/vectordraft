@@ -23,7 +23,7 @@ die Änderung zurück, dann die Kopie.
 
 | Werkzeug | So geht es |
 |---|---|
-| Rauskopieren | Ein Teil anklicken oder über mehrere ziehen, Enter. Mit ⌥-Klick nimmst du nur eine einzelne Fläche; mehrere Flächen werden zusammen ein Teil. Die Kopie liegt auf einem neuen Schritt. Die Hilfslinien kommen mit, wenn der Haken gesetzt ist. |
+| Rauskopieren | Die erste Linie des Teils mit links anklicken, jede weitere mit rechts. Sobald das Teil eingefärbt ist, kopiert der nächste Linksklick (oder Enter) es auf einen neuen Schritt. Mehr dazu unter „Rauskopieren“. |
 | Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. ⇧ hält sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel. Dann das Teil anklicken, das sich drehen soll: Der Abnäher geht zu. Oder am Teil ziehen, oder cm bzw. Prozent eintippen. Auf den Millimeter genau: Zeichne die Linie vorher mit dem Zeichenstift oder Liniensegment-Werkzeug und klicke sie an, dann wird genau auf ihr geschnitten. Sie muss gerade sein und bis zur Abnäherspitze und zum Rand reichen (ohne Abnäher von Kante zu Kante; höchstens 1 mm daneben, was über den Rand steht, zählt nicht). Nach dem Drehen ist die gezeichnete Linie weg. In einem losen Entwurf ohne Abnäher zeichne sie gestrichelt. |
 | Teil teilen | Von Kante zu Kante ziehen, oder eine gezeichnete Linie anklicken, die über das Teil läuft. Lässt du mitten im Teil los, geht die Linie mit jedem Klick weiter; am Rand oder mit Enter ist sie fertig, ⌫ nimmt die letzte Ecke zurück, Esc verwirft sie. ⇧ hält sie senkrecht, waagerecht oder in 45°. Danach stehen beide neuen Nähte mit Länge und Unterschied im Fenster. |
 | Sperren | Eine oder mehrere Linien von Kante zu Kante ziehen. Öffnung am Anfang und am Ende eintippen, 0 ist der Drehpunkt, unter 0 schiebt übereinander. Bei zwei Linien lassen sich weitere gleichmäßig dazwischenlegen. Enter. |
@@ -42,6 +42,22 @@ die Änderung zurück, dann die Kopie.
 | Teile auslegen | Blatt wählen: A0 bis A3 hoch oder quer, A0 Überlänge von der Rolle, eigene Größe oder Stoffbreite. Rand und Abstand sind einstellbar. Die Teile werden als Kopien auf neue Zeichenflächen gelegt. Das Fenster sagt, wie viele Blätter es sind, wie lang die Rolle wird und welche Teile auf kein Blatt passen. Es warnt auch, wenn Teile auf anderen Seiten nicht mit ausgelegt werden oder ein Teil keine Nahtzugabe hat; ausgelegt wird trotzdem. |
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
 | Drucken … | Öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. Ist ein Blatt größer als dein Papier, kommt es in Teilen, die sich zum Kleben 1 cm überlappen. |
+
+## Rauskopieren
+
+- **Linien wählen:** Linksklick auf die erste Linie, Rechtsklick auf jede weitere, in beliebiger Reihenfolge. Ein
+  Rechtsklick auf eine gewählte Linie nimmt sie wieder weg. Esc verwirft alles. Die Linie, die ein Klick nimmt,
+  leuchtet vorher blau auf. Hat eine Linie Ecken, zählt das Stück von Ecke zu Ecke.
+- Linien dürfen sich kreuzen und überstehen. Geschnitten wird genau am Kreuzungspunkt. Lücken unter 1 mm werden
+  geschlossen.
+- Ist der Umriss noch offen, wird nichts kopiert. Rote Ringe zeigen, wo es weitergeht.
+- Umschließen die Linien mehrere Flächen, zählt der äußere Umriss. Gewählte Linien, die im Teil liegen, kommen als
+  Linien mit. So nimmst du auch einzelne Hilfslinien von Hand dazu, wenn der Haken „Hilfslinien mitkopieren“ aus ist.
+- Mit dem Haken kommen alle Hilfslinien auf dem Teil mit. Liegen Vorder- und Hinterhose übereinander, nur die, die zu
+  den gewählten Linien gehören.
+- Ist es ein Teil, das der Grundschnitt kennt, bekommt die Kopie auch seinen Namen, seine Abnäher und Knipse.
+- **Ganzes Teil:** Stellst du „Auswählen“ darauf um, klickst du ganze Teile an oder ziehst über mehrere, dann Enter. Mit
+  ⌥-Klick nimmst du nur eine einzelne Fläche; mehrere Flächen werden zusammen ein Teil.
 
 ## Messen
 
@@ -250,7 +266,7 @@ Hat das Teil einen Fadenlauf, hängt der Beutel danach. Ohne Fadenlauf hängt er
   und gespeichert sind. Blöcke mit Formeln gehen über „Makro …“. Lücken unter 1 mm zwischen den Linien des Entwurfs werden geschlossen.
 - Schnittteile aus der Datei kommen genau so an, wie sie in Seamly sind. Änderst du danach Linien am Entwurf,
   nimmt das Programm beim nächsten Mal die Flächen, die die durchgezogenen Linien umschließen. Schmale Streifen am
-  Rand, etwa zwischen zwei Schulterlinien, lässt es dann weg und sagt es dir. Mit „Rauskopieren“ und ⌥-Klick
+  Rand, etwa zwischen zwei Schulterlinien, lässt es dann weg und sagt es dir. Mit „Rauskopieren“
   bestimmst du selbst, was dazugehört.
 - Der Ärmel wird aus den Armlöchern gemessen. Vorder- und Rückenteil müssen dafür aufrecht liegen. Ein
   offener Abnäher im Armloch stört nicht, er zählt als geschlossen. Zerschnitten darf das Armloch noch
