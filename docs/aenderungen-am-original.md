@@ -153,6 +153,9 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/mcp/src/ui_catalog.rs` | Wird mit `cargo xtask ui-commands` erzeugt. |
 | `crates/ui-egui/src/state.rs` | Merkt sich die Ordner und Dateien des Fensters „Makro“ bei den Einstellungen. |
 | `crates/ui-egui/src/dialogs/host.rs` | Bedient das Fenster „Makro“ zwischen den Bildern. |
+| `crates/engine/src/prefs.rs`, `cmd.rs` | Merkt sich die Linien-Profile bei den Einstellungen, damit sie in jedem Dokument gelten. |
+| `crates/ui-egui/src/menus/context.rs`, `menus/tree.rs`, `menus/state.rs`, `menus/labels.rs`, `menus/invoke.rs`, `menus/run.rs`, `menus/ui_commands.rs`, `palette.rs` | Das Untermenü „Linien-Profil“ im Rechtsklick-Menü und im Menü „Schnitt“, mit Haken am Profil der Auswahl. |
+| `crates/ui-egui/src/dialogs/preset_manager.rs`, `dialogs/pdf_presets.rs`, `dialogs/print_presets.rs`, `dialogs/flattener_presets.rs`, `dialogs.rs` | „Profile verwalten …“ nutzt die Vorgaben-Liste des Originals; neu ist dort der Knopf „Zurücksetzen“. |
 | `crates/ui-egui/src/shortcut_editor.rs`, `menus/tests.rs` | Tests an den neuen Namen und den neuen ersten Reiter angepasst. |
 | `crates/ui-egui/src/panel_docking/native_tests.rs`, `tests/selectall.rs`, `tests/scrub.rs`, `tests/type_keys.rs`, `tests/numfields.rs`, `panels/properties/tests.rs`, `panels/tests_selected_text.rs` | Tests an den neuen ersten Reiter angepasst. |
 | `crates/ui-egui/src/edit_toolbar/tests.rs` | Test kennt die Schnitt-Werkzeuge in der Liste aller Werkzeuge. |

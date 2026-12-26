@@ -68,6 +68,7 @@ fn every_text_has_a_german_translation() {
         include_str!("label.rs"),
         include_str!("layout.rs"),
         include_str!("smooth.rs"),
+        include_str!("profiles.rs"),
         include_str!("dxf.rs")
     );
     // Every text of the panel, in `tl!(…)` or in a list of buttons, and every tool's and menu item's name.
@@ -86,6 +87,11 @@ fn every_text_has_a_german_translation() {
         "Pattern Cutting Panel",
         "Pattern Cutting",
         "Export Pattern Pieces as DXF…",
+        "Main Line",
+        "Construction Line",
+        "Cutting Line",
+        "Save as New Line Profile…",
+        "Manage Line Profiles…",
     ]);
     assert!(texts.len() > 40, "{texts:?}");
     for text in texts {

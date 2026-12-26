@@ -500,6 +500,11 @@ pub struct Prefs {
     /// dialog field, so resetting the preferences keeps it; Reset Profiles clears it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub width_profile_order: Vec<String>,
+    /// Pattern Cutting → Line Profile: how the built-in line profiles were changed and those the user
+    /// saved. A local library, not a Preferences dialog field: resetting the preferences keeps it;
+    /// `schnitt.profile…` edit it. What cannot be read of it is left out.
+    #[serde(deserialize_with = "cmd::LineProfiles::stored", skip_serializing_if = "cmd::LineProfiles::is_default")]
+    pub line_profiles: cmd::LineProfiles,
     /// General → Use Japanese Crop Marks: the style of Create Trim Marks and Effect → Crop Marks.
     pub japanese_crop_marks: bool,
     /// Appearance panel → New Art Has Basic Appearance (on): new art takes one fill and stroke;
@@ -931,6 +936,7 @@ impl Default for Prefs {
             pixel_snap: Default::default(),
             flattener_presets: vec![],
             trace_presets: vec![],
+            line_profiles: Default::default(),
             gradient_presets: vec![],
             width_profiles: vec![],
             width_profile_order: vec![],

@@ -71,6 +71,8 @@ fn run(app: &mut VectorcraftApp, event: &ManagerEvent, current: &str) -> Result<
         // The editor replaces the manager (the pump closes it); the editor's OK comes back here.
         ManagerAction::New => open_preset(app, &json!({ "preset": current })).map(|_| None),
         ManagerAction::Edit => open_preset(app, &json!({ "name": current })).map(|_| None),
+        // No button of this manager.
+        ManagerAction::Reset => Ok(None),
         ManagerAction::Delete => {
             let i = app.session.prefs.print_presets.iter().position(|p| p.name == current);
             app.run("print.presets.delete", json!({ "name": current }))?;

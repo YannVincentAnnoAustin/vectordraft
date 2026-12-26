@@ -24,7 +24,7 @@ die Änderung zurück, dann die Kopie.
 | Werkzeug | So geht es |
 |---|---|
 | Rauskopieren | Ein Teil anklicken oder über mehrere ziehen, Enter. Mit ⌥-Klick nimmst du nur eine einzelne Fläche; mehrere Flächen werden zusammen ein Teil. Die Kopie liegt auf einem neuen Schritt. Die Hilfslinien kommen mit, wenn der Haken gesetzt ist. |
-| Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. ⇧ hält sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel. Dann das Teil anklicken, das sich drehen soll: Der Abnäher geht zu. Oder am Teil ziehen, oder cm bzw. Prozent eintippen. Auf den Millimeter genau: Zeichne die Linie vorher mit dem Zeichenstift oder Liniensegment-Werkzeug und klicke sie an, dann wird genau auf ihr geschnitten. Sie muss gerade sein und bis zur Abnäherspitze und zum Rand reichen (ohne Abnäher von Kante zu Kante; höchstens 1 mm daneben, was über den Rand steht, zählt nicht). Nach dem Drehen ist die gezeichnete Linie weg. In einem losen Entwurf ohne Abnäher zeichne sie gestrichelt. |
+| Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. ⇧ hält sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel. Dann das Teil anklicken, das sich drehen soll: Der Abnäher geht zu. Oder am Teil ziehen, oder cm bzw. Prozent eintippen. Auf den Millimeter genau: Zeichne die Linie vorher mit dem Zeichenstift oder Liniensegment-Werkzeug und klicke sie an, dann wird genau auf ihr geschnitten. Sie muss gerade sein und bis zur Abnäherspitze und zum Rand reichen (ohne Abnäher von Kante zu Kante; höchstens 1 mm daneben, was über den Rand steht, zählt nicht). Nach dem Drehen ist die gezeichnete Linie weg. In einem losen Entwurf ohne Abnäher zeichne sie gestrichelt oder gib ihr das Linien-Profil „Schnittlinie“. |
 | Teil teilen | Von Kante zu Kante ziehen, oder eine gezeichnete Linie anklicken, die über das Teil läuft. Lässt du mitten im Teil los, geht die Linie mit jedem Klick weiter; am Rand oder mit Enter ist sie fertig, ⌫ nimmt die letzte Ecke zurück, Esc verwirft sie. ⇧ hält sie senkrecht, waagerecht oder in 45°. Danach stehen beide neuen Nähte mit Länge und Unterschied im Fenster. |
 | Sperren | Eine oder mehrere Linien von Kante zu Kante ziehen. Öffnung am Anfang und am Ende eintippen, 0 ist der Drehpunkt, unter 0 schiebt übereinander. Bei zwei Linien lassen sich weitere gleichmäßig dazwischenlegen. Enter. |
 | Stoffbruch aufklappen | Gerade Kante am Stoffbruch anklicken. Aus dem halben Teil wird ein ganzes, die Mittellinie bleibt stehen. Hat die Kante einen Knick, zählt nur das gerade Stück unter dem Mauszeiger, es leuchtet dick auf. Der Rest der Kante bleibt an beiden Hälften. Liegen die Hälften danach ein Stück übereinander, ist die Stelle rot markiert. Korrigiere dort den Umriss, erst dann bekommt das Teil eine Nahtzugabe. |
@@ -42,6 +42,28 @@ die Änderung zurück, dann die Kopie.
 | Teile auslegen | Blatt wählen: A0 bis A3 hoch oder quer, A0 Überlänge von der Rolle, eigene Größe oder Stoffbreite. Rand und Abstand sind einstellbar. Die Teile werden als Kopien auf neue Zeichenflächen gelegt. Das Fenster sagt, wie viele Blätter es sind, wie lang die Rolle wird und welche Teile auf kein Blatt passen. Es warnt auch, wenn Teile auf anderen Seiten nicht mit ausgelegt werden oder ein Teil keine Nahtzugabe hat; ausgelegt wird trotzdem. |
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
 | Drucken … | Öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. Ist ein Blatt größer als dein Papier, kommt es in Teilen, die sich zum Kleben 1 cm überlappen. |
+
+## Linien-Profile
+
+Mit dem Auswahl-Werkzeug eine oder mehrere Linien auswählen, dann **Rechtsklick** → **Linien-Profil** (steht
+auch im Menü „Schnitt“). Der Haken zeigt, welches Profil die Auswahl hat.
+
+| Profil | Aussehen | Wofür |
+|---|---|---|
+| Hauptlinie | schwarz, 1 pt | Begrenzt Schnittteile. |
+| Hilfslinie | grau gestrichelt, 0,5 pt | Begrenzt nie ein Schnittteil. |
+| Schnittlinie | schwarz, 1,5 pt | Begrenzt kein Schnittteil. An ihr kannst du entlang schneiden oder teilen. |
+
+Was eine Linie mit Profil tut, hängt nicht davon ab, ob sie gestrichelt ist. Linien ohne Profil bleiben, wie
+sie waren: gestrichelt heißt Hilfslinie. Kopien aus einem Entwurf behalten Aussehen und Profil.
+
+- **Als neues Profil speichern …** nimmt das Aussehen der ausgewählten Linie (Farbe, Stärke, Strichelung,
+  Enden, Ecken) und fragt nach einem Namen. Das neue Profil dient demselben Zweck wie diese Linie. Eigene
+  Profile gibt es danach in jedem Dokument.
+- **Profile verwalten …** ändert das Aussehen, benennt eigene Profile um oder löscht sie. Die drei
+  mitgelieferten lassen sich zurücksetzen.
+- Änderst du ein Profil, bleiben schon gezeichnete Linien, wie sie sind. Wähle das Profil für sie noch einmal,
+  dann übernehmen sie es.
 
 ## Messen
 

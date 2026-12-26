@@ -183,6 +183,7 @@ pub(crate) fn shows_a_name(id: &str, label: &str) -> bool {
                 | crate::schnitt::macro_menu::BLOCK
         )
         || vectorcraft_engine::cmd::plugin::is_command_id(id)
+        || (id == crate::schnitt::profiles::APPLY && !crate::schnitt::profiles::is_built_in(label))
         || (id == "window.workspace" && !crate::workspaces::builtins().iter().any(|w| w.name.eq_ignore_ascii_case(label.trim())))
         || (matches!(id, "effect.apply" | "effect.dialog")
             && vectorcraft_effects::plugin_effects().iter().any(|e| e.label == label || crate::dialogs::plugin::effect_item_label(e) == label))

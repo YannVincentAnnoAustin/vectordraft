@@ -9,16 +9,37 @@ use vectorcraft_doc::{Document, NodeId, NodeKind};
 
 use super::bridge::{self, PT_PER_CM, to_cm};
 use super::copy::draft_lines;
+use super::profile::{Role, profile_of, role_of};
 
-/// A line with whether it is drawn dashed, as construction lines are.
-pub type Stroked = (Line, bool);
+/// How near a line must run to one of the draft to take its look along (cm).
+const ALONG: f64 = 0.05;
+
+/// How a line is drawn on a piece.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Drawn {
+    /// Dashed, as construction lines are.
+    pub dashed: bool,
+    /// The path with a line profile that it is copied from: it keeps the look and the profile.
+    pub from: Option<NodeId>,
+}
+
+impl From<bool> for Drawn {
+    fn from(dashed: bool) -> Self {
+        Self { dashed, from: None }
+    }
+}
+
+/// A line with how it is drawn.
+pub type Stroked = (Line, Drawn);
 
 /// A line of a draft.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Construction {
     pub line: Line,
-    /// It is drawn dashed, as construction lines are.
+    /// It bounds no piece: it is drawn dashed, as construction lines are, or has a line profile that says so.
     pub dashed: bool,
+    /// Its path, when that has a line profile, which its copies keep.
+    pub from: Option<NodeId>,
     /// The pieces it was drawn for, as the pattern file names them. None when it lies on any.
     pub of: Vec<String>,
 }
@@ -37,6 +58,8 @@ pub struct DraftPiece {
     /// What the draft's lines call it, when it was given with them.
     pub known_as: Option<String>,
     pub outline: Line,
+    /// The path with a line profile that its outline takes the look and the profile of.
+    pub edge: Option<NodeId>,
     /// Its darts and other lines drawn on it.
     pub inner: Vec<Stroked>,
     pub notches: Vec<Point>,
@@ -111,12 +134,18 @@ pub fn draft_without(doc: &Document, isolation: Option<NodeId>, at: Point, cut: 
     let loose = |id: NodeId| bridge::outline_of(doc, id).is_none();
     let all: Vec<(NodeId, Line)> = draft_lines(doc, isolation, Some(at)).into_iter().filter(|(id, _)| loose(*id)).collect();
     let of = |id: NodeId| doc.node(id).and_then(|n| bridge::data(n, bridge::OF)).map(|names| names.split('\n').map(str::to_owned).collect());
-    let lines: Vec<Construction> =
-        all.iter().map(|(id, l)| Construction { line: l.clone(), dashed: is_dashed(doc, *id), of: of(*id).unwrap_or_default() }).collect();
+    let line = |(id, l): &(NodeId, Line)| Construction {
+        line: l.clone(),
+        dashed: !bounds(doc, *id),
+        from: profiled(doc, *id),
+        of: of(*id).unwrap_or_default(),
+    };
+    let lines: Vec<Construction> = all.iter().map(line).collect();
     let board = board_at(doc, at);
     let known = known(doc, board, &lines);
+    let dressed = |pieces: Vec<DraftPiece>| pieces.into_iter().map(|p| dressed(doc, p, &lines)).collect();
     if !known.is_empty() {
-        return Draft { board, pieces: known, strips: 0, lines };
+        return Draft { board, pieces: dressed(known), strips: 0, lines };
     }
     let solid: Vec<Line> = all.iter().zip(&lines).filter(|((id, _), l)| !l.dashed && Some(*id) != cut).map(|(_, l)| l.line.clone()).collect();
     let found = enclosed(&solid).unwrap_or_default();
@@ -124,11 +153,43 @@ pub fn draft_without(doc: &Document, isolation: Option<NodeId>, at: Point, cut: 
         name: None,
         known_as: None,
         outline: e.outline,
-        inner: e.darts.into_iter().map(|d| (d, false)).collect(),
+        edge: None,
+        inner: e.darts.into_iter().map(|d| (d, false.into())).collect(),
         notches: vec![],
         finished: false,
     };
-    Draft { board, pieces: found.pieces.into_iter().map(piece).collect(), strips: found.strips, lines }
+    Draft { board, pieces: dressed(found.pieces.into_iter().map(piece).collect()), strips: found.strips, lines }
+}
+
+/// `piece` with the looks its lines get from those `lines` of the draft that have a profile. The lines
+/// of a piece are put together from the draft's, or lie on them.
+fn dressed(doc: &Document, mut piece: DraftPiece, lines: &[Construction]) -> DraftPiece {
+    let lines: Vec<(NodeId, &Line)> = lines.iter().filter_map(|l| Some((l.from?, &l.line))).collect();
+    let main: Vec<(NodeId, &Line)> = lines.iter().filter(|(id, _)| bounds(doc, *id)).copied().collect();
+    piece.edge = piece.edge.or_else(|| under(doc, &piece.outline, &main));
+    for (line, drawn) in &mut piece.inner {
+        drawn.from = drawn.from.or_else(|| under(doc, line, &lines));
+    }
+    piece
+}
+
+/// The first of `lines` that `line` runs along, when it runs along them all the way and they have one
+/// and the same profile.
+fn under(doc: &Document, line: &Line, lines: &[(NodeId, &Line)]) -> Option<NodeId> {
+    use craft_geom::kurbo::ParamCurve;
+    if lines.is_empty() {
+        return None;
+    }
+    let near = |p: Point| lines.iter().find(|(_, l)| l.nearest(p).is_some_and(|n| n.distance < ALONG)).map(|(id, _)| *id);
+    let profile = |id: NodeId| doc.node(id).and_then(profile_of);
+    let mut first = None;
+    for p in line.iter_segments().flat_map(|s| [0.1, 0.5, 0.9].map(|t| s.eval(t))) {
+        let id = near(p)?;
+        if profile(*first.get_or_insert(id)) != profile(id) {
+            return None;
+        }
+    }
+    first
 }
 
 /// The pieces that the draft on artboard `board` was given, as long as all of them still fit its lines.
@@ -156,8 +217,9 @@ fn known_piece(doc: &Document, group: NodeId, lines: &[Line]) -> Option<DraftPie
 fn drawn_piece(doc: &Document, found: bridge::Found, name: Option<String>) -> DraftPiece {
     let on = |id: NodeId| doc.node(id).filter(|n| bridge::is_notch(n))?.path_data()?.subpaths.first()?.anchors.first().map(|a| to_cm(a.p));
     let notches = found.others.iter().filter_map(|(id, _)| on(*id)).collect();
-    let inner = found.piece.inner.into_iter().zip(found.lines.iter().map(|(id, _)| is_dashed(doc, *id))).collect();
-    DraftPiece { name, known_as: None, outline: found.piece.outline, inner, notches, finished: false }
+    let drawn = |id: NodeId| Drawn { dashed: is_dashed(doc, id), from: profiled(doc, id) };
+    let inner = found.piece.inner.into_iter().zip(found.lines.iter().map(|(id, _)| drawn(*id))).collect();
+    DraftPiece { name, known_as: None, outline: found.piece.outline, edge: profiled(doc, found.outline), inner, notches, finished: false }
 }
 
 /// [`draft_at`] with the finished pieces of the artboard, too: what can be copied from it.
@@ -175,7 +237,17 @@ pub fn copyable_at(doc: &Document, isolation: Option<NodeId>, at: Point) -> Draf
     draft
 }
 
-/// Is path `id` drawn dashed, as construction lines are?
+/// Is path `id` a construction line? Its line profile tells; without one, it is when it is drawn dashed.
 pub fn is_dashed(doc: &Document, id: NodeId) -> bool {
-    doc.node(id).and_then(|n| n.appearance.stroke()).is_some_and(|s| s.dash.is_some())
+    doc.node(id).is_some_and(|n| role_of(n) == Role::Construction)
+}
+
+/// May path `id` bound a piece of a draft? Construction lines and lines drawn to cut along do not.
+pub fn bounds(doc: &Document, id: NodeId) -> bool {
+    doc.node(id).is_some_and(|n| role_of(n) == Role::Main)
+}
+
+/// `id` when that path has a line profile.
+fn profiled(doc: &Document, id: NodeId) -> Option<NodeId> {
+    doc.node(id).and_then(profile_of).map(|_| id)
 }

@@ -1086,6 +1086,8 @@ pub use flatten::FlattenerPreset;
 
 /// A saved Gradient panel preset ([`crate::Prefs::gradient_presets`]) and a row of the Presets list.
 pub use gradpresets::{GradientPreset, GradientPresetEntry};
+/// The line profiles of patterns ([`crate::Prefs::line_profiles`]).
+pub use schnitt::profiles::{LineLook, LineProfile, LineProfiles};
 
 /// A saved Image Trace preset ([`crate::Prefs::trace_presets`]), and a change to the saved presets.
 pub use buildcmds::{TracePreset, TracePresetChange};

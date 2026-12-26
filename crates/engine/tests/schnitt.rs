@@ -46,6 +46,10 @@ mod export;
 #[path = "schnitt/pockets.rs"]
 mod pockets;
 
+/// What lines look like and what they are for.
+#[path = "schnitt/profiles.rs"]
+mod profiles;
+
 /// 0.1 mm.
 const TENTH: f64 = 0.01;
 

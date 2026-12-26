@@ -61,6 +61,18 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{path?, all?, allowance?, unfold?} write the pattern pieces as a DXF for programs that sew in 3D (schnitt.dxf) to path; without one a dialog asks which pieces, with or without seam allowance, and then where → {path, bytes, pieces, warnings}",
     ),
     (
+        crate::schnitt::profiles::SAVE,
+        "Save as New Line Profile…",
+        "",
+        "{name?} save the look of the selected lines as a new line profile (schnitt.profileSave); without a name a dialog asks for it",
+    ),
+    (
+        crate::schnitt::profiles::MANAGE,
+        "Manage Line Profiles…",
+        "",
+        "{} open the list of line profiles: change how they look, rename or delete the saved ones, reset the built-in ones (schnitt.profileSet, schnitt.profileDelete)",
+    ),
+    (
         crate::schnitt::layout::PRINT,
         "Print Sheets",
         "",

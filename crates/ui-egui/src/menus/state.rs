@@ -50,6 +50,7 @@ pub fn checked(app: &VectorcraftApp, id: &str, p: &Value) -> Option<bool> {
         found
     };
     Some(match id {
+        crate::schnitt::profiles::APPLY => crate::schnitt::profiles::is_current(app, p),
         "type.orientation.vertical" | "type.orientation.horizontal" => {
             crate::panels::character::shared_text_flag(app, |t| t.vertical) == Some(id == "type.orientation.vertical")
         }
@@ -416,6 +417,9 @@ pub(super) fn why_off_with_graph_selection(app: &VectorcraftApp, id: &str, graph
     if id == "path.join" {
         return vectorcraft_engine::cmd::can_join_selection(&app.session).err().map(Some);
     }
+    if id == crate::schnitt::profiles::APPLY {
+        return app.session.takes_line_profile().err().map(Some);
+    }
     if let Some(c) = vectorcraft_engine::find_command(id) {
         return match (c.enabled)(&app.session) {
             Ok(()) if matches!(id, "graph.setData" | "graph.setType" | "graph.column" | "graph.marker") => {
@@ -553,6 +557,7 @@ fn ui_enabled(app: &VectorcraftApp, id: &str, document_shown: impl FnOnce() -> b
         | crate::schnitt::layout::LAY_OUT
         | crate::schnitt::layout::SAVE_PDF
         | crate::schnitt::layout::PRINT => app.session.active().is_some(),
+        crate::schnitt::profiles::SAVE => document_shown() && app.session.takes_line_profile().is_ok(),
         // The browser only picks files.
         crate::schnitt::macro_menu::FOLDER => !crate::io::is_web(app),
         "ui.rasterEffectsSettingsDialog" | "ui.svgFilterDialog" | "ui.importSvgFilter" => document_shown(),

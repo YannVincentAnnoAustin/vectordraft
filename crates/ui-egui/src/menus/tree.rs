@@ -37,6 +37,8 @@ pub struct Listed {
     pub recent_fonts: Vec<String>,
     /// The Macro menu: the basic blocks of the remembered folder, by name and path.
     pub macro_blocks: Vec<(String, String)>,
+    /// Pattern Cutting › Line Profile: the saved line profiles.
+    pub line_profiles: Vec<String>,
 }
 
 impl Listed {
@@ -49,6 +51,7 @@ impl Listed {
             svg_filters: app.session.active().map(|st| crate::dialogs::svg_filter::own_names(&st.doc.svg_filters)).unwrap_or_default(),
             recent_fonts: app.recent_fonts().to_vec(),
             macro_blocks: app.ui.macro_blocks.blocks.clone(),
+            line_profiles: crate::schnitt::profiles::saved_names(app),
         }
     }
 }
@@ -483,7 +486,7 @@ fn built_in_tree(english_names: bool, listed: &Listed) -> Vec<(&'static str, Vec
                 ),
             ],
         ),
-        (crate::schnitt::NAME, crate::schnitt::menu()),
+        (crate::schnitt::NAME, crate::schnitt::menu(&listed.line_profiles)),
         (crate::schnitt::macro_menu::NAME, crate::schnitt::macro_menu::menu(&listed.macro_blocks)),
         (
             "Type",

@@ -11299,3 +11299,39 @@ file-filter	Applications	Anwendungen
 @msg	These parts of the basic block could not be worked out: {names}	Diese Teile des Grundschnitts lassen sich nicht berechnen: {names}
 @msg	The basic block does not ask for the measure {name}	Der Grundschnitt fragt nicht nach dem Maß {name}
 @msg	Some objects of this draft block could not be worked out	Manches in diesem Entwurfsblock ließ sich nicht berechnen
+	Line Profile	Linien-Profil
+	Line Profiles	Linien-Profile
+	Main Line	Hauptlinie
+	Construction Line	Hilfslinie
+	Cutting Line	Schnittlinie
+	Save as New Line Profile…	Als neues Profil speichern …
+	Save as New Line Profile	Als neues Profil speichern
+	Manage Line Profiles…	Profile verwalten …
+	List Line Profiles	Linien-Profile auflisten
+	Change Line Profile	Linien-Profil ändern
+	Delete Line Profile	Linien-Profil löschen
+	Saved the line profile {name}	Linien-Profil „{name}“ gespeichert
+	Colour, weight, dashes, caps and corners are taken from the selected line.	Farbe, Stärke, Strichelung, Enden und Ecken kommen von der ausgewählten Linie.
+	Bounds pattern pieces	Begrenzt Schnittteile
+	Bounds no pattern piece	Begrenzt kein Schnittteil
+	Bounds no pattern piece; you can cut along it	Begrenzt kein Schnittteil; du kannst an ihr entlang schneiden
+	Lines you have drawn stay as they are until you choose the profile for them again.	Schon gezeichnete Linien bleiben, wie sie sind, bis du das Profil für sie noch einmal wählst.
+	For a new profile, right-click a line that looks as it should and choose Save as New Line Profile.	Für ein neues Profil: Rechtsklick auf eine Linie, die so aussieht, wie sie soll, dann „Als neues Profil speichern“.
+@msg	Select one or more lines first	Wähle zuerst eine oder mehrere Linien aus
+@msg	The lines are locked or hidden	Die Linien sind gesperrt oder ausgeblendet
+@msg	Only lines take a line profile. Marks, labels and the edge of a seam allowance keep their look	Nur Linien bekommen ein Linien-Profil. Markierungen, Beschriftungen und der Rand der Nahtzugabe behalten ihr Aussehen
+@msg	An outline is now a line that bounds nothing, so it is no pattern piece any more. Choose Main Line to make it one again	Ein Umriss begrenzt jetzt nichts mehr und ist kein Schnittteil mehr. Wähle „Hauptlinie“, dann ist er wieder eines
+@msg	Some lines are locked or hidden and stayed as they are	Manche Linien sind gesperrt oder ausgeblendet und blieben, wie sie sind
+@msg	The selected lines look different. Select one that looks as the profile should	Die ausgewählten Linien sehen verschieden aus. Wähle eine aus, die so aussieht, wie das Profil sein soll
+@msg	The line needs a stroke in one plain colour	Die Linie braucht eine Kontur in einer einzelnen Farbe
+@msg	The width must be from 0.05 to 100 pt	Die Stärke muss zwischen 0,05 und 100 pt liegen
+@msg	The miter limit must be from 1 to 500	Die Gehrungsgrenze muss zwischen 1 und 500 liegen
+@msg	The dashes must be up to 6 lengths from 0 to 1000 pt, not all 0	Die Strichelung besteht aus höchstens 6 Längen von 0 bis 1000 pt, nicht alle 0
+@msg	Give the line profile a name	Gib dem Linien-Profil einen Namen
+@msg	The name is too long: at most 60 letters	Der Name ist zu lang: höchstens 60 Zeichen
+@msg	There is already a line profile called {name}	Ein Linien-Profil „{name}“ gibt es schon
+@msg	There are 50 line profiles already. Delete one first	Es gibt schon 50 Linien-Profile. Lösche zuerst eines
+@msg	There is no line profile called {name}	Es gibt kein Linien-Profil „{name}“
+@msg	Only a built-in line profile has a first look to go back to	Nur ein mitgeliefertes Linien-Profil lässt sich zurücksetzen
+@msg	A built-in line profile keeps its name	Ein mitgeliefertes Linien-Profil behält seinen Namen
+@msg	A built-in line profile stays. Its look can be reset	Ein mitgeliefertes Linien-Profil bleibt. Sein Aussehen lässt sich zurücksetzen

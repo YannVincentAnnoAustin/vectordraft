@@ -85,6 +85,10 @@ pub fn context_items(app: &VectorcraftApp) -> Vec<Node> {
         if any(|k| matches!(k, NodeKind::Group { clip: false, .. })) {
             v.push(c("Ungroup", "object.ungroup"));
         }
+        // What the lines are for, with a check mark at the profile they have.
+        if app.session.takes_line_profile().is_ok() {
+            v.push(crate::schnitt::profiles::submenu(&crate::schnitt::profiles::saved_names(app)));
+        }
         let paths = any(|k| matches!(k, NodeKind::Path { .. }));
         v.push(c("Join", "path.join"));
         if paths {

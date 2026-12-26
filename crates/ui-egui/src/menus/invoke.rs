@@ -20,6 +20,7 @@ pub fn click_target(label: &str, id: &str, p: &Value) -> (String, Value) {
                 | crate::scripts_menu::COMMAND
                 | crate::dialogs::proof_setup::LOAD
                 | crate::schnitt::macro_menu::BLOCK
+                | crate::schnitt::profiles::APPLY
         );
     if dialog {
         return ("ui.paramDialog".into(), json!({"command": id, "label": label.trim_end_matches('…'), "params": p}));
