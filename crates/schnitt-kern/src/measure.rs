@@ -86,8 +86,13 @@ pub(crate) fn directions(line: &Line, i: usize) -> (Option<Vec2>, Option<Vec2>) 
     (arrive, leave)
 }
 
-/// Is point `i` a corner? The ends of an open line are.
+/// Is point `i` a corner, or meant to divide the line as one does? The ends of an open line do.
 pub fn is_corner(line: &Line, i: usize) -> bool {
+    line.nodes.get(i).is_some_and(|n| n.divides) || bends(line, i)
+}
+
+/// Does the line change its direction at point `i`, or end there?
+pub fn bends(line: &Line, i: usize) -> bool {
     match directions(line, i) {
         (Some(a), Some(b)) => a.cross(b).atan2(a.dot(b)).abs() > CORNER_DEGREES.to_radians(),
         _ => true,

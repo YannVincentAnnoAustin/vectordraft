@@ -7,9 +7,8 @@ use serde_json::{Value, json};
 use vectorcraft_tools::schnitt::bridge::{self, subpath_of};
 use vectorcraft_tools::schnitt::smooth::{COMMAND, Picked, WAYS, make, name_of, way_named};
 
-use super::super::draw2::set_geometry;
 use super::super::{CommandSpec, bad, cmd, has_doc, id_param, number_or, str_param};
-use super::{allowance, marks, point};
+use super::{allowance, marks, point, set_geometry};
 use crate::{EngineError, Result, Session};
 
 pub fn specs() -> Vec<CommandSpec> {

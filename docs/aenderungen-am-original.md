@@ -195,6 +195,17 @@ Die eigenen Teile sind `crates/schnitt-kern/src/draft.rs`, `crates/tools/src/sch
 | `crates/tools/src/lib.rs`, `crates/ui-egui/src/canvas/overlays.rs` | Ein Werkzeug kann eine Fläche einfärben (`Overlay::Tint`): „Rauskopieren“ zeigt so das Teil, das entsteht. |
 | `crates/tools/src/settings.rs`, `option_check.rs`, `catalog.rs`, `crates/ui-egui/src/chrome/hints.rs` | „Rauskopieren“ merkt sich, wie ausgewählt wird; neue Beschreibung und neue Hinweise. |
 
+## Eckpunkte und Kurvenpunkte
+
+Die eigenen Teile sind `crates/schnitt-kern/src/points.rs`, `crates/tools/src/schnitt/{points,point,curve,arrow}.rs`,
+`crates/engine/src/cmd/schnitt/points.rs` und `crates/ui-egui/src/schnitt/points.rs`. Ein Pfad mit der Notiz
+`schnitt-punkte` sagt über die Art seiner Ankerpunkte, welche die Linie teilen.
+
+| Datei | Was und warum |
+|---|---|
+| `crates/tools/src/direct.rs` | Der weiße Pfeil lässt in solchen Pfaden die Kurvenpunkte aus und nimmt eine Kurve von Eckpunkt zu Eckpunkt. Andere Pfade verhalten sich wie im Original. |
+| `crates/ui-egui/src/canvas/selection.rs` | Die ausgelassenen Punkte werden nicht gezeichnet. |
+
 ## Ein Fehler in der Geometrie-Bibliothek
 
 Die Bibliothek `kurbo` (0.13.1, auch 0.13.2) rechnet ungenau, wo eine Gerade eine gleichmäßig

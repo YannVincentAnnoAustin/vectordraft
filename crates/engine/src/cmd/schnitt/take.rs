@@ -3,20 +3,20 @@
 
 use std::sync::Arc;
 
-use craft_geom::{Affine, PathData, Rect, Vec2};
+use craft_geom::{Affine, Rect, Vec2};
 use schnitt_kern::Line;
 use schnitt_kern::draft::{lines_on, off};
 use serde_json::{Value, json};
 use vectorcraft_color::Paint;
 use vectorcraft_doc::{Appearance, Dash, Document, Node, NodeId};
-use vectorcraft_tools::schnitt::bridge::{self, PT_PER_CM, subpath_of, to_cm};
+use vectorcraft_tools::schnitt::bridge::{self, PT_PER_CM, to_cm};
 use vectorcraft_tools::schnitt::copy::NO_AREA;
 use vectorcraft_tools::schnitt::draft::{Construction, Draft, DraftPiece, Drawn, Stroked, draft_without};
 use vectorcraft_tools::schnitt::profile;
 
 use super::super::panelcmds::beside_artboards;
 use super::super::{CommandSpec, bad, cmd, has_doc, id_param, switch_or};
-use super::{HAIR, MARGIN, black, layout, marks, parts, point};
+use super::{HAIR, MARGIN, black, layout, line_path, marks, parts, point};
 use crate::{Result, Session};
 
 const COMMAND: &str = "schnitt.take";
@@ -170,7 +170,7 @@ pub(super) fn drawn(d: &mut Document, line: &Line, width: f64, dashed: bool) -> 
     if let Some(stroke) = look.stroke_mut().filter(|_| dashed) {
         stroke.dash = Some(Dash { pattern: DASHES.to_vec(), ..Dash::default() });
     }
-    Node::path(d.alloc_id(), PathData::single(subpath_of(line)), look)
+    line_path(d.alloc_id(), line, look)
 }
 
 /// Keep `pieces` in the group of a draft, hidden, so that they can be taken from it exactly later.

@@ -254,7 +254,7 @@ fn point_along(line: &Line, i: usize, cm: f64, on: bool) -> Option<Point> {
 fn without_step(mut outline: Line) -> Option<Line> {
     let (a, b) = (*outline.nodes.first()?, *outline.nodes.get(1)?);
     let p = a.p.midpoint(b.p);
-    let one = Node { p, h_in: if a.h_in == a.p { p } else { a.h_in }, h_out: if b.h_out == b.p { p } else { b.h_out }, smooth: false };
+    let one = Node::new(p, if a.h_in == a.p { p } else { a.h_in }, if b.h_out == b.p { p } else { b.h_out });
     outline.nodes.splice(0..2, [one]);
     (a.p.distance(b.p) < STEP + ON).then_some(outline)
 }

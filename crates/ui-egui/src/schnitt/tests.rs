@@ -68,6 +68,7 @@ fn every_text_has_a_german_translation() {
         include_str!("label.rs"),
         include_str!("layout.rs"),
         include_str!("smooth.rs"),
+        include_str!("points.rs"),
         include_str!("profiles.rs"),
         include_str!("dxf.rs")
     );

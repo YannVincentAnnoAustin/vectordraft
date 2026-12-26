@@ -4,6 +4,7 @@
 use craft_geom::{Anchor, AnchorKind, PathData, Point, SubPath};
 use schnitt_kern::allowance::Corner;
 use schnitt_kern::allowance::keep::{self, Given};
+use schnitt_kern::measure::{bends, is_corner};
 use schnitt_kern::{Line, Node as Knot, Piece};
 use vectorcraft_doc::{Document, Node, NodeId, NodeKind};
 
@@ -44,6 +45,10 @@ pub const WHOLE: &str = "schnitt-teil";
 
 /// The object data in which a line of a draft has the names of the pieces it was drawn for, one a row.
 pub const OF: &str = "schnitt-gehoert-zu";
+
+/// The object data that marks a path whose anchors tell which of its points divide it: a corner anchor
+/// does, a smooth one only shapes the curve. In a path without it only the corners of the line do.
+pub const POINTS: &str = "schnitt-punkte";
 
 /// The names that tell nothing about a piece: what the tools call one that got no other yet.
 const NO_NAMES: [&str; 3] = ["Schnittteil", "Testschnitt", "Umriss"];
@@ -111,7 +116,7 @@ pub fn is_grain(n: &Node) -> bool {
 /// (pt). Empty once the outline is corrected, and for any other path.
 pub fn doubled(n: &Node) -> Vec<Vec<Point>> {
     let outline = outline_path(n).filter(|_| data(n, DOUBLED).is_some());
-    let rows = outline.map(|sp| schnitt_kern::overlap::overlaps(&line_of(sp))).unwrap_or_default();
+    let rows = outline.map(|sp| schnitt_kern::overlap::overlaps(&line_in(n, sp))).unwrap_or_default();
     rows.into_iter().map(|row| row.into_iter().map(to_pt).collect()).collect()
 }
 
@@ -176,21 +181,65 @@ pub struct Found {
     pub cutting: Option<NodeId>,
 }
 
-/// A subpath in centimetres. Points that lie on each other, as other programs write them, are one.
-pub fn line_of(sp: &SubPath) -> Line {
-    let nodes = sp.anchors.iter().map(|a| Knot { p: to_cm(a.p), h_in: to_cm(a.h_in), h_out: to_cm(a.h_out), smooth: a.kind == AnchorKind::Smooth });
-    Line { nodes: nodes.collect(), closed: sp.closed }.without_doubles()
+/// Do the anchors of path `n` tell which of its points divide it ([`POINTS`])?
+pub fn tells_points(n: &Node) -> bool {
+    data(n, POINTS).is_some()
 }
 
+/// Note on `n` that its anchors tell which of its points divide it, as [`subpath_of`] writes them.
+pub fn note_points(n: &mut Node) {
+    set_data(n, POINTS, Some("1".into()));
+}
+
+/// Does anchor `a` of path `n` only shape a curve? Such a point is for the Curve tool: the others
+/// neither show nor take it.
+pub fn only_shapes(n: &Node, a: &Anchor) -> bool {
+    a.kind == AnchorKind::Smooth && (a.h_in != a.p || a.h_out != a.p) && tells_points(n)
+}
+
+/// Subpath `sp` of path `n` in centimetres. Points that lie on each other, as other programs write them, are one.
+pub fn line_in(n: &Node, sp: &SubPath) -> Line {
+    line_as(sp, tells_points(n))
+}
+
+/// The first subpath of path `n` in centimetres.
+pub fn first_line(n: &Node) -> Option<Line> {
+    n.path_data()?.subpaths.first().map(|sp| line_in(n, sp))
+}
+
+/// `line` as it is read again once it is written.
+pub fn as_read(line: &Line) -> Line {
+    line_as(&subpath_of(line), true)
+}
+
+/// A subpath on its own in centimetres: nothing tells which of its points divide it.
+pub fn line_of(sp: &SubPath) -> Line {
+    line_as(sp, false)
+}
+
+fn line_as(sp: &SubPath, points: bool) -> Line {
+    let nodes = sp.anchors.iter().map(|a| Knot {
+        smooth: a.kind == AnchorKind::Smooth,
+        divides: points && a.kind == AnchorKind::Corner,
+        ..Knot::new(to_cm(a.p), to_cm(a.h_in), to_cm(a.h_out))
+    });
+    let mut line = Line { nodes: nodes.collect(), closed: sp.closed }.without_doubles();
+    // A corner needs no note: once it is straightened, the line runs through it.
+    let bent: Vec<bool> = (0..line.nodes.len()).map(|i| bends(&line, i)).collect();
+    line.nodes.iter_mut().zip(bent).for_each(|(n, bent)| n.divides &= !bent);
+    line
+}
+
+/// `line` on the page. Its anchors tell which points divide it: a path that gets it is noted so ([`note_points`]).
 pub fn subpath_of(line: &Line) -> SubPath {
-    let anchor = |n: &Knot| {
+    let anchor = |(i, n): (usize, &Knot)| {
         let p = to_pt(n.p);
         let handle = |h: Point| if h == n.p { p } else { to_pt(h) };
         let mut a = Anchor::with_handles(p, handle(n.h_in), handle(n.h_out));
-        a.kind = if n.smooth { AnchorKind::Smooth } else { AnchorKind::Corner };
+        a.kind = if is_corner(line, i) { AnchorKind::Corner } else { AnchorKind::Smooth };
         a
     };
-    SubPath::new(line.nodes.iter().map(anchor).collect(), line.closed)
+    SubPath::new(line.nodes.iter().enumerate().map(anchor).collect(), line.closed)
 }
 
 /// The path of node `n` when it can be the outline of a piece: closed, in one part and not given a
@@ -265,7 +314,7 @@ pub fn piece_of(doc: &Document, id: NodeId) -> Option<Found> {
     let outline = outline_of(doc, id)?;
     let own = doc.node(outline)?;
     let sp = outline_path(own)?;
-    let piece = Piece { outline: line_of(sp), inner: vec![] };
+    let piece = Piece { outline: line_in(own, sp), inner: vec![] };
     // A point drawn or taken away since makes other seams: what was given goes to those it is meant for.
     let given = given_of(own).map(|g| keep::carried(&g, &piece.outline));
     let mut found = Found { outline, piece, lines: vec![], others: vec![], given, other_side: data(own, FOLDED).is_some(), cutting: None };
@@ -287,7 +336,7 @@ pub fn piece_of(doc: &Document, id: NodeId) -> Option<Found> {
                     continue;
                 }
                 for (i, other) in path.subpaths.iter().enumerate() {
-                    found.piece.inner.push(line_of(other));
+                    found.piece.inner.push(line_in(n, other));
                     found.lines.push((n.id, i));
                 }
             }

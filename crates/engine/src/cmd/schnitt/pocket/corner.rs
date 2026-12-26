@@ -7,9 +7,8 @@ use vectorcraft_doc::{Document, NodeId};
 use vectorcraft_tools::schnitt::bridge::{self, Found, subpath_of};
 use vectorcraft_tools::schnitt::pocket::place::down_of;
 
-use super::super::super::draw2::set_geometry;
 use super::super::placket::given_for;
-use super::super::{allowance, marks};
+use super::super::{allowance, marks, set_geometry};
 use crate::Result;
 
 /// A notch this near to an edge is on it (cm).

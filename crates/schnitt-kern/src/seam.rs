@@ -213,13 +213,13 @@ fn grow(line: &mut Line, end: usize, by: kurbo::Vec2) -> usize {
     let to: Point = n.p + by;
     let out = if n.h_out == n.p { to } else { n.h_out + by };
     if is_straight {
-        *n = Node { p: to, h_in: to, h_out: out, smooth: false };
+        *n = Node::new(to, to, out);
         return end;
     }
     // A curve keeps its shape and goes on straight from its old end.
-    let old = Node { h_out: n.p, smooth: true, ..*n };
+    let old = Node { h_out: n.p, smooth: true, divides: false, ..*n };
     *n = old;
-    line.nodes.insert(end + 1, Node { p: to, h_in: to, h_out: out, smooth: false });
+    line.nodes.insert(end + 1, Node::new(to, to, out));
     end + 1
 }
 

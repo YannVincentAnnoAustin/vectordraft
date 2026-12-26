@@ -56,7 +56,7 @@ pub fn lines_near(doc: &Document, isolation: Option<NodeId>, p: Point, reach: f6
         if only.closed || !path.control_bounds().is_some_and(|b| b.inflate(reach, reach).contains(p)) {
             return;
         }
-        let line = bridge::line_of(only);
+        let line = bridge::line_in(n, only);
         if let Some(d) = line.nearest(at).map(|q| q.distance).filter(|d| *d * PT_PER_CM <= reach)
             && editable(n.id)
             && crate::in_isolation(doc, root, n.id)

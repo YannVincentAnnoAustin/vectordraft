@@ -19,23 +19,26 @@ pub struct Node {
     pub h_out: Point,
     /// The line runs through the point without a corner.
     pub smooth: bool,
+    /// The line is divided here though it runs through the point without a corner: one seam ends and
+    /// the next begins, as at a corner.
+    pub divides: bool,
 }
 
 impl Node {
     pub fn corner(p: impl Into<Point>) -> Self {
         let p = p.into();
-        Self { p, h_in: p, h_out: p, smooth: false }
+        Self { p, h_in: p, h_out: p, smooth: false, divides: false }
     }
 
     pub fn new(p: impl Into<Point>, h_in: impl Into<Point>, h_out: impl Into<Point>) -> Self {
-        Self { p: p.into(), h_in: h_in.into(), h_out: h_out.into(), smooth: false }
+        Self { p: p.into(), h_in: h_in.into(), h_out: h_out.into(), smooth: false, divides: false }
     }
 
     pub fn turned(self, by: Affine) -> Self {
         // A handle that is on the point stays exactly on it.
         let p = by * self.p;
         let handle = |h: Point| if h == self.p { p } else { by * h };
-        Self { p, h_in: handle(self.h_in), h_out: handle(self.h_out), smooth: self.smooth }
+        Self { p, h_in: handle(self.h_in), h_out: handle(self.h_out), ..self }
     }
 
     pub(crate) fn without_out(self) -> Self {
@@ -120,7 +123,7 @@ impl Line {
             let k = (i + 1) % n;
             let (Some(a), Some(b)) = (self.nodes.get(i).copied(), self.nodes.get(k).copied()) else { break };
             let h_out = if b.h_out == b.p { a.p } else { b.h_out };
-            let one = Node { h_out, smooth: a.smooth && b.smooth, ..a };
+            let one = Node { h_out, smooth: a.smooth && b.smooth, divides: a.divides || b.divides, ..a };
             self.nodes.iter_mut().skip(i).take(1).for_each(|n| *n = one);
             self.nodes.remove(k);
         }
@@ -181,8 +184,17 @@ impl Line {
         }
         self.nodes.get_mut(seg)?.h_out = split.first_out;
         self.nodes.get_mut(next)?.h_in = split.last_in;
-        self.nodes.insert(seg + 1, Node { p: split.p, h_in: split.h_in, h_out: split.h_out, smooth: split.h_in != split.p });
+        self.nodes.insert(seg + 1, Node { smooth: split.h_in != split.p, ..Node::new(split.p, split.h_in, split.h_out) });
         Some(seg + 1)
+    }
+
+    /// Divide this line at its points that lie on one where one of `lines` is divided, too.
+    pub(crate) fn divided_as(mut self, lines: &[Line]) -> Self {
+        let places: Vec<Point> = lines.iter().flat_map(|l| &l.nodes).filter(|n| n.divides).map(|n| n.p).collect();
+        for n in &mut self.nodes {
+            n.divides |= places.iter().any(|p| p.distance(n.p) < DOUBLE);
+        }
+        self
     }
 
     /// Start a closed line at point `first` instead.
@@ -244,6 +256,6 @@ pub fn crosses_itself(outline: &Line) -> bool {
 
 /// `line` from its end to its start.
 pub fn backwards(line: &Line) -> Line {
-    let turned = |n: &Node| Node { p: n.p, h_in: n.h_out, h_out: n.h_in, smooth: n.smooth };
+    let turned = |n: &Node| Node { h_in: n.h_out, h_out: n.h_in, ..*n };
     Line { nodes: line.nodes.iter().rev().map(turned).collect(), closed: line.closed }
 }

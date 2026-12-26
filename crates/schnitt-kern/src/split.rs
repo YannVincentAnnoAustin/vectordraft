@@ -196,7 +196,7 @@ fn half(outline: &Line, seam: &Line, first: bool) -> Option<Half> {
 fn moved(n: Node, p: Point) -> Node {
     let by = p - n.p;
     let handle = |h: Point| if h == n.p { p } else { h + by };
-    Node { p, h_in: handle(n.h_in), h_out: handle(n.h_out), smooth: n.smooth }
+    Node { p, h_in: handle(n.h_in), h_out: handle(n.h_out), ..n }
 }
 
 /// The closed line that runs through `a` and then through `b`, which starts where `a` ends and ends

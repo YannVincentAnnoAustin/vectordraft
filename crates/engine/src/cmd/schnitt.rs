@@ -14,7 +14,7 @@ use vectorcraft_doc::{Appearance, Document, Node, NodeId, NodeKind, Scaling};
 use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of, to_cm, to_pt};
 use vectorcraft_tools::schnitt::profile;
 
-use super::draw2::{set_geometry, sibling_with};
+use super::draw2;
 use super::panelcmds::beside_artboards;
 use super::{CommandSpec, always, bad, cmd, finite_numbers, has_doc, id_param, number_or, str_param};
 use crate::{EngineError, Result, Session};
@@ -31,6 +31,7 @@ mod parts;
 mod picked;
 mod placket;
 mod pocket;
+mod points;
 pub mod profiles;
 mod room;
 mod round;
@@ -87,6 +88,7 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(formulas::specs());
     specs.extend(unfold::specs());
     specs.extend(pocket::specs());
+    specs.extend(points::specs());
     specs.extend(profiles::specs());
     specs.extend(round::specs());
     specs.extend(placket::specs());
@@ -134,7 +136,7 @@ fn along_line(s: &Session, p: &Value, found: &Found, id: NodeId) -> Result<(craf
     let d = &s.doc()?.doc;
     let n = d.node(id).ok_or(EngineError::NoNode(id))?;
     let drawn = match n.path_data().map(|d| d.subpaths.as_slice()) {
-        Some([only]) if !only.closed && id != found.outline => bridge::line_of(only),
+        Some([only]) if !only.closed && id != found.outline => bridge::line_in(n, only),
         _ => return Err(bad(TURN, "`line` must be an open path in one part")),
     };
     let near = match p.get("at").filter(|v| !v.is_null()) {
@@ -216,6 +218,27 @@ fn hairline(n: &mut Node) {
     profile::note(n, None);
     let paint = n.appearance.stroke().map_or_else(black, |s| s.paint.clone());
     n.appearance = Appearance::basic(Paint::None, paint, HAIR).into();
+}
+
+/// A new path with `line`.
+fn line_path(id: NodeId, line: &Line, look: Appearance) -> Node {
+    let mut n = Node::path(id, PathData::single(subpath_of(line)), look);
+    bridge::note_points(&mut n);
+    n
+}
+
+/// Give path `id` the geometry `path`, which [`subpath_of`] made.
+fn set_geometry(d: &mut Document, id: NodeId, path: PathData) -> Result<()> {
+    draw2::set_geometry(d, id, path)?;
+    d.node_mut(id).into_iter().for_each(bridge::note_points);
+    Ok(())
+}
+
+/// A copy of path `id` with the geometry `path`, which [`subpath_of`] made.
+fn sibling_with(d: &mut Document, id: NodeId, path: PathData) -> Result<Node> {
+    let mut n = draw2::sibling_with(d, id, path)?;
+    bridge::note_points(&mut n);
+    Ok(n)
 }
 
 fn black() -> Paint {
@@ -359,7 +382,7 @@ fn test_piece(s: &mut Session, p: &Value) -> Result<Value> {
         });
         let mut path = |line: &Line, name: &str, width: f64| {
             let id = d.alloc_id();
-            let mut n = Node::path(id, PathData::single(subpath_of(&line.turned(to))), Appearance::basic(Paint::None, black(), width));
+            let mut n = line_path(id, &line.turned(to), Appearance::basic(Paint::None, black(), width));
             n.name = Some(name.into());
             Arc::new(n)
         };

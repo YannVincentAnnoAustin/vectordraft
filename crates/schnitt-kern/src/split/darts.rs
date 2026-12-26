@@ -108,7 +108,7 @@ impl Net {
             if let Some(last) = nodes.last_mut() {
                 last.h_out = bent(c.p1, c.p0, last.p);
             }
-            nodes.push(Node { p, h_in: bent(c.p2, c.p3, p), h_out: p, smooth: false });
+            nodes.push(Node::new(p, bent(c.p2, c.p3, p), p));
         }
         Line { nodes, closed: false }
     }

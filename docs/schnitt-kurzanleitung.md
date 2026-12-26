@@ -24,6 +24,8 @@ die Änderung zurück, dann die Kopie.
 | Werkzeug | So geht es |
 |---|---|
 | Rauskopieren | Die erste Linie des Teils mit links anklicken, jede weitere mit rechts. Sobald das Teil eingefärbt ist, kopiert der nächste Linksklick (oder Enter) es auf einen neuen Schritt. Mehr dazu unter „Rauskopieren“. |
+| Punkt setzen | Auf eine Linie zeigen: Die orange Zahl ist der Abstand zur nächsten Ecke, an der Linie entlang gemessen. Klick setzt den Punkt dort. Oder das Maß tippen, etwa 7,5, und Enter. Mehr dazu unter „Eckpunkte und Kurvenpunkte“. |
+| Kurve | Eine Linie anklicken und an den runden Punkten oder ihren Griffen ziehen. Die Ecken bleiben stehen. |
 | Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. ⇧ hält sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel. Dann das Teil anklicken, das sich drehen soll: Der Abnäher geht zu. Oder am Teil ziehen, oder cm bzw. Prozent eintippen. Auf den Millimeter genau: Zeichne die Linie vorher mit dem Zeichenstift oder Liniensegment-Werkzeug und klicke sie an, dann wird genau auf ihr geschnitten. Sie muss gerade sein und bis zur Abnäherspitze und zum Rand reichen (ohne Abnäher von Kante zu Kante; höchstens 1 mm daneben, was über den Rand steht, zählt nicht). Nach dem Drehen ist die gezeichnete Linie weg. In einem losen Entwurf ohne Abnäher zeichne sie gestrichelt oder gib ihr das Linien-Profil „Schnittlinie“. |
 | Teil teilen | Von Kante zu Kante ziehen, oder eine gezeichnete Linie anklicken, die über das Teil läuft. Lässt du mitten im Teil los, geht die Linie mit jedem Klick weiter; am Rand oder mit Enter ist sie fertig, ⌫ nimmt die letzte Ecke zurück, Esc verwirft sie. ⇧ hält sie senkrecht, waagerecht oder in 45°. Danach stehen beide neuen Nähte mit Länge und Unterschied im Fenster. |
 | Sperren | Eine oder mehrere Linien von Kante zu Kante ziehen. Öffnung am Anfang und am Ende eintippen, 0 ist der Drehpunkt, unter 0 schiebt übereinander. Bei zwei Linien lassen sich weitere gleichmäßig dazwischenlegen. Enter. |
@@ -64,6 +66,23 @@ sie waren: gestrichelt heißt Hilfslinie. Kopien aus einem Entwurf behalten Auss
   mitgelieferten lassen sich zurücksetzen.
 - Änderst du ein Profil, bleiben schon gezeichnete Linien, wie sie sind. Wähle das Profil für sie noch einmal,
   dann übernehmen sie es.
+
+## Eckpunkte und Kurvenpunkte
+
+| Punkt | Zeichen | Was er tut |
+|---|---|---|
+| Eckpunkt | Quadrat | Teilt die Linie: Hier endet eine Naht und die nächste beginnt. Der weiße Pfeil sieht und bewegt ihn. |
+| Kurvenpunkt | Kreis | Formt nur die Kurve. Die Linie läuft durch, beim Schneiden, Messen und Ausrunden. Nur das Werkzeug „Kurve“ zeigt und bewegt ihn. |
+
+- **Einen Punkt genau setzen:** Mit „Punkt setzen“ auf die Linie zeigen, das Maß tippen und Enter drücken. Gemessen wird
+  von der Ecke, die näher am Mauszeiger ist, immer an der Linie entlang. Komma und Punkt gelten beide. Der Punkt
+  ist ein Eckpunkt, die Form der Linie ändert sich nicht. Eine Nahtzugabe läuft weiter wie vorher.
+- **Punktart ändern:** In „Punkt setzen“ und „Kurve“ mit der rechten Maustaste auf den Punkt klicken. Aus dem Eckpunkt wird
+  ein Kurvenpunkt und umgekehrt. Bei einer spitzen Ecke und am Ende einer Linie geht das nicht, das Programm sagt es dir.
+- **Der weiße Pfeil** nimmt eine Kurve immer von Eckpunkt zu Eckpunkt. Ziehst du daran, wandert das ganze Stück und
+  behält seine Form.
+- In eingefügten Grundschnitten und in allem, was die Schnitt-Werkzeuge zeichnen, gilt das sofort. Eine Linie aus dem Zeichenstift
+  verhält sich wie in Illustrator, bis du in ihr zum ersten Mal einen Punkt setzt oder umwandelst.
 
 ## Rauskopieren
 

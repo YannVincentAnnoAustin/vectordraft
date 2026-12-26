@@ -111,13 +111,9 @@ pub fn board_at(doc: &Document, p: Point) -> Option<usize> {
 pub fn on_piece(doc: &Document, isolation: Option<NodeId>, at: Point, reach: f64) -> bool {
     let p = to_cm(at);
     bridge::outlines(doc, isolation).into_iter().any(|id| {
-        let Some(path) = doc.node(id).and_then(|n| n.path_data()) else { return false };
+        let Some((n, path)) = doc.node(id).and_then(|n| Some((n, n.path_data()?))) else { return false };
         let near = path.control_bounds().is_some_and(|b| b.inflate(reach, reach).contains(at));
-        near && path
-            .subpaths
-            .first()
-            .map(bridge::line_of)
-            .is_some_and(|l| meet::inside(&l.to_path(), p) || l.nearest(p).is_some_and(|n| n.distance * PT_PER_CM <= reach))
+        near && bridge::first_line(n).is_some_and(|l| meet::inside(&l.to_path(), p) || l.nearest(p).is_some_and(|n| n.distance * PT_PER_CM <= reach))
     })
 }
 

@@ -8,9 +8,8 @@ use schnitt_kern::{Line, measure};
 use serde_json::{Value, json};
 use vectorcraft_tools::schnitt::bridge::{PT_PER_CM, subpath_of, to_cm};
 
-use super::super::draw2::set_geometry;
 use super::super::{CommandSpec, bad, cmd, finite_numbers, has_doc, number_or};
-use super::{allowance, marks, piece};
+use super::{allowance, marks, piece, set_geometry};
 use crate::{Result, Session};
 
 const COMMAND: &str = "schnitt.round";

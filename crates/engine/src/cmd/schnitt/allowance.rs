@@ -69,7 +69,7 @@ fn warn_of(notes: &[Note], given: &[Given], out: &mut Value) {
 /// cutting line. Returns the line and what is worth knowing about it.
 pub(super) fn renew(d: &mut Document, id: NodeId, old: Option<NodeId>, outline: &Line, given: &[Given]) -> Result<Option<(NodeId, Vec<Note>)>> {
     // The note is for the seams of the outline as it is read back, where points that lie on each other are one.
-    let read = bridge::line_of(&subpath_of(outline));
+    let read = bridge::as_read(outline);
     let given = if read.nodes.len() == outline.nodes.len() { given.to_vec() } else { keep::moved((outline, given), &read, keep::USUAL, |p| p) };
     if let Some(n) = d.node_mut(id) {
         bridge::set_data(n, GIVEN, Some(bridge::given_text(&given)));

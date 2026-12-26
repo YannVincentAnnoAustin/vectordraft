@@ -10,12 +10,11 @@ use std::sync::Arc;
 use vectorcraft_doc::{Document, Node, NodeId, Scaling};
 use vectorcraft_tools::schnitt::bridge::{Found, subpath_of, to_cm};
 
-use super::super::draw2::set_geometry;
 use super::super::{CommandSpec, bad, cmd, has_doc, number_or, switch_or};
 use super::parts::right_of;
 use super::pocket::drawn;
 use super::room::{Room, settle, skin};
-use super::{HAIR, add_node, allowance, marks, piece};
+use super::{HAIR, add_node, allowance, marks, piece, set_geometry};
 use crate::{Result, Session};
 
 const PLACKET: &str = "schnitt.placket";

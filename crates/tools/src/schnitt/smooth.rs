@@ -64,8 +64,9 @@ fn line(d: &Document, id: NodeId) -> Option<Line> {
     if let Some(found) = bridge::piece_of(d, id).filter(|f| f.outline == id) {
         return Some(found.piece.outline);
     }
-    match d.node(id)?.path_data()?.subpaths.as_slice() {
-        [only] if !only.closed => Some(bridge::line_of(only)).filter(|l| l.segments() > 0),
+    let n = d.node(id)?;
+    match n.path_data()?.subpaths.as_slice() {
+        [only] if !only.closed => Some(bridge::line_in(n, only)).filter(|l| l.segments() > 0),
         _ => None,
     }
 }

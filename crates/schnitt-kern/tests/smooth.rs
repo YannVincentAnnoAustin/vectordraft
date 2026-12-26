@@ -17,7 +17,7 @@ fn curves(p: &[(f64, f64)]) -> Line {
     let at = |i: usize| p.get(i).copied().map(Point::from);
     let node = |i: usize| {
         let p = at(3 * i).unwrap();
-        Node { p, h_in: (3 * i).checked_sub(1).and_then(at).unwrap_or(p), h_out: at(3 * i + 1).unwrap_or(p), smooth: true }
+        Node { p, h_in: (3 * i).checked_sub(1).and_then(at).unwrap_or(p), h_out: at(3 * i + 1).unwrap_or(p), smooth: true, divides: false }
     };
     Line { nodes: (0..=(p.len() - 1) / 3).map(node).collect(), closed: false }
 }

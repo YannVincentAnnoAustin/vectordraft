@@ -186,9 +186,9 @@ fn pieces(d: &Document, chosen: &[NodeId], along_grain: bool) -> Vec<Piece> {
     let piece = |outline: &NodeId| {
         let outline = *outline;
         let found = bridge::piece_of(d, outline)?;
-        let cutting = found.cutting.and_then(|id| d.node(id)).and_then(|n| n.path_data()).and_then(|p| p.subpaths.first());
+        let cutting = found.cutting.and_then(|id| d.node(id)).and_then(bridge::first_line);
         let upright = if along_grain { upright(d, &found) } else { Affine::IDENTITY };
-        let edge = cutting.map_or_else(|| found.piece.outline.clone(), bridge::line_of).turned(upright);
+        let edge = cutting.unwrap_or_else(|| found.piece.outline.clone()).turned(upright);
         let roots = bridge::group_of(d, outline).filter(|g| *g == root_of(d, outline)).map_or_else(
             || {
                 let mut all: Vec<NodeId> =

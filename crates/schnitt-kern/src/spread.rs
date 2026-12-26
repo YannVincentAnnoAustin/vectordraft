@@ -216,7 +216,7 @@ pub fn spread(piece: &Piece, openings: &[Opening], hold: Option<Point>, round: b
         if passed.iter().all(|p| (motion(*p) * node.p).distance(first * node.p) < SAME) {
             let (a, b) = (node.turned(first), node.turned(last));
             let h_out = if node.h_out == node.p { a.p } else { b.h_out + (a.p - b.p) };
-            nodes.push(Node { p: a.p, h_in: a.h_in, h_out, smooth: node.smooth && before == after });
+            nodes.push(Node { p: a.p, h_in: a.h_in, h_out, smooth: node.smooth && before == after, divides: node.divides });
             origin.push(was(i));
             continue;
         }
@@ -229,7 +229,7 @@ pub fn spread(piece: &Piece, openings: &[Opening], hold: Option<Point>, round: b
         if (to - from).dot(into + out) < 0.0 {
             let middle = from.midpoint(to);
             let shifted = |h: Point, p: Point, m: Affine| if h == p { middle } else { m * h + (middle - m * p) };
-            nodes.push(Node { p: middle, h_in: shifted(node.h_in, node.p, first), h_out: shifted(node.h_out, node.p, last), smooth: false });
+            nodes.push(Node::new(middle, shifted(node.h_in, node.p, first), shifted(node.h_out, node.p, last)));
             origin.push(was(i));
             continue;
         }

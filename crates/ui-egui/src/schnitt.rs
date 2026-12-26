@@ -41,11 +41,13 @@ pub mod macro_window;
 pub(crate) mod notice;
 pub(crate) mod overlap;
 mod pocket;
+mod points;
 pub mod profiles;
 mod smooth;
 use label::label_section;
 use layout::layout_section;
 use pocket::pocket_section;
+use points::{curve_section, point_section};
 use smooth::smooth_section;
 
 /// The panel's id (`window.panel {panel: "schnitt"}`).
@@ -270,6 +272,8 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
     match active.as_str() {
         turn::ID => turn_section(app, ui),
         copy::ID => copy_section(app, ui),
+        vectorcraft_tools::schnitt::point::ID => point_section(app, ui),
+        vectorcraft_tools::schnitt::curve::ID => curve_section(ui),
         split::ID => split_section(app, ui),
         spread::ID => spread_section(app, ui),
         unfold::ID => {

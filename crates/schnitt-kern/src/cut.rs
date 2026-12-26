@@ -507,7 +507,7 @@ fn join_legs(nodes: &mut Vec<Node>, visit: usize) -> Option<Line> {
     if even {
         // The handles move with their points, so that the seam keeps its shape.
         let moved = |h: Point, p: Point| if h == p { end } else { h + (end - p) };
-        nodes.push(Node { p: end, h_in: moved(last.h_in, last.p), h_out: moved(first.h_out, first.p), smooth: false });
+        nodes.push(Node::new(end, moved(last.h_in, last.p), moved(first.h_out, first.p)));
     } else {
         nodes.extend([last.without_out(), first.without_in()]);
     }

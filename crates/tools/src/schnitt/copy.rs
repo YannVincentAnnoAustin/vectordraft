@@ -40,7 +40,7 @@ pub fn draft_lines(doc: &Document, isolation: Option<NodeId>, at: Option<Point>)
         let NodeKind::Path { path, guide: false, clipping: false, .. } = &n.kind else { return };
         let on_board = board.is_none_or(|b| path.control_bounds().is_some_and(|r| b.x0 <= r.x1 && r.x0 <= b.x1 && b.y0 <= r.y1 && r.y0 <= b.y1));
         if on_board && !bridge::is_cutting_line(n) && !bridge::is_mark(n) && doc.is_visible(n.id) && crate::in_isolation(doc, root, n.id) {
-            out.extend(path.subpaths.iter().map(|sp| (n.id, bridge::line_of(sp))));
+            out.extend(path.subpaths.iter().map(|sp| (n.id, bridge::line_in(n, sp))));
         }
     });
     out

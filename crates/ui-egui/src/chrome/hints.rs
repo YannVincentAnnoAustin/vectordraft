@@ -810,6 +810,20 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
             ("Esc", true),
             (" starts anew", false),
         ],
+        "schnittPoint" => &[
+            ("Click", true),
+            (" a line to put a point there, or type its distance from the corner and press ", false),
+            ("Enter", true),
+            ("  |  ", false),
+            ("Right-click", true),
+            (" a point to change its kind", false),
+        ],
+        "schnittCurve" => &[
+            ("Drag", true),
+            (" a round point or its handles to bend the line  |  ", false),
+            ("Right-click", true),
+            (" a point to change its kind", false),
+        ],
         "schnittSmooth" => &[
             ("Click", true),
             (" two lines that become one rounded line  |  ", false),

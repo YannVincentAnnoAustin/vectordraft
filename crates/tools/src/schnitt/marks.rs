@@ -61,7 +61,7 @@ fn on_page(line: &Line) -> BezPath {
 }
 
 fn cutting_line(cx: &ToolContext, f: &Found) -> Option<Line> {
-    f.cutting.and_then(|id| cx.doc.node(id)).and_then(|n| n.path_data()).and_then(|p| p.subpaths.first()).map(bridge::line_of)
+    f.cutting.and_then(|id| cx.doc.node(id)).and_then(bridge::first_line)
 }
 
 /// The mark of the kind `which` asks for at `p`, and the line it is.
@@ -70,7 +70,7 @@ fn mark_at(cx: &ToolContext, p: Point, which: fn(&Node) -> bool) -> Option<(Node
     let near = |f: Found| {
         f.others.into_iter().find_map(|(id, _)| {
             let n = cx.doc.node(id).filter(|n| which(n))?;
-            let line = bridge::line_of(n.path_data()?.subpaths.first()?);
+            let line = bridge::first_line(n)?;
             (line.nearest(to_cm(p))?.distance * PT_PER_CM <= reach).then_some((id, line))
         })
     };

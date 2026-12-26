@@ -263,7 +263,7 @@ fn through(curves: &[kurbo::CubicBez], smooth: impl Fn(usize) -> bool) -> Line {
             last.h_out = out;
             last.smooth = i > 0 && smooth(i) && last.h_in != last.p && out != last.p;
         }
-        nodes.push(Node { p: c.p3, h_in: back, h_out: c.p3, smooth: false });
+        nodes.push(Node::new(c.p3, back, c.p3));
     }
     Line { nodes, closed: false }
 }

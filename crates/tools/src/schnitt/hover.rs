@@ -47,7 +47,7 @@ fn line_under(cx: &ToolContext, p: Point) -> Option<(Line, usize)> {
             && path.control_bounds().is_some_and(|b: Rect| b.inflate(reach, reach).contains(p))
         {
             for sp in &path.subpaths {
-                let line = bridge::line_of(sp);
+                let line = bridge::line_in(n, sp);
                 let Some(near) = line.nearest(at).filter(|q| q.distance * PT_PER_CM <= reach) else { continue };
                 if best.as_ref().is_none_or(|(d, ..)| near.distance < *d - 1e-9) {
                     best = Some((near.distance, line, near.seg));

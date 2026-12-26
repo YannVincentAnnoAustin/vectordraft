@@ -16,7 +16,13 @@ fn points_on_each_other_are_one() {
             line.nodes[i] = Node { h_out: n.p, ..n };
             line.nodes.insert(
                 i + 1,
-                Node { p: n.p + (gap, 0.0), h_in: n.p + (gap, 0.0), h_out: if n.h_out == n.p { n.p + (gap, 0.0) } else { n.h_out }, smooth: false },
+                Node {
+                    p: n.p + (gap, 0.0),
+                    h_in: n.p + (gap, 0.0),
+                    h_out: if n.h_out == n.p { n.p + (gap, 0.0) } else { n.h_out },
+                    smooth: false,
+                    divides: false,
+                },
             );
             let one = line.without_doubles();
             assert_eq!(one.nodes.len(), p.outline.nodes.len(), "{i} {gap}");

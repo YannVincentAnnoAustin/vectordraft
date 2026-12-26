@@ -18,12 +18,11 @@ use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of, to_
 use vectorcraft_tools::schnitt::copy::{NO_AREA, draft_lines};
 use vectorcraft_tools::schnitt::draft::{DraftPiece, copyable_at};
 
-use super::super::draw2::{set_geometry, sibling_with};
 use super::super::panelcmds::{artboards_art, beside_artboards, copy_artboard};
 use super::super::{CommandSpec, bad, cmd, finite_numbers, has_doc, id_param, number_or, switch_or};
 use super::room::{Room, skin};
 use super::take::{self, Made};
-use super::{allowance, black, picked, piece, point};
+use super::{allowance, black, line_path, picked, piece, point, set_geometry, sibling_with};
 use crate::{EngineError, Result, Session};
 
 const SPLIT: &str = "schnitt.split";
@@ -97,7 +96,7 @@ fn dividing_line(s: &Session, p: &Value, found: &Found, reach: f64) -> Result<(L
     };
     let n = s.doc()?.doc.node(id).ok_or(EngineError::NoNode(id))?;
     let drawn = match n.path_data().map(|d| d.subpaths.as_slice()) {
-        Some([only]) if !only.closed => bridge::line_of(only),
+        Some([only]) if !only.closed => bridge::line_in(n, only),
         _ => return Err(bad(SPLIT, "`line` must be an open path in one part")),
     };
     let line =
@@ -396,7 +395,7 @@ fn areas_out(s: &Session, points: &[Point], with_lines: bool) -> Result<(Vec<(No
 /// Draw the piece `copy`, whose lines look like those of the draft they are of, moved by `by` (pt).
 fn write_areas(d: &mut Document, parent: Option<NodeId>, draft: &[(NodeId, Line)], copy: &CopiedOut, name: String, by: Vec2) -> Result<Made> {
     let outline = d.alloc_id();
-    let mut path = Node::path(outline, PathData::single(subpath_of(&copy.outline)), Appearance::basic(Paint::None, black(), 1.0));
+    let mut path = line_path(outline, &copy.outline, Appearance::basic(Paint::None, black(), 1.0));
     path.name = Some("Umriss".into());
     let mut children = vec![Arc::new(path)];
     for (line, from) in &copy.inner {

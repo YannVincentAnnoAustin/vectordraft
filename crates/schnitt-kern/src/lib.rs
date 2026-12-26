@@ -23,6 +23,7 @@ pub mod overlap;
 pub mod picked;
 pub mod placket;
 pub mod pocket;
+pub mod points;
 pub mod recipe;
 pub mod sample;
 pub mod seam;

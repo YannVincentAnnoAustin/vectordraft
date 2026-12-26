@@ -257,6 +257,31 @@ fn srgba(color: Color32) -> Srgba {
     Srgba::rgb(channel(color.r()), channel(color.g()), channel(color.b()))
 }
 
+/// The path of `node` without the points of a pattern line that only shape it, which are for the Curve tool, and
+/// where each of its anchors is among those left.
+fn shown_path(node: &vectorcraft_doc::Node, path: &PathData, color: Color32) -> (EditPath, impl Fn(usize, usize) -> Option<KnotRef>) {
+    let hidden: Vec<Vec<usize>> = if vectorcraft_tools::schnitt::bridge::tells_points(node) {
+        let of = |sp: &craft_geom::SubPath| {
+            let shapes = |(i, a)| vectorcraft_tools::schnitt::bridge::only_shapes(node, a).then_some(i);
+            sp.anchors.iter().enumerate().filter_map(shapes).collect()
+        };
+        path.subpaths.iter().map(of).collect()
+    } else {
+        vec![]
+    };
+    let gone = move |si: usize| hidden.get(si).cloned().unwrap_or_default();
+    let mut edit = edit_path(node.id.0, path, color);
+    for (si, sp) in edit.subpaths.iter_mut().enumerate() {
+        for i in gone(si).into_iter().rev() {
+            sp.knots.remove(i);
+        }
+    }
+    (edit, move |si, ai| {
+        let gone = gone(si);
+        (!gone.contains(&ai)).then(|| KnotRef::new(si, ai - gone.iter().filter(|i| **i < ai).count()))
+    })
+}
+
 /// `path` as a path the anchors layer edits, keyed `key`, in `color`.
 fn edit_path(key: u64, path: &PathData, color: Color32) -> EditPath {
     let subpaths = path
@@ -328,17 +353,20 @@ pub(super) fn anchors(app: &VectorcraftApp, st: &DocState, tool: &str, tool_poin
             // The handles the tools drag ([`vectorcraft_tools::direct`]'s `handle_anchors`): a partial selection's, a
             // selected segment's, and those of a path selected itself under a tool that edits anchors.
             if partial.is_none() && segments.is_none() && !(drags_handles && c.id == *id) {
-                out.plain.push(edit_path(c.id.0, path, color));
-                plain.push((c.id.0, path.anchors().map(|(si, ai, _)| KnotRef::new(si, ai)).collect()));
+                let (edit, knot) = shown_path(c, path, color);
+                out.plain.push(edit);
+                plain.push((c.id.0, path.anchors().filter_map(|(si, ai, _)| knot(si, ai)).collect()));
                 return;
             }
-            let edit = edit_path(c.id.0, path, color);
+            let (edit, knot) = shown_path(c, path, color);
+            // A segment beside a point that is left out is never selected: it goes with its stretch of the line.
+            let segments = segments.filter(|s| s.iter().all(|(si, seg)| knot(*si, *seg).is_some()));
             if let Some(&(si, seg)) = segments.and_then(|s| s.iter().next()) {
-                segment.get_or_insert((c.id.0, KnotRef::new(si, seg)));
+                segment.get_or_insert((c.id.0, knot(si, seg).unwrap_or_else(|| KnotRef::new(si, seg))));
                 let mut endpoints = Vec::new();
                 let mut endpoint_refs = Vec::new();
                 for &(si, seg) in segments.into_iter().flatten() {
-                    if let Some(subpath) = edit.subpaths.get(si)
+                    if let Some((subpath, seg)) = edit.subpaths.get(si).zip(knot(si, seg).map(|k| k.knot))
                         && let Some((from, to)) = subpath.segment_ends(seg)
                         && let (Some(from), Some(to)) = (subpath.knots.get(from), subpath.knots.get(to))
                     {
@@ -361,7 +389,7 @@ pub(super) fn anchors(app: &VectorcraftApp, st: &DocState, tool: &str, tool_poin
             let knots: Vec<KnotRef> = path
                 .anchors()
                 .filter(|(si, ai, _)| partial.is_none_or(|set| set.contains(&(*si, *ai))))
-                .map(|(si, ai, _)| KnotRef::new(si, ai))
+                .filter_map(|(si, ai, _)| knot(si, ai))
                 .collect();
             if !knots.is_empty() {
                 chosen.push((c.id.0, knots));

@@ -84,6 +84,7 @@ use crate::guides::{HandleSnap, Leave, PointSnap, Targets};
 use crate::meshedit::{MeshEdit, grid_of};
 use crate::pathtype::{self, BracketDrag, near_bracket};
 use crate::rulerguide::GuideEdit;
+use crate::schnitt::bridge::only_shapes;
 use crate::select::{MoveSnap, held_on_path, hit_center, hold_point, is_area_type, is_path_type, matrix_json, release_guide_at, selection_bounds};
 use crate::{Action, Cursor, Mods, Overlay, PixelOp, PointerEvent, PointerKind, PressCmd, ScreenFrame, Tool, ToolContext, ToolKey};
 
@@ -713,8 +714,9 @@ fn hit_anchor(cx: &ToolContext, p: Point, tol: f64) -> Option<(NodeId, usize, us
             unselected_idx = i;
             break;
         }
-        if let Some(pd) = cx.doc.node(id).and_then(editable_path)
-            && let Some((si, ai, a)) = nearest_anchor(&pd, p, tol, cx.selection.partial(id))
+        if let Some(n) = cx.doc.node(id)
+            && let Some(pd) = editable_path(n)
+            && let Some((si, ai, a)) = nearest_anchor(n, &pd, p, tol, cx.selection.partial(id))
         {
             return Some((id, si, ai, a));
         }
@@ -739,8 +741,9 @@ fn hit_anchor(cx: &ToolContext, p: Point, tol: f64) -> Option<(NodeId, usize, us
     let check_foreground = covered.is_some() || fill.is_some_and(|h| lone_anchor_near(cx, p, tol, Some(h)));
     let fill = fill.or(covered.as_ref());
     let mut candidates = unselected.iter().copied().filter_map(|id| {
-        let pd = cx.doc.node(id).and_then(editable_path)?;
-        let (si, ai, a) = nearest_anchor(&pd, p, tol, None)?;
+        let n = cx.doc.node(id)?;
+        let pd = editable_path(n)?;
+        let (si, ai, a) = nearest_anchor(n, &pd, p, tol, None)?;
         fill.is_none_or(|h| (check_foreground && above(cx, p, id, h.leaf)) || anchor_in_fill(cx, id, p, tol, h)).then_some((id, si, ai, a))
     });
     let first = candidates.next()?;
@@ -795,10 +798,10 @@ pub fn over_selected_part(cx: &ToolContext, p: Point) -> bool {
     }
     selected_part_boxes(cx).iter().any(|&(id, b)| {
         b.inflate(tol, tol).contains(p)
-            && cx.doc.node(id).and_then(editable_path).is_some_and(|pd| {
+            && cx.doc.node(id).and_then(|n| Some((n, editable_path(n)?))).is_some_and(|(n, pd)| {
                 #[cfg(test)]
                 MEASURED_PARTS.set(MEASURED_PARTS.get() + 1);
-                nearest_anchor(&pd, p, tol, None).is_some()
+                nearest_anchor(n, &pd, p, tol, None).is_some()
             })
     })
 }
@@ -851,11 +854,12 @@ fn over_path_type_anchor(cx: &ToolContext, p: Point) -> bool {
     hit_anchor(cx, p, cx.point_tol()).is_some_and(|(id, ..)| cx.doc.node(id).is_some_and(is_path_type))
 }
 
-/// The anchor of `pd` within `tol` of `p` nearest to it: (subpath, anchor, where it is). Of anchors
-/// on top of each other, such as the two ends a cut leaves, one in `picked` comes first.
-fn nearest_anchor(pd: &PathData, p: Point, tol: f64, picked: Option<&BTreeSet<AnchorRef>>) -> Option<(usize, usize, Point)> {
+/// The anchor of `pd`, the path of `n`, within `tol` of `p` nearest to it: (subpath, anchor, where it is). Of anchors
+/// on top of each other, such as the two ends a cut leaves, one in `picked` comes first. A pattern line's points that only shape it are for the Curve tool.
+fn nearest_anchor(n: &Node, pd: &PathData, p: Point, tol: f64, picked: Option<&BTreeSet<AnchorRef>>) -> Option<(usize, usize, Point)> {
     let unpicked = |si: usize, ai: usize| !picked.is_some_and(|set| set.contains(&(si, ai)));
     pd.anchors()
+        .filter(|(.., a)| !only_shapes(n, a))
         .map(|(si, ai, a)| (si, ai, a.p))
         .filter(|(.., a)| a.distance(p) <= tol)
         .min_by(|x, y| x.2.distance(p).total_cmp(&y.2.distance(p)).then_with(|| unpicked(x.0, x.1).cmp(&unpicked(y.0, y.1))))
@@ -883,21 +887,23 @@ fn hit_frame_edge(cx: &ToolContext, p: Point, tol: f64) -> Option<(NodeId, Vec<A
 fn handle_anchors(cx: &ToolContext) -> Vec<(NodeId, usize, usize, Anchor)> {
     let mut v = vec![];
     for &id in &cx.selection.objects {
-        let Some(pd) = cx.doc.node(id).and_then(handle_path) else { continue };
+        let Some((n, pd)) = cx.doc.node(id).and_then(|n| Some((n, handle_path(n)?))) else { continue };
         let shown = cx.selection.partial(id);
-        v.extend(pd.anchors().filter(|(si, ai, _)| shown.is_none_or(|set| set.contains(&(*si, *ai)))).map(|(si, ai, a)| {
-            let mut a = *a;
-            if let Some(sp) = pd.subpaths.get(si) {
-                let (inside, outside) = cx.selection.handle_sides(id, si, ai, sp);
-                if !inside {
-                    a.h_in = a.p;
+        v.extend(pd.anchors().filter(|(.., a)| !only_shapes(n, a)).filter(|(si, ai, _)| shown.is_none_or(|set| set.contains(&(*si, *ai)))).map(
+            |(si, ai, a)| {
+                let mut a = *a;
+                if let Some(sp) = pd.subpaths.get(si) {
+                    let (inside, outside) = cx.selection.handle_sides(id, si, ai, sp);
+                    if !inside {
+                        a.h_in = a.p;
+                    }
+                    if !outside {
+                        a.h_out = a.p;
+                    }
                 }
-                if !outside {
-                    a.h_out = a.p;
-                }
-            }
-            (id, si, ai, a)
-        }));
+                (id, si, ai, a)
+            },
+        ));
     }
     if !cx.handles_multiple && v.len() > 1 {
         v.clear();
@@ -1271,7 +1277,8 @@ fn add_anchor_at(cx: &ToolContext, ev: &PointerEvent, p: Point) -> Option<Action
     let stored = to_stored(cx, id);
     let at = stored * p;
     // An anchor of a key its blend moves comes first where it is drawn, too.
-    if stored != Affine::IDENTITY && cx.doc.node(id)?.path_data().is_some_and(|pd| nearest_anchor(pd, at, point, None).is_some()) {
+    if stored != Affine::IDENTITY && cx.doc.node(id).is_some_and(|n| n.path_data().is_some_and(|pd| nearest_anchor(n, pd, at, point, None).is_some()))
+    {
         return None;
     }
     let (id, si, seg, t) = crate::draw2::segment_in(cx, [id], at, tol)?;
@@ -1844,8 +1851,9 @@ fn hovered_anchor(cx: &ToolContext, p: Point) -> Option<(NodeId, Point)> {
 fn hovered_anchor_with_hit(cx: &ToolContext, p: Point, hit: Option<&Hit>) -> Option<(NodeId, Point)> {
     let tol = cx.point_tol();
     let at = |id| {
-        let path = cx.doc.node(id).filter(|node| cx.guides || !node.is_guide()).and_then(editable_path)?;
-        nearest_anchor(&path, p, tol, cx.selection.partial(id)).map(|(.., a)| (id, a))
+        let node = cx.doc.node(id).filter(|node| cx.guides || !node.is_guide())?;
+        let path = editable_path(node)?;
+        nearest_anchor(node, &path, p, tol, cx.selection.partial(id)).map(|(.., a)| (id, a))
     };
     // The paths inside a selected group come before an object above them, as a press takes them.
     if !cx.selection.objects.is_empty()
@@ -2350,6 +2358,16 @@ impl DirectSelectionTool {
             && matches!(h.kind, HitKind::Stroke | HitKind::Outline)
             && let Some(s) = segment_at(cx, h.leaf, p)
         {
+            // A pattern line is taken from one point that divides it to the next one, and keeps its shape.
+            if !whole && let Some(anchors) = cx.doc.node(h.leaf).and_then(|n| crate::schnitt::arrow::stretch(n, s.si, s.seg)) {
+                let has = |all: &BTreeSet<AnchorRef>| anchors.iter().all(|a| all.contains(a));
+                self.state = State::MoveAnchors { start: p, grab: hold_point(cx, &h, p), began: false, segment: false, stored: Affine::IDENTITY };
+                if !ev.mods.shift && cx.selection.partial(h.leaf).is_some_and(has) {
+                    return vec![];
+                }
+                let mode = if ev.mods.shift { "toggle" } else { "set" };
+                return vec![Action::Exec("select.anchors".into(), json!({"id": h.leaf.0, "anchors": anchors_json(&anchors), "mode": mode}))];
+            }
             if whole && !ev.mods.shift {
                 self.click_segment = Some((h.leaf, s.si, s.seg));
             } else {
@@ -2754,6 +2772,9 @@ impl DirectSelectionTool {
                 }
             }
             (false, None, None, Some((id, si, seg))) => {
+                if let Some(anchors) = cx.doc.node(id).and_then(|n| crate::schnitt::arrow::stretch(n, si, seg)) {
+                    return vec![Action::Exec("select.anchors".into(), json!({"id": id.0, "anchors": anchors_json(&anchors), "mode": "set"}))];
+                }
                 vec![Action::Exec("select.segments".into(), json!({"id": id.0, "segments": [[si, seg]]}))]
             }
             (false, None, None, None) => group.map(|g| Action::Exec("select.add".into(), json!({"ids": [g.0]}))).into_iter().collect(),
@@ -2790,7 +2811,10 @@ impl DirectSelectionTool {
             if let NodeKind::Path { path, guide, .. } = &n.kind
                 && (cx.guides || !*guide)
             {
-                let v: Vec<AnchorRef> = path.anchors().filter(|(_, _, a)| r.contains(a.p)).map(|(s, i, _)| (s, i)).collect();
+                let mut v: Vec<AnchorRef> = path.anchors().filter(|(_, _, a)| r.contains(a.p)).map(|(s, i, _)| (s, i)).collect();
+                if crate::schnitt::bridge::tells_points(n) {
+                    v = crate::schnitt::arrow::picked(n, path, &v, &crossed_segments(path, r));
+                }
                 if !v.is_empty() {
                     sel.push((n.id, v));
                 }
@@ -2904,7 +2928,8 @@ impl DirectSelectionTool {
                     && (cx.guides || !*guide)
                     && editable(n.id)
                 {
-                    let segs = crossed_segments(path, r);
+                    let mut segs = crossed_segments(path, r);
+                    segs.retain(|(si, seg)| crate::schnitt::arrow::stretch(n, *si, *seg).is_none());
                     if !segs.is_empty() {
                         crossed.push((n.id, segs));
                     }

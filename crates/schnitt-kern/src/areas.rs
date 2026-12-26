@@ -316,7 +316,7 @@ impl Areas {
                 Some(if from < to { part } else { CubicBez::new(part.p3, part.p2, part.p1, part.p0) })
             })
             .collect();
-        nodes_of(&curves, closed)
+        nodes_of(&curves, closed).divided_as(&self.lines)
     }
 
     /// Where lines meet.
@@ -334,10 +334,10 @@ fn nodes_of(curves: &[CubicBez], closed: bool) -> Line {
         let h_in = before.map_or(c.p0, |b| handle(b.p2, b.p3, c.p0));
         let (a, b) = (c.p0 - h_in, c.p1 - c.p0);
         let smooth = a.hypot() > 1e-9 && b.hypot() > 1e-9 && a.cross(b).atan2(a.dot(b)).abs() < 1e-3;
-        nodes.push(Node { p: c.p0, h_in, h_out: c.p1, smooth });
+        nodes.push(Node { smooth, ..Node::new(c.p0, h_in, c.p1) });
     }
     if !closed && let Some(c) = curves.last() {
-        nodes.push(Node { p: c.p3, h_in: c.p2, h_out: c.p3, smooth: false });
+        nodes.push(Node::new(c.p3, c.p2, c.p3));
     }
     Line { nodes, closed }
 }

@@ -8,9 +8,8 @@ use serde_json::{Value, json};
 use vectorcraft_doc::{Document, NodeId};
 use vectorcraft_tools::schnitt::bridge::{self, MARK, subpath_of, to_cm};
 
-use super::super::draw2::set_geometry;
 use super::super::{CommandSpec, bad, cmd, has_doc, id_param, str_param};
-use super::{add_line, piece, point};
+use super::{add_line, piece, point, set_geometry};
 use crate::{Result, Session};
 
 const COMMAND: &str = "schnitt.mark";
@@ -124,7 +123,7 @@ pub(super) fn add_grain(d: &mut Document, id: NodeId, outline: &Line, at: Point,
 }
 
 pub(super) fn line_of(d: &Document, id: NodeId) -> Option<Line> {
-    d.node(id)?.path_data()?.subpaths.first().map(bridge::line_of)
+    bridge::first_line(d.node(id)?)
 }
 
 /// Draw the notches of the piece with outline `id` anew, from where they are on its seam line to its

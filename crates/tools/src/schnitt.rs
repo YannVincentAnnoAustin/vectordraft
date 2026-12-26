@@ -2,8 +2,10 @@
 //! on them. The calculations are the `schnitt-kern` crate's.
 
 pub mod allowance;
+pub mod arrow;
 pub mod bridge;
 pub mod copy;
+pub mod curve;
 pub mod draft;
 pub mod facing;
 pub mod hover;
@@ -12,6 +14,8 @@ pub mod marks;
 pub mod pick;
 pub mod placket;
 pub mod pocket;
+pub mod point;
+pub mod points;
 pub mod profile;
 pub mod seams;
 pub mod sleeve;
@@ -26,6 +30,8 @@ use crate::{Tool, ToolInfo};
 /// The pattern-cutting tools, in the order the Schnitt panel shows them.
 pub const TOOLS: &[ToolInfo] = &[
     ToolInfo { id: copy::ID, label: "Copy Out Tool", shortcut: None, icon: "dc-schnitt-copy" },
+    ToolInfo { id: point::ID, label: "Set Point Tool", shortcut: None, icon: "dc-schnitt-point" },
+    ToolInfo { id: curve::ID, label: "Curve Tool", shortcut: None, icon: "dc-schnitt-curve" },
     ToolInfo { id: turn::ID, label: "Cut and Turn Tool", shortcut: None, icon: "dc-schnitt-turn" },
     ToolInfo { id: split::ID, label: "Divide Piece Tool", shortcut: None, icon: "dc-schnitt-split" },
     ToolInfo { id: spread::ID, label: "Spread Tool", shortcut: None, icon: "dc-schnitt-spread" },
@@ -46,11 +52,13 @@ pub fn create(id: &str) -> Option<Box<dyn Tool>> {
     Some(match id {
         allowance::ID => Box::new(allowance::AllowanceTool::default()),
         copy::ID => Box::new(copy::CopyTool::default()),
+        curve::ID => Box::new(curve::CurveTool::default()),
         facing::ID => Box::new(facing::FacingTool::default()),
         label::ID => Box::new(label::LabelTool::default()),
         marks::ID => Box::new(marks::MarkTool::default()),
         placket::ID => Box::new(placket::PlacketTool::default()),
         pocket::ID => Box::new(pocket::PocketTool::default()),
+        point::ID => Box::new(point::PointTool::default()),
         seams::ID => Box::new(seams::SeamTool::default()),
         sleeve::ID => Box::new(sleeve::SleeveTool::default()),
         smooth::ID => Box::new(smooth::SmoothTool::default()),

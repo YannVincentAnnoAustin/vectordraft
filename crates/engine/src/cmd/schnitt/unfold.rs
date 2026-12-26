@@ -11,9 +11,8 @@ use serde_json::{Value, json};
 use vectorcraft_doc::{Document, NodeId};
 use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of, to_cm};
 
-use super::super::draw2::set_geometry;
 use super::super::{CommandSpec, bad, cmd, has_doc};
-use super::{add_line, allowance, piece, point, room, write_lines};
+use super::{add_line, allowance, piece, point, room, set_geometry, write_lines};
 use crate::{EngineError, Result, Session};
 
 const UNFOLD: &str = "schnitt.unfold";

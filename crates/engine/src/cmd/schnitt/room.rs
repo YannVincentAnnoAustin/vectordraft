@@ -178,7 +178,7 @@ fn in_cm(r: Rect) -> Rect {
 }
 
 fn taken(d: &Document, id: NodeId) -> Option<Taken> {
-    let line = |id: NodeId| d.node(id)?.path_data()?.subpaths.first().map(bridge::line_of);
+    let line = |id: NodeId| bridge::first_line(d.node(id)?);
     let cutting = bridge::piece_of(d, id)?.cutting.and_then(line);
     cutting.or_else(|| line(id)).map(|l| Taken::of(&l))
 }
@@ -186,7 +186,7 @@ fn taken(d: &Document, id: NodeId) -> Option<Taken> {
 /// The part with outline `id` has grown from `before`: move it off the parts it lies on now, and let the
 /// artboard grow with it.
 pub(super) fn settle(d: &mut Document, id: NodeId, before: &Line) -> Result<()> {
-    let line = |d: &Document, id: NodeId| d.node(id)?.path_data()?.subpaths.first().map(bridge::line_of);
+    let line = |d: &Document, id: NodeId| bridge::first_line(d.node(id)?);
     let Some(found) = bridge::piece_of(d, id) else { return Ok(()) };
     let Some(now) = found.cutting.and_then(|c| line(d, c)).or_else(|| line(d, id)) else { return Ok(()) };
     let room = Room::beside(d, id, before);

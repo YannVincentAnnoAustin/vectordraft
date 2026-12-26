@@ -127,7 +127,7 @@ pub fn unfold_at(piece: &Piece, s: &Seam) -> Result<Unfolded, UnfoldError> {
     let mut segments = vec![];
     // At the ends of the fold the edge goes over into its mirror image.
     let joined = |arrive: Node, leave: Node| {
-        let new = Node { p: arrive.p, h_in: arrive.h_in, h_out: leave.h_out, smooth: false };
+        let new = Node::new(arrive.p, arrive.h_in, leave.h_out);
         let line = Line { nodes: vec![Node::corner(arrive.h_in), new, Node::corner(leave.h_out)], closed: true };
         let flat = matches!(directions(&line, 1), (Some(x), Some(y)) if x.cross(y).atan2(x.dot(y)).abs() < FLAT);
         Node { smooth: flat && new.h_in != new.p && new.h_out != new.p, ..new }

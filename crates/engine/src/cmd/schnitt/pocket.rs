@@ -39,6 +39,7 @@ pub(super) fn drawn(d: &mut Document, lines: &[Line], name: &str, width: f64) ->
     let id = d.alloc_id();
     let path = PathData::new(lines.iter().map(subpath_of).collect());
     let mut n = Node::path(id, path, Appearance::basic(Paint::None, black(), width));
+    bridge::note_points(&mut n);
     n.name = Some(name.into());
     n
 }

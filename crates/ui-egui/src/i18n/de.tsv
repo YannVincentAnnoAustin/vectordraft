@@ -11345,3 +11345,28 @@ file-filter	Applications	Anwendungen
 @msg	Only a built-in line profile has a first look to go back to	Nur ein mitgeliefertes Linien-Profil lässt sich zurücksetzen
 @msg	A built-in line profile keeps its name	Ein mitgeliefertes Linien-Profil behält seinen Namen
 @msg	A built-in line profile stays. Its look can be reset	Ein mitgeliefertes Linien-Profil bleibt. Sein Aussehen lässt sich zurücksetzen
+	Set Point Tool	Punkt setzen
+	Set Point	Punkt setzen
+	Curve Tool	Kurve
+	Bend Line	Linie biegen
+	Change Point Kind	Punktart ändern
+	Distance (cm)	Abstand (cm)
+	Puts a point on a line, at a typed distance from the nearest corner.	Setzt einen Punkt auf eine Linie, im eingetippten Abstand zur nächsten Ecke.
+	Shows the points that only shape a line, and bends the line with them.	Zeigt die Kurvenpunkte einer Linie und biegt die Linie damit.
+	Point at a line: the orange number is the distance from the nearest corner. Click to put the point there.	Zeig auf eine Linie: Die orange Zahl ist der Abstand zur nächsten Ecke. Ein Klick setzt den Punkt dort.
+	Or type the distance while you point at the line, and press Enter.	Oder tippe den Abstand, während du auf die Linie zeigst, und drück Enter.
+	Click a line to see its handles. Drag a round point or a handle to bend the line.	Klicke eine Linie an, dann siehst du ihre Griffe. Zieh an einem runden Punkt oder an einem Griff, um die Linie zu biegen.
+	A square point divides the line. A round one only shapes the curve; only the Curve tool shows and moves it.	Ein eckiger Punkt (Eckpunkt) teilt die Linie. Ein runder Punkt (Kurvenpunkt) formt nur die Kurve; nur das Werkzeug „Kurve“ zeigt und bewegt ihn.
+	Right-click a point to change it from one to the other.	Ein Rechtsklick auf einen Punkt macht aus dem einen den anderen.
+	 a line to put a point there, or type its distance from the corner and press 	 auf eine Linie setzt den Punkt, oder tippe den Abstand zur Ecke und drück 
+	 a point to change its kind	 auf einen Punkt wechselt die Punktart
+	 a round point or its handles to bend the line  |  	 an einem runden Punkt oder Griff biegt die Linie  |  
+@msg	The line has a corner here: it stays a corner point	Hier hat die Linie eine Ecke. Der Punkt bleibt ein Eckpunkt
+@msg	The line ends here: its ends stay corner points	Hier endet die Linie. Ihre Enden bleiben Eckpunkte
+@msg	The line is shorter than this measure	Die Linie ist kürzer als dieses Maß
+@msg	There is no point here	Hier ist kein Punkt
+@msg	There is a corner point here already	Hier ist schon ein Eckpunkt
+@msg	The point would lie on the one beside it	Der Punkt läge auf seinem Nachbarn
+@msg	Point at a line first	Zeig zuerst auf eine Linie
+@msg	Type a measure in cm	Tippe ein Maß in cm
+@msg	the line is locked or hidden	Die Linie ist gesperrt oder ausgeblendet

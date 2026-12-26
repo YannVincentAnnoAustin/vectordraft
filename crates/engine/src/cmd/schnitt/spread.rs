@@ -10,9 +10,8 @@ use serde_json::{Value, json};
 use vectorcraft_doc::{Document, NodeId, Scaling};
 use vectorcraft_tools::schnitt::bridge::{Found, PT_PER_CM, subpath_of, to_cm};
 
-use super::super::draw2::set_geometry;
 use super::super::{CommandSpec, bad, cmd, finite_numbers, has_doc, number_or, switch_or};
-use super::{allowance, piece, point, write_lines};
+use super::{allowance, piece, point, set_geometry, write_lines};
 use crate::{Result, Session};
 
 const COMMAND: &str = "schnitt.spread";

@@ -177,6 +177,8 @@ const DESCRIPTIONS: &[(&str, &str)] = &[
     (crate::schnitt::sleeve::ID, "Draws the set-in sleeve that belongs to a front and a back armhole."),
     (crate::schnitt::placket::ID, "Gives a pattern piece a button stand with overlap, facing, buttons and buttonholes."),
     (crate::schnitt::pocket::ID, "Draws a pocket of the kind you choose on a pattern piece, with the pieces to cut for it."),
+    (crate::schnitt::point::ID, "Puts a point on a line, at a typed distance from the nearest corner."),
+    (crate::schnitt::curve::ID, "Shows the points that only shape a line, and bends the line with them."),
     (crate::schnitt::seams::ID, "Measures two seams and makes one as long as the other."),
     (crate::schnitt::smooth::ID, "Puts one rounded line in place of two that follow each other or run beside each other."),
     (crate::schnitt::allowance::ID, "Gives every seam of a pattern piece its own allowance."),

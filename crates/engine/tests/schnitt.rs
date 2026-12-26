@@ -54,6 +54,10 @@ mod profiles;
 #[path = "schnitt/copying.rs"]
 mod copying;
 
+/// Points that divide a line and points that shape it.
+#[path = "schnitt/points.rs"]
+mod points;
+
 /// 0.1 mm.
 const TENTH: f64 = 0.01;
 
