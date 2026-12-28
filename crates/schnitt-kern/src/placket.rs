@@ -154,17 +154,24 @@ pub fn placket(piece: &Piece, seam: usize, m: &Measures) -> Result<Placket, Plac
 
     let places: Vec<Point> =
         (0..m.buttons).map(|k| m.first + k as f64 * m.spacing.max(0.1)).take_while(|d| *d <= length - LEAST).map(|d| top + d * down).collect();
-    let stroke = |p: Point, v: Vec2| Line::polyline([p - 0.5 * CROSS * v, p + 0.5 * CROSS * v]);
-    let crosses = places.iter().flat_map(|p| [stroke(*p, out), stroke(*p, down)]).collect();
-    let hole = |p: &Point| Line::polyline([*p + PAST.min(m.overlap) * out, *p + (PAST.min(m.overlap) - m.hole) * out]);
-    let holes = if m.hole > 0.0 { places.iter().map(hole).collect() } else { vec![] };
+    let (crosses, holes) = buttons(&places, (out, down), m.overlap, m.hole);
     let facing = facing.filter(|_| !cut_in_one);
     Ok(Placket { outline, segments, centre: Line::polyline([a, b]), fold, facing, crosses, holes })
 }
 
+/// The crosses of the buttons at `places`, two strokes each, and their buttonholes `hole` long. `out`
+/// leads off the piece, square to `down`, the way along its centre front.
+pub(crate) fn buttons(places: &[Point], (out, down): (Vec2, Vec2), overlap: f64, hole: f64) -> (Vec<Line>, Vec<Line>) {
+    let stroke = |p: Point, v: Vec2| Line::polyline([p - 0.5 * CROSS * v, p + 0.5 * CROSS * v]);
+    let past = PAST.min(overlap);
+    let crosses = places.iter().flat_map(|p| [stroke(*p, out), stroke(*p, down)]).collect();
+    let holes = places.iter().map(|p| Line::polyline([*p + past * out, *p + (past - hole) * out]));
+    (crosses, if hole > 0.0 { holes.collect() } else { vec![] })
+}
+
 /// The shoulder: the first seam past the top of the neck, which may have corners itself. Without a
 /// neck that rises, the seam after the one beside the centre front number `seam`.
-fn shoulder_of(all: &[Seam], seam: usize, at_start: bool) -> Option<&Seam> {
+pub(crate) fn shoulder_of(all: &[Seam], seam: usize, at_start: bool) -> Option<&Seam> {
     let n = all.len();
     let beside = |k: usize| all.get(if at_start { (seam + n - k % n) % n } else { (seam + k) % n });
     let rise = |s: &Seam| if at_start { s.end.y - s.start.y } else { s.start.y - s.end.y };
@@ -184,7 +191,7 @@ fn shoulder_of(all: &[Seam], seam: usize, at_start: bool) -> Option<&Seam> {
 
 /// The facing's inner edge on the piece: from the shoulder in a gentle curve to `width` beside the
 /// centre front, and down parallel to it.
-fn facing_edge(outline: &Line, (top, down, length): (Point, Vec2, f64), out: Vec2, width: f64, shoulder: Option<Point>) -> Option<Line> {
+pub(crate) fn facing_edge(outline: &Line, (top, down, length): (Point, Vec2, f64), out: Vec2, width: f64, shoulder: Option<Point>) -> Option<Line> {
     let beyond = 200.0;
     let swing = top + SWING * length * down - width * out;
     let end = Node::corner(swing + beyond * down);

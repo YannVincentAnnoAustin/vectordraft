@@ -337,6 +337,7 @@ The rectangle, ellipse and polyline fixtures in `crates/doc/src/blend.rs`, `crat
 | `assets/icons/dc-schnitt-label.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-schnitt-facing.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-schnitt-placket.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-lapel.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-schnitt-sleeve.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-schnitt-pocket.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-schnitt-seams.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |

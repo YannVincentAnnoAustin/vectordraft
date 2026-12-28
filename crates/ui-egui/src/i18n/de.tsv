@@ -10984,6 +10984,40 @@ file-filter	Applications	Anwendungen
 @msg	This edge is not straight: it bends most {cm} cm from its upper end. Move the point there until the edge is straight, or divide the piece there	Diese Kante ist nicht gerade: {cm} cm unter ihrem oberen Ende hat sie einen Knick. Schieb den Punkt dort, bis die Kante gerade ist, oder teile das Teil an dieser Stelle
 @msg	The facing does not fit on the piece	Der Beleg passt nicht auf das Teil
 @msg	Not all buttons have room	Nicht alle Knöpfe haben Platz
+	Lapel Collar Tool	Reverskragen
+	Lapel Collar	Reverskragen
+	Draws a lapel on the front, and the collar and the facing that belong to it.	Zeichnet ein Revers an das Vorderteil, dazu den Kragen und den Beleg.
+	 the neck of the back, then the front edge where the lapel begins  |  	 auf das hintere Halsloch, dann auf die vordere Kante am Reversbeginn  |  
+	 draws lapel and collar  |  	 zeichnet Revers und Kragen  |  
+	Click the neck of the back. It tells how long the collar is.	Klicke auf das hintere Halsloch. Daraus ergibt sich die Kragenlänge.
+	Now click the straight front edge where the lapel begins.	Klicke jetzt auf die gerade vordere Kante, dort wo das Revers beginnt.
+	Set the measures. Enter draws lapel, collar and facing.	Stell die Maße ein. Enter zeichnet Revers, Kragen und Beleg.
+	Kind of Lapel	Reversform
+	Falling Lapel	Fallendes Revers
+	Peaked Lapel	Spitzrevers
+	Lapel Begins Below the Neck (cm)	Reversbeginn unter dem Halsloch (cm)
+	Lapel Width (cm)	Reversbreite (cm)
+	Lapel's Upper Edge (cm)	Reversecke bis Kragen (cm)
+	Collar Seam Below the Shoulder (cm)	Spiegelnaht unter der Schulter (cm)
+	Collar Height (cm)	Kragenbreite hinten (cm)
+	Stand Height (cm)	Steghöhe (cm)
+	Collar's Front Edge (cm)	Kragenecke (cm)
+	Longer Outer Edge by (cm)	Mehr Außenlänge (cm)
+	Roll Allowance (cm)	Rollweite (cm)
+	Rounded Corners (cm)	Ecken runden (cm)
+	Widen the Neck by (cm)	Halsloch erweitern (cm)
+	Draw Lapel Collar	Reverskragen zeichnen
+	Half of the back neck: {n} cm	Halbes hinteres Halsloch: {n} cm
+	Collar seam, half: {n} cm	Kragenansatz, halber Kragen: {n} cm
+@msg	Click the neck of the back first	Klicke zuerst auf das hintere Halsloch
+@msg	Click the straight front edge where the lapel begins	Klicke auf die gerade vordere Kante, dort wo das Revers beginnt
+@msg	The neck you clicked is the front's own. Click the neck of the back	Das war das Halsloch vom Vorderteil. Klicke auf das hintere Halsloch
+@msg	The front edge must be straight where the lapel begins	Die vordere Kante muss gerade sein, wo das Revers beginnt
+@msg	The lapel begins too near to the end of the front edge	Das Revers beginnt zu nah am Ende der vorderen Kante
+@msg	The neck cannot be made wider by this much: the shoulder is too short	So weit lässt sich das Halsloch nicht erweitern: Die Schulter ist zu kurz
+@msg	Click the neck of half a back piece: a whole one cannot be made wider here	Nimm das halbe Rückenteil: Am ganzen lässt sich das Halsloch hier nicht erweitern
+@msg	The lapel has no room here: begin it lower or make it narrower	Das Revers hat hier keinen Platz: Lass es tiefer beginnen oder mach es schmaler
+@msg	The collar's seam is too short for this lapel: make the lapel wider or its upper edge shorter	Für den Kragen bleibt keine Naht: Mach das Revers breiter oder die Reversecke kürzer
 	Pocket Tool	Tasche
 	Pocket	Tasche
 	Welt Pocket	Paspeltasche

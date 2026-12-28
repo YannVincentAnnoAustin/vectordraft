@@ -35,6 +35,7 @@ pub(crate) mod draft;
 pub mod dxf;
 pub mod export;
 mod label;
+mod lapel;
 pub mod layout;
 pub mod macro_menu;
 pub mod macro_window;
@@ -45,6 +46,7 @@ mod points;
 pub mod profiles;
 mod smooth;
 use label::label_section;
+use lapel::lapel_section;
 use layout::layout_section;
 use pocket::pocket_section;
 use points::{curve_section, point_section};
@@ -287,6 +289,7 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         vectorcraft_tools::schnitt::label::ID => label_section(app, ui),
         facing::ID => facing_section(app, ui),
         placket::ID => placket_section(app, ui),
+        vectorcraft_tools::schnitt::lapel::ID => lapel_section(app, ui),
         sleeve::ID => sleeve_section(app, ui),
         vectorcraft_tools::schnitt::pocket::ID => pocket_section(app, ui),
         _ => {}

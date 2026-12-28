@@ -59,26 +59,53 @@ pub(super) fn given_for(found: &Found, new: &Line, segments: &[Option<usize>]) -
 
 /// Put the facing `made` of the piece `found` beside the draft. Returns the group and the outline.
 fn beside(d: &mut Document, found: &Found, made: &Facing, parent: Option<NodeId>) -> Result<(NodeId, NodeId)> {
-    let by = right_of(d, std::slice::from_ref(&found.piece.outline), &made.piece.outline);
-    let outline = drawn(d, std::slice::from_ref(&made.piece.outline), "Umriss", 1.0);
+    let given = given_for(found, &made.piece.outline, &made.segments);
+    let names = made.from.iter().map(|from| {
+        let name = found.lines.get(*from).and_then(|(id, _)| d.node(*id)).and_then(|n| n.name.as_deref().map(str::to_owned));
+        name.unwrap_or_else(|| "Hilfslinie".into())
+    });
+    let names: Vec<String> = names.collect();
+    let lines: Vec<(&Line, &str)> = made.piece.inner.iter().zip(names.iter().map(String::as_str)).collect();
+    part_beside(d, found, New { outline: &made.piece.outline, lines: &lines, given, name: NAME }, parent, |_, _| Ok(()))
+}
+
+/// A part to be put beside the one it belongs to.
+pub(super) struct New<'a> {
+    pub outline: &'a Line,
+    pub lines: &'a [(&'a Line, &'a str)],
+    pub given: Option<Vec<keep::Given>>,
+    pub name: &'a str,
+}
+
+/// Put `new`, which lies on the piece `found`, beside the draft, once `marked` drew its marks. Returns the
+/// group and the outline.
+pub(super) fn part_beside(
+    d: &mut Document,
+    found: &Found,
+    new: New<'_>,
+    parent: Option<NodeId>,
+    marked: impl FnOnce(&mut Document, NodeId) -> Result<()>,
+) -> Result<(NodeId, NodeId)> {
+    let by = right_of(d, std::slice::from_ref(&found.piece.outline), new.outline);
+    let outline = drawn(d, std::slice::from_ref(new.outline), "Umriss", 1.0);
     let at = outline.id;
     let mut children = vec![Arc::new(outline)];
-    for (line, from) in made.piece.inner.iter().zip(&made.from) {
-        let name = found.lines.get(*from).and_then(|(id, _)| d.node(*id)).and_then(|n| n.name.as_deref().map(str::to_owned));
-        children.push(Arc::new(drawn(d, std::slice::from_ref(line), name.as_deref().unwrap_or("Hilfslinie"), HAIR)));
+    for (line, name) in new.lines {
+        children.push(Arc::new(drawn(d, std::slice::from_ref(*line), name, HAIR)));
     }
     let id = d.alloc_id();
     let mut group = Node::group(id, children);
-    group.name = Some(NAME.into());
+    group.name = Some(new.name.into());
     d.insert(parent, usize::MAX, group)?;
-    if let Some(given) = given_for(found, &made.piece.outline, &made.segments) {
-        allowance::renew(d, at, None, &made.piece.outline, &given)?;
+    if let Some(given) = &new.given {
+        allowance::renew(d, at, None, new.outline, given)?;
     }
+    marked(d, at)?;
     if let Some(group) = d.node_mut(id) {
         group.transform(Affine::translate(by), Scaling::default());
     }
     let room = Room::beside(d, found.outline, &found.piece.outline);
-    room.grow(d, &made.piece.outline.turned(Affine::translate(to_cm(by.to_point()).to_vec2())));
+    room.grow(d, &new.outline.turned(Affine::translate(to_cm(by.to_point()).to_vec2())));
     Ok((id, at))
 }
 

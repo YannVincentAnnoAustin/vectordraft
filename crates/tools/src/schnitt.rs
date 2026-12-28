@@ -10,6 +10,7 @@ pub mod draft;
 pub mod facing;
 pub mod hover;
 pub mod label;
+pub mod lapel;
 pub mod marks;
 pub mod pick;
 pub mod placket;
@@ -44,6 +45,7 @@ pub const TOOLS: &[ToolInfo] = &[
     ToolInfo { id: facing::ID, label: "Facing Tool", shortcut: None, icon: "dc-schnitt-facing" },
     ToolInfo { id: placket::ID, label: "Button Stand Tool", shortcut: None, icon: "dc-schnitt-placket" },
     ToolInfo { id: sleeve::ID, label: "Sleeve Tool", shortcut: None, icon: "dc-schnitt-sleeve" },
+    ToolInfo { id: lapel::ID, label: "Lapel Collar Tool", shortcut: None, icon: "dc-schnitt-lapel" },
     ToolInfo { id: pocket::ID, label: "Pocket Tool", shortcut: None, icon: "dc-schnitt-pocket" },
 ];
 
@@ -55,6 +57,7 @@ pub fn create(id: &str) -> Option<Box<dyn Tool>> {
         curve::ID => Box::new(curve::CurveTool::default()),
         facing::ID => Box::new(facing::FacingTool::default()),
         label::ID => Box::new(label::LabelTool::default()),
+        lapel::ID => Box::new(lapel::LapelTool::default()),
         marks::ID => Box::new(marks::MarkTool::default()),
         placket::ID => Box::new(placket::PlacketTool::default()),
         pocket::ID => Box::new(pocket::PocketTool::default()),

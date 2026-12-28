@@ -54,6 +54,10 @@ mod profiles;
 #[path = "schnitt/copying.rs"]
 mod copying;
 
+/// Lapel collars.
+#[path = "schnitt/lapels.rs"]
+mod lapels;
+
 /// Points that divide a line and points that shape it.
 #[path = "schnitt/points.rs"]
 mod points;

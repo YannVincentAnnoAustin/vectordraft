@@ -66,6 +66,7 @@ fn every_text_has_a_german_translation() {
     let source = concat!(
         include_str!("../schnitt.rs"),
         include_str!("label.rs"),
+        include_str!("lapel.rs"),
         include_str!("layout.rs"),
         include_str!("smooth.rs"),
         include_str!("points.rs"),
@@ -78,6 +79,7 @@ fn every_text_has_a_german_translation() {
     texts.extend(source.split("(ui, \"").skip(1).filter_map(|s| s.split('"').next()));
     texts.extend(label::NAMES.iter().chain(&label::MATERIALS).copied().chain(label::CUTS.map(|c| c.0)).chain(smooth::WAY_NAMES));
     texts.extend(SLEEVES.map(|(_, name)| name));
+    texts.extend(super::lapel::SHAPES.iter().map(|(_, name)| *name).chain(super::lapel::FIELDS.iter().map(|(name, _)| *name)));
     texts.retain(|t| t.contains(' ') || t.starts_with(char::is_uppercase));
     texts.extend(TOOLS.iter().map(|t| t.label));
     texts.extend([

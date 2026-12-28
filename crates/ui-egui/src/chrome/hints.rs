@@ -854,6 +854,14 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
             ("Esc", true),
             (" starts anew", false),
         ],
+        "schnittLapel" => &[
+            ("Click", true),
+            (" the neck of the back, then the front edge where the lapel begins  |  ", false),
+            ("Enter", true),
+            (" draws lapel and collar  |  ", false),
+            ("Esc", true),
+            (" starts anew", false),
+        ],
         "schnittPocket" => &[
             ("Drag", true),
             (" from where the pocket opening starts in its direction  |  ", false),

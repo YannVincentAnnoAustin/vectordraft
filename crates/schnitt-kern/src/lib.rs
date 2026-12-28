@@ -13,6 +13,7 @@ pub mod cut;
 pub mod draft;
 pub mod dxf;
 pub mod facing;
+pub mod lapel;
 pub mod lay;
 pub mod marks;
 pub mod measure;

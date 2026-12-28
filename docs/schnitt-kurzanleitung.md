@@ -37,6 +37,7 @@ die Änderung zurück, dann die Kopie.
 | Beschriften | Ins Teil klicken: Name, Zuschnitt, Material, Größe und Modell stehen dann darauf. Hat ein Teil schon eine Beschriftung, nimmt der Klick sie auf und du änderst sie rechts. Mit der Maus lässt sie sich verschieben. Größe, Modell und die anderen Angaben gelten auch für das nächste Teil. Heißt die Gruppe des Teils schon so, wie sie soll, wird dieser Name übernommen. |
 | Beleg | Breite eintippen, dann die Naht anklicken. Der Streifen liegt als eigenes Teil daneben. Liegt ein Abnäher im Weg, zählt er als geschlossen, und der Beleg ist ein Stück. |
 | Knopfleiste | Übertritt, Beleg und Knöpfe eintippen, dann die gerade vordere Mitte anklicken. Der Beleg ist angeschnitten und am Umbruch gespiegelt, oder ein eigenes Teil. |
+| Reverskragen | Erst das hintere Halsloch anklicken, dann die gerade vordere Kante, dort wo das Revers beginnen soll. Revers und Kragen erscheinen sofort und folgen den Maßen im Fenster. Enter zeichnet sie (siehe „Reverskragen“). |
 | Ärmel | Die Ärmelart wählen (siehe „Ärmelarten“). Dann erst das vordere Armloch anklicken, dann das hintere. Das Fenster zeigt Einhalteweite, Ärmelbreite, Kugelhöhe und Oberarmweite mit den üblichen Werten, während du die Maße änderst. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche und setzt die passenden Knipse an die Armlöcher. |
 | Tasche | Erst die Taschenart wählen, dann anhaken, was dazugehört (siehe „Taschen“). Paspel, Leiste, Klappe und aufgesetzte Tasche: drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Eingriff vorne: erst auf die Taille klicken, dann auf die Seitennaht. Nahttasche: die Naht anklicken. Enter zeichnet. |
 | Grundschnitt einfügen … | Menü „Datei“ → „Importieren“ (oder der Knopf links). Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe auf eine eigene Zeichenfläche, mit Hilfslinien und Punktnamen. Hat die Datei Schnittteile, liegen sie auf der Zeichenfläche daneben, mit Abnähern, Knipsen und Hilfslinien, bereit zum Abändern. |
@@ -207,6 +208,32 @@ mehrere) und wähle unter „Ecke“:
 Abnäher bleiben, wie sie sind. An einer Ecke nach innen gibt es nur eine Form. Deine Wahl bleibt beim Teil,
 auch nach Speichern, Drehen, Teilen und Aufklappen (gespiegelt wechselt die Naht, die zuerst kommt).
 
+
+## Reverskragen
+
+Aus dem Vorderteil wird ein Vorderteil mit Übertritt und Revers. Daneben liegen Unterkragen, Oberkragen
+und Beleg. Beide Kragen sind halb gezeichnet, von der hinteren Mitte bis zur Kragenecke. Mit „Aufklappen“
+wird daraus ein ganzer Kragen.
+
+| Feld | Was es bedeutet |
+|---|---|
+| Reversform | Fallendes Revers oder Spitzrevers |
+| Reversbeginn unter dem Halsloch | Wo das Revers an der vorderen Kante beginnt. Der Klick rastet auf halbe Zentimeter ein, hier geht es genau. |
+| Übertritt | Wie weit das Vorderteil über die vordere Mitte hinausgeht. 0, wenn der Übertritt schon da ist. |
+| Reversbreite | Rechtwinklig zum Reversbruch gemessen |
+| Reversecke bis Kragen, Kragenecke | Die beiden kurzen Kanten am Einschnitt zwischen Revers und Kragen |
+| Spiegelnaht unter der Schulter | Wie tief die Naht zwischen Kragen und Revers ansetzt, mindestens 4 cm |
+| Kragenbreite hinten, Steghöhe | Der Steg ist hinten von selbst 0,5 cm höher als an der Schulter. |
+| Mehr Außenlänge | Mehr davon lässt den Kragen flacher aufliegen, gut bei breiten Kragen (0,5 bis 1 cm) |
+| Rollweite | Um so viel sind Oberkragen und Beleg an den Außenkanten größer (üblich 0,5 bis 0,7 cm) |
+| Ecken runden | Rundet Revers- und Kragenecke, 0 lässt sie spitz |
+| Halsloch erweitern | Nimmt an beiden Schultern gleich viel weg, auch am Rückenteil. An der hinteren Mitte ist es die Hälfte. |
+
+- Der Kragenansatz ist genau so lang wie das Halsloch von Vorder- und Rückenteil. Der Knips am Kragen
+  trifft auf die Schulternaht.
+- Zeichne den Reverskragen vor der Knopfleiste. Übertritt, Beleg, Knöpfe und Knopflöcher sind schon dabei.
+- Vorder- und Rückenteil müssen aufrecht liegen. Danach ist alles frei: Du kannst jede Kante verändern.
+- Für Kragen, die hinten breiter als etwa 6 bis 7 cm sind, ist diese Art nicht gedacht.
 
 ## Ärmelarten
 

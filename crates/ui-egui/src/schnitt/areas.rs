@@ -11,7 +11,7 @@ use craft::ui::primitives::IconSpec;
 use craft::ui::rails::{RailTool, SlotId};
 use serde::{Deserialize, Serialize};
 use vectorcraft_tools::schnitt::{
-    allowance, copy, curve, facing, label, marks, placket, pocket, point, seams, sleeve, smooth, split, spread, turn, unfold,
+    allowance, copy, curve, facing, label, lapel, marks, placket, pocket, point, seams, sleeve, smooth, split, spread, turn, unfold,
 };
 use vectorcraft_tools::tool_info;
 
@@ -79,6 +79,7 @@ impl Area {
                         sleeve::ID,
                         facing::ID,
                         placket::ID,
+                        lapel::ID,
                         pocket::ID,
                         unfold::ID,
                         STEP,

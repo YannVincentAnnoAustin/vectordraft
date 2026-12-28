@@ -25,6 +25,7 @@ mod dxf;
 mod export;
 mod formulas;
 mod label;
+mod lapel;
 mod layout;
 mod marks;
 mod parts;
@@ -92,6 +93,7 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(profiles::specs());
     specs.extend(round::specs());
     specs.extend(placket::specs());
+    specs.extend(lapel::specs());
     specs.extend(block::specs());
     specs.extend(export::specs());
     specs.extend(dxf::specs());
