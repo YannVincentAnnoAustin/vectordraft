@@ -213,6 +213,22 @@ Die eigenen Teile sind `crates/schnitt-kern/src/points.rs`, `crates/tools/src/sc
 | `crates/ui-egui/src/canvas/context_menu.rs` | Merkt sich die Linie unter der Maus, damit ein Linien-Profil nur ihr gegeben wird. Mit dem weißen Pfeil wählt der Rechtsklick in einem Schnitt die einzelne Linie aus, nicht die ganze Gruppe. |
 | `crates/ui-egui/src/menus/context.rs` | Die Namen der Untermenüs im Rechtsklick-Menü blieben im Original immer englisch. Sie werden jetzt übersetzt wie in der Menüleiste. |
 
+## Die Funktionen aus den Schnittbüchern
+
+Alle Funktionen haben dieselbe Form: was angeklickt wird, welche Maße es gibt, was entsteht. Die eigenen
+Teile sind `crates/schnitt-kern/src/book.rs` mit dem Ordner `book/`, `crates/tools/src/schnitt/book.rs`,
+`crates/engine/src/cmd/schnitt/{book,cloth}.rs` und `crates/ui-egui/src/schnitt/{book,cloth}.rs`. Eine neue
+Funktion braucht nur einen Eintrag im Ordner `book/` und ihre deutschen Texte. Die Liste steht in
+`docs/schnitt-funktionen.md`.
+
+| Datei | Was und warum |
+|---|---|
+| `crates/ui-egui/src/menus/tree.rs` | Ein eigenes Menü „Funktionen“ neben „Schnitt“. |
+| `crates/tools/src/catalog.rs`, `option_check.rs` | Beschreibungen und Prüfung der Werte für die elf neuen Werkzeuge. |
+| `crates/engine/src/tooling.rs`, `crates/mcp/src/headless.rs`, `crates/ui-egui/src/canvas/tool_adapter.rs` | Ein Werkzeug kann die Ansicht zu dem führen, was es gezeichnet hat (`UiRequest::Reveal`). |
+| `crates/ui-egui/src/shortcuts.rs` | Cmd+A wählt nicht mehr alles aus, solange ein Maßfeld auf der Zeichenfläche offen ist. |
+| `crates/ui-egui/src/menus/tests.rs` | Test an das neue Menü angepasst. |
+
 ## Ein Fehler in der Geometrie-Bibliothek
 
 Die Bibliothek `kurbo` (0.13.1, auch 0.13.2) rechnet ungenau, wo eine Gerade eine gleichmäßig

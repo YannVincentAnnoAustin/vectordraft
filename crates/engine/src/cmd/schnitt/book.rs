@@ -28,6 +28,8 @@ const COMMAND: &str = "schnitt.book";
 const LIST: &str = "schnitt.bookList";
 /// The space between the pieces and what is drawn beside them (cm).
 const GAP: f64 = 3.0;
+/// From a new piece's grain line to its label (cm).
+const GAP_AT_GRAIN: f64 = 0.4;
 /// The heights a new piece's label can have, the first one that fits (cm).
 const HEIGHTS: [f64; 4] = [0.8, 0.6, 0.4, 0.3];
 
@@ -38,7 +40,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Pattern Function",
             [],
             None,
-            "{group, kind: a function as schnitt.bookList names it, clicks: for each of its `asks`, in their order, a list of what is clicked: {piece: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, at?: [x, y] pt}, {piece, at: [x, y] pt} for a place on a piece or its edge or the piece itself, or {line: the id of an open path, at?}; values?: {the function's fields by their keys; those left out are as they start}} changes the pieces clicked and draws the new ones beside them, each with its name, grain and notches. The pieces stay free → {changed: [the outlines changed], pieces: [{id, outline, name}], says: [{label, value}], notes: [what to look out for], warning?}",
+            "{group, kind: a function as schnitt.bookList names it, clicks: for each of its `asks`, in their order, a list of what is clicked: {piece: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, at?: [x, y] pt}, {piece, at: [x, y] pt} for a place on a piece or its edge or the piece itself, or {line: the id of an open path, at?}; values?: {the function's fields by their keys; those left out are as they start}} changes the pieces clicked and draws the new ones beside them, each with its name, grain and notches. The pieces stay free → {changed: [the outlines changed], pieces: [{id, outline, name}], bounds?: [x0, y0, x1, y1] around both when there are new pieces, says: [{label, value}], notes: [what to look out for], warning?}",
             has_doc,
             run
         ),
@@ -122,11 +124,19 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let doc = &s.doc()?.doc;
     let (found, input) = gather(doc, &clicks).ok_or_else(|| bad(COMMAND, "`clicks` must name pattern pieces and open lines"))?;
     if input.taken.iter().zip(&kind.asks).any(|(t, a)| {
-        a.what == schnitt_kern::book::Pick::Seam && t.iter().any(|t| input.pieces.get(t.piece).is_none_or(|g| t.seam >= measure::seams(&g.piece.outline).len()))
+        a.what == schnitt_kern::book::Pick::Seam
+            && t.iter().any(|t| input.pieces.get(t.piece).is_none_or(|g| t.seam >= measure::seams(&g.piece.outline).len()))
     }) {
         return Err(bad(COMMAND, "`seam` is not the number of a seam of this piece"));
     }
-    let made = group.work(kind, &values, &input).map_err(|e| bad(COMMAND, e))?;
+    let mut made = group.work(kind, &values, &input).map_err(|e| bad(COMMAND, e))?;
+    for part in &mut made.parts {
+        let Some((after, from)) = part.after.as_ref().zip(part.from.as_ref()) else { continue };
+        let named = found.get(from.0).and_then(|f| doc.node(bridge::label_of(doc, f)?)).map(|n| Label::of(n).name);
+        if let Some(name) = named.filter(|n| !n.is_empty()) {
+            part.name = format!("{name}{after}");
+        }
+    }
     if made.changes.iter().filter_map(|c| found.get(c.piece)).any(|f| !doc.is_editable(f.outline)) {
         return Err(bad(COMMAND, "the piece is locked or hidden"));
     }
@@ -158,6 +168,12 @@ fn told(s: &Session, found: &[Found], made: &Outcome, pieces: &[(NodeId, NodeId)
         "says": made.says.iter().map(|s| json!({ "label": s.label, "value": s.value })).collect::<Vec<_>>(),
         "notes": made.notes,
     });
+    let doc = s.doc().map(|st| &st.doc);
+    let new: Vec<_> = pieces.iter().map(|(_, outline)| *outline).collect();
+    let bounds = |id: &NodeId| doc.as_ref().ok()?.node(*id)?.geometric_bounds();
+    if let Some(b) = changed.iter().chain(&new).filter(|_| !new.is_empty()).filter_map(bounds).reduce(|a, b| a.union(b)) {
+        out["bounds"] = json!([b.x0, b.y0, b.x1, b.y1]);
+    }
     changed.iter().for_each(|id| allowance::warn(s, *id, &mut out));
     if let Some(note) = made.notes.first().filter(|_| out.get("warning").is_none()) {
         out["warning"] = json!(note);
@@ -238,10 +254,19 @@ fn label(s: &Session, part: &Part) -> Result<Node> {
     let mut label = Label::default();
     label.name.clone_from(&part.name);
     label.count = u32::try_from(part.count).unwrap_or(1);
-    label.set("cut", &json!(if part.fold { "fold" } else if part.count > 1 && part.count % 2 == 0 { "mirrored" } else { "plain" }));
+    label.set(
+        "cut",
+        &json!(if part.fold {
+            "fold"
+        } else if part.count > 1 && part.count % 2 == 0 {
+            "mirrored"
+        } else {
+            "plain"
+        }),
+    );
     let path = part.outline.to_path();
-    let middle = part.grain.map_or_else(|| path.bounding_box().center(), |(p, _)| p);
-    let mut out = None;
+    let middle = part.grain.map_or_else(|| schnitt_kern::shape::roomy(&part.outline, path.bounding_box().center()), |(p, _)| p);
+    let mut texts = vec![];
     for height in HEIGHTS {
         label.height = height;
         let style = new_type_style(s, &json!({ "size": label.type_size() }), COMMAND)?;
@@ -251,22 +276,47 @@ fn label(s: &Session, part: &Part) -> Result<Node> {
         let mut n = Node::new(NodeId(0), NodeKind::Text(Box::new(text)));
         n.appearance = Appearance::default().into();
         let Some(b) = n.geometric_bounds() else { continue };
-        let by = to_pt(middle) - b.center();
-        let fits = [(b.x0, b.y0), (b.x1, b.y0), (b.x0, b.y1), (b.x1, b.y1)].map(|c| schnitt_kern::shape::inside(&path, to_cm(Point::from(c) + by)));
-        n.transform(Affine::translate(by), Scaling::default());
         bridge::set_data(&mut n, bridge::MARK, Some(bridge::LABEL.into()));
         label.note_on(&mut n);
-        let fits = fits.into_iter().all(|f| f);
-        out = Some(n);
-        if fits {
-            break;
-        }
+        texts.push((n, b));
     }
+    let fits = |b: craft_geom::Rect, by: Vec2| {
+        [(b.x0, b.y0), (b.x1, b.y0), (b.x0, b.y1), (b.x1, b.y1)].map(|c| schnitt_kern::shape::inside(&path, to_cm(Point::from(c) + by)))
+    };
+    let whole = |b: craft_geom::Rect, by: Vec2| fits(b, by).into_iter().all(|f| f);
+    // Beside the grain line, on either side of it, else over it.
+    let beside = |b: craft_geom::Rect| {
+        let along = part.grain.map_or(Vec2::new(0.0, 1.0), |(_, v)| v);
+        let (w, h) = (0.5 * b.width(), 0.5 * b.height());
+        let off = if along.y.abs() >= along.x.abs() {
+            Vec2::new(w + GAP_AT_GRAIN * PT_PER_CM + h * (along.x / along.y).abs(), 0.0)
+        } else {
+            Vec2::new(0.0, h + GAP_AT_GRAIN * PT_PER_CM + w * (along.y / along.x).abs())
+        };
+        let by = to_pt(middle) - b.center();
+        [by + off, by - off]
+    };
+    let over = |b: craft_geom::Rect| to_pt(middle) - b.center();
+    let place = texts.iter().enumerate().find_map(|(i, (_, b))| beside(*b).into_iter().find(|by| whole(*b, *by)).map(|by| (i, by)));
+    let place =
+        place.or_else(|| texts.iter().enumerate().map(|(i, (_, b))| (i, over(*b), *b)).find(|(_, by, b)| whole(*b, *by)).map(|(i, by, _)| (i, by)));
+    let place = place.or_else(|| texts.last().map(|(_, b)| (texts.len() - 1, over(*b))));
+    let out = place.and_then(|(i, by)| {
+        let (mut n, _) = texts.into_iter().nth(i)?;
+        n.transform(Affine::translate(by), Scaling::default());
+        Some(n)
+    });
     out.ok_or_else(|| bad(COMMAND, "the new piece could not be labelled"))
 }
 
 /// Put the new pieces beside those they belong to, each as a group of its own. Returns groups and outlines.
-fn beside(d: &mut Document, found: &[Found], made: &Outcome, labels: Vec<Node>, (parent, board): (Option<NodeId>, usize)) -> Result<Vec<(NodeId, NodeId)>> {
+fn beside(
+    d: &mut Document,
+    found: &[Found],
+    made: &Outcome,
+    labels: Vec<Node>,
+    (parent, board): (Option<NodeId>, usize),
+) -> Result<Vec<(NodeId, NodeId)>> {
     let first = found.first().and_then(|f| bridge::piece_of(d, f.outline));
     let (mut room, mut around, mut fresh) = match &first {
         Some(f) => {

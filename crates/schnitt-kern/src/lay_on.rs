@@ -12,20 +12,27 @@ use crate::shape::{Line, Piece, SAME, backwards};
 mod bat;
 mod drawn;
 mod gusset;
+mod hole;
 mod kimono;
 mod kind;
 mod loose;
 mod made;
 mod parts;
 mod raglan;
-mod run;
+pub(crate) mod run;
 mod side;
 mod small;
 mod whole;
 
+pub use hole::{Edges, Reshape, reshape};
 pub use kind::{Key, Kind, Measure, Measures, Unit};
 pub use made::{Joint, Made, Note, Part, Role, Sewn};
 pub use side::{Body, Sleeve, SleeveHalf, WholeSleeve};
+
+/// How far along the hem of a sleeve its middle is. A dart in it counts as closed.
+pub(crate) fn hem_middle(hem: &Line) -> f64 {
+    side::half_of(hem)
+}
 
 /// Into how many steps a segment is divided to look for places on it.
 const STEPS: usize = 32;

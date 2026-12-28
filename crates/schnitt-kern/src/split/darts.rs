@@ -201,6 +201,14 @@ pub fn darts(piece: &Piece) -> Vec<Dart> {
             }
         }
     }
+    // One drawn where the edge is open for a dart already is what that dart was drawn from.
+    let open = crate::closed::open_darts(&piece.outline);
+    let over = |d: &Dart| {
+        let ends = |a: Point, b: Point| (a.midpoint(b), a.distance(b));
+        let mouth = d.legs[0].nodes.last().zip(d.legs[1].nodes.last()).map(|(a, b)| ends(a.p, b.p)).filter(|_| d.other.is_none());
+        mouth.is_some_and(|(at, wide)| open.iter().map(|o| ends(o.ends[0], o.ends[1])).any(|(o, w)| o.distance(at) < 0.5 * w.max(wide) + 1.0))
+    };
+    out.retain(|d| !over(d));
     out
 }
 

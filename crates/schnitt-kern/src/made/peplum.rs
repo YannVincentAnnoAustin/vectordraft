@@ -37,8 +37,12 @@ pub(super) fn make(set: &Set, input: &Input) -> Result<Vec<Made>, MadeError> {
     let between = bent(edge, Vec2::new(reach, 0.0), end, reach * turn);
     let ring = whole - length(&between);
     let angle = ring / r;
-    if ring < 5.0 || angle > 5.5 {
+    if ring < 5.0 {
         return Err(MadeError::NoRoom);
+    }
+    // More than this, the front lies on the pleats at the back.
+    if angle > 4.7 {
+        return Err(MadeError::SmallRing);
     }
     let circle = |from: f64, to: f64, inner: bool| {
         drawn(from, to, (angle / 0.12).ceil() as usize, 1.0 / 3.0, |t| {

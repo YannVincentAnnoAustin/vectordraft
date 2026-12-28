@@ -11,6 +11,21 @@ pub const DOUBLE: f64 = 0.005;
 /// A curve that bends less than this off its chord counts as straight (cm).
 pub const STRAIGHT: f64 = 0.005;
 
+/// `at` when it lies in the area of `outline`, else the place in it that is farthest from its edge: a mark
+/// or a text there belongs to the piece, however thin and bent that is.
+pub fn roomy(outline: &Line, at: Point) -> Point {
+    const STEPS: u32 = 32;
+    let path = outline.to_path();
+    if inside(&path, at) {
+        return at;
+    }
+    let b = path.bounding_box();
+    let step = |i: u32| (f64::from(i) + 0.5) / f64::from(STEPS);
+    let all = (0..STEPS).flat_map(|i| (0..STEPS).map(move |k| Point::new(b.x0 + b.width() * step(i), b.y0 + b.height() * step(k))));
+    let room = |p: &Point| outline.nearest(*p).map_or(0.0, |n| n.distance);
+    all.filter(|p| inside(&path, *p)).max_by(|p, q| room(p).total_cmp(&room(q))).unwrap_or(at)
+}
+
 /// A point of a line with its two handles. A handle on the point is no handle.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Node {

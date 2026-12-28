@@ -4,9 +4,9 @@
 
 use std::cell::RefCell;
 
-use craft_geom::Point;
-use craft_geom::kurbo::{Affine, BezPath};
-use schnitt_kern::book::{Entry, Field, Given, Group, Input, Kind, Look, Outcome, Pick, Taken, Unit, Values};
+use craft_geom::kurbo::{Affine, BezPath, Shape};
+use craft_geom::{Point, Rect, Vec2};
+use schnitt_kern::book::{Entry, Field, Given, Group, Input, Kind, Look, Outcome, Part, Pick, Taken, Unit, Values};
 use schnitt_kern::measure::{Seam, is_corner, seams};
 use schnitt_kern::{Line, book};
 use serde_json::{Value, json};
@@ -18,7 +18,19 @@ use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, Tool
 
 pub const COMMAND: &str = "schnitt.book";
 /// The tools and the group of functions each one has.
-pub const TOOLS: [(&str, &str); 2] = [("schnittCollar", "collar"), ("schnittParts", "parts")];
+pub const TOOLS: [(&str, &str); 11] = [
+    ("schnittCollar", "collar"),
+    ("schnittDarts", "darts"),
+    ("schnittPleats", "pleats"),
+    ("schnittArms", "arms"),
+    ("schnittSkirts", "skirts"),
+    ("schnittTrousers", "trousers"),
+    ("schnittDetails", "details"),
+    ("schnittParts", "parts"),
+    ("schnittLining", "lining"),
+    ("schnittCompare", "compare"),
+    ("schnittSizes", "sizes"),
+];
 
 const DONE: [u8; 3] = [0, 120, 215];
 const NOW: [u8; 3] = [230, 90, 20];
@@ -66,7 +78,15 @@ pub fn gather(doc: &Document, clicks: &[Vec<Click>]) -> Option<(Vec<Found>, Inpu
         let on = f.others.iter().filter_map(|(id, _)| doc.node(*id)).filter(|n| bridge::is_notch(n));
         on.filter_map(|n| bridge::first_line(n)?.nodes.first().map(|n| n.p)).collect()
     };
-    let given = pieces.iter().map(|f| Given { piece: f.piece.clone(), notches: notches(f) }).collect();
+    let up = |f: &Found| {
+        let grain = f.others.iter().filter_map(|(id, _)| doc.node(*id)).find(|n| bridge::is_grain(n))?;
+        let tips = &grain.path_data()?.subpaths.first()?.anchors;
+        let along = tips.get(1)?.p - tips.get(4)?.p;
+        let along = if along.y > 0.0 { -along } else { along };
+        // One that lies flatter is that of a piece cut across the grain, which stands upright all the same.
+        (along.y < -0.5 * along.hypot()).then_some(along)
+    };
+    let given = pieces.iter().map(|f| Given { piece: f.piece.clone(), notches: notches(f), up: up(f) }).collect();
     Some((pieces, Input { pieces: given, taken }))
 }
 
@@ -171,13 +191,35 @@ fn page(line: &Line) -> BezPath {
     Affine::scale(PT_PER_CM) * line.to_path()
 }
 
-fn picture(o: &Outcome) -> Shown {
-    let lines = || o.changes.iter().flat_map(|c| &c.lines).chain(o.parts.iter().flat_map(|p| &p.lines));
+/// What was made with the new pieces that lie on none of those clicked moved into a row: beside them, or at
+/// the top left of the page.
+fn placed(doc: &Document, found: &[Found], o: &Outcome) -> Vec<Part> {
+    const GAP: f64 = 3.0;
+    let on: Vec<Rect> = found.iter().map(|f| f.piece.outline.to_path().bounding_box()).collect();
+    let page = doc.artboards.first().map_or(Point::ZERO, |a| to_cm(a.rect.origin()));
+    let mut at = match on.first() {
+        Some(b) => Point::new(on.iter().fold(b.x1, |x, b| x.max(b.x1)) + GAP, b.y0),
+        None => page + Vec2::new(GAP, GAP),
+    };
+    let one = |p: &Part| {
+        let b = p.outline.to_path().bounding_box();
+        if p.from.is_some() || on.iter().any(|o| o.overlaps(b)) {
+            return p.clone();
+        }
+        let by = Affine::translate((at.x - b.x0, at.y - b.y0));
+        at.x += b.width() + GAP;
+        p.clone().turned(by)
+    };
+    o.parts.iter().map(one).collect()
+}
+
+fn picture(o: &Outcome, parts: &[Part]) -> Shown {
+    let lines = || o.changes.iter().flat_map(|c| &c.lines).chain(parts.iter().flat_map(|p| &p.lines));
     let of = |fold: bool| lines().filter(move |d| (d.look == Look::Fold) == fold).flat_map(|d| page(&d.line)).collect::<BezPath>();
     let inner = o.changes.iter().filter_map(|c| c.inner.as_ref()).flatten().flat_map(|i| page(&i.line));
     Shown {
         changed: o.changes.iter().filter_map(|c| c.outline.as_ref()).flat_map(page).collect(),
-        parts: o.parts.iter().flat_map(|p| page(&p.outline)).collect(),
+        parts: parts.iter().flat_map(|p| page(&p.outline)).collect(),
         lines: of(false).into_iter().chain(inner).chain(o.shown.iter().flat_map(page)).collect(),
         folds: of(true),
     }
@@ -221,9 +263,9 @@ impl BookTool {
         state.clicks = state.taken.iter().map(|ask| ask.iter().filter_map(|k| k.find(cx.doc)).collect()).collect();
         let full = kind.asks.iter().zip(&state.clicks).all(|(a, c)| c.len() >= a.least);
         state.made = full.then(|| {
-            let (_, input) = gather(cx.doc, &state.clicks).ok_or(book::NO_ROOM)?;
+            let (found, input) = gather(cx.doc, &state.clicks).ok_or(book::NO_ROOM)?;
             let made = self.group.work(kind, &self.values(), &input)?;
-            let shown = picture(&made);
+            let shown = picture(&made, &placed(cx.doc, &found, &made));
             Ok((made, shown))
         });
     }

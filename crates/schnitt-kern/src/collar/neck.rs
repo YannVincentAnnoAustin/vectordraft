@@ -125,7 +125,10 @@ impl Body {
         }
         let (was, seam) = (self.shoulder_point(), self.shoulder_seam()?);
         if seam.length < wider + LEAST {
-            return Err(CollarError::ShortShoulder);
+            let dart = crate::closed::open_darts(&self.outline)
+                .iter()
+                .any(|d| d.ends.iter().any(|e| [seam.start, seam.end].iter().any(|p| p.distance(*e) < 0.05)));
+            return Err(if dart { CollarError::DartInShoulder } else { CollarError::ShortShoulder });
         }
         let to = if wider > 0.0 { place_on(&self.outline, &seam, wider) } else { was };
         let mut leaves = self.outline.nodes.get(self.top).filter(|n| n.h_out != n.p).map(|n| n.h_out);

@@ -49,6 +49,15 @@ pub const TOOLS: &[ToolInfo] = &[
     ToolInfo { id: lapel::ID, label: "Lapel Collar Tool", shortcut: None, icon: "dc-schnitt-lapel" },
     ToolInfo { id: "schnittCollar", label: "Collars and Hoods Tool", shortcut: None, icon: "dc-schnitt-collar" },
     ToolInfo { id: "schnittParts", label: "Pieces from Measures Tool", shortcut: None, icon: "dc-schnitt-parts" },
+    ToolInfo { id: "schnittDarts", label: "Darts Tool", shortcut: None, icon: "dc-schnitt-darts" },
+    ToolInfo { id: "schnittPleats", label: "Pleats and Gathers Tool", shortcut: None, icon: "dc-schnitt-pleats" },
+    ToolInfo { id: "schnittArms", label: "Sleeve Shapes Tool", shortcut: None, icon: "dc-schnitt-arms" },
+    ToolInfo { id: "schnittSkirts", label: "Skirts Tool", shortcut: None, icon: "dc-schnitt-skirts" },
+    ToolInfo { id: "schnittTrousers", label: "Trousers Tool", shortcut: None, icon: "dc-schnitt-trousers" },
+    ToolInfo { id: "schnittDetails", label: "Closures and Details Tool", shortcut: None, icon: "dc-schnitt-details" },
+    ToolInfo { id: "schnittLining", label: "Lining and Facings Tool", shortcut: None, icon: "dc-schnitt-lining" },
+    ToolInfo { id: "schnittCompare", label: "Compare Seams Tool", shortcut: None, icon: "dc-schnitt-compare" },
+    ToolInfo { id: "schnittSizes", label: "Sizes Tool", shortcut: None, icon: "dc-schnitt-sizes" },
     ToolInfo { id: pocket::ID, label: "Pocket Tool", shortcut: None, icon: "dc-schnitt-pocket" },
 ];
 

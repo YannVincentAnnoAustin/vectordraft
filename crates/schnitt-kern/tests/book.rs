@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use kurbo::Point;
+use kurbo::{Point, Shape};
 use schnitt_kern::book::*;
 use schnitt_kern::measure::{length, seams};
 use schnitt_kern::shape::crosses_itself;
@@ -24,6 +24,7 @@ fn every_kind_can_be_shown_in_a_window() {
             for (i, f) in k.fields.iter().enumerate() {
                 assert!(k.fields.iter().skip(i + 1).all(|o| o.key != f.key && o.label != f.label), "{} {}", k.key, f.label);
                 assert_eq!(f.clamped(f.start()), f.start(), "{} {}", k.key, f.key);
+                assert!(!["kind", "ask", "do", "taken", "ready", "says", "notes", "error"].contains(&f.key), "{} {}", k.key, f.key);
                 assert!(f.with.is_none_or(|(key, _)| k.field(key).is_some()), "{} {}", k.key, f.key);
             }
             assert!(k.asks.iter().all(|a| a.least <= a.most && a.most > 0));
@@ -69,4 +70,22 @@ fn a_piece_from_measures_takes_the_length_of_the_seams_clicked() {
     let long: f64 = [front(), back()].iter().map(|p| seams(&p.outline)[SHOULDER].length).sum();
     assert!((made.says[0].value - long).abs() < 1e-9);
     assert!(made.parts.iter().map(|p| length(&p.outline)).sum::<f64>() > long);
+}
+
+#[test]
+fn a_grain_line_lies_on_the_cloth_of_a_bent_piece_too() {
+    use schnitt_kern::shape::{inside, roomy};
+    // An arch: its middle is beside it.
+    let arch = Line {
+        nodes: vec![
+            Node::new((0.0, 20.0), (0.0, 20.0), (0.0, -6.0)),
+            Node::new((40.0, 20.0), (40.0, -6.0), (40.0, 20.0)),
+            Node::new((37.0, 20.0), (37.0, 20.0), (37.0, -2.0)),
+            Node::new((3.0, 20.0), (3.0, -2.0), (3.0, 20.0)),
+        ],
+        closed: true,
+    };
+    let middle = arch.to_path().bounding_box().center();
+    assert!(!inside(&arch.to_path(), middle));
+    assert!(inside(&arch.to_path(), roomy(&arch, middle)));
 }

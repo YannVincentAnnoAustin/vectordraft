@@ -221,7 +221,7 @@ fn moved(outline: &Line, widths: &[f64]) -> Result<Line, LiningError> {
 }
 
 /// `line` moved by `width` to the side that is outside for an outline that turns from x to y.
-pub(super) fn beside_line(line: &Line, width: f64) -> Option<Line> {
+pub(crate) fn beside_line(line: &Line, width: f64) -> Option<Line> {
     let forth: Vec<CubicBez> = line.iter_segments().collect();
     let turned = |v: &[CubicBez]| v.iter().rev().map(|c| CubicBez::new(c.p3, c.p2, c.p1, c.p0)).collect::<Vec<_>>();
     let curves = if width > 0.0 { beside(&forth, width)? } else { turned(&beside(&turned(&forth), -width)?) };
@@ -244,7 +244,7 @@ pub(super) fn beside_line(line: &Line, width: f64) -> Option<Line> {
 }
 
 /// `line` run on straight at both ends.
-pub(super) fn longer(line: &Line) -> Line {
+pub(crate) fn longer(line: &Line) -> Line {
     let mut line = line.clone();
     let last = line.nodes.len().saturating_sub(1);
     let (start, end) = (directions(&line, 0).1, directions(&line, last).0);
@@ -259,7 +259,7 @@ pub(super) fn longer(line: &Line) -> Line {
 
 /// Where the seam `a` meets the next one, `b`, near the old corner. None when both only go on into each
 /// other: then their ends are joined.
-fn meeting(a: &Line, b: &Line, corner: Point) -> Option<Point> {
+pub(crate) fn meeting(a: &Line, b: &Line, corner: Point) -> Option<Point> {
     let (end, start) = (a.nodes.last()?.p, b.nodes.first()?.p);
     if end.distance(start) < ON {
         return Some(end);
@@ -284,7 +284,7 @@ fn meeting(a: &Line, b: &Line, corner: Point) -> Option<Point> {
 }
 
 /// The stretch of `line`, run on where needed, from `from` to `to`; its own ends where there is none.
-pub(super) fn between(line: &Line, from: Option<Point>, to: Option<Point>) -> Option<Line> {
+pub(crate) fn between(line: &Line, from: Option<Point>, to: Option<Point>) -> Option<Line> {
     let own = [line.nodes.first()?.p, line.nodes.last()?.p];
     let (from, to) = (from.unwrap_or(own[0]), to.unwrap_or(own[1]));
     let mut long = longer(line);

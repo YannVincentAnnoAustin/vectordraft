@@ -4,6 +4,7 @@
 
 pub mod areas;
 pub mod book;
+mod cloth;
 
 use std::borrow::Cow;
 
@@ -248,10 +249,26 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
             }
             &done["artboards"][0]["index"]
         }
+        "schnitt.partsList" => &done["artboard"],
         _ => return,
     };
     if let Some(index) = index.as_u64().and_then(|i| usize::try_from(i).ok()) {
         show_board(app, index);
+    }
+}
+
+/// Zoom to `around` unless all of it is in view.
+pub(crate) fn reveal(app: &mut VectorcraftApp, around: craft_geom::Rect) {
+    let scaling = app.ui_scaling();
+    let seen = app.view().is_some_and(|v| {
+        let cv = v.canvas(scaling, v.rect);
+        [(around.x0, around.y0), (around.x1, around.y0), (around.x0, around.y1), (around.x1, around.y1)]
+            .iter()
+            .all(|p| v.rect.contains(cv.to_screen((*p).into())))
+    });
+    if !seen {
+        let margin = 0.04 * around.width().max(around.height());
+        app.request_view(ViewRequest::Command(ViewCommands::FitLayers), Some(around.inflate(margin, margin)));
     }
 }
 
@@ -325,6 +342,7 @@ fn area_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     }
     if area != Some(Area::Drafting) {
         layout_section(app, ui);
+        cloth::section(app, ui);
     }
     Divider::horizontal().show(ui);
     export::section(app, ui);

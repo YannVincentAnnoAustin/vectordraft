@@ -206,6 +206,11 @@ fn pieces(d: &Document, chosen: &[NodeId], along_grain: bool) -> Vec<Piece> {
     chosen.iter().filter_map(piece).collect()
 }
 
+/// What the piece with outline `id` takes up (cm), its grain line along the length.
+pub(super) fn upright_edge(d: &Document, id: NodeId) -> Option<Line> {
+    pieces(d, &[id], true).pop().map(|p| p.edge)
+}
+
 /// The group that is the piece with outline `id`, or the path itself.
 fn root_of(d: &Document, id: NodeId) -> NodeId {
     d.parent_of(id).filter(|p| d.node(*p).is_some_and(|n| matches!(n.kind, NodeKind::Group { clip: false, .. }))).unwrap_or(id)

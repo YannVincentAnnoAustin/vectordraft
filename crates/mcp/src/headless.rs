@@ -243,6 +243,7 @@ impl Headless {
                 // Headless has no status bar to clear.
                 UiRequest::ClearStatus(_) => {}
                 UiRequest::Artboard(index) => out.push(json!({"artboard": index})),
+                UiRequest::Reveal(r) => out.push(json!({"reveal": [r.x0, r.y0, r.x1, r.y1]})),
                 // The place cursor's file, placed at once.
                 UiRequest::Place(p) => {
                     self.session.execute("file.place", &p).map_err(|e| e.to_string())?;

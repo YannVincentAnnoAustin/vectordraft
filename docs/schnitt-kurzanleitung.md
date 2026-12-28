@@ -24,9 +24,9 @@ die Änderung zurück, dann die Kopie.
 | Werkzeug | So geht es |
 |---|---|
 | Rauskopieren | Die erste Linie des Teils mit links anklicken, jede weitere mit rechts. Sobald das Teil eingefärbt ist, kopiert der nächste Linksklick (oder Enter) es auf einen neuen Schritt. Mehr dazu unter „Rauskopieren“. |
-| Punkt setzen | Auf eine Linie zeigen: Die orange Zahl ist der Abstand zur nächsten Ecke, an der Linie entlang gemessen. Klick setzt den Punkt dort. Oder das Maß tippen, etwa 7,5, und Enter. Mehr dazu unter „Eckpunkte und Kurvenpunkte“. |
+| Punkt setzen | Erst dort klicken, wo das Messen beginnt, etwa auf eine Ecke. Dann an der Linie entlang gehen und noch einmal klicken: Ein kleines Fenster zeigt den Abstand. Eintippen, Enter, der Punkt sitzt. Gemessen wird an der Linie entlang, auch um Ecken. Mehr dazu unter „Eckpunkte und Kurvenpunkte“. |
 | Kurve | Eine Linie anklicken und an den runden Punkten oder ihren Griffen ziehen. Die Ecken bleiben stehen. |
-| Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. ⇧ hält sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel. Dann das Teil anklicken, das sich drehen soll: Der Abnäher geht zu. Oder am Teil ziehen, oder cm bzw. Prozent eintippen. Auf den Millimeter genau: Zeichne die Linie vorher mit dem Zeichenstift oder Liniensegment-Werkzeug und klicke sie an, dann wird genau auf ihr geschnitten. Sie muss gerade sein und bis zur Abnäherspitze und zum Rand reichen (ohne Abnäher von Kante zu Kante; höchstens 1 mm daneben, was über den Rand steht, zählt nicht). Nach dem Drehen ist die gezeichnete Linie weg. In einem losen Entwurf ohne Abnäher zeichne sie gestrichelt oder gib ihr das Linien-Profil „Schnittlinie“. |
+| Schneiden und Drehen | Linie vom Rand bis zur Abnäherspitze ziehen. ⇧ hält sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel. Dann das Teil anklicken, das sich drehen soll: Der Abnäher geht zu. Oder am Teil ziehen, oder cm bzw. Prozent eintippen. Auf den Millimeter genau: Zeichne die Linie vorher mit dem Zeichenstift oder Liniensegment-Werkzeug und klicke sie an, dann wird genau auf ihr geschnitten. Sie darf auch eine Kurve sein; beide Seiten des neuen Abnähers sind dann gleich lang und gleich gebogen. Sie muss bis zur Abnäherspitze und zum Rand reichen (ohne Abnäher von Kante zu Kante; höchstens 1 mm daneben, was über den Rand steht, zählt nicht). Nach dem Drehen ist die gezeichnete Linie weg. In einem losen Entwurf ohne Abnäher zeichne sie gestrichelt oder gib ihr das Linien-Profil „Schnittlinie“. |
 | Teil teilen | Von Kante zu Kante ziehen, oder eine gezeichnete Linie anklicken, die über das Teil läuft. Lässt du mitten im Teil los, geht die Linie mit jedem Klick weiter; am Rand oder mit Enter ist sie fertig, ⌫ nimmt die letzte Ecke zurück, Esc verwirft sie. ⇧ hält sie senkrecht, waagerecht oder in 45°. Danach stehen beide neuen Nähte mit Länge und Unterschied im Fenster. |
 | Sperren | Eine oder mehrere Linien von Kante zu Kante ziehen. Öffnung am Anfang und am Ende eintippen, 0 ist der Drehpunkt, unter 0 schiebt übereinander. Bei zwei Linien lassen sich weitere gleichmäßig dazwischenlegen. Enter. |
 | Stoffbruch aufklappen | Gerade Kante am Stoffbruch anklicken. Aus dem halben Teil wird ein ganzes, die Mittellinie bleibt stehen. Hat die Kante einen Knick, zählt nur das gerade Stück unter dem Mauszeiger, es leuchtet dick auf. Der Rest der Kante bleibt an beiden Hälften. Liegen die Hälften danach ein Stück übereinander, ist die Stelle rot markiert. Korrigiere dort den Umriss, erst dann bekommt das Teil eine Nahtzugabe. |
@@ -76,9 +76,11 @@ sie waren: gestrichelt heißt Hilfslinie. Kopien aus einem Entwurf behalten Auss
 | Eckpunkt | Quadrat | Teilt die Linie: Hier endet eine Naht und die nächste beginnt. Der weiße Pfeil sieht und bewegt ihn. |
 | Kurvenpunkt | Kreis | Formt nur die Kurve. Die Linie läuft durch, beim Schneiden, Messen und Ausrunden. Nur das Werkzeug „Kurve“ zeigt und bewegt ihn. |
 
-- **Einen Punkt genau setzen:** Mit „Punkt setzen“ auf die Linie zeigen, das Maß tippen und Enter drücken. Gemessen wird
-  von der Ecke, die näher am Mauszeiger ist, immer an der Linie entlang. Komma und Punkt gelten beide. Der Punkt
-  ist ein Eckpunkt, die Form der Linie ändert sich nicht. Eine Nahtzugabe läuft weiter wie vorher.
+- **Einen Punkt genau setzen:** Mit „Punkt setzen“ den Anfang anklicken, dann eine zweite Stelle auf derselben Linie. Im
+  kleinen Fenster steht der Abstand; tippe dein Maß und drücke Enter. Esc bricht ab. Komma und Punkt gelten beide. Der
+  Punkt ist ein Eckpunkt, die Form der Linie ändert sich nicht. Eine Nahtzugabe läuft weiter wie vorher.
+- **Einrasten:** Der Anfang rastet an Ecken, an gesetzten Punkten, an den Enden anderer Linien, an freien Punkten und an
+  Kreuzungen ein. Liegt ein freier Punkt höchstens 1 mm neben der Linie, zählt er als Punkt auf der Linie.
 - **Punktart ändern:** In „Punkt setzen“ und „Kurve“ mit der rechten Maustaste auf den Punkt klicken. Aus dem Eckpunkt wird
   ein Kurvenpunkt und umgekehrt. Bei einer spitzen Ecke und am Ende einer Linie geht das nicht, das Programm sagt es dir.
 - **Der weiße Pfeil** nimmt eine Kurve immer von Eckpunkt zu Eckpunkt. Ziehst du daran, wandert das ganze Stück und
@@ -301,6 +303,24 @@ Beschriften und Auslegen gehen damit wie mit jedem anderen Teil. Nichts hängt m
 Vorderteil später, zeichne die Tasche neu. „Teile daneben zeichnen“ ohne Haken zeichnet nur auf das Schnittteil.
 
 Hat das Teil einen Fadenlauf, hängt der Beutel danach. Ohne Fadenlauf hängt er gerade nach unten.
+
+## Funktionen aus den Büchern
+
+Unter „Funktionen“, links und oben im Menü, stehen 199 Funktionen aus deinen drei Büchern in elf Gruppen: Kragen und Kapuzen,
+Abnäher, Falten, Ärmelformen, Röcke, Hosen, Verschlüsse und Details, Teile aus Maßen, Futter und Belege, Nähte vergleichen,
+Größen. Sie werden alle gleich bedient: Funktion wählen, der Reihe nach anklicken, was im Fenster steht, Maße ändern, Enter.
+Jede einzelne ist in „Funktionen aus den Büchern“ (Funktionen.md) beschrieben.
+
+## Stoffverbrauch und Teileliste
+
+Beides steht im Fenster unter „Teile auslegen“.
+
+- **Stoffverbrauch ausrechnen:** Stoffbreite eintippen, Knopf drücken. Das Fenster zeigt die Meter für jedes Material. Jedes
+  Teil zählt so oft, wie es in seiner Beschriftung steht: „2x gegengleich“ zweimal, im Stoffbruch einmal ganz. Der
+  Fadenlauf liegt längs, der Stoff einfach. Hat der Stoff Strich oder Muster, setz den Haken „Alle Teile in einer Richtung“.
+- Gerundet wird auf 5 cm nach oben. Einlaufen und Rapport musst du selbst dazurechnen.
+- **Teileliste auf eigener Seite:** Eine A4-Seite mit Nummer, Name, Zuschnitt, Material und Größe jedes Teils, darunter der
+  Stoffverbrauch. Sie kommt mit in die Mappe. Noch einmal gedrückt, wird sie neu geschrieben.
 
 ## Wiener Naht
 

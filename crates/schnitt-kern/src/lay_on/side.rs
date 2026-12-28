@@ -112,6 +112,12 @@ pub(super) fn parts(outline: &Line, marks: &[Point]) -> Option<(Vec<Line>, Affin
     Some((runs.iter().map(|r| r.turned(by)).collect(), by))
 }
 
+/// The motion that shows a whole sleeve as [`parts`] does.
+pub(super) fn shown(w: &WholeSleeve) -> Option<Affine> {
+    let ([nf, nb], [uf, ub], [hf, hb]) = (w.notches, w.underarms, w.hems);
+    Some(parts(&w.piece.outline, &[w.top, nb, ub, hb, hf, uf, nf])?.1)
+}
+
 /// Front or back.
 #[derive(Clone, Debug)]
 pub(super) struct Torso {

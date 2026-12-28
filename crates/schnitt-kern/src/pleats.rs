@@ -151,6 +151,8 @@ pub enum PleatError {
     NoDart,
     #[error("There is no room for the pleat to get narrower or wider here")]
     NoRoom,
+    #[error("The pleats must be deeper at the top than the two lines are apart there")]
+    Shallow,
     #[error("The two lines of a scissor pleat must cross inside the piece")]
     NotCrossing,
     #[error("The edge must be a straight seam")]

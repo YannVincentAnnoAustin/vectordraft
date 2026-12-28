@@ -172,6 +172,13 @@ impl Closed {
         Ok(Opened { piece: Piece { outline, inner: self.old.inner.clone() }, drawn: lines, over_opening })
     }
 
+    /// Open only the last `count` of the darts again. For a part of the piece that the tips of the others
+    /// were cut off: they stay closed on it.
+    pub fn open_last(&self, outline: &Line, count: usize) -> Result<Line, ClosedError> {
+        let mut last = self.steps.iter().rev().take(count);
+        last.try_fold(outline.clone(), |line, step| Ok(step.open_outline(&line)?.0))
+    }
+
     /// Where place `p` of the open piece is on the closed one.
     pub fn to_closed(&self, p: Point) -> Point {
         self.steps.iter().fold(p, |p, s| s.close(p))

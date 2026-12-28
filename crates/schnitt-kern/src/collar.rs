@@ -37,6 +37,8 @@ pub enum CollarError {
     NotStraight,
     #[error("The shoulder is too short for a neck this wide")]
     ShortShoulder,
+    #[error("A dart lies in the shoulder. Move it to another place first")]
+    DartInShoulder,
     #[error("The collar has no room with these measures")]
     NoRoom,
     #[error("The neck is too short for a collar raised this much")]

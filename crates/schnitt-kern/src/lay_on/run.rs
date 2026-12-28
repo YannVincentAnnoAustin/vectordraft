@@ -9,43 +9,43 @@ use crate::shape::{Line, Node, Place, SAME, backwards};
 /// Two handles in line within this make a point run through without a corner (the sine).
 const IN_LINE: f64 = 0.01;
 
-pub(super) fn long(line: &Line) -> f64 {
+pub(crate) fn long(line: &Line) -> f64 {
     length(line)
 }
 
-pub(super) fn ends(line: &Line) -> Option<(Point, Point)> {
+pub(crate) fn ends(line: &Line) -> Option<(Point, Point)> {
     Some((line.nodes.first()?.p, line.nodes.last()?.p))
 }
 
-pub(super) fn start(line: &Line) -> Point {
+pub(crate) fn start(line: &Line) -> Point {
     line.nodes.first().map_or(Point::ZERO, |n| n.p)
 }
 
-pub(super) fn end(line: &Line) -> Point {
+pub(crate) fn end(line: &Line) -> Point {
     line.nodes.last().map_or(Point::ZERO, |n| n.p)
 }
 
 /// The direction the line leaves its start in.
-pub(super) fn leaves(line: &Line) -> Vec2 {
+pub(crate) fn leaves(line: &Line) -> Vec2 {
     directions(line, 0).1.unwrap_or(Vec2::ZERO)
 }
 
 /// The direction the line arrives at its end in.
-pub(super) fn arrives(line: &Line) -> Vec2 {
+pub(crate) fn arrives(line: &Line) -> Vec2 {
     directions(line, line.nodes.len().saturating_sub(1)).0.unwrap_or(Vec2::ZERO)
 }
 
 /// Square to `v`: to the right of it as the page is seen, which is inside of an outline from x to y.
-pub(super) fn right(v: Vec2) -> Vec2 {
+pub(crate) fn right(v: Vec2) -> Vec2 {
     Vec2::new(-v.y, v.x).normalize()
 }
 
-pub(super) fn straight(a: Point, b: Point) -> Line {
+pub(crate) fn straight(a: Point, b: Point) -> Line {
     Line::polyline([a, b])
 }
 
 /// A curve from `a` in direction `out` to `b`, where it arrives in direction `into`: an arc if there is one.
-pub(super) fn curve(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
+pub(crate) fn curve(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
     let chord = a.distance(b);
     let (out, into) = (out.normalize(), into.normalize());
     let angle = out.cross(into).atan2(out.dot(into)).abs();
@@ -56,7 +56,7 @@ pub(super) fn curve(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
 
 /// A curve from `a` to `b` that arrives in direction `into` and lies `bow` to the right of the straight
 /// line halfway (to the left when less than 0).
-pub(super) fn bow_to(a: Point, b: Point, into: Vec2, bow: f64) -> Line {
+pub(crate) fn bow_to(a: Point, b: Point, into: Vec2, bow: f64) -> Line {
     let chord = b - a;
     let p2 = b - into.normalize() * (0.3 * chord.hypot());
     let middle = a.midpoint(b) + right(chord) * bow;
@@ -66,7 +66,7 @@ pub(super) fn bow_to(a: Point, b: Point, into: Vec2, bow: f64) -> Line {
 }
 
 /// The points of a closed line from point `i` on to point `k`, as an open line.
-pub(super) fn between(line: &Line, i: usize, k: usize) -> Line {
+pub(crate) fn between(line: &Line, i: usize, k: usize) -> Line {
     let n = line.nodes.len().max(1);
     let steps = (k + n - i) % n;
     trimmed((0..=steps).filter_map(|s| line.nodes.get((i + s) % n).copied()).collect())
@@ -84,7 +84,7 @@ fn trimmed(mut nodes: Vec<Node>) -> Line {
 }
 
 /// The two parts of an open line on either side of the place `cm` along it. None beyond its ends.
-pub(super) fn cut(line: &Line, cm: f64) -> Option<[Line; 2]> {
+pub(crate) fn cut(line: &Line, cm: f64) -> Option<[Line; 2]> {
     let whole = long(line);
     if !(cm > -SAME && cm < whole + SAME) {
         return None;
@@ -105,25 +105,25 @@ pub(super) fn cut(line: &Line, cm: f64) -> Option<[Line; 2]> {
 }
 
 /// The place `cm` along an open line.
-pub(super) fn at(line: &Line, cm: f64) -> Option<Point> {
+pub(crate) fn at(line: &Line, cm: f64) -> Option<Point> {
     cut(line, cm).map(|[a, _]| end(&a))
 }
 
 /// The part of an open line from `from` to `to` (cm along it).
-pub(super) fn part(line: &Line, from: f64, to: f64) -> Option<Line> {
+pub(crate) fn part(line: &Line, from: f64, to: f64) -> Option<Line> {
     let [head, _] = cut(line, to)?;
     let [_, tail] = cut(&head, from)?;
     Some(tail)
 }
 
 /// How far along an open line the place nearest to `p` is (cm).
-pub(super) fn far_along(line: &Line, p: Point) -> f64 {
+pub(crate) fn far_along(line: &Line, p: Point) -> f64 {
     let Some(at) = line.nearest(p) else { return 0.0 };
     (0..at.seg).map(|i| crate::measure::segment_length(line, i)).sum::<f64>() + line.into_segment(&at)
 }
 
 /// `line` with its end moved by `by` and its start held; what lies between moves by its share.
-pub(super) fn pulled(line: &Line, by: Vec2) -> Line {
+pub(crate) fn pulled(line: &Line, by: Vec2) -> Line {
     let Some((a, b)) = ends(line) else { return line.clone() };
     let v = b - a;
     if v.hypot() < SAME || by.hypot() == 0.0 {
@@ -136,12 +136,12 @@ pub(super) fn pulled(line: &Line, by: Vec2) -> Line {
 }
 
 /// `line` with its start moved by `by` and its end held.
-pub(super) fn pulled_at_start(line: &Line, by: Vec2) -> Line {
+pub(crate) fn pulled_at_start(line: &Line, by: Vec2) -> Line {
     backwards(&pulled(&backwards(line), by))
 }
 
 /// Lines that go on where the one before ends, as one open line.
-pub(super) fn chain(lines: &[&Line]) -> Line {
+pub(crate) fn chain(lines: &[&Line]) -> Line {
     let mut nodes: Vec<Node> = vec![];
     for line in lines {
         let mut rest = line.nodes.iter();
@@ -156,7 +156,7 @@ pub(super) fn chain(lines: &[&Line]) -> Line {
 }
 
 /// Lines that go on where the one before ends, as a closed one.
-pub(super) fn close(lines: &[&Line]) -> Line {
+pub(crate) fn close(lines: &[&Line]) -> Line {
     let mut line = chain(lines);
     if line.nodes.len() > 2
         && let Some(last) = line.nodes.pop()
@@ -181,7 +181,7 @@ fn meet(last: &mut Node, first: &Node) {
 }
 
 /// Where the ray from `p` in direction `way` first meets an open line: how far along the line (cm).
-pub(super) fn hit(line: &Line, p: Point, way: Vec2) -> Option<f64> {
+pub(crate) fn hit(line: &Line, p: Point, way: Vec2) -> Option<f64> {
     let ray = kurbo::Line::new(p, p + way.normalize() * 500.0);
     let hits = line.iter_segments().flat_map(|s| crate::meet::hits(&s, ray).into_iter().map(move |h| (h.on_line, s.eval(h.on_curve))));
     let first = hits.min_by(|a, b| a.0.total_cmp(&b.0))?;
@@ -190,7 +190,7 @@ pub(super) fn hit(line: &Line, p: Point, way: Vec2) -> Option<f64> {
 
 /// The number at which `f` is 0: from `near` outwards in steps, no farther than `lo` and `hi`. Where `f`
 /// has no value it is not looked farther.
-pub(super) fn solve(f: impl Fn(f64) -> Option<f64>, near: f64, step: f64, [lo, hi]: [f64; 2]) -> Option<f64> {
+pub(crate) fn solve(f: impl Fn(f64) -> Option<f64>, near: f64, step: f64, [lo, hi]: [f64; 2]) -> Option<f64> {
     let near = near.clamp(lo, hi);
     let first = f(near)?;
     if first == 0.0 {

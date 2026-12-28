@@ -9,11 +9,20 @@ use std::sync::LazyLock;
 
 use kurbo::{Affine, Point, Vec2};
 
-use crate::shape::{Line, Piece};
+use crate::shape::{Line, Piece, roomy};
 
+mod arms;
 mod clicks;
 mod collars;
+mod compare;
+mod darts;
+mod details;
+mod lining;
 mod parts;
+mod pleats;
+mod sizes;
+mod skirts;
+mod trousers;
 
 /// What a click takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,6 +209,8 @@ pub struct Given {
     pub piece: Piece,
     /// The notches on it, by their places on the outline.
     pub notches: Vec<Point>,
+    /// The way up along its grain; none for up the page.
+    pub up: Option<Vec2>,
 }
 
 /// What a function works on: the pieces, and for each [`Ask`] of the kind what was clicked for it.
@@ -276,11 +287,14 @@ pub struct Part {
     pub fold: bool,
     /// The piece it was made from, and for each segment the one of that piece's outline it comes from.
     pub from: Option<(usize, Vec<Option<usize>>)>,
+    /// What is written behind the name when the piece it was made from has a name of its own, which it keeps:
+    /// its size.
+    pub after: Option<String>,
 }
 
 impl Part {
     pub fn new(name: impl Into<String>, outline: Line) -> Self {
-        Self { name: name.into(), outline, lines: vec![], notches: vec![], grain: None, count: 1, fold: false, from: None }
+        Self { name: name.into(), outline, lines: vec![], notches: vec![], grain: None, count: 1, fold: false, from: None, after: None }
     }
 
     /// With its grain down the page, through its middle.
@@ -345,7 +359,21 @@ pub struct Group {
 
 /// All groups.
 pub fn groups() -> &'static [Group] {
-    static ALL: LazyLock<Vec<Group>> = LazyLock::new(|| vec![collars::group(), parts::group()]);
+    static ALL: LazyLock<Vec<Group>> = LazyLock::new(|| {
+        vec![
+            collars::group(),
+            darts::group(),
+            pleats::group(),
+            arms::group(),
+            skirts::group(),
+            trousers::group(),
+            details::group(),
+            parts::group(),
+            lining::group(),
+            compare::group(),
+            sizes::group(),
+        ]
+    });
     &ALL
 }
 
@@ -364,7 +392,12 @@ impl Group {
         if let Some(missing) = work.missing() {
             return Err(format!("Click this first: {}", missing.label));
         }
-        let made = (self.run)(&work)?;
+        let mut made = (self.run)(&work)?;
+        for part in &mut made.parts {
+            if let Some((at, _)) = &mut part.grain {
+                *at = roomy(&part.outline, *at);
+            }
+        }
         let outlines = made.changes.iter().filter_map(|c| c.outline.as_ref()).chain(made.parts.iter().map(|p| &p.outline));
         let sound = |l: &Line| l.nodes.iter().all(|n| n.p.is_finite() && n.h_in.is_finite() && n.h_out.is_finite());
         if outlines.into_iter().all(sound) { Ok(made) } else { Err(NO_ROOM.into()) }

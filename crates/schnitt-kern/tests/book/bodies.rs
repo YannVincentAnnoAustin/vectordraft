@@ -53,7 +53,7 @@ pub fn input(all: &[(&Piece, &[usize])]) -> Input {
         let one = |s: &usize| Taken { piece, seam: *s, at: schnitt_kern::measure::place_on(&p.outline, &of[*s], 0.5 * of[*s].length), line: None };
         picked.iter().map(one).map(|t| vec![t]).collect::<Vec<_>>()
     };
-    let pieces = all.iter().map(|(p, _)| Given { piece: (*p).clone(), notches: vec![] }).collect();
+    let pieces = all.iter().map(|(p, _)| Given { piece: (*p).clone(), notches: vec![], up: None }).collect();
     Input { pieces, taken: all.iter().enumerate().flat_map(click).collect() }
 }
 
@@ -61,4 +61,77 @@ pub fn input(all: &[(&Piece, &[usize])]) -> Input {
 #[allow(dead_code)]
 pub fn place(piece: usize, at: (f64, f64)) -> Taken {
     Taken { piece, seam: 0, at: Point::from(at), line: None }
+}
+
+/// Front trousers, the side on the left and the centre on the right, with a notch dart at the crease and two
+/// level lines, at the seat and at the knee.
+#[allow(dead_code)]
+pub fn front_trousers() -> Piece {
+    Piece {
+        outline: Line {
+            nodes: vec![
+                node((-11.0, 0.0), (-11.8, 6.0), (-11.0, 0.0)),
+                Node::corner((-1.2, 0.4)),
+                Node::corner((0.0, 9.0)),
+                Node::corner((1.2, 0.4)),
+                Node::corner((10.2, 1.0)),
+                node((11.0, 18.0), (11.0, 18.0), (11.2, 22.5)),
+                node((16.0, 26.5), (13.0, 26.0), (13.0, 38.0)),
+                node((11.5, 60.0), (11.5, 52.0), (11.5, 60.0)),
+                Node::corner((10.5, 104.0)),
+                Node::corner((-10.5, 104.0)),
+                node((-11.5, 60.0), (-11.5, 60.0), (-12.0, 45.0)),
+                node((-12.5, 18.0), (-13.0, 32.0), (-12.3, 12.0)),
+            ],
+            closed: true,
+        },
+        inner: vec![Line::polyline([(-12.5, 18.0), (11.0, 18.0)]), Line::polyline([(-11.5, 60.0), (11.5, 60.0)])],
+    }
+}
+
+/// The back that goes with [`front_trousers`].
+#[allow(dead_code)]
+pub fn back_trousers() -> Piece {
+    Piece {
+        outline: Line {
+            nodes: vec![
+                node((-12.0, -0.5), (-13.0, 6.0), (-12.0, -0.5)),
+                Node::corner((-2.6, -1.5)),
+                Node::corner((-0.5, 11.0)),
+                Node::corner((0.9, -1.8)),
+                Node::corner((7.5, -2.6)),
+                node((11.5, 18.0), (11.5, 18.0), (12.6, 23.5)),
+                node((21.0, 27.3), (16.5, 27.2), (15.5, 38.0)),
+                node((13.0, 60.0), (13.2, 52.0), (13.0, 60.0)),
+                Node::corner((12.0, 104.0)),
+                Node::corner((-12.0, 104.0)),
+                node((-13.0, 60.0), (-13.0, 60.0), (-13.6, 45.0)),
+                node((-14.0, 18.0), (-14.6, 32.0), (-13.8, 12.0)),
+            ],
+            closed: true,
+        },
+        inner: vec![Line::polyline([(-14.0, 18.0), (11.5, 18.0)]), Line::polyline([(-13.0, 60.0), (13.0, 60.0)])],
+    }
+}
+
+/// `p` with its first dart drawn as a line instead of cut out.
+#[allow(dead_code)]
+pub fn dart_drawn(mut p: Piece) -> Piece {
+    let dart: Vec<Node> = p.outline.nodes.get(1..4).map(<[_]>::to_vec).unwrap_or_default();
+    p.outline.nodes.remove(2);
+    p.inner.push(Line { nodes: dart, closed: false });
+    p
+}
+
+/// The seam that ends or begins near both places.
+#[allow(dead_code)]
+pub fn seam_between(p: &Piece, a: (f64, f64), b: (f64, f64)) -> usize {
+    let at = |i: usize| p.outline.nodes[i].p;
+    let far = |s: &schnitt_kern::measure::Seam| {
+        let (from, to) = (at(s.from), at(s.to));
+        let of = |a: Point, b: Point| from.distance(a) + to.distance(b);
+        of(a.into(), b.into()).min(of(b.into(), a.into()))
+    };
+    let all = seams(&p.outline);
+    (0..all.len()).min_by(|x, y| far(&all[*x]).total_cmp(&far(&all[*y]))).unwrap()
 }

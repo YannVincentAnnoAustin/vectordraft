@@ -142,7 +142,7 @@ impl Made<'_> {
         let (behind, _) = upto(&self.run(0, one_end), folds[1]).ok_or(PleatError::TooDeep)?;
         let apart: f64 = crate::measure::length(&self.run(0, two));
         if reach <= apart + SAME {
-            return Err(PleatError::NotCrossing);
+            return Err(PleatError::Shallow);
         }
         // The first way runs back over the start of line one to its fold.
         let beyond = Line { nodes: before.nodes.iter().skip_while(|n| n.p.distance(self.one[0]) > SAME).copied().collect(), closed: false };

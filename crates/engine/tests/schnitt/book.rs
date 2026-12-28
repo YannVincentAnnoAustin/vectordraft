@@ -10,7 +10,16 @@ fn half(t: &mut Sheet, x: f64, neck: f64) -> NodeId {
     let xy = |a: f64, b: f64| format!("{} {}", (x + a) * PT, (4.0 + b) * PT);
     let d = format!(
         "M {} C {} {} {} L {} C {} {} {} L {} L {} Z",
-        xy(0.0, neck), xy(4.0, neck), xy(6.6, 0.6 * neck), xy(7.0, 0.0), xy(19.0, 4.0), xy(16.0, 11.0), xy(17.0, 20.0), xy(23.0, 21.0), xy(22.0, 43.0), xy(0.0, 43.0)
+        xy(0.0, neck),
+        xy(4.0, neck),
+        xy(6.6, 0.6 * neck),
+        xy(7.0, 0.0),
+        xy(19.0, 4.0),
+        xy(16.0, 11.0),
+        xy(17.0, 20.0),
+        xy(23.0, 21.0),
+        xy(22.0, 43.0),
+        xy(0.0, 43.0)
     );
     let r = t.run("path.create", json!({ "d": d }));
     let id = NodeId(r["id"].as_u64().or_else(|| r["ids"][0].as_u64()).unwrap());
@@ -27,7 +36,7 @@ fn on_seam(t: &Sheet, id: NodeId, i: usize) -> Point {
 
 fn pieces(t: &mut Sheet) -> [NodeId; 2] {
     t.run("select.all", json!({}));
-    t.run("edit.delete", json!({}));
+    t.run("edit.clear", json!({}));
     let out = [half(t, 4.0, 8.0), half(t, 34.0, 2.0)];
     t.run("select.none", json!({}));
     out
@@ -57,11 +66,14 @@ fn clicks_one_after_the_other_and_enter_draw_a_collar_in_one_step() {
     let doc = t.doc();
     let new: Vec<NodeId> = outlines(&doc, None).into_iter().filter(|o| ![front, back].contains(o)).collect();
     assert!(new.len() >= 3, "stand, under and upper collar: {}", new.len());
+    let mut notched = 0;
     for id in &new {
         let f = piece_of(&doc, *id).unwrap();
         let has = |is: fn(&Node) -> bool| f.others.iter().any(|(id, _)| doc.node(*id).is_some_and(is));
-        assert!(has(is_label) && has(is_grain) && has(is_notch));
+        assert!(has(is_label) && has(is_grain), "{:?}", f.others.len());
+        notched += usize::from(has(is_notch));
     }
+    assert!(notched >= 2, "the stand and what is sewn to it: {notched}");
     let boxes: Vec<_> = new.iter().chain([&front, &back]).map(|o| doc.node(*o).unwrap().geometric_bounds().unwrap()).collect();
     for (i, a) in boxes.iter().enumerate() {
         assert!(boxes.iter().skip(i + 1).all(|b| a.intersect(*b).area() < 1e-6), "{boxes:?}");
@@ -109,4 +121,36 @@ fn what_a_function_does_not_have_is_an_error_and_changes_nothing() {
         assert!(t.s.execute("schnitt.book", &p).is_err(), "{p}");
     }
     assert_eq!(t.doc(), before);
+}
+
+/// A piece cut twice needs more cloth than once, one on the fold is laid whole, and the list says so.
+#[test]
+fn the_cloth_counts_every_piece_as_often_as_it_is_cut() {
+    let mut t = sheet();
+    let [front, back] = pieces(&mut t);
+    let metres = |t: &mut Sheet| t.run("schnitt.cloth", json!({ "width": 60 }))["materials"][0].clone();
+    let inside = |t: &Sheet, id: NodeId| t.doc().node(id).unwrap().geometric_bounds().unwrap().center();
+    for (id, name) in [(front, "Vorderteil"), (back, "Rückenteil")] {
+        let at = inside(&t, id);
+        t.run("schnitt.label", json!({ "id": id.0, "at": [at.x, at.y], "name": name, "count": 1 }));
+    }
+    let once = metres(&mut t);
+    t.run("schnitt.label", json!({ "id": front.0, "name": "Vorderteil", "count": 2, "cut": "mirrored" }));
+    let twice = metres(&mut t);
+    assert_eq!((&once["pieces"], &twice["pieces"]), (&json!(2), &json!(3)));
+    assert!(twice["length"].as_f64() > once["length"].as_f64(), "{once} {twice}");
+    t.run("schnitt.label", json!({ "id": back.0, "name": "Rückenteil", "count": 1, "cut": "fold" }));
+    let seams = piece_of(&t.doc(), back).unwrap().piece.outline;
+    let n = schnitt_kern::measure::seams(&seams).len();
+    t.run("schnitt.allowance", json!({ "id": back.0, "seams": [{ "seam": n - 1, "width": 0.0 }] }));
+    let said = t.run("schnitt.cloth", json!({}));
+    let width = said["pieces"].as_array().unwrap().iter().find(|p| p["cut"] == "fold").unwrap()["width"].as_f64().unwrap();
+    assert!(said["halves"].as_array().unwrap().is_empty() && width > 40.0, "{said}");
+    let (boards, before) = (t.doc().artboards.len(), t.doc());
+    for _ in 0..2 {
+        let list = t.run("schnitt.partsList", json!({}));
+        assert_eq!(list["artboard"], json!(boards), "the second takes the place of the first");
+        assert_eq!(t.doc().artboards.len(), boards + 1);
+    }
+    assert_eq!(piece_of(&t.doc(), front).unwrap().piece, piece_of(&before, front).unwrap().piece);
 }

@@ -83,7 +83,8 @@ fn kinds(ui: &mut Ui, group: &'static Group, now: &'static Kind) -> Option<Value
         }
         all.extend(group.kinds.iter().filter(|k| k.chapter == *chapter).map(|k| Entry::new(k.key, tl!(k.label).to_owned())));
     }
-    let chosen = Field::new(tl!("Function")).show(ui, |ui, _| Select::new(tl!("Function"), Bind::given(now.key), &all).show(ui).events.committed().copied());
+    let chosen =
+        Field::new(tl!("Function")).show(ui, |ui, _| Select::new(tl!("Function"), Bind::given(now.key), &all).show(ui).events.committed().copied());
     let chosen = chosen.inner.flatten()?;
     let_go_after_click(ui);
     Some(json!({ "kind": chosen }))
@@ -129,9 +130,9 @@ fn value(ui: &mut Ui, f: &book::Field, now: &Value) -> Option<Value> {
         book::Entry::Choice(all) => {
             let entries: Vec<Entry<&str>> = all.iter().map(|(key, name)| Entry::new(*key, tl!(name).to_owned())).collect();
             let at = all.iter().map(|(key, _)| *key).find(|key| now == key).unwrap_or_default();
-            let set = Field::new(tl!(f.label)).id_salt(f.key).show(ui, |ui, _| {
-                Select::new(tl!(f.label), Bind::given(at), &entries).id_salt(f.key).show(ui).events.committed().copied()
-            });
+            let set = Field::new(tl!(f.label))
+                .id_salt(f.key)
+                .show(ui, |ui, _| Select::new(tl!(f.label), Bind::given(at), &entries).id_salt(f.key).show(ui).events.committed().copied());
             let set = set.inner.flatten()?;
             let_go_after_click(ui);
             Some(json!(set))
@@ -164,7 +165,8 @@ fn said(app: &VectorcraftApp, ui: &mut Ui, o: &Value) {
     }
     for s in says {
         let (label, unit) = (s["label"].as_str().unwrap_or_default(), s["unit"].as_str().unwrap_or_default());
-        let v = s["value"].as_f64().unwrap_or_default();
+        // Next to nothing is no "-0.00".
+        let v = s["value"].as_f64().filter(|v| v.abs() >= 0.005).unwrap_or_default();
         let v = match unit {
             "cm" => format!("{} cm", decimal(ui, v, 2)),
             "degrees" => format!("{}°", decimal(ui, v, 1)),

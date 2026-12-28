@@ -8,22 +8,22 @@ use crate::shape::{Line, Node, SAME};
 /// The most an arc turns from one point to the next (radians).
 const STEP: f64 = 0.2;
 
-pub(super) fn pt(x: f64, y: f64) -> Point {
+pub(crate) fn pt(x: f64, y: f64) -> Point {
     Point::new(x, y)
 }
 
-pub(super) fn straight(a: Point, b: Point) -> Line {
+pub(crate) fn straight(a: Point, b: Point) -> Line {
     Line::polyline([a, b])
 }
 
 /// A curve from `a`, where it leaves along `out`, to `b`, where it arrives along `into`. The lengths of
 /// both are those of the handles.
-pub(super) fn bent(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
+pub(crate) fn bent(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
     Line { nodes: vec![Node::new(a, a, a + out), Node::new(b, b - into, b)], closed: false }
 }
 
 /// The curve `f`, which says the point and how fast it moves, from `from` to `to` in `steps` pieces.
-pub(super) fn drawn(from: f64, to: f64, steps: usize, handle: f64, f: impl Fn(f64) -> (Point, Vec2)) -> Line {
+pub(crate) fn drawn(from: f64, to: f64, steps: usize, handle: f64, f: impl Fn(f64) -> (Point, Vec2)) -> Line {
     let steps = steps.max(1);
     let each = (to - from) / steps as f64;
     let node = |k: usize| {
@@ -36,7 +36,7 @@ pub(super) fn drawn(from: f64, to: f64, steps: usize, handle: f64, f: impl Fn(f6
 }
 
 /// The arc around `z` with radius `r` from angle `from` to `to` (radians, from x to y).
-pub(super) fn arc(z: Point, r: f64, from: f64, to: f64) -> Line {
+pub(crate) fn arc(z: Point, r: f64, from: f64, to: f64) -> Line {
     let steps = ((to - from).abs() / STEP).ceil().max(1.0) as usize;
     let each = (to - from) / steps as f64;
     let handle = if each.abs() < 1e-9 { 1.0 / 3.0 } else { 4.0 / 3.0 * (0.25 * each).tan() / each };
@@ -44,7 +44,7 @@ pub(super) fn arc(z: Point, r: f64, from: f64, to: f64) -> Line {
 }
 
 /// Lines that follow each other as one open line.
-pub(super) fn chain(parts: &[Line]) -> Line {
+pub(crate) fn chain(parts: &[Line]) -> Line {
     let mut nodes: Vec<Node> = vec![];
     for part in parts {
         let mut rest = part.nodes.as_slice();
@@ -62,7 +62,7 @@ pub(super) fn chain(parts: &[Line]) -> Line {
 
 /// Lines that follow each other as a closed outline. Each is a seam of its own, even where the next one
 /// goes on without a corner.
-pub(super) fn closed(parts: &[Line]) -> Line {
+pub(crate) fn closed(parts: &[Line]) -> Line {
     let mut line = chain(parts);
     let ends: Vec<Point> = parts.iter().filter_map(|l| l.nodes.last()).map(|n| n.p).collect();
     if let [first, .., last] = line.nodes.as_mut_slice()
@@ -80,20 +80,20 @@ pub(super) fn closed(parts: &[Line]) -> Line {
 }
 
 /// The place `cm` along an open line.
-pub(super) fn along(line: &Line, cm: f64) -> Point {
+pub(crate) fn along(line: &Line, cm: f64) -> Point {
     let (Some(a), Some(b)) = (line.nodes.first(), line.nodes.last()) else { return Point::ORIGIN };
     let whole = Seam { from: 0, to: line.nodes.len() - 1, start: a.p, end: b.p, length: 0.0 };
     measure::place_on(line, &whole, cm)
 }
 
 /// The places at `shares` of the length of an open line.
-pub(super) fn at_shares(line: &Line, shares: &[f64]) -> Vec<Point> {
+pub(crate) fn at_shares(line: &Line, shares: &[f64]) -> Vec<Point> {
     let long = length(line);
     shares.iter().map(|s| along(line, s * long)).collect()
 }
 
 /// The part of an open line from `from` to `to` (cm along it).
-pub(super) fn part(line: &Line, from: f64, to: f64) -> Line {
+pub(crate) fn part(line: &Line, from: f64, to: f64) -> Line {
     let mut line = line.clone();
     let long = length(&line);
     let mut put = |cm: f64| {
@@ -115,7 +115,7 @@ pub(super) fn part(line: &Line, from: f64, to: f64) -> Line {
 }
 
 /// The value between `low` and `high` for which `f`, which rises, is 0.
-pub(super) fn solved(mut low: f64, mut high: f64, f: impl Fn(f64) -> f64) -> Option<f64> {
+pub(crate) fn solved(mut low: f64, mut high: f64, f: impl Fn(f64) -> f64) -> Option<f64> {
     if !(f(low) <= 0.0 && f(high) >= 0.0) {
         return None;
     }

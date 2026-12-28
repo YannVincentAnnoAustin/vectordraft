@@ -16,7 +16,7 @@ const FARTHEST: f64 = 200.0;
 /// How near a corner counts as at it (cm).
 const AT_CORNER: f64 = 0.02;
 /// The shortest grain line (cm).
-const SHORTEST: f64 = 3.0;
+const SHORTEST: f64 = 1.5;
 /// How much of the piece the grain line runs over at most, and its greatest length (cm).
 const SHARE: f64 = 0.7;
 const LONGEST: f64 = 40.0;

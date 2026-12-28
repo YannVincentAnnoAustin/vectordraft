@@ -1,0 +1,435 @@
+# Funktionen aus den Büchern
+
+199 Funktionen in elf Gruppen. Du findest sie an zwei Stellen: links unter „Funktionen“ hat jede Gruppe einen Knopf, und
+oben im Menü „Funktionen“ steht jede einzelne Funktion unter ihrem Kapitel.
+
+So geht jede Funktion:
+
+1. Funktion wählen, im Menü oder rechts im Fenster „Schnitt“.
+2. Der Reihe nach anklicken, was im Fenster steht. Was orange aufleuchtet, nimmt der nächste Klick. Was schon gewählt ist,
+   hat einen Haken und ist blau. Steht „(wenn du willst)“ dabei, kannst du es auslassen: Klick im Fenster einfach auf den
+   nächsten Punkt der Liste.
+3. Das Ergebnis erscheint sofort, die Maße stehen im Fenster. Ändere sie, die Vorschau geht mit. Darunter stehen Nahtlängen
+   und Hinweise.
+4. Enter oder „Zeichnen“ übernimmt. ⌫ nimmt den letzten Klick zurück, Esc verwirft alles, ⌘Z nimmt das Ergebnis zurück.
+
+Neue Teile liegen danach neben den alten, mit Namen, Fadenlauf und Knipsen. Alles ist frei, nichts hängt zusammen. Änderst du
+ein Teil später, zeichne neu, was daraus entstanden ist. Nahtzugaben bleiben, wo eine Kante bleibt; neue Kanten bekommen 1 cm.
+
+Die Nummern in Klammern sind die aus den Listen zu deinen drei Büchern: ohne Buchstaben Kleider und Blusen, R Röcke,
+H Hosen, M und N Herren.
+
+## Kragen und Kapuzen
+
+Klicke immer das vordere Halsloch an, dann das hintere. Der Kragen ist genau so lang wie beide zusammen.
+
+**Stehkragen**
+
+- **Stehkragen, anliegend**: Ein Stehkragen, der sich an den Hals legt.
+- **Stehkragen, gerade**: Ein Stehkragen, der fast senkrecht steht.
+- **Kelchkragen**: Ein Stehkragen, der vom Hals weg steht.
+
+**Hemdkragen**
+
+- **Hemdkragen mit angeschnittenem Steg**: Steg und Kragen sind ein Teil.
+- **Hemdkragen mit Steg**: Der Kragen sitzt an einem eigenen Steg.
+
+**Kragen aus der Halslochlänge**
+
+- **Umlegekragen, offen und geschlossen**: Er liegt um und wird offen oder geschlossen getragen.
+- **Bubikragen**: Rund und flach liegend, aus der Halslochlänge gezeichnet.
+- **Einseitiger Kragen**: Er schließt an einer Schulter und wird ganz gezeichnet.
+
+**Kragen am Vorderteil gezeichnet**
+
+- **Umlegekragen**: Er liegt um. Das Rückenteil wird dafür an der Schulter angelegt.
+- **Bubikragen am Vorderteil**: Rund und flach liegend, überall so breit, wie du sagst.
+- **Eckiger Garniturkragen**: Er liegt flach wie eine Passe, vorne und hinten eckig.
+- **Kragen mit langen Spitzen**: Schmal, an einem tiefen Ausschnitt entlang bis zu langen Spitzen.
+- **Matrosenkragen**: Hinten eine eckige Platte, vorne ein tiefer spitzer Ausschnitt.
+- **Weiter Kragen, vom Hals weg**: Er beginnt auf der Schulter und liegt weit vom Hals weg.
+
+**Kragen mit Revers**
+
+- **Klassischer Reverskragen**: Kragen und Revers. Das Revers fällt oder läuft spitz nach oben.
+- **Revers mit Stehkragen hinten**: Vorne ein Revers, hinten ein Stehkragen.
+- **Breiter Reverskragen**: Ein breiter Kragen mit breitem Revers.
+- **Breiter Reverskragen mit rundem Bruch**: Wie der breite, aber der Bruch läuft im Bogen.
+
+**Angeschnittene Kragen**
+
+- **Schalkragen**: Am Vorderteil angeschnitten, liegt vom Knopf bis hinten um.
+- **Kaskadenkragen**: Ein Schalkragen, der so weit ist, dass er in Falten fällt.
+- **Angeschnittener Stehkragen**: Stehend, an Vorder- und Rückenteil angeschnitten.
+- **Stehkragen, nur vorne angeschnitten**: Stehend, vorne angeschnitten und hinten angenäht.
+- **Bolero mit Stehkragen**: Eine kurze offene Jacke mit angeschnittenem Stehkragen.
+
+**Kapuzen**
+
+- **Kapuze, zweiteilig**: Eine Kapuze mit Naht über dem Kopf.
+- **Kapuze, dreiteilig**: Zwei Seiten mit einem Streifen über dem Kopf.
+
+## Abnäher und Nähte durch Abnäher
+
+Ein **offener** Abnäher ist ein Keil in der Kante des Teils. Ein **gezeichneter** Abnäher ist nur eine Linie im Teil, zum Beispiel ein Taillenabnäher.
+
+### Zeichnen mit geschlossenen Abnähern
+
+So geht „Abnäher zu, zeichnen, wieder auf“:
+
+1. **Abnäher zudrehen zum Zeichnen:** Klicke das Teil an. Daneben entsteht ein Hilfsteil mit geschlossenen Abnähern.
+2. Zeichne auf dem Hilfsteil einen Ausschnitt, eine Passe oder eine Naht. Du kannst das Hilfsteil verschieben, drehen oder seine Kante ändern.
+3. **Abnäher wieder aufdrehen:** Klicke das Teil an, dann das Hilfsteil, dann deine Linien. Wähle, ob die Linie teilt, die neue Kante wird oder nur gezeichnet wird.
+
+Buch: 34, 37, 40, 44, 46, 64
+
+- **Linie über offene Abnäher:** Der kurze Weg ohne Hilfsteil. Zeichne die Linie direkt über den offenen Abnäher, klicke das Teil an, dann die Linie. (34, 37, 44)
+
+### Nähte durch Abnäher
+
+- **Wiener Naht über die Brust:** Klicke den Brustabnäher an, dann die Stelle an Armloch, Schulter oder Halsloch, wo die Naht beginnt. Es entstehen zwei Teile mit gleich langen Nähten. (Teilungsnaht von der Schulter, Wiener Naht)
+- **Abnäher in gezeichneter Naht verstecken:** Zeichne eine Linie über die Abnäherspitze, von Kante zu Kante. Klicke das Teil an, dann die Linie. (20, 64)
+
+### Abnäher verlegen und aufteilen
+
+- **Abnäher aufteilen oder kürzen:** Klicke den Abnäher an. Wähle mehrere Abnäher oder einen kürzeren. (12, 17)
+- **Abnäher auf mehrere Stellen verteilen:** Klicke den Abnäher an, dann die neuen Stellen an der Kante. (7)
+- **Abnäher in eine gezeichnete Linie legen:** Zeichne eine Linie von der Kante zur Abnäherspitze. Klicke den Abnäher an, dann die Linie. (18, 54, 57)
+- **Geschwungene Abnäher über das ganze Vorderteil:** Klappe das Vorderteil zuerst auf. Klicke an jedem Brustpunkt einen Abnäher an, dann wo der erste neue beginnt und wo der zweite beginnt; ohne den letzten Klick beginnt der zweite auf dem ersten. (18, 19)
+- **Kante abkneifen:** Klicke die Stelle an, wo die Kante absteht. Der Keil läuft zur nächsten Abnäherspitze oder dorthin, wo du als Zweites klickst. (35, 40, 46, 64)
+
+### Passen
+
+- **Taillenpasse mit geschlossenen Abnähern:** Zeichne die obere und die untere Linie der Passe. Klicke das Teil an, dann beide Linien. (36, 39)
+- **Schulterpasse aus Vorder- und Rückenteil:** Klicke die Schulter am Vorderteil an, dann am Rückenteil. Du bekommst Passe, Vorderteil und Rückenteil. (65)
+
+### Teile zusammenlegen
+
+- **Zwei Teile zusammenlegen:** Klicke an beiden Teilen die Naht an. Liegen sie falsch herum, wähle „Die anderen Enden treffen sich“. (21, 75)
+- **Linien zurück auf beide Teile:** Klicke dieselben zwei Nähte an, dann das zusammengelegte Teil, dann deine Linien. (21, 62, 75)
+- **Naht verlegen:** Klicke zuerst die Naht des Teils an, das breiter wird, dann die des anderen. Mit einem Minuswert geht es andersherum.
+- **Schulter erhöhen und verbreitern:** Klicke die Schulter vorne an, dann hinten. Pass danach die Armkugel an. (113)
+- **Äußeren Teil hochschieben:** Zeichne eine gerade Linie von der Schulter nach unten. Klicke das Teil an, dann die Linie. (186)
+
+## Falten, Biesen und Kräuseln
+
+Werkzeug „Falten, Biesen und Kräuseln“: Funktion wählen, die verlangten Stellen am Rand anklicken, Werte ändern. Die Kante wird so zugeschnitten, wie sie gefaltet liegt; Faltenbrüche, Pfeile und Knipse kommen mit.
+
+### Falten
+- **Falte auf einer Linie** (31, 32, R42, R57): Anfang und Ende am Rand anklicken. Art, Richtung des Faltenbruchs, Tiefe oben und unten und die Steppung wählen.
+- **Faltenreihe** (R55, R56, R60, H22, H46): Anfang und Ende der ersten Falte anklicken, dann Anzahl und Abstand. Abnäherweite kannst du je Falte wegnehmen und den Saum ausstellen.
+- **Falten zwischen zwei Linien** (R54, 70, 100): Erste Linie (zwei Klicks), dann letzte Linie (zwei Klicks). Die Anzahl verteilt sich gleichmäßig.
+- **Bundfalten** (H21, H22, H43, H44): Bügelfalte an der Taille, dann am Saum anklicken. Die Falten laufen am Saum auf null aus.
+- **Falte am Stoffbruch** (R42, R53, 67): Die Mittelnaht anklicken. Es entsteht die halbe Keller- oder Quetschfalte.
+- **Gehfalte oder Schlitzfalte in der Naht** (30, R53): Die Naht nahe am Saum anklicken, auf Wunsch auch am zweiten Teil. Bei der Kellerfalte entsteht das Deckblatt dazu.
+- **Scherenfalte** (R58, 98): Erste Linie oben und unten, dann zweite Linie oben und unten anklicken. Die Linien müssen sich kreuzen.
+
+### Biesen und Kräuseln
+- **Einzelne Biese / Biesenreihe** (69): Anfang und Ende der Linie anklicken. Auf Wunsch entsteht auch das Teil für den groben Zuschnitt.
+- **Umschlagfalten an der Kante** (74): Die gerade Kante anklicken. Anzahl und Breite der Streifen wählen.
+- **Kräuselweite auf einer Linie**: Anfang (dort kommt die Weite hin) und Ende anklicken. Die Weite wird später eingekräuselt.
+
+### Abnäher zu Falten
+- **Abnäher als weiche Falte** (14, H20): Einen Schenkel des Abnähers anklicken.
+- **Abnäher auf mehrere Falten verteilen** (42): Den Abnäher, dann die Anfänge der Falten anklicken.
+- **Falte unter dem Abnäher** (32): Die Abnäherspitze, dann das Ende am Rand anklicken.
+
+### Faltenröcke
+- **Rundumfaltenrock** (R59, R60): Ohne Klick; Weiten, Faltenzahl, Länge und Stoffbreite eintragen.
+- **Kilt** (R61): Wie oben, mit glattem Wickelteil und Fransen. Taillenabnäher und Quetschfalte am Übertritt machst du von Hand.
+
+## Ärmelformen und Passen
+
+Wähle rechts im Fenster eine Funktion und klicke die Nähte in der Reihenfolge an, die unten steht. Alle Maße kannst du danach noch ändern.
+Die Nummern sind die aus der Liste der Buchfunktionen.
+
+### Gut zu wissen
+- Halsloch, Schulterpunkt, Achselpunkt und Saum findet das Programm selbst. Du klickst nur Armloch und Armkugel an.
+- Passzeichen: Vorhandene Knipse am Armloch werden genommen. Fehlen sie, stehen sie an der üblichen Stelle, und du änderst sie über die Werte.
+- Liegt ein Abnäher in Armloch, Schulter oder Halsloch, wird er für die neuen Teile in Saum, Seite oder Mitte gedreht. Das steht dann im Hinweis.
+- Ist der Ärmel in zwei Hälften geteilt, klicke beide Kugeln an. Sind vorne und hinten verwechselt, setze den Haken bei „Vorne und hinten am Ärmel vertauschen“.
+- Die alten Teile bleiben liegen, die neuen kommen dazu.
+
+### An Vorder- und Rückenteil angelegte Ärmel
+Klicke immer: Armloch vorne, Armloch hinten, Armkugel des Ärmels.
+
+**Raglan**
+- **Raglanärmel** (114, 115, 117, 122): Die Naht läuft vom Hals zum Passzeichen. Ohne Naht am Oberarm bekommst du einen Ärmel in einem Stück, auch mit Falte.
+- **Lockerer Raglanärmel** (116): Wie der Raglan, aber mit tieferem Armloch und Platz für ein Polster.
+- **Halbraglan** (118): Die Naht beginnt auf der Schulter.
+- **Angeschnittener Ärmel mit Wiener Naht** (120): Der Ärmel hängt am mittleren Teil. Ein Seitenteil wird abgetrennt.
+- **Angelegter Ärmel mit Quernaht** (121): Der obere Teil des Ärmels bleibt an Vorder- und Rückenteil.
+
+**Passen**
+- **Ärmel mit angeschnittener Passe** (119): Die Passe hängt am Ärmel.
+- **Spitze Passe** und **Runde Passe** (123): Passe, Oberteil und Ärmel werden einzelne Teile. Reihweite unter der Passe stellst du über den Wert ein.
+
+**Überschnittene Schulter**
+- **Legerer Ärmel mit passenartiger Naht** (132), **Naht innerhalb des Armlochs** (133), **Naht außerhalb des Armlochs** (134), **Eckig angesetzter Ärmel** (135): Alle haben ein tieferes Armloch und einen weiteren Ärmel.
+
+**Kimono**
+- **Kimono mit Drachenkeil** (124 bis 127), **mit Unterarmkeil** (128), **mit Keil im Seitenteil** (129): Der Keil kommt als eigenes Teil dazu. Ist unter dem Arm zu wenig Platz, wird der Ärmel an der Schulter hineingeschoben, und das steht im Hinweis.
+- **Kimono ohne Keil, mit Naht zur Keilecke** (130): Eine Naht ersetzt den Keil.
+
+**Fledermaus**
+- **Fledermausärmel** (137), **Weiter Fledermausärmel** (138), **mit Raglannaht** (139), **mit tiefer Rundung** (142): Ärmel und Oberteil werden ein Stück oder durch eine Raglannaht geteilt.
+- **Fledermausärmel, frei angezeichnet** (136, 143): Klicke nur Armloch vorne und Armloch hinten an. Für den kurzen Ärmel gib eine kürzere Länge ein.
+- **Fledermausärmel mit Stoffbruch unter dem Arm** (144): Klicke nur Armloch vorne und Armloch hinten an.
+
+### Kurze Ärmel
+Klicke nur die Armkugel des Ärmels an.
+- **Tulpenärmel** (105): Zwei Teile liegen übereinander.
+- **Kurzer Ärmel mit offenem Aufschlag** (107): Der Aufschlag kommt in zwei Teilen dazu.
+
+### Armloch und Schulter
+- **Armloch vertiefen und erweitern** (108 bis 110, 112, 113): Klicke Armloch vorne und Armloch hinten an, dann die Armkugel, wenn der Ärmel gleich mit angepasst werden soll. Die Teile werden selbst geändert.
+
+### Weitere Ärmel
+Klicke die Armkugel des Ärmels an. Mit den beiden Armlöchern dazu siehst du auch die Reihweite oder die Einhalteweite.
+- **Keulenärmel** (94, 96): Die Kugel wird geöffnet und erhöht, der Saum bleibt schmal. Mehr Schnitte öffnen sie fächerförmig.
+- **Ballonärmel (Puffärmel)** (100, 102, 104): Kugel und Saum werden weiter.
+- **Weiter Bündchenärmel** (100, 102): Nur der Saum wird weiter.
+- **Glockenärmel** (103): Der Saum wird so weit, dass er in Falten fällt.
+
+### Ärmel abändern
+Klicke die Armkugel des Ärmels an, die Armlöcher nur, wenn du die Einhalteweite sehen willst.
+- **Trompetenärmel** (92): Beide Nähte schwingen zum Saum hin aus.
+- **Kugel flacher oder höher** (82, 90): Die Kugellänge bleibt gleich, nur Höhe und Breite ändern sich.
+- **Ellenbogenabnäher in die Naht** (81): Der Ärmel braucht dafür einen Abnäher am Saum.
+- **Zweiteiliger Ärmel** (86): Die Naht läuft durch den Ellenbogen und nimmt den Abnäher auf.
+- **Naht am Oberarm** (87): Der Ärmel wird in Vorder- und Hinterhälfte geteilt. Die Einhalteweite fällt dabei in der Naht weg.
+
+## Röcke
+
+Die Nummern (R1 bis R83) stehen in der Liste der Rockfunktionen. Fast immer klickst du nur die **Taille** an: zuerst die des Vorderrocks, dann die des Rückenrocks. Seitennaht, Saum und Mitte findet das Programm selbst. Sind Abnäher in der Taille, reicht ein Stück der Taille neben einem Abnäher. Das Teil darf gedreht oder gespiegelt liegen. Die Mitte muss eine gerade Naht sein.
+
+### Rockgrundschnitt
+
+- **Rockgrundschnitt** (R3, R4, R5, R12): Kein Klick. Gib Taille, Hüfte und Länge ein, dann entstehen Vorder- und Rückenrock mit Abnähern.
+
+### Röcke aus dem Grundschnitt
+
+Klicke die Taille vorne an, dann die Taille hinten (wenn du sie hast).
+
+- **Ausstellen durch Schließen der Abnäher** (R13 bis R15): Der Rock wird unten weiter, die Abnäher werden dabei kleiner oder verschwinden. Wähle ein Maß am Saum, oder lass die vorderen Abnäher ganz schließen.
+- **Gereihter Rock** (R62 bis R64): Der Rock wird an der Taille und am Saum weiter. Die Zahl „Taille einreihen auf“ sagt dir, wie lang die Taille nach dem Reihen ist.
+- **Tulpenrock** (R21): Der Vorderrock braucht genau einen Abnäher; er geht in der ersten Falte auf. Die Falten laufen an der Seitennaht aus.
+- **Länge und Seitennähte** (R11, R12): Mach den Rock länger oder kürzer und den Saum weiter oder enger. Ein Minus davor heißt kürzer oder enger.
+- **Ungleicher Saum** (nicht im Buch): hinten länger, mit Zipfeln an den Seiten oder schräg. Beim schrägen Saum entstehen zwei ganze Teile.
+
+### Bahnen, Passen und hohe Taille
+
+Klicke die Taille vorne an, dann die Taille hinten.
+
+- **Bahnenrock** (R47 bis R52): 4 bis 12 Bahnen, ab der Hüfte ausgestellt oder mit Godets. Die Abnäher verschwinden in den Teilungsnähten.
+- **Bahnenrock mit Mieder** (R38): Eine anliegende Passe geht über die Taille hinauf, darunter sitzen vorne und hinten je drei Bahnen.
+- **Rock mit Passe** (R39 bis R41): Gib an, wie tief die Passe vorne, an der Seite und hinten ist. Der Rock darunter bleibt glatt, wird gereiht oder schwingt aus.
+- **Hohe Taille, angeschnitten** (R35 bis R37): Der Rock geht über die Taille hinauf, gerade, vorne höher oder mit Spitze. Den Beleg bekommst du dazu.
+- **Rock mit Beleg, ohne Bund**: Du bekommst den Beleg mit zugelegten Abnähern. Auf Wunsch sitzt die Taille tiefer.
+
+### Wickelröcke und Kilt
+
+Klicke nur die Taille des Vorderrocks an.
+
+- **Wickelrock** (R43): Beide Vorderteile gehen über die Mitte hinaus, das obere mit runder Kante. Den Rückenrock lässt du, wie er ist.
+- **Rock in Wickeloptik** (R44): Du bekommst das Wickelteil, das auf dem ganzen Vorderrock liegt.
+- **Drapierter Wickelrock** (R46): Zwei Vorderteile kreuzen sich, das obere hat bis zu drei Falten.
+- **Kilt** (R61): Kein Klick. Er entsteht aus deinen Maßen, mit glatten Teilen vorne und Falten rundum.
+
+### Schlitz und Futter
+
+- **Gehschlitz in der hinteren Mitte** (R79): Klicke die Taille des Rückenrocks an. Mach den Schlitz zuletzt: Die anderen Funktionen lassen ihn weg.
+- **Rockfutter** (R81, R82): Klicke zuerst die Taille des Rückenrocks an, dann die des Vorderrocks. Hat der Rock einen Schlitz, gib seine Maße wie beim Gehschlitz an.
+
+### Passform
+
+- **An die Figur anpassen**: Klicke die Taille vorne an, dann die Taille hinten, und wähle, was nicht passt. Die Taille bleibt so lang, wie sie war.
+
+## Hosen
+
+Die Nummern (H1 bis H74) stehen in der Liste der Hosenfunktionen. Fast immer klickst du nur die **Innenbeinnaht** an: zuerst die der Vorderhose, dann die der Hinterhose. Das ist die Naht vom Schritt bis zum Saum. Seite, Taille, Mitte und Saum findet das Programm selbst. Die Teile dürfen gedreht oder gespiegelt liegen. Abnäher dürfen ausgeschnitten oder als Linien gezeichnet sein. Hast du eine Gesäß- und eine Knielinie von Kante zu Kante gezeichnet, nimmt das Programm diese Höhen, sonst schätzt es sie.
+
+### Grundschnitte aus Maßen
+
+Kein Klick. Gib deine Maße ein, dann entstehen die Teile.
+
+- **Standardhose** (H1, H27, H28): Vorder- und Hinterhose mit je einem Abnäher. Schrägstellung und Bruch hinten kannst du ändern.
+- **Standardhose für große Größen** (H2): mehr Platz am Spalt und am Oberschenkel.
+- **Enge Hose in Jeansform** (H3): vorne schräge Mitte statt Abnäher.
+- **Bundfaltenhose** (H4) und **Weite Hose** (H5): die Weite für die Falten ist schon dabei.
+- **Bermuda** (H6): endet über dem Knie. Für H7 nimm die Bundfaltenhose und kürze sie.
+- **Leggins** (H10): ein Teil ohne Seitennaht. Probiere die Dehnung des Stoffs vorher aus.
+
+### Form der Beine
+
+Klicke die Innenbeinnaht vorne, dann hinten.
+
+- **Knie- und Saumweite**: Gib beide Weiten für das ganze Bein an. Der Unterschied zwischen vorne und hinten bleibt.
+- **Zigarettenhose** (H40): Knie und Saum sind gleich weit.
+- **Gerade Hose ohne Bügelfalte** (H47): Die Seite fällt gerade, der Spalt wird 1 cm breiter.
+- **Ausgestellt ab dem Knie** (H42): am Knie enger, am Saum weiter. „Beginn über dem Knie“ macht daraus eine Schlaghose.
+- **Weite Hose** (H45): gerade Nähte vom Gesäß bis zum weiten Saum. Kürze sie danach, wenn du flache Schuhe trägst.
+
+### Länge und Saum
+
+Klicke die Innenbeinnaht vorne, dann hinten.
+
+- **Kürzer oder länger** (H6, H25, H37): Wähle Capri, Bermuda, kurze Hose oder ein eigenes Maß. Auf Wunsch legst du die Saumweite fest und bekommst Knipse für einen Schlitz.
+- **Aufschlag am Saum** (H24): Der Aufschlag wird angeschnitten, die Umbrüche sind eingezeichnet.
+- **Saum schräg zum Bruch** (H13): vorne etwas höher, hinten etwas tiefer.
+
+### Spalt und Nähte
+
+Klicke die Innenbeinnaht vorne, dann hinten.
+
+- **Spalt breiter oder tiefer** (H29 bis H32): Vergleiche die Spaltbreite mit dem Richtwert im Fenster. Der Bruch rückt mit.
+- **Seiten- und Innennaht verlegen**: Was vorne wegfällt, kommt hinten dazu.
+
+### Taille
+
+- **Hüfthose** (H41) und **Vorderhose ohne Abnäher** (H26): Klicke die Innenbeinnaht vorne, dann hinten. Du bestimmst, wie viel vom Abnäher an der vorderen Mitte weggeht.
+- **Hoher angeschnittener Bund** (H39): gleiche Klicks. Die Abnäher laufen nach oben weiter.
+- **Passe hinten** (H15): Klicke nur die Innenbeinnaht der Hinterhose. Du bekommst den Sattel als neues Teil mit geschlossenem Abnäher.
+- **Bundfalten vorne** (H20, H21, H43, H44, H46): Klicke nur die Innenbeinnaht der Vorderhose. Die Weite läuft zum Saum aus oder bleibt bis unten gleich.
+
+### Latzhose und Overall
+
+- **Latz und Träger** (H51): Klicke die Innenbeinnaht vorne, dann hinten. Die Hose bleibt, wie sie ist; Latz und Träger kommen dazu.
+- **Overall** (H49, H50): Klicke die Innenbeinnaht vorne und hinten, dann die Taille des Vorderteils und des Rückenteils. „An der Taille länger“ 2 bis 3 cm gibt die Form mit Mehrlänge.
+
+### Passform
+
+- **Starkes Gesäß** (H60), **Flaches Gesäß** (H57, H55), **Hohlkreuz** (H53): Klicke nur die Innenbeinnaht der Hinterhose. Taille und Seite bleiben bei Gesäß gleich lang.
+- **Bauch** (H57, H59, H65): Klicke nur die Innenbeinnaht der Vorderhose.
+- **Umstandshose** (H35): Klicke die Innenbeinnaht vorne, dann hinten.
+- **O-Beine, X-Beine, starke Oberschenkel** (H70, H71): Klicke die Innenbeinnaht vorne, dann hinten. X-Beine stehen nicht im Buch, sie sind das Gegenstück zu den O-Beinen.
+- **Sitzhöhe länger oder kürzer** (nicht im Buch): gleiche Klicks. Mit Minus wird die Hose kürzer.
+
+## Verschlüsse und Details
+
+Wähle rechts im Fenster eine Funktion und klicke die Nähte in der Reihenfolge an, die unten steht. Alle Maße kannst du danach noch ändern.
+Die Nummern (M, N, R) sind die aus den Listen der Buchfunktionen.
+
+### Schlitze und Blenden
+- **Ärmelschlitz**: Klicke den Ärmelsaum nahe der hinteren Naht an. Du bekommst die Schlitzlinie und dazu Blende und Untertritt oder eine schmale Einfassung.
+- **Poloblende** (M72, N150): Klicke die vordere Mitte an. Das Vorderteil wird für die Öffnung ausgeschnitten, zwei Blenden kommen dazu.
+- **Angesetzte Knopfleiste** (M74, M76, N4, N79, N118): Klicke die vordere Mitte an. Die Leiste wird an die Kante oder auf das Vorderteil genäht.
+
+### Verdeckte Knöpfe und Reißverschlüsse
+- **Verdeckte Knopfleiste** (N6): Klicke die vordere Mitte an. Die Kante bekommt vier oder drei Lagen, die Knopflöcher liegen innen.
+- **Hosenschlitz mit Reißverschluss** (M124, M125, N57, N171): Klicke die Schrittnaht des Vorderteils an. Beleg, Untertritt und Steppnaht entstehen.
+- **Reißverschluss in einer Naht** (R79): Klicke die Naht an und dann, wenn du willst, dieselbe Naht am anderen Teil.
+
+### Gehschlitze
+- **Gehschlitz oder Seitenschlitz** (M60, M77, M78, N98, N99, N116, N157, R79): Klicke die Naht am oberen Teil an, dann dieselbe Naht am anderen Teil. Gemessen wird vom unteren Ende.
+
+### Taschen mit Weite
+- **Cargotasche** (M89, M90, N142): Klicke die Mitte der oberen Taschenkante auf dem Teil an.
+- **Aufgesetzte Faltentasche** (N8, N101): Klicke die Mitte der oberen Taschenkante auf dem Teil an.
+
+### Riegel und Schlaufen
+- **Riegel** (N126, N136): Klicke die Naht dort an, wo der Riegel beginnen soll.
+- **Schulterklappe** (N32, N77, N127): Klicke die Schulter des Vorderteils an, dann die des Rückenteils.
+- **Rückenriegel** (N126): Klicke die Seitennaht des Rückenteils auf Höhe des Riegels an, dann die hintere Mitte.
+- **Gürtelschlaufen** (M117): Klicke die Taille vorn nahe der Mitte an, dann die Taille hinten nahe der Mitte.
+
+### Tunnel und Bündchen
+- **Tunnel mit Ösen** (M122, M123, N76, N167): Klicke die Kante nahe an der Öffnung an. Bei gebogenen Kanten nimm den Beleg oder den Streifen.
+- **Strickbündchen** (N53, N62, N63, N72, N156, N159): Klicke alle Kanten der Reihe nach an. Danach setzt du ein, wie viel Prozent der Kante das Bündchen lang ist.
+
+### Passen
+- **Schulterpasse** (M100, M101, M107–M109, N13, N15, N18, N134): Klicke die Schulter des Rückenteils an, dann die des Vorderteils. Mit Tiefe 0 bleibt der Rücken ganz, und nur die vordere Passe wird angelegt.
+
+### Markierungen
+- **Knöpfe an einer Kante** (M92–M94): Klicke die Kante an. Knöpfe und Knopflöcher werden nach Anzahl oder Abstand verteilt.
+- **Bohrlöcher** (R80): Klicke das Teil an, danach weitere Stellen, wenn du willst.
+- **Einhalten, Reihen, Dehnen**: Klicke die Naht an. Das Fenster zeigt die Länge vor und nach dem Nähen.
+
+## Teile aus Maßen
+
+Ohne Klick zeichnet das Programm aus den Maßen im Fenster. Klickst du Nähte an, nimmt es deren Länge.
+
+**Volants und Godets**
+
+- **Volant aus ganzen Kreisen**: Ein Volant aus ganzen Ringen, innen so lang wie die Naht. Klicke: Naht, an die der Volant kommt.
+- **Volant aus halben Kreisen**: Ein Volant aus halben Ringen. Er fällt ruhiger. Klicke: Naht, an die der Volant kommt.
+- **Volant als Spirale**: Ein Volant als Spirale, ohne Ansatznähte. Klicke: Naht, an die der Volant kommt.
+- **Godet**: Ein Keil, der in einen Schlitz gesetzt wird. Klicke: Kanten des Schlitzes, eine oder beide.
+- **Gekräuselte Stufen**: Streifen, die aneinander gekräuselt werden. Klicke: Naht, an die die erste Stufe kommt.
+
+**Röcke**
+
+- **Hosenrock aus einem Rock**: Aus dem Rock wird ein Hosenrock: Vorne und hinten kommt der Schritt dazu. Klicke: Vordere Mitte am Vorderrock, dann Hintere Mitte am Hinterrock.
+- **Ausgestellter Rock**: Ein ausgestellter Rock aus Taillenweite und Länge. Klicke: Ganze Taille.
+- **Halber Tellerrock**: Ein Rock aus einem halben Kreis. Klicke: Ganze Taille.
+- **Tellerrock**: Ein Rock aus einem ganzen Kreis. Klicke: Ganze Taille.
+
+**Ärmel und Manschetten**
+
+- **Einfacher Ärmel aus Maßen**: Ein einfacher Ärmel aus den Maßen von Armloch und Arm. Kein Klick nötig.
+- **Gerade Manschette**: Eine gerade Manschette mit Übertritt. Klicke: Ärmelsaum, schon eingehalten.
+- **Umschlagmanschette**: Eine Manschette zum Umschlagen, doppelt so hoch. Klicke: Ärmelsaum, schon eingehalten.
+- **Geschweifte Manschette**: Eine Manschette, die nach oben weiter wird. Klicke: Ärmelsaum, schon eingehalten.
+- **Aufschlag am Ärmel**: Der Ärmelsaum wird nach außen umgeschlagen. Klicke: Ärmelsaum.
+
+**Bunde und Streifen**
+
+- **Gerader Bund**: Ein gerader Bund mit Untertritt. Klicke: Taille von Bundende zu Bundende, Abnäher zu.
+- **Bund mit Spitze**: Ein Bund, der in der Mitte spitz zuläuft. Klicke: Taille von Bundende zu Bundende, Abnäher zu.
+- **Formbund**: Ein geformter Bund, aus dem Rock geschnitten, die Abnäher sind darin geschlossen. Klicke: Taille am Vorderrock, dann Vordere Mitte am Vorderrock, dann Taille am Hinterrock, dann Hintere Mitte am Hinterrock.
+- **Schrägstreifen**: Ein Streifen im schrägen Fadenlauf zum Einfassen einer Kante. Klicke: Kanten, an die der Streifen kommt.
+
+**Oberteile**
+
+- **Anliegendes Futteroberteil**: Das Oberteil wird eng anliegend, als Futter für ein trägerloses Kleid. Klicke: Vordere Mitte am Vorderteil, dann Armloch vorne, dann Hintere Mitte am Rückenteil, dann Armloch hinten.
+- **Dirndl-Oberteil**: Das Oberteil eines Dirndls mit seinen Teilungsnähten. Klicke: Vordere Mitte am Vorderteil, dann Armloch vorne, dann Hintere Mitte am Rückenteil, dann Armloch hinten.
+- **Dirndl-Schößchen**: Der Faltenstreifen an der Taille des Dirndls. Klicke: Taille von der vorderen Mitte zur Seite und bis zur hinteren Mitte.
+- **Corsage**: Eine Corsage mit ihren Teilungsnähten, aus Vorder- und Rückenteil. Klicke: Vordere Mitte am Vorderteil, dann Armloch vorne, dann Hintere Mitte am Rückenteil, dann Armloch hinten.
+
+## Nähte vergleichen
+
+Klicke jede Naht nahe dem Ende an, an dem das Messen beginnen soll (in der Mitte geklickt gilt das obere Ende).
+
+- **Zwei Nähte vergleichen:** Nähte der ersten Seite, dann der zweiten anklicken; du siehst Längen, Unterschied und Knipse. Mit dem Haken werden die Knipse der ersten Seite auf die zweite übertragen.
+- **Knipse gleichmäßig auf zwei Nähte:** Erste Seite, zweite Seite, Anzahl wählen. Gemessen wird wie beim Vergleichen.
+- **Naht messen und knipsen:** Naht anklicken, dann Abstand oder Anzahl Teile wählen.
+- **Ringsum prüfen:** Alle Nähte von Halsloch, Armloch oder Taille anklicken. Ein Klick nimmt auch den Teil hinter einem Abnäher mit.
+
+## Futter, Einlage und Belege
+
+- **Futter aus einem Teil** (Herren N89): Teil, dann Mitte, Saum und Nähte mit Beleg anklicken. Falte 2 cm, Saum 2 cm kürzer.
+- **Rockfutter** (R81, R82): Saum anklicken, beim Rückenteil auch die hintere Mitte. Den Schlitz formst du von Hand.
+- **Futter für mehrere Teile:** Alle Teile, dann ihre Säume und Mittelnähte anklicken.
+- **Einlage aus einem Teil:** Teil anklicken, bei Bedarf die Naht im Stoffbruch.
+- **Einlagestreifen:** Die Nähte anklicken, an denen der Streifen liegen soll, dann die Breite wählen.
+- **Beleg an Nähten** (Herren M98, M30): Aneinander anschließende Nähte anklicken, bei Bedarf die Naht im Stoffbruch.
+- **Ganzbeleg:** Halsloch, dann Armloch desselben Teils anklicken.
+- **Halsbeleg über die Schulter:** Halsloch vorne, dann Halsloch hinten anklicken. Als Schulter gilt die kürzere Naht neben dem Halsloch.
+- **Saumeinschlag oder Saumbeleg:** Saum anklicken und die Ausführung wählen. Angeschnitten geht nur bei geradem Saum.
+- **Schrägband:** Kanten anklicken; du bekommst Länge und Streifen.
+
+## Größen
+
+Hier machst du aus einem fertigen Modell andere Größen. Fertig heißt: Teilungsnähte, verlegte Abnäher, Kragen und Taschenlinien sind schon da. Lege alle Teile aufrecht hin (Hals oben, Saum unten), gespiegelt ist erlaubt. Buchnummern gibt es dafür nicht, es ist eine eigene Rechnung.
+
+### Klicks (bei beiden Funktionen gleich)
+
+1. Klicke **alle Teile** an, die zusammengehören: Vorderteil, Rückenteil, Ärmel, Kragen, Belege.
+2. Schau auf die Anzeige: „Teile um den Körper“, „Ärmelteile“, „Teile, die einer Naht folgen“, „Teile, die gleich bleiben“. Stimmt etwas nicht, klicke das Teil in der Liste „Ärmel“ oder „Kragen, Manschetten und Belege“ noch einmal an.
+3. Wähle, ob die Teile das **halbe** oder das **ganze Modell** sind.
+
+### Andere Größen
+
+Gib die Größe deiner Teile an und wie viele Größen kleiner und größer du willst. Du bekommst alle Teile je Größe neu, einzeln oder als Linien ineinander, und dein Modell bleibt, wie es ist.
+
+### Auf andere Maße bringen
+
+Gib an, um wie viel Brust, Taille, Hüfte oder Länge mehr werden soll (mit Minus wird es weniger). Die angeklickten Teile ändern sich selbst, und das Mehr verteilt sich auf alle.
+
+### Gut zu wissen
+
+- Zusammengenähte Nähte behalten ihren Unterschied, auch die Mehrweite der Armkugel. Kragen, Bündchen und Belege folgen der Naht, zu der ihre Länge passt.
+- Taschen und Knopflöcher behalten ihre Größe.
+- Futter klickst du extra an, nicht zusammen mit dem Oberstoff.
+- Tellerröcke, angeschnittene Ärmel und Volants werden nicht richtig vergrößert. Mach sie für jede Größe neu.
+- Probiere die kleinste und die größte Größe an, bevor du guten Stoff zuschneidest.

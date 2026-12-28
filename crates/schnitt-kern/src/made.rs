@@ -17,7 +17,7 @@ mod contour;
 mod corset;
 mod cuff;
 mod culottes;
-mod curve;
+pub(crate) mod curve;
 mod dirndl;
 mod fitted;
 mod flounce;
@@ -240,6 +240,8 @@ pub enum MadeError {
     Sides,
     #[error("There is a dart in the way that cannot be closed here")]
     DartStays,
+    #[error("The ring would lie on itself. Make its radius larger")]
+    SmallRing,
     #[error("The piece would lie on itself with these measures")]
     Overlaps,
     #[error("These measures leave no room for the piece")]

@@ -65,6 +65,8 @@ fn every_text_has_a_german_translation() {
     let de = include_str!("../i18n/de.tsv");
     let source = concat!(
         include_str!("../schnitt.rs"),
+        include_str!("book.rs"),
+        include_str!("cloth.rs"),
         include_str!("label.rs"),
         include_str!("lapel.rs"),
         include_str!("layout.rs"),
@@ -96,10 +98,20 @@ fn every_text_has_a_german_translation() {
         "Save as New Line Profile…",
         "Manage Line Profiles…",
     ]);
-    assert!(texts.len() > 40, "{texts:?}");
-    for text in texts {
-        assert!(de.contains(&format!("\t{text}\t")), "{text}");
+    for group in schnitt_kern::book::groups() {
+        texts.push(group.label);
+        for k in &group.kinds {
+            texts.extend([k.chapter, k.label, k.about].into_iter().chain(k.asks.iter().map(|a| a.label)).chain(k.fields.iter().map(|f| f.label)));
+            for f in &k.fields {
+                if let schnitt_kern::book::Entry::Choice(all) = f.entry {
+                    texts.extend(all.iter().map(|(_, name)| *name));
+                }
+            }
+        }
     }
+    assert!(texts.len() > 40, "{texts:?}");
+    let missing: std::collections::BTreeSet<&str> = texts.into_iter().filter(|text| !de.contains(&format!("\t{text}\t"))).collect();
+    assert!(missing.is_empty(), "{missing:#?}");
 }
 
 /// Every tool's part of the panel is headed by its name and shows no other tool, nor what belongs to no tool.

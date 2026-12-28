@@ -108,7 +108,7 @@ fn widths(found: &Found) -> Option<Vec<f64>> {
 }
 
 /// Is a piece cut on the fold? Its label says it; without a label, a single seam without allowance.
-fn on_fold(found: &Found, label: Option<&Label>) -> bool {
+pub(super) fn on_fold(found: &Found, label: Option<&Label>) -> bool {
     match label {
         Some(l) => l.values()["cut"] == "fold",
         None => found.given.is_some() && fold_of(&found.piece, widths(found).as_deref(), None).is_some(),
@@ -116,7 +116,7 @@ fn on_fold(found: &Found, label: Option<&Label>) -> bool {
 }
 
 /// The piece `found` unfolded in `d`; `None` when it isn't clear which seam lies on the fold.
-fn opened_up(d: &mut Document, found: &Found) -> Result<Option<Found>> {
+pub(super) fn opened_up(d: &mut Document, found: &Found) -> Result<Option<Found>> {
     let fold = fold_of(&found.piece, widths(found).as_deref(), grain(d, found));
     let Some(made) = fold.and_then(|i| unfolded(&found.piece, i).ok()) else { return Ok(None) };
     unfold::write(d, found, &made)?;

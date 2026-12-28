@@ -129,7 +129,9 @@ fn messages_of(cmd: &str, result: &Value) -> Vec<UiRequest> {
     let warning = result.get("warning").and_then(Value::as_str).map(str::to_string);
     let status = warning.or_else(|| own.then(String::new)).map(UiRequest::Status);
     let board = result.get("index").and_then(Value::as_u64).filter(|_| own).and_then(|i| usize::try_from(i).ok()).map(UiRequest::Artboard);
-    status.into_iter().chain(board).collect()
+    let around = result.get("bounds").filter(|_| own).and_then(crate::cmd::finite_numbers::<4>);
+    let around = around.map(|[x0, y0, x1, y1]| UiRequest::Reveal(craft_geom::Rect::new(x0, y0, x1, y1)));
+    status.into_iter().chain(board).chain(around).collect()
 }
 
 /// `ui` with a status message first for each of `warnings` (which came before its requests) that it
@@ -155,6 +157,8 @@ pub enum UiRequest {
     ClearStatus(String),
     /// Show the artboard with this index: a pattern-cutting tool drew on a new one.
     Artboard(usize),
+    /// Bring this part of the document into view when it isn't: a pattern-cutting tool drew new pieces.
+    Reveal(craft_geom::Rect),
     /// Place a file with these `file.place` params: a click or drag of the place cursor, when
     /// [`Session::place_cursor_requests`] is set.
     Place(Value),

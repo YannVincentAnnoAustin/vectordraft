@@ -38,6 +38,10 @@ pub(crate) fn run_fired(app: &mut VectorcraftApp, ctx: &egui::Context, fired: &F
     if crate::canvas::value_box::paste_command(app, ctx, fired) {
         return;
     }
+    // Nor does Select All leave an open value box: its value is typed over as a whole anyway.
+    if fired.command.id == "select.all" && crate::canvas::value_box::has_keys(app, ctx) {
+        return;
+    }
     // A menu's Select All (the macOS menu bar's, or the window's menu that gave the keys back) selects the text of the
     // field that has the keys, as Cmd+A does: it goes to the field as the framework's edit command. The Type tool's
     // text is selected by the app's own Select All.
