@@ -487,6 +487,7 @@ fn built_in_tree(english_names: bool, listed: &Listed) -> Vec<(&'static str, Vec
             ],
         ),
         (crate::schnitt::NAME, crate::schnitt::menu(&listed.line_profiles)),
+        (crate::schnitt::book::NAME, crate::schnitt::book::menu()),
         (crate::schnitt::macro_menu::NAME, crate::schnitt::macro_menu::menu(&listed.macro_blocks)),
         (
             "Type",

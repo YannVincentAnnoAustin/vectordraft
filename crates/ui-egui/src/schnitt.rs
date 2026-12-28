@@ -3,6 +3,7 @@
 //! to the tool through `tool.setOption`; the tool turns the piece at once.
 
 pub mod areas;
+pub mod book;
 
 use std::borrow::Cow;
 
@@ -80,13 +81,16 @@ pub fn menu(line_profiles: &[String]) -> Vec<Node> {
     items
 }
 
-/// `schnitt.tool {tool}`: choose the tool and show the panel with its values.
+/// `schnitt.tool {tool, kind?}`: choose the tool, with one of its functions, and show the panel with its values.
 pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
     let tool = p.get("tool").and_then(Value::as_str).unwrap_or(turn::ID);
     if !TOOLS.iter().any(|t| t.id == tool) {
         return Err(format!("`{tool}` is not a pattern-cutting tool"));
     }
     app.try_select_tool(tool)?;
+    if let Some(kind) = p.get("kind").filter(|k| !k.is_null()) {
+        run(app, "tool.setOption", json!({ "tool": tool, "values": { "kind": kind } }));
+    }
     crate::panel_docking::reveal_panel(app, ID)
 }
 
@@ -292,7 +296,11 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         vectorcraft_tools::schnitt::lapel::ID => lapel_section(app, ui),
         sleeve::ID => sleeve_section(app, ui),
         vectorcraft_tools::schnitt::pocket::ID => pocket_section(app, ui),
-        _ => {}
+        id => {
+            if let Some(group) = book::group_of(id) {
+                book::book_section(app, ui, id, group);
+            }
+        }
     }
 }
 
@@ -766,18 +774,23 @@ fn let_go_after_click(ui: &Ui) {
 
 /// A number field with a label; the value typed or stepped to this pass.
 fn number(ui: &mut Ui, label: &'static str, value: Option<f64>, digits: usize) -> Option<f64> {
+    number_named(ui, tl!(label).to_owned(), label, value, digits)
+}
+
+/// The same with a label that is translated already; `id` tells the fields apart.
+fn number_named(ui: &mut Ui, label: String, id: &'static str, value: Option<f64>, digits: usize) -> Option<f64> {
     let field = |ui: &mut Ui| {
-        let field = NumberField::new(tl!(label), Bind::given(value)).fixed_decimals(digits).id_salt(label);
+        let field = NumberField::new(label.clone(), Bind::given(value)).fixed_decimals(digits).id_salt(id);
         field.show(ui).events.landed().copied().flatten()
     };
-    Field::new(tl!(label)).id_salt(label).show(ui, |ui, _| field(ui)).inner.flatten()
+    Field::new(label.clone()).id_salt(id).show(ui, |ui, _| field(ui)).inner.flatten()
 }
 
 fn turn_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let o = app.session.tool_options();
     if o["cut"] != true {
         Text::new(tl!("Drag a line from the edge of the piece to the tip of the dart.")).show(ui);
-        Text::new(tl!("Or click a line you drew there before: the cut runs exactly along it.")).show(ui);
+        Text::new(tl!("Or click a line you drew there before, straight or curved: the cut runs exactly along it.")).show(ui);
         Text::new(tl!("Shift keeps it upright, level or at 45 degrees.")).show(ui);
         Text::new(tl!("Without a dart, drag it to the opposite edge: the piece turns around its end.")).show(ui);
         return;
@@ -808,6 +821,9 @@ fn turn_section(app: &mut VectorcraftApp, ui: &mut Ui) {
             set = Some(json!({ "do": "cancel" }));
         }
     });
+    if o["bends"] == true {
+        Text::new(tl!("For a curved cut, drag the line itself by its round point before you turn.")).show(ui);
+    }
     Text::new(tl!("Click the part that turns: the dart closes. Drag it to turn it only so far.")).show(ui);
     Divider::horizontal().show(ui);
     for line in facts(ui, &o) {

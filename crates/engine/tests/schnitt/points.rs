@@ -60,6 +60,17 @@ impl Page {
         self.event(PointerKind::Up, p);
     }
 
+    fn enter(&mut self) {
+        self.s.tool_key(ToolKey::Enter, Mods::default(), ViewInfo::default()).unwrap();
+    }
+
+    /// A point of the line at `to`, measured from `from`.
+    fn set(&mut self, from: Point, to: Point) {
+        self.click(from);
+        self.click(to);
+        self.enter();
+    }
+
     fn drag(&mut self, from: Point, to: Point) {
         self.event(PointerKind::Move, from);
         self.event(PointerKind::Down, from);
@@ -79,23 +90,54 @@ impl Page {
 }
 
 #[test]
-fn a_typed_distance_puts_the_point_that_far_from_the_corner() {
+fn a_point_goes_the_typed_distance_from_the_first_click_past_a_corner() {
     let mut t = page("schnittPoint");
     let (whole, area) = (length(&t.line()), schnitt_kern::measure::area(&t.line()));
-    // Near the top right corner, on the curved side.
-    t.event(PointerKind::Move, at(40.6, 3.0));
-    t.s.tool_text("7,5", ViewInfo::default()).unwrap();
-    t.s.tool_key(ToolKey::Enter, Mods::default(), ViewInfo::default()).unwrap();
+    t.click(at(30.0, 0.0));
+    assert_eq!(t.s.tool_options()["step"], "at");
+    // On the curved side, round the corner that is 10 cm away.
+    t.click(at(42.6, 14.0));
+    assert_eq!(t.s.tool_options()["step"], "distance");
+    assert_eq!(t.lengths().len(), 4, "nothing is set before Enter");
+    t.s.tool_text("17,5", ViewInfo::default()).unwrap();
+    t.enter();
     let all = t.lengths();
     assert_eq!(all.len(), 5);
     assert_eq!(all[1], 7.5);
     assert!((length(&t.line()) - whole).abs() < 1e-6 && (schnitt_kern::measure::area(&t.line()) - area).abs() < 1e-5);
-    // A click puts one where the pointer is.
-    t.click(at(10.0, 0.0));
+    // Without a typed distance it goes where the second click was; Escape sets nothing.
+    t.set(at(0.0, 0.0), at(10.0, 0.0));
     assert_eq!(t.lengths()[..2], [10.0, 30.0]);
+    t.click(at(0.0, 60.0));
+    t.click(at(20.0, 60.0));
+    t.s.tool_key(ToolKey::Escape, Mods::default(), ViewInfo::default()).unwrap();
+    assert_eq!(t.s.tool_options()["step"], "from");
+    assert_eq!(t.lengths().len(), 6);
     t.s.execute("edit.undo", &json!({})).unwrap();
     t.s.execute("edit.undo", &json!({})).unwrap();
     assert_eq!(t.lengths().len(), 4);
+}
+
+#[test]
+fn a_free_point_a_crossing_and_the_end_of_another_line_become_points_of_the_line() {
+    let mut t = page("schnittPoint");
+    let old = t.line();
+    let cm = |v: f64| (v + 5.0) * PT_PER_CM;
+    // One line crosses the upper edge at 8 cm, another one ends on it at 20 cm and one 0.5 mm beside it at 30 cm.
+    for (a, b) in [((8.0, -4.0), (8.0, 6.0)), ((20.0, 0.0), (24.0, 9.0)), ((30.0, 0.05), (31.0, 9.0))] {
+        let d = format!("M {} {} L {} {}", cm(a.0), cm(a.1), cm(b.0), cm(b.1));
+        t.s.execute("path.create", &json!({ "d": d })).unwrap();
+    }
+    t.s.execute("select.none", &json!({})).unwrap();
+    for (k, x) in [8.0, 20.0, 30.0].into_iter().enumerate() {
+        // The pointer is a little beside it.
+        t.click(at(x + 0.1, 0.05));
+        t.s.tool_key(ToolKey::Escape, Mods::default(), ViewInfo::default()).unwrap();
+        let line = t.line();
+        assert_eq!(seams(&line).len(), 5 + k);
+        assert!(line.nodes.iter().any(|n| n.p.distance(Point::new(x + 5.0, 5.0)) < 1e-6), "{x}: {:?}", line.nodes);
+    }
+    assert!((length(&t.line()) - length(&old)).abs() < 1e-6);
 }
 
 #[test]
@@ -137,7 +179,7 @@ fn the_curve_tool_bends_a_line_smoothly_and_leaves_its_corners() {
 fn direct_selection_leaves_shaping_points_alone_and_moves_dividing_ones() {
     let mut t = page("schnittPoint");
     // From now on the anchors tell which points divide.
-    t.click(at(10.0, 0.0));
+    t.set(at(0.0, 0.0), at(10.0, 0.0));
     assert!(tells_points(t.doc().node(t.id).unwrap()));
     t.s.select_tool("directSelection", ViewInfo::default()).unwrap();
     let old = t.line();
@@ -170,7 +212,7 @@ fn seam_allowances_and_the_other_tools_know_the_point() {
         length(&vectorcraft_tools::schnitt::bridge::first_line(d.node(piece_of(&d, t.id).unwrap().cutting.unwrap()).unwrap()).unwrap())
     };
     let before = cut(&t);
-    t.click(at(44.0, 30.0));
+    t.set(at(40.0, 0.0), at(44.0, 30.0));
     let found = piece_of(&t.doc(), t.id).unwrap();
     assert_eq!(found.given.unwrap().iter().map(|g| g.width).collect::<Vec<_>>(), vec![1.5; 5]);
     assert!((cut(&t) - before).abs() < 1e-4, "{} {before}", cut(&t));

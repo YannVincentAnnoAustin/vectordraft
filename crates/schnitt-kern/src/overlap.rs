@@ -81,7 +81,7 @@ pub fn overlaps_itself(outline: &Line) -> bool {
 }
 
 /// The outline as a row of points, a curve in steps; none twice in a row.
-fn flat(outline: &Line) -> Vec<Point> {
+pub(crate) fn flat(outline: &Line) -> Vec<Point> {
     let mut out: Vec<Point> = vec![];
     for s in outline.iter_segments() {
         let steps = if bend(&s) <= STRAIGHT { 1 } else { STEPS };
@@ -99,7 +99,7 @@ fn flat(outline: &Line) -> Vec<Point> {
 }
 
 /// Where two straight edges meet, at their ends too: how far along each. None for parallel ones.
-fn meet((a, b): (Point, Point), (c, d): (Point, Point)) -> Option<(f64, f64)> {
+pub(crate) fn meet((a, b): (Point, Point), (c, d): (Point, Point)) -> Option<(f64, f64)> {
     const REACH: f64 = 1e-9;
     let apart = |a: f64, b: f64, c: f64, d: f64| a.min(b) > c.max(d) + REACH || c.min(d) > a.max(b) + REACH;
     if apart(a.x, b.x, c.x, d.x) || apart(a.y, b.y, c.y, d.y) {
@@ -116,7 +116,7 @@ fn meet((a, b): (Point, Point), (c, d): (Point, Point)) -> Option<(f64, f64)> {
 }
 
 /// How often the closed row of points runs around `p`: with the sign of its area.
-fn winding(round: &[Point], p: Point) -> i32 {
+pub(crate) fn winding(round: &[Point], p: Point) -> i32 {
     let edges = round.iter().zip(round.iter().cycle().skip(1));
     edges
         .map(|(a, b)| {

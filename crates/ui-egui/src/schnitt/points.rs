@@ -1,21 +1,20 @@
 //! The Set Point and the Curve tool's parts of the panel.
 
+use crate::VectorcraftApp;
 use craft::ui::contract::Show as _;
 use craft::ui::display::Text;
 use egui::Ui;
-use serde_json::json;
-use vectorcraft_tools::schnitt::point::ID;
 
-use super::{number, set_options};
-use crate::VectorcraftApp;
-
-pub fn point_section(app: &mut VectorcraftApp, ui: &mut Ui) {
-    Text::new(tl!("Point at a line: the orange number is the distance from the nearest corner. Click to put the point there.")).show(ui);
-    let o = app.session.tool_options();
-    let set = number(ui, "Distance (cm)", o["distance"].as_f64(), 2).map(|v| json!({ "distance": v }));
-    Text::new(tl!("Or type the distance while you point at the line, and press Enter.")).show(ui);
+pub fn point_section(app: &VectorcraftApp, ui: &mut Ui) {
+    let step = match app.session.tool_options()["step"].as_str() {
+        Some("at") => tl!("2. Click the line, about where the new point goes."),
+        Some("distance") => tl!("3. Type the distance beside the pointer and press Enter. Esc cancels."),
+        _ => tl!("1. Click where the distance is measured from."),
+    };
+    Text::new(step).show(ui);
+    Text::new(tl!("The distance runs along the line, past its corners, too.")).show(ui);
+    Text::new(tl!("Both clicks catch on points, ends and crossings. A free point or a crossing on the line becomes a point of the line.")).show(ui);
     kinds(ui);
-    set_options(app, ID, set);
 }
 
 pub fn curve_section(ui: &mut Ui) {

@@ -72,7 +72,8 @@ pub fn dart_tips(outline: &Line) -> Vec<Point> {
 /// on the edge to the point it turns around, which is a dart's tip when the line runs to one. Without a
 /// dart the end nearer to `near` is where it opens. None when the line does not lie on this piece.
 pub fn drawn_cut(outline: &Line, line: &Line, near: Point) -> Option<Result<Line, DrawnError>> {
-    let found = if is_curved(line) { curved(outline, line, near)? } else { ends(outline, line, near)?.map(|(start, tip)| Line::polyline([start, tip])) };
+    let found =
+        if is_curved(line) { curved(outline, line, near)? } else { ends(outline, line, near)?.map(|(start, tip)| Line::polyline([start, tip])) };
     Some(found.and_then(|cut| {
         let piece = Piece { outline: outline.clone(), inner: vec![] };
         Cut::plan_along(&piece, &cut, 1e-3)?;

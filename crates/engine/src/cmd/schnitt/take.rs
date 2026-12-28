@@ -167,10 +167,17 @@ fn dress(d: &Document, n: &mut Node, from: Option<NodeId>) {
 /// A black line `width` pt wide.
 pub(super) fn drawn(d: &mut Document, line: &Line, width: f64, dashed: bool) -> Node {
     let mut look = Appearance::basic(Paint::None, black(), width);
-    if let Some(stroke) = look.stroke_mut().filter(|_| dashed) {
-        stroke.dash = Some(Dash { pattern: DASHES.to_vec(), ..Dash::default() });
+    if dashed {
+        dash(&mut look);
     }
     line_path(d.alloc_id(), line, look)
+}
+
+/// Make the stroke dashed as construction lines are.
+pub(super) fn dash(look: &mut Appearance) {
+    if let Some(stroke) = look.stroke_mut() {
+        stroke.dash = Some(Dash { pattern: DASHES.to_vec(), ..Dash::default() });
+    }
 }
 
 /// Keep `pieces` in the group of a draft, hidden, so that they can be taken from it exactly later.

@@ -60,6 +60,11 @@ pub fn all_lines(cx: &ToolContext) -> Vec<OnPage> {
     lines(cx, None)
 }
 
+/// The lines that can be edited and may come within `reach` (pt) of `p`.
+pub(super) fn lines_near(cx: &ToolContext, p: Point, reach: f64) -> Vec<OnPage> {
+    lines(cx, Some((p, reach)))
+}
+
 /// The line under `p`, and the place on it.
 pub fn line_at(cx: &ToolContext, p: Point) -> Option<(OnPage, Place)> {
     let reach = cx.tol(REACH);

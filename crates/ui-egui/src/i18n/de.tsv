@@ -10737,7 +10737,9 @@ file-filter	Applications	Anwendungen
 	The dart's legs differ by {n} mm. Closing it evens that out at the seam, {m} mm on each side.	Die Abnäherschenkel sind {n} mm verschieden lang. Beim Schließen wird das an der Naht ausgeglichen, {m} mm auf jeder Seite.
 	Shift keeps it upright, level or at 45 degrees.	Mit Umschalt bleibt sie senkrecht, waagerecht oder schräg im 45-Grad-Winkel.
 	Click the part that turns: the dart closes. Drag it to turn it only so far.	Klicke auf das Teil, das sich drehen soll: Der Abnäher geht zu. Ziehst du daran, dreht es sich nur so weit.
-	Or click a line you drew there before: the cut runs exactly along it.	Oder klicke eine Linie an, die du vorher dort gezeichnet hast: Geschnitten wird genau auf ihr.
+	Or click a line you drew there before, straight or curved: the cut runs exactly along it.	Oder klicke eine Linie an, die du vorher dort gezeichnet hast, gerade oder gebogen: Geschnitten wird genau auf ihr.
+	For a curved cut, drag the line itself by its round point before you turn.	Für einen gebogenen Schnitt zieh vor dem Drehen die Linie selbst an ihrem runden Punkt.
+	Drag to bend the line	Ziehen, um die Linie zu biegen
 	The dart's legs are curved: both stay as lines.	Die Abnäherschenkel sind gebogen. Beide bleiben als Linien stehen.
 @msg	Start the line at the edge of a piece	Beginne die Linie am Rand eines Teils. Soll sie in den Taillenabnäher gehen, teile das Teil zuerst an der Taille: Dann ist dort ein Rand.
 @msg	Start the dividing line at the edge of a piece	Beginne die Linie am Rand eines Teils
@@ -10752,8 +10754,7 @@ file-filter	Applications	Anwendungen
 @msg	The line runs along the edge of the piece	Die Linie läuft auf der Kante entlang
 @msg	The line crosses the outline	Die Linie kreuzt den Umriss
 @msg	The line runs outside the piece	Die Linie läuft außerhalb des Teils
-@msg	The line has a corner: cut along a straight line	Die Linie hat eine Ecke: Schneide entlang einer geraden Linie
-@msg	The line is curved: cut along a straight line	Die Linie ist gebogen: Schneide entlang einer geraden Linie
+@msg	The line has a corner: cut along a line without one	Die Linie hat eine Ecke: Schneide entlang einer Linie ohne Ecke
 @msg	The line ends {mm} mm before the dart's tip	Die Linie endet {mm} mm vor der Abnäherspitze
 @msg	The line passes {mm} mm beside the dart's tip	Die Linie läuft {mm} mm neben der Abnäherspitze vorbei
 @msg	The line ends {mm} mm before the edge	Die Linie endet {mm} mm vor der Kante
@@ -10948,7 +10949,7 @@ file-filter	Applications	Anwendungen
 	 picks each further line, or takes it off  |  	 nimmt jede weitere Linie dazu oder wieder weg  |  
 	 starts anew	 beginnt von vorn
 	 from the edge to the tip of a dart to cut, then drag the piece to turn it  |  	 vom Rand zur Abnäherspitze schneidet, dann am Teil ziehen und drehen  |  
-	 a line drawn there to cut exactly along it  |  	 eine dort gezeichnete Linie schneidet genau auf ihr  |  
+	 a line or curve drawn there to cut exactly along it  |  	 eine dort gezeichnete Linie oder Kurve schneidet genau auf ihr  |  
 	 finishes  |  	 schließt ab  |  
 	 from edge to edge to divide a piece  |  	 von Kante zu Kante teilt ein Teil  |  
 	 keeps the line straight  |  	 hält die Linie gerade  |  
@@ -11385,14 +11386,17 @@ file-filter	Applications	Anwendungen
 	Bend Line	Linie biegen
 	Change Point Kind	Punktart ändern
 	Distance (cm)	Abstand (cm)
-	Puts a point on a line, at a typed distance from the nearest corner.	Setzt einen Punkt auf eine Linie, im eingetippten Abstand zur nächsten Ecke.
+	Puts a point on a line, at a typed distance from the place you click first.	Setzt einen Punkt auf eine Linie, in der eingetippten Entfernung von der Stelle, die du zuerst anklickst.
 	Shows the points that only shape a line, and bends the line with them.	Zeigt die Kurvenpunkte einer Linie und biegt die Linie damit.
-	Point at a line: the orange number is the distance from the nearest corner. Click to put the point there.	Zeig auf eine Linie: Die orange Zahl ist der Abstand zur nächsten Ecke. Ein Klick setzt den Punkt dort.
-	Or type the distance while you point at the line, and press Enter.	Oder tippe den Abstand, während du auf die Linie zeigst, und drück Enter.
+	1. Click where the distance is measured from.	1. Klicke an, von wo gemessen wird.
+	2. Click the line, about where the new point goes.	2. Klicke auf die Linie, ungefähr dort, wo der neue Punkt hinsoll.
+	3. Type the distance beside the pointer and press Enter. Esc cancels.	3. Tippe die Entfernung in das kleine Fenster und drück Enter. Esc bricht ab.
+	The distance runs along the line, past its corners, too.	Gemessen wird an der Linie entlang, auch über Ecken hinweg.
+	Both clicks catch on points, ends and crossings. A free point or a crossing on the line becomes a point of the line.	Beide Klicks rasten an Punkten, Enden und Kreuzungen ein. Ein freier Punkt oder eine Kreuzung auf der Linie wird zu einem Punkt der Linie.
 	Click a line to see its handles. Drag a round point or a handle to bend the line.	Klicke eine Linie an, dann siehst du ihre Griffe. Zieh an einem runden Punkt oder an einem Griff, um die Linie zu biegen.
 	A square point divides the line. A round one only shapes the curve; only the Curve tool shows and moves it.	Ein eckiger Punkt (Eckpunkt) teilt die Linie. Ein runder Punkt (Kurvenpunkt) formt nur die Kurve; nur das Werkzeug „Kurve“ zeigt und bewegt ihn.
 	Right-click a point to change it from one to the other.	Ein Rechtsklick auf einen Punkt macht aus dem einen den anderen.
-	 a line to put a point there, or type its distance from the corner and press 	 auf eine Linie setzt den Punkt, oder tippe den Abstand zur Ecke und drück 
+	 the start, then the line where the point goes, type the distance and press 	 auf den Start, dann auf die Linie, wo der Punkt hinsoll, Entfernung tippen und 
 	 a point to change its kind	 auf einen Punkt wechselt die Punktart
 	 a round point or its handles to bend the line  |  	 an einem runden Punkt oder Griff biegt die Linie  |  
 @msg	The line has a corner here: it stays a corner point	Hier hat die Linie eine Ecke. Der Punkt bleibt ein Eckpunkt
@@ -11401,6 +11405,322 @@ file-filter	Applications	Anwendungen
 @msg	There is no point here	Hier ist kein Punkt
 @msg	There is a corner point here already	Hier ist schon ein Eckpunkt
 @msg	The point would lie on the one beside it	Der Punkt läge auf seinem Nachbarn
-@msg	Point at a line first	Zeig zuerst auf eine Linie
+@msg	Click a line	Klicke auf eine Linie
+@msg	Click the line that the starting point is on	Klicke auf die Linie, auf der der Startpunkt liegt
+@msg	Click where on the line the new point goes	Klicke auf die Linie, wo der neue Punkt hinsoll
 @msg	Type a measure in cm	Tippe ein Maß in cm
 @msg	the line is locked or hidden	Die Linie ist gesperrt oder ausgeblendet
+	Functions	Funktionen
+	Function	Funktion
+	Pattern Function	Schnittfunktion
+	Draw It	Zeichnen
+	Take Back the Last Click	Letzten Klick zurücknehmen
+	Nothing to click. Enter draws it on the artboard.	Hier gibt es nichts anzuklicken. Enter zeichnet es auf die Zeichenfläche.
+	Click One After the Other	Nacheinander anklicken
+	{what} (if you like)	{what} (wenn du willst)
+	{what} (times)	{what} (-fach)
+	Click as many as you need. A click on one of them again lets it go.	Klicke so viele an, wie du brauchst. Ein zweiter Klick lässt sie wieder los.
+	Near a corner the click catches on the corner.	Nahe an einer Ecke rastet der Klick auf der Ecke ein.
+	Collars and Hoods Tool	Kragen und Kapuzen
+	Pieces from Measures Tool	Teile aus Maßen
+	Draws collars and hoods for the necks of a front and a back.	Zeichnet Kragen und Kapuzen zum Halsloch von Vorder- und Rückenteil.
+	Draws new pieces from measures or seams: flounces, bands, cuffs, skirts and bodices.	Zeichnet neue Teile aus Maßen oder Nähten: Volants, Bunde, Manschetten, Röcke und Oberteile.
+	Collars and Hoods	Kragen und Kapuzen
+	Standing Collars	Stehkragen
+	Close Stand Collar	Stehkragen, anliegend
+	A standing collar that leans to the neck.	Ein Stehkragen, der sich an den Hals legt.
+	Neck of the front	Halsloch vorne
+	Neck of the back	Halsloch hinten
+	Collar Height	Kragenhöhe hinten
+	Raise the Seam in Front by	Ansatz vorne anheben
+	Overlap in Front	Übertritt vorne
+	Rounded Corners	Ecken runden
+	Widen the Neck by	Halsloch erweitern
+	Lower the Neck in Front by	Halsloch vorne tiefer
+	Lower the Neck Behind by	Halsloch hinten tiefer
+	Neck Past the Centre Front	Halsloch über die vordere Mitte hinaus
+	Straight Stand Collar	Stehkragen, gerade
+	A standing collar that stands nearly straight up.	Ein Stehkragen, der fast senkrecht steht.
+	Chalice Collar	Kelchkragen
+	A standing collar that leans away from the neck.	Ein Stehkragen, der vom Hals weg steht.
+	Raise the Seam at the Centre Back by	Ansatz hinten anheben
+	Shirt Collars	Hemdkragen
+	Shirt Collar in One Piece	Hemdkragen mit angeschnittenem Steg
+	Stand and collar are cut in one piece.	Steg und Kragen sind ein Teil.
+	Upper Collar of Its Own	Eigener Oberkragen
+	Stand Height	Steghöhe
+	Collar's Front Edge	Kragenecke vorne
+	Move the Point Forward by	Kragenspitze weiter vor
+	Rounded Corner of the Stand	Stegecke runden
+	Roll Allowance	Rollweite
+	Shirt Collar with Stand	Hemdkragen mit Steg
+	The collar is sewn to a stand of its own.	Der Kragen sitzt an einem eigenen Steg.
+	Collars from the Neck's Length	Kragen aus der Halslochlänge
+	Convertible Collar	Umlegekragen, offen und geschlossen
+	It falls over and is worn closed or open.	Er liegt um und wird offen oder geschlossen getragen.
+	Round Flat Collar	Bubikragen
+	Round and lying flat, from the length of the neck.	Rund und flach liegend, aus der Halslochlänge gezeichnet.
+	Curve of the Seam in Front	Ansatzbogen vorne
+	One-Sided Collar	Einseitiger Kragen
+	It closes at one shoulder and is drawn as a whole.	Er schließt an einer Schulter und wird ganz gezeichnet.
+	Curve of the Seam Behind	Ansatzbogen hinten
+	Collars Drawn on the Front	Kragen am Vorderteil gezeichnet
+	Turn-Down Collar	Umlegekragen
+	It falls over; the back is laid on at the shoulder.	Er liegt um. Das Rückenteil wird dafür an der Schulter angelegt.
+	Width at the Shoulder	Breite an der Schulter
+	Front Corner Below the Neck	Ecke vorne unter dem Halsloch
+	Front Corner Beside the Centre Front	Ecke vorne neben der vorderen Mitte
+	Stand Height in Front	Steghöhe vorne
+	Back Laid Over the Shoulder by	Rückenteil über die Schulter gelegt
+	Round Collar Drawn on the Front	Bubikragen am Vorderteil
+	Round and lying flat, as wide everywhere as you say.	Rund und flach liegend, überall so breit, wie du sagst.
+	Square Trimming Collar	Eckiger Garniturkragen
+	It lies flat like a yoke, square in front and behind.	Er liegt flach wie eine Passe, vorne und hinten eckig.
+	Cut Off the Corner in Front by	Ecke vorne abschrägen
+	Half the Width Behind	Halbe Breite hinten
+	Back Laid Off the Shoulder by	Rückenteil von der Schulter weg gelegt
+	Collar with Long Points	Kragen mit langen Spitzen
+	Narrow, along a deep neckline to long points.	Schmal, an einem tiefen Ausschnitt entlang bis zu langen Spitzen.
+	Begins Below the Neck	Beginn unter dem Halsloch
+	Curve of the Neckline	Bogen des Ausschnitts
+	Width of the Facing	Belegbreite
+	Facing on the Shoulder	Beleg an der Schulter
+	Sailor Collar	Matrosenkragen
+	A square plate behind, open in a deep point in front.	Hinten eine eckige Platte, vorne ein tiefer spitzer Ausschnitt.
+	Wide Collar Away from the Neck	Weiter Kragen, vom Hals weg
+	It begins on the shoulder and lies far from the neck.	Er beginnt auf der Schulter und liegt weit vom Hals weg.
+	Shoulder That Stays	Schulter, die stehen bleibt
+	Collars with Lapels	Kragen mit Revers
+	Classic Lapel Collar	Klassischer Reverskragen
+	Collar and lapel; the lapel falls or points up.	Kragen und Revers. Das Revers fällt oder läuft spitz nach oben.
+	Lapel Points Up	Spitzrevers
+	Longer Outer Edge by	Mehr Außenlänge
+	Collar Seam Below the Shoulder	Spiegelnaht unter der Schulter
+	Lapel's Upper Edge	Reversecke bis Kragen
+	Lapel with Standing Collar Behind	Revers mit Stehkragen hinten
+	A lapel in front and a standing collar behind.	Vorne ein Revers, hinten ein Stehkragen.
+	Wide Lapel Collar	Breiter Reverskragen
+	A broad collar with a broad lapel.	Ein breiter Kragen mit breitem Revers.
+	Measured This Far Down	So weit unten gemessen
+	Angle Between Lapel and Collar	Winkel zwischen Revers und Kragen
+	Wide Lapel Folding in a Curve	Breiter Reverskragen mit rundem Bruch
+	The same, folding along a curve.	Wie der breite, aber der Bruch läuft im Bogen.
+	Collars Cut in One	Angeschnittene Kragen
+	Shawl Collar	Schalkragen
+	In one piece with the front, falling over from the button to the back.	Am Vorderteil angeschnitten, liegt vom Knopf bis hinten um.
+	Corner at the Widest Place	Ecke an der breitesten Stelle
+	Cascade Collar	Kaskadenkragen
+	A shawl collar so wide that it hangs in folds.	Ein Schalkragen, der so weit ist, dass er in Falten fällt.
+	Stand Collar Cut in One	Angeschnittener Stehkragen
+	Standing, cut in one with front and back.	Stehend, an Vorder- und Rückenteil angeschnitten.
+	Higher Behind by	Hinten höher
+	Upper Edge Goes On by	Oberkante läuft weiter
+	Open the Upper Edge by	Oberkante aufsperren
+	Facing at the Back Neck	Beleg am hinteren Halsloch
+	Stand Collar Cut in One with the Front	Stehkragen, nur vorne angeschnitten
+	Standing, cut in one with the front and sewn to the back.	Stehend, vorne angeschnitten und hinten angenäht.
+	Bolero with Stand Collar	Bolero mit Stehkragen
+	A short open jacket with a standing collar cut in one with it.	Eine kurze offene Jacke mit angeschnittenem Stehkragen.
+	Shorten the Piece by	Teil kürzen
+	Rounded Hem in Front	Saum vorne gerundet
+	Hoods	Kapuzen
+	Hood in Two Parts	Kapuze, zweiteilig
+	A hood with a seam over the head.	Eine Kapuze mit Naht über dem Kopf.
+	Height from Neck to Crown	Höhe vom Halsloch zum Scheitel
+	Width around the Face	Weite um das Gesicht
+	Back of the Head Begins Above	Hinterkopf beginnt höher
+	Curve off the Corner by	Bogen von der Ecke weg
+	Hood in Three Parts	Kapuze, dreiteilig
+	Two sides with a strip over the head.	Zwei Seiten mit einem Streifen über dem Kopf.
+	Half the Width of the Strip	Halbe Streifenbreite
+	Strip Narrower at the Neck by	Streifen am Hals schmaler
+	Pieces from Measures	Teile aus Maßen
+	Flounces and Godets	Volants und Godets
+	Circular flounce	Volant aus ganzen Kreisen
+	A flounce from whole rings, as long inside as its seam.	Ein Volant aus ganzen Ringen, innen so lang wie die Naht.
+	The seam the flounce is sewn to	Naht, an die der Volant kommt
+	Length of the seam	Länge der Naht
+	Width of the flounce	Breite des Volants
+	Gathering	Kräuselung
+	Number of rings	Anzahl Ringe
+	Half-circle flounce	Volant aus halben Kreisen
+	A flounce from half rings; it falls more quietly.	Ein Volant aus halben Ringen. Er fällt ruhiger.
+	Number of half rings	Anzahl halbe Ringe
+	Spiral flounce	Volant als Spirale
+	A flounce cut as a spiral, without joins.	Ein Volant als Spirale, ohne Ansatznähte.
+	Radius at the inner end	Radius am inneren Ende
+	Space between the turns	Abstand zwischen den Windungen
+	Godet	Godet
+	A wedge that is set into a slit.	Ein Keil, der in einen Schlitz gesetzt wird.
+	The edges of the slit, one or both	Kanten des Schlitzes, eine oder beide
+	Length of the slit	Schlitzlänge
+	Width at the hem on each side of the middle	Saumbreite je Seite der Mitte
+	How many	Wie viele
+	Gathered tiers	Gekräuselte Stufen
+	Strips that are gathered one onto the other.	Streifen, die aneinander gekräuselt werden.
+	The seam the first tier is sewn to	Naht, an die die erste Stufe kommt
+	Number of tiers	Anzahl Stufen
+	Height of the first tier	Höhe der ersten Stufe
+	Each next one taller by	Jede weitere höher um
+	Fullness of the first tier	Weite der ersten Stufe
+	Fullness of the others	Weite der anderen
+	Each tier is sewn to the one above	Jede Stufe hängt an der darüber
+	Pieces per tier	Teile je Stufe
+	Skirts	Röcke
+	Culottes from a skirt	Hosenrock aus einem Rock
+	A skirt becomes culottes: the crotch is drawn on in front and behind.	Aus dem Rock wird ein Hosenrock: Vorne und hinten kommt der Schritt dazu.
+	Centre of the front skirt	Vordere Mitte am Vorderrock
+	Centre of the back skirt	Hintere Mitte am Hinterrock
+	Hip	Hüftweite
+	Body rise, from the waist to the seat	Sitzhöhe
+	Ease on the rise	Zugabe zur Sitzhöhe
+	Front: an eighth of the hip and	Vorne: 1/8 Hüftweite plus
+	Back: an eighth of the hip and	Hinten: 1/8 Hüftweite plus
+	Back crotch curve flatter by	Hinterer Schrittbogen flacher um
+	Sleeves and Cuffs	Ärmel und Manschetten
+	Plain sleeve from measures	Einfacher Ärmel aus Maßen
+	A plain sleeve, from measures of the armhole and the arm.	Ein einfacher Ärmel aus den Maßen von Armloch und Arm.
+	Armhole diameter, with ease	Armlochdurchmesser mit Zugabe
+	Back height, with ease	Rückenhöhe mit Zugabe
+	Length from the top of the cap	Länge ab Kugelspitze
+	Width at the hem	Saumweite
+	Half the sleeve wider than the diameter by	Halber Ärmel weiter als der Durchmesser um
+	Upper arm narrower by	Oberarm schmaler um
+	Cap lower than the back height by	Kugel niedriger als die Rückenhöhe um
+	Taken in at the elbow on each side	Einzug am Ellbogen je Seite
+	Hem lower between the seams by	Saum zwischen den Nähten tiefer um
+	Dart from the hem to the elbow	Abnäher vom Saum zum Ellbogen
+	Straight cuff	Gerade Manschette
+	A straight cuff with overlap.	Eine gerade Manschette mit Übertritt.
+	The hem of the sleeve, already gathered	Ärmelsaum, schon eingehalten
+	Around the wrist, with ease	Handgelenk mit Zugabe
+	Lap at either end	Übertritt je Ende
+	In one with its inside	Innenseite angeschnitten
+	Cuff with turn-back	Umschlagmanschette
+	A cuff that is turned back, twice as high.	Eine Manschette zum Umschlagen, doppelt so hoch.
+	Width of the turn-back	Breite des Umschlags
+	Turn-back wider at each side by	Umschlag je Seite weiter um
+	Shaped cuff	Geschweifte Manschette
+	A cuff that gets wider to the top.	Eine Manschette, die nach oben weiter wird.
+	Upper edge longer by	Oberkante länger um
+	Turn-up on a sleeve	Aufschlag am Ärmel
+	The hem of a sleeve is turned up.	Der Ärmelsaum wird nach außen umgeschlagen.
+	Hem of the sleeve	Ärmelsaum
+	Width of the turn-up	Breite des Aufschlags
+	Turned in at the end	Einschlag am Ende
+	With a facing of its own	Mit eigenem Beleg
+	Waistbands and Strips	Bunde und Streifen
+	Straight waistband	Gerader Bund
+	A straight waistband with overlap.	Ein gerader Bund mit Untertritt.
+	The waist from one end of the band to the other, darts closed	Taille von Bundende zu Bundende, Abnäher zu
+	Waist	Taillenweite
+	Finished width	Fertige Breite
+	Underlap	Untertritt
+	Pointed waistband	Bund mit Spitze
+	A waistband that comes to a point.	Ein Bund, der in der Mitte spitz zuläuft.
+	Point in the middle: up, or down when below 0	Spitze in der Mitte: nach oben, unter 0 nach unten
+	Where the point begins, from the middle	Beginn der Spitze ab der Mitte
+	Contour waistband	Formbund
+	A shaped waistband, cut from the skirt with its darts closed.	Ein geformter Bund, aus dem Rock geschnitten, die Abnäher sind darin geschlossen.
+	Waist of the front skirt	Taille am Vorderrock
+	Waist of the back skirt	Taille am Hinterrock
+	Width of the band	Bundbreite
+	Bias strip	Schrägstreifen
+	A strip on the bias, to bind an edge.	Ein Streifen im schrägen Fadenlauf zum Einfassen einer Kante.
+	The edges the strip is sewn to	Kanten, an die der Streifen kommt
+	Length of the edge	Länge der Kante
+	Width of the strip	Streifenbreite
+	Longer by	Länger um
+	Longest strip the cloth allows	Längster Streifen, den der Stoff erlaubt
+	Flared skirt	Ausgestellter Rock
+	A flared skirt from waist and length.	Ein ausgestellter Rock aus Taillenweite und Länge.
+	The whole waist	Ganze Taille
+	Length of the skirt	Rocklänge
+	Radius smaller than half the waist by	Radius kleiner als halbe Taille um
+	Ease on half the waist	Zugabe zur halben Taille
+	Waist higher at the side by	Taille an der Seite höher um
+	Side seam curved in above the hip by	Seitennaht über der Hüfte eingezogen um
+	Depth of that curve	Tiefe dieses Bogens
+	Half-circle skirt	Halber Tellerrock
+	A skirt from half a circle.	Ein Rock aus einem halben Kreis.
+	Waist cut shorter, as it stretches, by	Taille kürzer, weil sie sich dehnt, um
+	Circle skirt	Tellerrock
+	A skirt from a whole circle.	Ein Rock aus einem ganzen Kreis.
+	Bodices	Oberteile
+	Close-fitting bodice lining	Anliegendes Futteroberteil
+	The bodice made close-fitting, as lining for a dress without straps.	Das Oberteil wird eng anliegend, als Futter für ein trägerloses Kleid.
+	Centre of the front	Vordere Mitte am Vorderteil
+	Armhole of the front	Armloch vorne
+	Centre of the back	Hintere Mitte am Rückenteil
+	Armhole of the back	Armloch hinten
+	Waist above the lower edge	Taille über der Unterkante
+	Ease on half the hip	Zugabe zur halben Hüfte
+	Dart in the front's side panel	Abnäher im vorderen Seitenteil
+	Taken away at the side seam, front and back together	An der Seitennaht weg, vorne und hinten zusammen
+	Taken away at the back seam	An der hinteren Teilungsnaht weg
+	Side back seam above the underarm, along the armhole	Hintere Teilungsnaht am Armloch, ab Achselpunkt
+	Taken away at the back armhole	Am hinteren Armloch weg
+	Seams rounded over the bust	Nähte über der Brust gerundet
+	Dirndl bodice	Dirndl-Oberteil
+	The bodice of a dirndl with its seams.	Das Oberteil eines Dirndls mit seinen Teilungsnähten.
+	Round seam in front instead of darts	Vorne runde Teilungsnaht statt Abnäher
+	Round seam or dart above the underarm, along the front armhole	Naht oder Abnäher am vorderen Armloch, ab Achselpunkt
+	Width of the dart at the armhole	Breite des Abnähers am Armloch
+	Darts end before the bust point by	Abnäher enden vor dem Brustpunkt um
+	Back seam above the underarm, along the armhole	Hintere Naht am Armloch, ab Achselpunkt
+	Back seam from the centre at the waist	Hintere Naht an der Taille, ab der Mitte
+	Front neckline lower by, 0 as it is	Ausschnitt vorne tiefer um, 0 lässt ihn
+	Back neckline lower by, 0 as it is	Ausschnitt hinten tiefer um, 0 lässt ihn
+	Shoulder left, from the armhole	Schulter, die bleibt, ab dem Armloch
+	Round neckline instead of a square one	Runder statt eckiger Ausschnitt
+	Dirndl peplum	Dirndl-Schößchen
+	The pleated strip at the waist of a dirndl bodice.	Der Faltenstreifen an der Taille des Dirndls.
+	The waist from the centre front to the side, and on to the centre back	Taille von der vorderen Mitte zur Seite und bis zur hinteren Mitte
+	Half the waist	Halbe Taille
+	Radius of the ring	Radius des Rings
+	Width at the centre front	Breite an der vorderen Mitte
+	Width at the back	Breite hinten
+	Depth of the pleats	Faltentiefe
+	Pleats wider at the hem by	Falten am Saum weiter um
+	Between the pleats	Zwischen den Falten
+	Rise between the pleats	Anstieg zwischen den Falten
+	Corset bodice	Corsage
+	A corset with its seams, from front and back.	Eine Corsage mit ihren Teilungsnähten, aus Vorder- und Rückenteil.
+	Upper edge above the bust point at the centre front	Oberkante über dem Brustpunkt an der vorderen Mitte
+	Upper edge above the bust point at the seam	Oberkante über dem Brustpunkt an der Naht
+	Taken away at the upper edge of the front seam	An der Oberkante der vorderen Naht weg
+	Upper edge below the underarm at the side	Oberkante unter der Achsel an der Seite
+	Height at the centre back	Höhe an der hinteren Mitte
+@msg	Half the neck, front	Halbes Halsloch vorne
+@msg	Half the neck, back	Halbes Halsloch hinten
+@msg	Collar seam with overlap	Kragenansatz mit Übertritt
+@msg	Length of the seams clicked	Länge der angeklickten Nähte
+@msg	Its seam on the new pieces	Ansatznaht an den neuen Teilen
+@msg	Click a seam of a pattern piece	Klicke auf eine Naht eines Schnittteils
+@msg	Click a place on the edge of a pattern piece	Klicke auf eine Stelle am Rand eines Schnittteils
+@msg	Click a pattern piece	Klicke auf ein Schnittteil
+@msg	Click a drawn line	Klicke auf eine gezeichnete Linie
+@msg	Click what the panel asks for first	Klicke zuerst an, was im Bedienfeld steht
+@msg	These measures leave no room for the piece	Mit diesen Maßen bleibt kein Platz für das Teil
+@msg	Front and back must be two pieces	Vorder- und Rückenteil müssen zwei Teile sein
+@msg	These two seams must be on the same piece	Diese beiden Nähte müssen am selben Teil sein
+@msg	Click the neck of half a piece: this collar cannot be drawn on a whole one	Nimm ein halbes Teil: Am ganzen lässt sich dieser Kragen nicht zeichnen
+@msg	The back does not fit to the collar here: change its stand or its width	Das Rückenteil passt hier nicht zum Kragen: Ändere Steghöhe oder Breite
+@msg	The centre must be a straight seam	Die Mitte muss eine gerade Kante sein
+@msg	The collar has no room with these measures	Mit diesen Maßen hat der Kragen keinen Platz
+@msg	The front edge must be straight	Die vordere Kante muss gerade sein
+@msg	The neck is too short for a collar raised this much	Das Halsloch ist zu kurz, um den Kragen so weit anzuheben
+@msg	The neck must rise from the centre to the shoulder	Das Halsloch muss von der Mitte zur Schulter ansteigen. Stell das Teil aufrecht
+@msg	The piece has no bust dart. Draw one first	Das Teil hat keinen Brustabnäher. Zeichne zuerst einen
+@msg	The piece has no closed outline, or no neck between its centre and its shoulder	Das Teil ist nicht geschlossen oder hat kein Halsloch zwischen Mitte und Schulter
+@msg	The piece is already as narrow at the waist as it should become	Das Teil ist an der Taille schon so schmal, wie es werden soll
+@msg	The piece would lie on itself with these measures	Mit diesen Maßen läge das Teil auf sich selbst
+@msg	The seam between collar and lapel must leave the neckline where that is straight: begin it lower	Die Spiegelnaht muss dort beginnen, wo der Ausschnitt gerade ist: Lass sie tiefer beginnen
+@msg	The seam it is sewn to has no length	Die Naht, an die es kommt, hat keine Länge
+@msg	The shoulder is too short for a neck this wide	Die Schulter ist für ein so weites Halsloch zu kurz
+@msg	The side seams of front and back are not equally long	Die Seitennähte vorne und hinten sind nicht gleich lang
+@msg	There is a dart in the way that cannot be closed here	Hier liegt ein Abnäher im Weg, der sich nicht schließen lässt
+@msg	There is no dart that the collar could be opened to	Es gibt keinen Abnäher, aus dem sich der Kragen aufsperren lässt
+	 what the panel asks for, one after the other  |  	 auf das, was im Bedienfeld steht, eins nach dem anderen  |  
+	 draws it  |  	 zeichnet es  |  
+	 takes back the last click  |  	 nimmt den letzten Klick zurück  |  

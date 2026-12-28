@@ -19,9 +19,9 @@ mod drawn;
 pub use drawn::{DrawnError, dart_tips, drawn_cut};
 
 /// The widest opening at the tip that still counts as a dart, not as an ordinary corner.
-const WIDEST_DART: f64 = 75.0 * PI / 180.0;
+pub(crate) const WIDEST_DART: f64 = 75.0 * PI / 180.0;
 /// The narrowest one.
-const NARROWEST_DART: f64 = 0.01 * PI / 180.0;
+pub(crate) const NARROWEST_DART: f64 = 0.01 * PI / 180.0;
 /// Two dart legs whose lengths differ by less than this are equally long (cm).
 const EQUAL_LEGS: f64 = 1e-4;
 /// Legs that differ by up to this were meant to be equally long (cm): a drawing measures no finer.
@@ -425,11 +425,8 @@ impl Cut {
     fn turned_inner(&self, side: Side, by: Affine) -> Vec<InnerPart> {
         let mut out = vec![];
         for (i, line) in self.inner.iter().enumerate() {
-            let parts = if is_straight(&self.line) {
-                divide(line, self.start(), self.tip())
-            } else {
-                divide_at(line, &split::meetings(line, &self.line))
-            };
+            let parts =
+                if is_straight(&self.line) { divide(line, self.start(), self.tip()) } else { divide_at(line, &split::meetings(line, &self.line)) };
             let divided = parts.len() > 1;
             for part in parts {
                 let moved = self.lies_on(&part, side);
@@ -465,7 +462,7 @@ fn between(line: &Line) -> impl Iterator<Item = Node> + '_ {
     line.nodes.iter().copied().take(line.nodes.len().saturating_sub(1)).skip(1)
 }
 
-fn node(line: &Line, i: usize) -> Node {
+pub(crate) fn node(line: &Line, i: usize) -> Node {
     line.nodes.get(i).copied().unwrap_or(Node::corner(Point::ZERO))
 }
 
@@ -499,7 +496,7 @@ pub(crate) fn visit_towards(outline: &Line, i: usize, towards: Vec2) -> usize {
 }
 
 /// The angle from `a` to `b` in the direction from x to y, 0 to 2π.
-fn turn_between(a: Vec2, b: Vec2) -> f64 {
+pub(crate) fn turn_between(a: Vec2, b: Vec2) -> f64 {
     a.cross(b).atan2(a.dot(b)).rem_euclid(TAU)
 }
 
@@ -525,17 +522,17 @@ pub(crate) fn check_inside(outline: &Line, s: Point, t: Point) -> Result<(), Cut
     if inside(&outline.to_path(), middle) { Ok(()) } else { Err(CutError::Outside) }
 }
 
-struct Leg {
-    end: Point,
-    length: f64,
-    straight: bool,
+pub(crate) struct Leg {
+    pub end: Point,
+    pub length: f64,
+    pub straight: bool,
     /// How many points it has after the tip.
-    points: usize,
+    pub points: usize,
 }
 
 /// The leg of the dart at point `visit`: the straight run of segments that leads up to it
 /// (`before`) or away from it, or the one curve there.
-fn leg(line: &Line, visit: usize, before: bool) -> Leg {
+pub(crate) fn leg(line: &Line, visit: usize, before: bool) -> Leg {
     let n = line.nodes.len();
     let step = |k: usize| if before { (visit + n - k % n) % n } else { (visit + k) % n };
     let segment = |k: usize| line.segment(if before { step(k + 1) } else { step(k) });
@@ -560,7 +557,7 @@ fn leg(line: &Line, visit: usize, before: bool) -> Leg {
 
 /// Take the closed dart at point `visit` out of the outline: its legs become one line inside the
 /// piece, which is returned.
-fn join_legs(nodes: &mut Vec<Node>, visit: usize) -> Option<Line> {
+pub(crate) fn join_legs(nodes: &mut Vec<Node>, visit: usize) -> Option<Line> {
     let mut line = Line { nodes: std::mem::take(nodes), closed: true };
     line.start_at(visit);
     let (before, after) = (leg(&line, 0, true), leg(&line, 0, false));
@@ -588,7 +585,7 @@ fn join_legs(nodes: &mut Vec<Node>, visit: usize) -> Option<Line> {
 
 /// Take the closed dart at point `visit` out of the outline when its legs are the same curve, as those of
 /// a dart that a curved cut opened: they lie on each other then and become one line, which is returned.
-fn join_curved(nodes: &mut Vec<Node>, visit: usize) -> Option<Line> {
+pub(crate) fn join_curved(nodes: &mut Vec<Node>, visit: usize) -> Option<Line> {
     let n = nodes.len();
     let line = Line { nodes: std::mem::take(nodes), closed: true };
     let same = |p: Point, q: Point| p.distance(q) < EQUAL_LEGS;

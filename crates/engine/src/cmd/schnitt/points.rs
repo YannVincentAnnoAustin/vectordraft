@@ -5,7 +5,7 @@ use craft_geom::{PathData, Point};
 use schnitt_kern::Line;
 use schnitt_kern::allowance::keep;
 use schnitt_kern::measure::{bends, is_corner, length};
-use schnitt_kern::points::{between, divided, place_from, toggled};
+use schnitt_kern::points::{along, between, divided, place_from, toggled, way};
 use serde_json::{Value, json};
 use vectorcraft_doc::NodeId;
 use vectorcraft_tools::schnitt::bridge::{self, PT_PER_CM, as_read, subpath_of, to_cm, to_pt};
@@ -27,7 +27,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Point",
             [],
             None,
-            "{id: a path (the outline of a pattern piece or any line), at: [x, y] pt on it, distance?: cm along the line from the corner to the point (without it the point goes to `at`), from?: [x, y] pt, that corner (one of the two that `at` lies between; the nearer one by default)} puts a point on the line that divides it as a corner does: one seam ends there and the next begins. The line keeps its shape, and seam allowances run on as they are. One undo step → {id, at: [x, y] pt, distances: [cm, cm] (to the corners before and after)}",
+            "{id: a path (the outline of a pattern piece or any line), at: [x, y] pt on it, distance?: cm along the line (without it the point goes to `at`), from?: [x, y] pt on the line (or up to 1 mm beside it), where the distance is measured from, past any corners, the shorter way towards `at` (the corner nearer to `at` by default, and up to the next corner)} puts a point on the line that divides it as a corner does: one seam ends there and the next begins. The line keeps its shape, and seam allowances run on as they are. One undo step → {id, at: [x, y] pt, distances: [cm, cm] (to the corners before and after)}",
             has_doc,
             set
         ),
@@ -124,18 +124,18 @@ fn set(s: &mut Session, p: &Value) -> Result<Value> {
     let mut place = line.nearest(part.at).ok_or_else(|| bad(SET, "`at` is not on the line"))?;
     if p.get("distance").is_some_and(|v| !v.is_null()) {
         let cm = number_or(p, "distance", 0.0, SET)?;
-        let b = between(line, &place).ok_or_else(|| bad(SET, "`at` is not on the line"))?;
-        let k = match p.get("from").filter(|v| !v.is_null()) {
-            None => b.nearer(),
+        place = match p.get("from").filter(|v| !v.is_null()) {
+            None => {
+                let b = between(line, &place).ok_or_else(|| bad(SET, "`at` is not on the line"))?;
+                let k = b.nearer();
+                place_from(line, b.corners.get(k).copied().unwrap_or(0), k == 0, cm).map_err(fail)?
+            }
             Some(v) => {
                 let [x, y] = finite_numbers(v).ok_or_else(|| bad(SET, "`from` must be a point [x, y]"))?;
-                let from = to_cm(Point::new(x, y));
-                let is = |k: &usize| b.corners.get(*k).and_then(|i| line.nodes.get(*i)).is_some_and(|n| n.p.distance(from) * PT_PER_CM <= REACH);
-                let both = [b.nearer(), 1 - b.nearer()];
-                both.into_iter().find(is).ok_or_else(|| bad(SET, "`from` is not a corner beside `at`"))?
+                let way = way(line, to_cm(Point::new(x, y)), place.p).ok_or_else(|| bad(SET, "`from` is not on the line"))?;
+                along(line, &way.from, way.forwards, cm).map_err(fail)?.0
             }
         };
-        place = place_from(line, b.corners.get(k).copied().unwrap_or(0), k == 0, cm).map_err(fail)?;
     }
     let (new, i) = divided(line, &place).map_err(fail)?;
     if new.nodes.len() == line.nodes.len() && is_corner(line, i) {

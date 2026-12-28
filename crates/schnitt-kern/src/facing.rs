@@ -182,7 +182,7 @@ pub(crate) fn part_with(piece: &Piece, edge: &Line, p: Point) -> Result<Facing, 
 }
 
 /// For each segment of `new`, the segment of `old` it lies on.
-fn comes_from(new: &Line, old: &Line) -> Vec<Option<usize>> {
+pub(crate) fn comes_from(new: &Line, old: &Line) -> Vec<Option<usize>> {
     let of = |c: CubicBez| {
         let places = [0.3, 0.5, 0.7].map(|t| old.nearest(kurbo::ParamCurve::eval(&c, t)));
         let [_, middle, _] = places;
@@ -197,7 +197,7 @@ fn distance(path: &kurbo::BezPath, p: Point) -> f64 {
 }
 
 /// The same where a part of `old` turned `by` and ends of segments may have been evened out.
-fn comes_from_turned(new: &Line, old: &Line, by: Affine) -> Vec<Option<usize>> {
+pub(crate) fn comes_from_turned(new: &Line, old: &Line, by: Affine) -> Vec<Option<usize>> {
     let back = by.inverse();
     let of = |c: CubicBez| {
         let on = |by: Affine| {

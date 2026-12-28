@@ -1,0 +1,72 @@
+//! Every function of the books in its common shape. The pieces are invented.
+
+#![allow(clippy::unwrap_used)]
+
+use kurbo::Point;
+use schnitt_kern::book::*;
+use schnitt_kern::measure::{length, seams};
+use schnitt_kern::shape::crosses_itself;
+use schnitt_kern::{Line, Node, Piece};
+
+#[path = "book/bodies.rs"]
+mod bodies;
+use bodies::*;
+
+/// Every key and label is there once, every number starts within its range, and every dependence names a field.
+#[test]
+fn every_kind_can_be_shown_in_a_window() {
+    let mut keys = std::collections::BTreeSet::new();
+    for g in groups() {
+        assert!(keys.insert(g.key.to_owned()), "{}", g.key);
+        for k in &g.kinds {
+            assert!(keys.insert(format!("{}/{}", g.key, k.key)), "{}", k.key);
+            assert!(!k.about.is_empty() && k.about.ends_with('.'), "{}", k.key);
+            for (i, f) in k.fields.iter().enumerate() {
+                assert!(k.fields.iter().skip(i + 1).all(|o| o.key != f.key && o.label != f.label), "{} {}", k.key, f.label);
+                assert_eq!(f.clamped(f.start()), f.start(), "{} {}", k.key, f.key);
+                assert!(f.with.is_none_or(|(key, _)| k.field(key).is_some()), "{} {}", k.key, f.key);
+            }
+            assert!(k.asks.iter().all(|a| a.least <= a.most && a.most > 0));
+        }
+    }
+}
+
+#[test]
+fn a_collar_is_as_long_as_the_necks_that_were_clicked() {
+    let g = Group::of("collar").unwrap();
+    let input = input(&[(&front(), &[NECK]), (&back(), &[NECK])]);
+    let half: f64 = [front(), back()].iter().map(|p| seams(&p.outline)[NECK].length).sum();
+    let made = g.work(g.kind("shirt").unwrap(), &Values::default(), &input).unwrap();
+    let shirt = g.kind("shirt").unwrap();
+    let overlap = Values::default().get(shirt.field("overlap").unwrap());
+    assert!((made.says[2].value - overlap - half).abs() < 0.05, "{:?} {half}", made.says);
+    assert_eq!(made.parts.len(), 2);
+    let missing = Input { taken: vec![input.taken[0].clone(), vec![]], ..input.clone() };
+    assert!(g.work(g.kind("shirt").unwrap(), &Values::default(), &missing).unwrap_err().contains("Neck of the back"));
+}
+
+/// All that need no piece, with the values they start with.
+#[test]
+fn pieces_from_measures_come_out_whole() {
+    let g = Group::of("parts").unwrap();
+    for k in g.kinds.iter().filter(|k| k.asks.iter().all(|a| a.least == 0)) {
+        let made =
+            g.work(k, &Values::default(), &Input { pieces: vec![], taken: vec![vec![]; k.asks.len()] }).unwrap_or_else(|e| panic!("{}: {e}", k.key));
+        assert!(!made.parts.is_empty(), "{}", k.key);
+        for p in &made.parts {
+            assert!(p.outline.closed && !crosses_itself(&p.outline) && p.count > 0, "{} {}", k.key, p.name);
+        }
+    }
+}
+
+#[test]
+fn a_piece_from_measures_takes_the_length_of_the_seams_clicked() {
+    let g = Group::of("parts").unwrap();
+    let k = g.kind("band").unwrap();
+    let input = input(&[(&front(), &[SHOULDER]), (&back(), &[SHOULDER])]);
+    let both = Input { taken: vec![input.taken.concat()], ..input };
+    let made = g.work(k, &Values::default(), &both).unwrap();
+    let long: f64 = [front(), back()].iter().map(|p| seams(&p.outline)[SHOULDER].length).sum();
+    assert!((made.says[0].value - long).abs() < 1e-9);
+    assert!(made.parts.iter().map(|p| length(&p.outline)).sum::<f64>() > long);
+}

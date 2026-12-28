@@ -3,6 +3,7 @@
 
 pub mod allowance;
 pub mod arrow;
+pub mod book;
 pub mod bridge;
 pub mod copy;
 pub mod curve;
@@ -46,6 +47,8 @@ pub const TOOLS: &[ToolInfo] = &[
     ToolInfo { id: placket::ID, label: "Button Stand Tool", shortcut: None, icon: "dc-schnitt-placket" },
     ToolInfo { id: sleeve::ID, label: "Sleeve Tool", shortcut: None, icon: "dc-schnitt-sleeve" },
     ToolInfo { id: lapel::ID, label: "Lapel Collar Tool", shortcut: None, icon: "dc-schnitt-lapel" },
+    ToolInfo { id: "schnittCollar", label: "Collars and Hoods Tool", shortcut: None, icon: "dc-schnitt-collar" },
+    ToolInfo { id: "schnittParts", label: "Pieces from Measures Tool", shortcut: None, icon: "dc-schnitt-parts" },
     ToolInfo { id: pocket::ID, label: "Pocket Tool", shortcut: None, icon: "dc-schnitt-pocket" },
 ];
 
@@ -69,6 +72,6 @@ pub fn create(id: &str) -> Option<Box<dyn Tool>> {
         spread::ID => Box::new(spread::SpreadTool::default()),
         turn::ID => Box::new(turn::TurnTool::default()),
         unfold::ID => Box::new(unfold::UnfoldTool::default()),
-        _ => return None,
+        id => Box::new(book::BookTool::of(id)?),
     })
 }

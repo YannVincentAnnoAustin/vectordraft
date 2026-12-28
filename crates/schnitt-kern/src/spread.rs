@@ -376,7 +376,7 @@ fn motions(chords: &[Chord], regions: &[BezPath], held: usize) -> Result<Vec<Aff
 
 /// The motion of the part beyond a line, which lies on its left (`way` 1) or right (-1) seen in the
 /// direction from x to y. The gap is a trapezoid with two equally long sides, the line and its image.
-fn open(o: &Opening, way: f64) -> Result<Affine, SpreadError> {
+pub(crate) fn open(o: &Opening, way: f64) -> Result<Affine, SpreadError> {
     let length = o.start.distance(o.end);
     let slant = (o.at_start - o.at_end) / (2.0 * length);
     if slant.abs() > 0.9 || o.at_start.abs().max(o.at_end.abs()) > 1_000.0 {

@@ -62,6 +62,14 @@ mod lapels;
 #[path = "schnitt/points.rs"]
 mod points;
 
+/// Cutting along curves.
+#[path = "schnitt/curves.rs"]
+mod curves;
+
+/// The functions of the pattern books.
+#[path = "schnitt/book.rs"]
+mod book;
+
 /// 0.1 mm.
 const TENTH: f64 = 0.01;
 

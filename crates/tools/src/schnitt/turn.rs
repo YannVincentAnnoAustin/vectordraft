@@ -7,17 +7,19 @@
 //! level or at 45 degrees. Enter keeps the turn as one undo step, Escape
 //! puts everything back. Every change runs `schnitt.turn` as the preview of one interaction.
 //!
-//! A click on a line drawn beforehand cuts exactly along it, from the edge to the dart's tip, or from
-//! edge to edge. The line goes once the part is turned.
+//! A click on a line drawn beforehand, straight or curved, cuts exactly along it, from the edge to the
+//! dart's tip, or from edge to edge. The line goes once the part is turned. A line drawn with the tool
+//! bends when it is dragged itself, before the part is turned.
 
 use std::sync::Arc;
 
-use craft_geom::kurbo::{Affine, BezPath, Line as Straight, ParamCurve};
+use craft_geom::kurbo::{Affine, BezPath, CubicBez, Line as Straight, ParamCurve};
 use craft_geom::{Point, Vec2};
 use schnitt_kern::cut::EVENED;
 use schnitt_kern::measure::is_corner;
 use schnitt_kern::meet::hits;
-use schnitt_kern::{Amount, Cut, CutError, DrawnError, Line, Side, dart_tips, drawn_cut};
+use schnitt_kern::shape::bowed;
+use schnitt_kern::{Amount, Cut, CutError, DrawnError, Line, Node, Side, dart_tips, drawn_cut};
 use serde_json::{Value, json};
 use vectorcraft_doc::{Document, NodeId};
 
@@ -43,6 +45,11 @@ const ON_POINT: f64 = 3.0;
 const SLIDES: f64 = 10.0;
 /// How near the pointer must come to "exactly closed" to catch there (screen pixels).
 const CATCH: f64 = 7.0;
+/// How near the pointer must be to the cut to bend it, and how far from its ends (screen pixels).
+const GRIP: f64 = 7.0;
+const OFF_ENDS: f64 = 14.0;
+/// A cut pulled back this near to the straight way is straight again (screen pixels).
+const LEVEL: f64 = 4.0;
 /// A press that moves less than this is a click (screen pixels).
 const CLICK: f64 = 3.0;
 /// The most characters a typed value has.
@@ -53,6 +60,8 @@ const CUT: [u8; 3] = [0, 120, 215];
 const BAD: [u8; 3] = [200, 30, 30];
 
 pub const START_AT_EDGE: &str = "Start the line at the edge of a piece";
+/// Shown at the round point of the cut.
+pub const BENDS: &str = "Drag to bend the line";
 pub const NO_DART: &str = "There is no dart here: drag the part or type how many centimetres it opens";
 
 /// Which of the two values the typed text is.
@@ -78,22 +87,22 @@ struct Pick {
     line: NodeId,
     /// Where the pointer was (cm).
     near: Point,
-    /// Where the cut along it starts and the point it turns around, or why it is none.
-    cut: Result<(Point, Point), DrawnError>,
+    /// The cut along it, from where it starts to the point it turns around, or why it is none.
+    cut: Result<Line, DrawnError>,
 }
 
 struct Press {
     from: Point,
     angle: f64,
     moved: bool,
+    /// The press is on the cut itself, at this place of it (0 to 1): it bends.
+    bends: Option<f64>,
 }
 
 /// A cut that is drawn, with the turn so far.
 struct Open {
     found: Found,
     cut: Cut,
-    start: Point,
-    tip: Point,
     /// The drawn line it was cut along, and where that was clicked.
     line: Option<(NodeId, Point)>,
     side: Side,
@@ -140,7 +149,7 @@ pub struct TurnTool {
     state: State,
     hover: Option<Catch>,
     /// The cut along the drawn line under the pointer.
-    over: Option<(Point, Point)>,
+    over: Option<Line>,
     /// Where the button went down on a drawn line.
     pressed: Option<(Point, Box<Pick>)>,
     asked: Vec<Ask>,
@@ -255,8 +264,8 @@ fn line_at(cx: &ToolContext, p: Point) -> Option<Pick> {
 /// A line of a loose draft that a piece can be cut along.
 pub struct DraftLine {
     pub id: NodeId,
-    /// Where the cut starts and the point it turns around (pt).
-    pub ends: (Point, Point),
+    /// The cut along it, from where it starts to the point it turns around (pt).
+    pub path: BezPath,
     /// It turns around a dart's tip.
     pub to_tip: bool,
 }
@@ -268,12 +277,52 @@ pub fn draft_line(doc: &Document, isolation: Option<NodeId>, p: Point, reach: f6
     lines.into_iter().find_map(|(id, line)| {
         let draft = draft(id);
         let outline = &draft.pieces.get(draft.piece_at(p, reach)?)?.outline;
-        let (start, tip) = drawn_cut(outline, &line, to_cm(p))?.ok()?;
-        Some(DraftLine { id, ends: (to_pt(start), to_pt(tip)), to_tip: dart_tips(outline).contains(&tip) })
+        let cut = drawn_cut(outline, &line, to_cm(p))?.ok()?;
+        let to_tip = cut.nodes.last().is_some_and(|n| dart_tips(outline).contains(&n.p));
+        Some(DraftLine { id, path: on_page(&cut), to_tip })
     })
 }
 
+/// `line` on the page (pt).
+fn on_page(line: &Line) -> BezPath {
+    Affine::scale(PT_PER_CM) * line.to_path()
+}
+
+/// An open line of the one segment `s`.
+fn of_segment(s: &CubicBez) -> Line {
+    Line { nodes: vec![Node::new(s.p0, s.p0, s.p1), Node::new(s.p3, s.p2, s.p3)], closed: false }
+}
+
 impl Open {
+    /// The place of the cut under `p` that a drag bends it at. A line that was drawn beforehand has its own
+    /// shape, and once the part turned the cut stays as it is.
+    fn grip(&self, cx: &ToolContext, p: Point) -> Option<f64> {
+        if self.line.is_some() || self.angle != 0.0 {
+            return None;
+        }
+        let ends = [self.cut.start(), self.cut.tip()];
+        if ends.iter().any(|e| to_pt(*e).distance(p) < cx.tol(OFF_ENDS)) {
+            return None;
+        }
+        self.cut.line().nearest(to_cm(p)).filter(|at| at.distance * PT_PER_CM <= cx.tol(GRIP)).map(|at| at.t)
+    }
+
+    /// Bend the cut so that its place `t` comes to `p`. Where that is no cut it stays as it was.
+    fn bend(&mut self, cx: &ToolContext, p: Point, t: f64) -> Vec<Action> {
+        let Some(s) = self.cut.line().segment(0) else { return vec![] };
+        let (a, b) = (s.p0, s.p3);
+        let to = to_cm(p);
+        let off = (to - a).cross(b - a).abs() / a.distance(b);
+        let line = if off * PT_PER_CM <= cx.tol(LEVEL) { Line::polyline([a, b]) } else { of_segment(&bowed(&s, t, to)) };
+        match Cut::plan_along(&self.found.piece, &line, 1e-3) {
+            Ok(cut) => {
+                self.cut = cut;
+                vec![Action::Status(String::new())]
+            }
+            Err(e) => vec![Action::Status(e.to_string())],
+        }
+    }
+
     fn dart(&self) -> Option<schnitt_kern::Dart> {
         self.cut.dart(self.side)
     }
@@ -311,8 +360,11 @@ impl Open {
                 p["at"] = point(at);
             }
             None => {
-                p["start"] = point(self.start);
-                p["tip"] = point(self.tip);
+                p["start"] = point(self.cut.start());
+                p["tip"] = point(self.cut.tip());
+                if let Some(s) = self.cut.line().segment(0).filter(|s| s.p1 != s.p0 || s.p2 != s.p3) {
+                    p["handles"] = json!([point(s.p1), point(s.p2)]);
+                }
             }
         }
         let (key, v) = match self.amount {
@@ -369,6 +421,9 @@ impl Open {
         if !press.moved {
             return vec![];
         }
+        if let Some(t) = press.bends {
+            return self.bend(cx, p, t);
+        }
         let angle = press.angle + self.cut.angle_between(self.side, to_cm(press.from), to_cm(p));
         let arm = to_pt(self.cut.tip()).distance(p);
         let catches = |target: f64| !free && (angle - target).abs() * arm <= cx.tol(CATCH);
@@ -417,13 +472,22 @@ impl Open {
     fn overlays(&self) -> Vec<Overlay> {
         let scale = Affine::scale(PT_PER_CM);
         let part: BezPath = scale * self.motion() * self.cut.region(self.side).clone();
-        let (tip, start) = (to_pt(self.cut.tip()), to_pt(self.cut.start()));
+        let tip = to_pt(self.cut.tip());
         let turned = to_pt(self.motion() * self.cut.start());
         let mut out = vec![
             Overlay::Path { path: part, color: PART, width: 2.5, dashed: false },
-            Overlay::Line { a: start, b: tip, color: CUT, dashed: true },
+            Overlay::Path { path: on_page(self.cut.line()), color: CUT, width: 1.5, dashed: true },
             Overlay::Handle { p: tip, color: CUT },
         ];
+        // Where the line can be taken to bend it.
+        if self.line.is_none()
+            && self.angle == 0.0
+            && let Some(s) = self.cut.line().segment(0)
+        {
+            let p = to_pt(s.eval(0.5));
+            out.push(Overlay::CurvePoint { p, color: CUT, filled: false, size: 8.0 });
+            out.push(Overlay::HoverText { center: p, radius: 4.0, text: BENDS });
+        }
         if self.closed()
             && let Some(d) = self.dart()
         {
@@ -447,6 +511,7 @@ impl Open {
             "percent": self.percent(),
             "closed": self.closed(),
             "turned": self.angle.abs() > 1e-9,
+            "bends": self.line.is_none() && self.angle == 0.0,
             "cutLength": self.cut.length(),
             "dart": dart.map(|d| json!({
                 "degrees": d.angle.to_degrees(), "legs": [d.legs.0, d.legs.1], "straight": d.straight,
@@ -458,16 +523,14 @@ impl Open {
 }
 
 impl TurnTool {
-    /// End the drawing of a cut at `end`: the part to turn is chosen then.
-    fn cut(&mut self, found: Found, start: Point, end: Point, drawn: Option<(NodeId, Point)>) -> Vec<Action> {
-        match Cut::plan(&found.piece, start, end, 1e-3) {
+    /// Cut along `line`: the part to turn is chosen then.
+    fn cut(&mut self, found: Found, line: &Line, drawn: Option<(NodeId, Point)>) -> Vec<Action> {
+        match Cut::plan_along(&found.piece, line, 1e-3) {
             Ok(cut) => {
                 let side = cut.smaller();
                 let field = Field::default();
                 let open = Open {
                     found,
-                    start,
-                    tip: end,
                     line: drawn,
                     side,
                     cut,
@@ -518,14 +581,15 @@ impl TurnTool {
 
     fn press(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {
         if let State::Open(open) = &mut self.state {
-            if open.on_part(ev.pos) {
-                open.press = Some(Press { from: ev.pos, angle: open.angle, moved: false });
+            let bends = open.grip(cx, ev.pos);
+            if bends.is_some() || open.on_part(ev.pos) {
+                open.press = Some(Press { from: ev.pos, angle: open.angle, moved: false, bends });
                 return vec![];
             }
             if open.on_rest(ev.pos) {
                 // That part turns instead: released without a drag, it closes the dart.
                 let out = open.flip();
-                open.press = Some(Press { from: ev.pos, angle: open.angle, moved: false });
+                open.press = Some(Press { from: ev.pos, angle: open.angle, moved: false, bends: None });
                 return out;
             }
             // Beside the piece: what was turned stays, as with Enter. On the edge of another piece the next
@@ -566,7 +630,7 @@ impl TurnTool {
     fn cut_along(&mut self, pick: Pick) -> Vec<Action> {
         self.state = State::Idle;
         match pick.cut {
-            Ok((start, tip)) => self.cut(pick.found, start, tip, Some((pick.line, pick.near))),
+            Ok(line) => self.cut(pick.found, &line, Some((pick.line, pick.near))),
             Err(e) => vec![Action::Status(e.to_string())],
         }
     }
@@ -603,11 +667,12 @@ impl TurnTool {
                 if let State::Drawing { found, start, end, moved, .. } = std::mem::take(&mut self.state)
                     && moved
                 {
-                    out.extend(self.cut(*found, start, end, None));
+                    out.extend(self.cut(*found, &Line::polyline([start, end]), None));
                 }
             }
             State::Open(open) => {
-                if open.press.take().is_some_and(|p| !p.moved) {
+                // A click on the cut itself does nothing: it may be meant for either part.
+                if open.press.take().is_some_and(|p| !p.moved && p.bends.is_none()) {
                     out.extend(open.close());
                 }
             }
@@ -711,10 +776,12 @@ impl Tool for TurnTool {
     fn overlays(&self, cx: &ToolContext) -> Vec<Overlay> {
         let anchor = |c: Point, corner: bool, color| Overlay::Anchor { p: to_pt(c), color, filled: corner, size: 7.0 };
         match &self.state {
-            State::Idle => match self.over {
+            State::Idle => match &self.over {
                 // The cut a click makes, with where it opens.
-                Some((start, tip)) => {
-                    vec![Overlay::Path { path: line(to_pt(start), to_pt(tip)), color: CUT, width: 3.5, dashed: false }, anchor(start, true, CUT)]
+                Some(cut) => {
+                    let mut out = vec![Overlay::Path { path: on_page(cut), color: CUT, width: 3.5, dashed: false }];
+                    out.extend(cut.nodes.first().map(|n| anchor(n.p, true, CUT)));
+                    out
                 }
                 None => self.hover.map(|c| anchor(c.p, c.corner, CUT)).into_iter().collect(),
             },
@@ -735,9 +802,10 @@ impl Tool for TurnTool {
         }
     }
 
-    fn cursor(&self, _cx: &ToolContext, p: Point, _mods: Mods) -> Cursor {
+    fn cursor(&self, cx: &ToolContext, p: Point, _mods: Mods) -> Cursor {
         match &self.state {
             State::Open(open) if open.press.is_some() => Cursor::HandGrab,
+            State::Open(open) if open.grip(cx, p).is_some() => Cursor::Move,
             State::Open(open) if open.on_part(p) => Cursor::Hand,
             State::Open(_) => Cursor::Arrow,
             State::Idle if self.over.is_some() => Cursor::Hand,

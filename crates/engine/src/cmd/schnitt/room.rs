@@ -108,6 +108,27 @@ impl Room {
         Self { others, boards, own }
     }
 
+    /// The room on the artboard drawn on last, for parts that belong to no other one.
+    pub(super) fn on_page(d: &Document, board: usize) -> Self {
+        let mut ids = vec![];
+        d.walk(|n| {
+            if n.path_data().is_some_and(|p| matches!(p.subpaths.as_slice(), [only] if only.closed)) {
+                ids.push(n.id);
+            }
+        });
+        let others = ids.into_iter().filter(|id| bridge::outline_of(d, *id) == Some(*id)).filter_map(|id| taken(d, id)).collect();
+        let own = d.artboards.get(board).map(|a| (board, !a.locked));
+        Self { others, boards: d.artboards.iter().map(|a| in_cm(a.rect)).collect(), own }
+    }
+
+    /// Where a part may go from the artboard's upper left corner on: to the right, and down.
+    pub(super) fn corner(&self, skin: &Line, gap: f64) -> Vec<(Vec2, Vec2)> {
+        let board = self.own.and_then(|(i, _)| self.boards.get(i)).copied().unwrap_or_default();
+        let own = skin.to_path().bounding_box();
+        let start = board.origin() + Vec2::new(gap, gap) - own.origin();
+        [(1.0, 0.0), (0.0, 1.0)].map(|(x, y)| (start, Vec2::new(x, y))).to_vec()
+    }
+
     /// Another part that new ones stay clear of.
     pub(super) fn add(&mut self, skin: &Line) {
         self.others.push(Taken::of(skin));

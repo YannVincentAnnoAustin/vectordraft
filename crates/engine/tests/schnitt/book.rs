@@ -1,0 +1,112 @@
+//! The functions of the pattern books in a document: with the tool and by command.
+
+use super::*;
+use vectorcraft_tools::schnitt::bridge::{is_grain, is_label, is_notch, outlines, piece_of, to_pt};
+
+const PT: f64 = 72.0 / 2.54;
+
+/// A half piece whose centre is `x` cm from the left: a front with a deep neck, or a back.
+fn half(t: &mut Sheet, x: f64, neck: f64) -> NodeId {
+    let xy = |a: f64, b: f64| format!("{} {}", (x + a) * PT, (4.0 + b) * PT);
+    let d = format!(
+        "M {} C {} {} {} L {} C {} {} {} L {} L {} Z",
+        xy(0.0, neck), xy(4.0, neck), xy(6.6, 0.6 * neck), xy(7.0, 0.0), xy(19.0, 4.0), xy(16.0, 11.0), xy(17.0, 20.0), xy(23.0, 21.0), xy(22.0, 43.0), xy(0.0, 43.0)
+    );
+    let r = t.run("path.create", json!({ "d": d }));
+    let id = NodeId(r["id"].as_u64().or_else(|| r["ids"][0].as_u64()).unwrap());
+    t.run("schnitt.allowance", json!({ "id": id.0, "all": 1.0 }));
+    id
+}
+
+/// The middle of seam `i` of the piece (pt).
+fn on_seam(t: &Sheet, id: NodeId, i: usize) -> Point {
+    let line = piece_of(&t.doc(), id).unwrap().piece.outline;
+    let s = schnitt_kern::measure::seams(&line)[i];
+    to_pt(schnitt_kern::measure::place_on(&line, &s, 0.5 * s.length))
+}
+
+fn pieces(t: &mut Sheet) -> [NodeId; 2] {
+    t.run("select.all", json!({}));
+    t.run("edit.delete", json!({}));
+    let out = [half(t, 4.0, 8.0), half(t, 34.0, 2.0)];
+    t.run("select.none", json!({}));
+    out
+}
+
+#[test]
+fn clicks_one_after_the_other_and_enter_draw_a_collar_in_one_step() {
+    let mut t = sheet();
+    let [front, back] = pieces(&mut t);
+    let before = piece_of(&t.doc(), front).unwrap().piece;
+    t.s.select_tool("schnittCollar", ViewInfo::default()).unwrap();
+    t.option("schnittCollar", "kind", json!("shirtStand"));
+    let (a, b) = (on_seam(&t, front, 0), on_seam(&t, back, 0));
+    t.click(a);
+    assert_eq!((&t.s.tool_options()["ask"], &t.s.tool_options()["ready"]), (&json!(1), &Value::Null));
+    t.click(b);
+    let o = t.s.tool_options();
+    assert_eq!(o["ready"], json!(true), "{o}");
+    let half: f64 = o["says"].as_array().unwrap()[..2].iter().map(|s| s["value"].as_f64().unwrap()).sum();
+    let necks: f64 = [front, back].iter().map(|id| schnitt_kern::measure::seams(&piece_of(&t.doc(), *id).unwrap().piece.outline)[0].length).sum();
+    near(half, necks, 1e-3);
+    // A wider neck changes the pieces, and what they said.
+    t.option("schnittCollar", "wider", json!(1.0));
+    let steps = t.undo_steps();
+    t.key(ToolKey::Enter);
+    assert_eq!(t.undo_steps(), steps + 1);
+    let doc = t.doc();
+    let new: Vec<NodeId> = outlines(&doc, None).into_iter().filter(|o| ![front, back].contains(o)).collect();
+    assert!(new.len() >= 3, "stand, under and upper collar: {}", new.len());
+    for id in &new {
+        let f = piece_of(&doc, *id).unwrap();
+        let has = |is: fn(&Node) -> bool| f.others.iter().any(|(id, _)| doc.node(*id).is_some_and(is));
+        assert!(has(is_label) && has(is_grain) && has(is_notch));
+    }
+    let boxes: Vec<_> = new.iter().chain([&front, &back]).map(|o| doc.node(*o).unwrap().geometric_bounds().unwrap()).collect();
+    for (i, a) in boxes.iter().enumerate() {
+        assert!(boxes.iter().skip(i + 1).all(|b| a.intersect(*b).area() < 1e-6), "{boxes:?}");
+    }
+    let wide = piece_of(&doc, front).unwrap();
+    assert!(wide.piece != before && wide.cutting.is_some());
+    assert!(t.s.tool_options()["ready"].is_null(), "the next collar begins anew");
+    t.run("edit.undo", json!({}));
+    assert_eq!(piece_of(&t.doc(), front).unwrap().piece, before);
+    assert_eq!(outlines(&t.doc(), None).len(), 2);
+}
+
+#[test]
+fn a_piece_from_measures_needs_no_click_and_takes_the_length_of_clicked_seams() {
+    let mut t = sheet();
+    let [front, back] = pieces(&mut t);
+    let made = t.run("schnitt.book", json!({ "group": "parts", "kind": "skirtCircle", "values": { "length": 40 } }));
+    let skirt = NodeId(made["pieces"][0]["outline"].as_u64().unwrap());
+    let doc = t.doc();
+    let on = |id: NodeId| doc.node(id).unwrap().geometric_bounds().unwrap();
+    assert!([front, back].iter().all(|id| on(*id).intersect(on(skirt)).area() < 1e-6));
+    assert_eq!(doc.artboards.iter().filter(|a| a.rect.contains_rect(on(skirt))).count(), 1, "the artboard has grown");
+    let clicks = json!([[{ "piece": front.0, "seam": 4 }, { "piece": back.0, "seam": 4 }]]);
+    let made = t.run("schnitt.book", json!({ "group": "parts", "kind": "band", "clicks": clicks }));
+    let seams: f64 = [front, back].iter().map(|id| schnitt_kern::measure::seams(&piece_of(&t.doc(), *id).unwrap().piece.outline)[4].length).sum();
+    near(made["says"][0]["value"].as_f64().unwrap(), seams, 1e-6);
+}
+
+#[test]
+fn what_a_function_does_not_have_is_an_error_and_changes_nothing() {
+    let mut t = sheet();
+    let [front, back] = pieces(&mut t);
+    let before = t.doc();
+    let neck = |id: NodeId, seam: u64| json!([{ "piece": id.0, "seam": seam }]);
+    for p in [
+        json!({ "group": "none", "kind": "shirt" }),
+        json!({ "group": "collar", "kind": "none" }),
+        json!({ "group": "collar", "kind": "shirt" }),
+        json!({ "group": "collar", "kind": "shirt", "clicks": [neck(front, 0), neck(back, 99)] }),
+        json!({ "group": "collar", "kind": "shirt", "clicks": [neck(front, 0), neck(front, 1)] }),
+        json!({ "group": "collar", "kind": "shirt", "clicks": [neck(front, 0), neck(back, 0)], "values": { "none": 1 } }),
+        json!({ "group": "collar", "kind": "shirt", "clicks": [neck(front, 0), neck(back, 0)], "values": { "stand": 1e9 } }),
+        json!({ "group": "collar", "kind": "shirt", "clicks": [[{ "line": front.0 }], neck(back, 0)] }),
+    ] {
+        assert!(t.s.execute("schnitt.book", &p).is_err(), "{p}");
+    }
+    assert_eq!(t.doc(), before);
+}

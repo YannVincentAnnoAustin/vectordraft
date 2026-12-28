@@ -178,6 +178,7 @@ mod tests {
             (&["schnittCopy"], &["areas", "picked"]),
             (&["schnittPocket"], &["first", "placed", "opening"]),
             (&["schnittLapel"], &["ready", "neck", "seam", "error"]),
+            (&["schnittCollar", "schnittParts"], &["taken", "ready", "says", "notes", "error"]),
             (&["schnittSeams", "schnittSleeve"], &["lengths"]),
             (&["schnittSmooth"], &["lengths", "after", "found", "picked"]),
             (&["schnittSplit"], &["points", "sewn"]),

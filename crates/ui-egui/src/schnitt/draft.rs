@@ -5,7 +5,6 @@
 
 use std::sync::Arc;
 
-use craft_geom::kurbo::BezPath;
 use craft_geom::{Point, Vec2};
 use serde_json::json;
 use vectorcraft_doc::NodeId;
@@ -154,10 +153,7 @@ pub(crate) fn overlays(app: &mut VectorcraftApp, view: ViewInfo) -> Vec<Overlay>
     let mut out: Vec<Overlay> =
         draft.pieces.iter().enumerate().map(|(i, p)| Overlay::Path { path: p.path(), color: COLOR, width: width(i), dashed: false }).collect();
     if let Some(cut) = cut_line(app, at, view) {
-        let mut path = BezPath::new();
-        path.move_to(cut.ends.0);
-        path.line_to(cut.ends.1);
-        out.push(Overlay::Path { path, color: COLOR, width: 3.5, dashed: false });
+        out.push(Overlay::Path { path: cut.path, color: COLOR, width: 3.5, dashed: false });
     }
     out
 }

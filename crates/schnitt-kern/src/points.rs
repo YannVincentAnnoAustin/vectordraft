@@ -145,7 +145,7 @@ pub fn way(line: &Line, from: Point, to: Point) -> Option<Way> {
 /// The place that is `cm` along `line` from `from`, past any corners, and the stretch of the line up to it.
 pub fn along(line: &Line, from: &Place, forwards: bool, cm: f64) -> Result<(Place, Vec<CubicBez>), PointError> {
     let (n, count) = (line.nodes.len(), line.segments());
-    if !(cm >= 0.0) || from.seg >= count {
+    if cm.is_nan() || cm < 0.0 || from.seg >= count {
         return Err(PointError::Nowhere);
     }
     if line.closed && cm > length(line) + SAME {

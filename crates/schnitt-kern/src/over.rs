@@ -28,7 +28,7 @@ pub struct Over {
     /// A dart lies at one of its ends and can't be closed, so more of the seam may be beyond it.
     pub blocked: bool,
     /// Every part as it lies on `line`, and how it came there from its place on the piece.
-    parts: Vec<(Line, Affine)>,
+    pub(crate) parts: Vec<(Line, Affine)>,
 }
 
 impl Seams {

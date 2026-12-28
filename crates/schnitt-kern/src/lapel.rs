@@ -218,7 +218,7 @@ fn stretch(line: &Line, from: &[Option<usize>], first: usize, last: usize) -> (V
 }
 
 /// `line` run the other way, with what `from` says of its segments.
-fn turned_back(line: &Line, from: &[Option<usize>]) -> (Line, Vec<Option<usize>>) {
+pub(crate) fn turned_back(line: &Line, from: &[Option<usize>]) -> (Line, Vec<Option<usize>>) {
     let n = from.len();
     (backwards(line), (0..n).map(|j| from.get((2 * n - 2 - j) % n).copied().flatten()).collect())
 }
