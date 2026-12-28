@@ -370,13 +370,17 @@ fn drawn(p: &Piece, short: f64, out: f64) -> Line {
     Line::polyline([a - way * out, TIP - way * short])
 }
 
+fn ends(cut: &Line) -> (Point, Point) {
+    (cut.nodes.first().unwrap().p, cut.nodes.last().unwrap().p)
+}
+
 #[test]
 fn a_drawn_line_gives_the_cut_on_its_own_points() {
     let p = front(0.0);
     let a = armhole(&p);
     // Exactly, a millimetre short of the tip, and drawn out beyond the armhole.
     for (short, out) in [(0.0, 0.0), (0.09, 0.0), (0.0, 2.0), (0.0, -0.09)] {
-        let (start, tip) = schnitt_kern::drawn_cut(&p.outline, &drawn(&p, short, out), TIP).unwrap().unwrap();
+        let (start, tip) = ends(&schnitt_kern::drawn_cut(&p.outline, &drawn(&p, short, out), TIP).unwrap().unwrap());
         near(start.distance(a), 0.0, 1e-9);
         near(tip.distance(TIP), 0.0, 1e-9);
     }
@@ -400,11 +404,118 @@ fn a_drawn_line_that_misses_says_by_how_much() {
 fn without_a_dart_at_it_the_end_nearer_to_the_click_opens() {
     let p = front(0.0);
     let line = Line::polyline([(-3.0, 33.0), (40.0, 33.0)]);
-    let side = |x: f64| schnitt_kern::drawn_cut(&p.outline, &line, pt(x, 33.0)).unwrap().unwrap();
+    let side = |x: f64| ends(&schnitt_kern::drawn_cut(&p.outline, &line, pt(x, 33.0)).unwrap().unwrap());
     let (start, tip) = side(2.0);
     near(start.distance(pt(0.0, 33.0)), 0.0, 1e-9);
     near(tip.y, 33.0, 1e-9);
     let (other, turns) = side(20.0);
     near(other.distance(tip), 0.0, 1e-9);
     near(turns.distance(start), 0.0, 1e-9);
+}
+
+/// A curve from `from` to `to` that bows `by` to one side, drawn in two stretches.
+fn bow(from: Point, to: Point, by: kurbo::Vec2) -> Line {
+    let mut line = Line { nodes: vec![Node::new(from, from, from.lerp(to, 0.3) + by), Node::new(to, from.lerp(to, 0.7) + by, to)], closed: false };
+    line.insert(0, 0.4);
+    line
+}
+
+/// The two legs that a cut to `tip` opened: the seams that end and start there.
+fn legs(outline: &Line, tip: Point) -> Vec<f64> {
+    let mut all: Vec<f64> = seams(outline).iter().filter(|s| s.start.distance(tip) < 1e-6 || s.end.distance(tip) < 1e-6).map(|s| s.length).collect();
+    all.sort_by(f64::total_cmp);
+    all
+}
+
+#[test]
+fn a_curved_cut_turns_the_part_and_both_legs_are_the_same_curve() {
+    let p = front(0.0);
+    let line = bow(armhole(&p), TIP, (0.0, 1.8).into());
+    let long = length(&line);
+    assert!(long > armhole(&p).distance(TIP) + 0.1);
+    let cut = Cut::plan_along(&p, &line, 1e-3).unwrap();
+    near(cut.length(), long, 1e-6);
+    near(cut.area(Side::A) + cut.area(Side::B), total(&p), 1e-6);
+    for side in [Side::A, Side::B] {
+        for percent in [40.0, 100.0] {
+            let turned = cut.turn(side, cut.angle_for(Amount::Percent(percent), side).unwrap());
+            let closed = percent == 100.0;
+            assert_eq!(turned.joined, closed);
+            near(measure::area(&turned.outline), total(&p), 1e-6);
+            let old = if closed { 2.0 * pt(11.0, 1.6).distance(TIP) } else { 0.0 };
+            near(length(&turned.outline), length(&p.outline) + 2.0 * long - old, 1e-6);
+            let legs = legs(&turned.outline, TIP);
+            assert_eq!(legs.len(), if closed { 2 } else { 4 });
+            assert_eq!(legs.iter().filter(|l| (**l - long).abs() < 1e-6).count(), 2, "{legs:?}");
+            // The lines on the piece keep their length, whatever the curve divides.
+            let inner = |i: usize| turned.inner.iter().filter(|l| l.from == Some(i)).map(|l| length(&l.line)).sum::<f64>();
+            p.inner.iter().enumerate().for_each(|(i, l)| near(inner(i), length(l), 1e-4));
+        }
+    }
+    // Its opening is as wide as was asked for, straight across.
+    let turned = cut.turn(Side::B, cut.angle_for(Amount::Cm(2.0), Side::B).unwrap());
+    let a = armhole(&p);
+    near(a.distance(turned.by * a), 2.0, 1e-9);
+}
+
+#[test]
+fn a_dart_with_curved_legs_closes_into_one_curve_again() {
+    let p = front(0.0);
+    let line = bow(armhole(&p), TIP, (0.0, 1.8).into());
+    let cut = Cut::plan_along(&p, &line, 1e-3).unwrap();
+    let there = cut.turn(Side::B, cut.angle_for(Amount::Percent(100.0), Side::B).unwrap());
+    let moved = Piece { outline: there.outline, inner: vec![] };
+    // Back to the side seam, along another curve.
+    let side = moved.outline.nearest(pt(24.0, 34.0)).unwrap().p;
+    let next = Cut::plan_along(&moved, &bow(side, TIP, (0.0, -1.0).into()), 1e-3).unwrap();
+    for side in [Side::A, Side::B] {
+        let back = next.turn(side, next.angle_for(Amount::Percent(100.0), side).unwrap());
+        assert!(back.joined);
+        let old = back.inner.iter().find(|l| l.from.is_none()).unwrap();
+        near(length(&old.line), length(&line), 1e-5);
+        near(measure::area(&back.outline), total(&p), 1e-5);
+        near(length(&back.outline), length(&moved.outline) - 2.0 * length(&line) + 2.0 * next.length(), 1e-5);
+    }
+}
+
+#[test]
+fn a_drawn_curve_is_cut_along_from_the_edge_to_the_tip_or_the_other_edge() {
+    let p = front(0.0);
+    let a = armhole(&p);
+    let cut = |line: &Line, near: Point| schnitt_kern::drawn_cut(&p.outline, line, near).unwrap();
+    let line = bow(a, TIP, (0.0, 1.8).into());
+    let found = cut(&line, TIP).unwrap();
+    near(ends(&found).0.distance(a), 0.0, 1e-9);
+    near(length(&found), length(&line), 1e-6);
+    // Drawn from the tip, and out beyond the armhole: what sticks out is left off.
+    let out = bow(TIP, a + (a - TIP).normalize() * 2.0, (0.0, 1.8).into());
+    let (start, tip) = ends(&cut(&out, TIP).unwrap());
+    near(p.outline.nearest(start).unwrap().distance, 0.0, 1e-6);
+    near(tip.distance(TIP), 0.0, 1e-9);
+    // From edge to edge the clicked end opens.
+    let across = bow(pt(-3.0, 33.0), pt(40.0, 33.0), (0.0, 2.0).into());
+    let (start, tip) = ends(&cut(&across, pt(1.0, 33.0)).unwrap());
+    near(start.x, 0.0, 1e-6);
+    let (other, turns) = ends(&cut(&across, pt(20.0, 34.0)).unwrap());
+    near(other.distance(tip), 0.0, 1e-6);
+    near(turns.distance(start), 0.0, 1e-6);
+    // A curve that misses says why.
+    let says = |line: &Line| cut(line, TIP).unwrap_err().to_string();
+    assert!(says(&bow(a, TIP + (0.0, 0.8), (0.0, 1.8).into())).contains("mm"));
+    let mut bent = line.clone();
+    bent.nodes[1].h_in = bent.nodes[1].p + (0.0, -3.0);
+    assert!(says(&bent).contains("corner"));
+    let leaves = bow(a, TIP, (12.0, 0.0).into());
+    assert!(Cut::plan_along(&p, &leaves, 1e-3).is_err());
+}
+
+#[test]
+fn a_segment_is_bent_through_the_place_it_is_pulled_to() {
+    let s = Line::polyline([(0.0, 0.0), (10.0, 0.0)]).segment(0).unwrap();
+    let (to, t) = (pt(4.0, 2.0), 0.4);
+    let bent = schnitt_kern::shape::bowed(&s, t, to);
+    near(kurbo::ParamCurve::eval(&bent, t).distance(to), 0.0, 1e-9);
+    assert_eq!((bent.p0, bent.p3), (s.p0, s.p3));
+    let back = schnitt_kern::shape::bowed(&bent, 0.5, pt(5.0, 0.0));
+    near(kurbo::ParamCurve::eval(&back, 0.5).y, 0.0, 1e-9);
 }

@@ -10,9 +10,10 @@ use std::f64::consts::{PI, TAU};
 
 use kurbo::{Affine, BezPath, Line as Straight, ParamCurve, Point, Shape, Vec2};
 
-use crate::measure::directions;
+use crate::measure::{directions, length};
 use crate::meet::{hits, winding};
-use crate::shape::{Line, Node, Piece, SAME, STRAIGHT, bend, inside};
+use crate::shape::{Line, Node, Piece, SAME, STRAIGHT, backwards, bend, inside};
+use crate::split::{self, SplitError};
 
 mod drawn;
 pub use drawn::{DrawnError, dart_tips, drawn_cut};
@@ -141,6 +142,8 @@ pub struct Cut {
     /// The outline with points at both ends of the cut, starting at the tip.
     outline: Line,
     inner: Vec<Line>,
+    /// The cut itself, straight or curved, from its start to the tip.
+    line: Line,
     /// Where the cut starts among the outline's points.
     start: usize,
     /// Where part B ends at the tip: the number of points when that is point 0 again.
@@ -154,6 +157,17 @@ impl Cut {
     /// A cut of `piece` from `start` to `tip`, which both lie on the outline or no farther than
     /// `reach` from it.
     pub fn plan(piece: &Piece, start: Point, tip: Point, reach: f64) -> Result<Self, CutError> {
+        Self::plan_along(piece, &Line::polyline([start, tip]), reach)
+    }
+
+    /// A cut of `piece` along `line`, which may be curved. It runs from the edge to the tip, and both its
+    /// ends lie on the outline or no farther than `reach` from it.
+    pub fn plan_along(piece: &Piece, line: &Line, reach: f64) -> Result<Self, CutError> {
+        let mut line = line.clone();
+        let (Some(start), Some(tip)) = (line.nodes.first().map(|n| n.p), line.nodes.last().map(|n| n.p)) else { return Err(CutError::TooShort) };
+        if line.closed || line.nodes.len() < 2 || !line.nodes.iter().all(|n| n.p.is_finite() && n.h_in.is_finite() && n.h_out.is_finite()) {
+            return Err(CutError::TooShort);
+        }
         let mut outline = piece.outline.clone();
         if !outline.closed || outline.segments() < 2 || !outline.nodes.iter().all(|n| n.p.is_finite() && n.h_in.is_finite() && n.h_out.is_finite()) {
             return Err(CutError::NoOutline);
@@ -165,8 +179,21 @@ impl Cut {
         if s.distance(t) < 10.0 * SAME {
             return Err(CutError::TooShort);
         }
-        check_inside(&outline, s, t)?;
-        let start_at = visit_towards(&outline, start_at, t - s);
+        if let Some(n) = line.nodes.first_mut() {
+            *n = split::moved(*n, s).without_in();
+        }
+        if let Some(n) = line.nodes.last_mut() {
+            *n = split::moved(*n, t).without_out();
+        }
+        if is_straight(&line) {
+            check_inside(&outline, s, t)?;
+        } else {
+            split::check(&outline, &line).map_err(|e| match e {
+                SplitError::AlongEdge => CutError::AlongEdge,
+                _ => CutError::Crosses,
+            })?;
+        }
+        let start_at = visit_towards(&outline, start_at, directions(&line, 0).1.unwrap_or(t - s));
         // Start the outline at the last visit of the tip before the cut's start.
         let n = outline.nodes.len();
         let is_tip = |i: usize| node(&outline, i % n).p.distance(t) < SAME;
@@ -174,20 +201,22 @@ impl Cut {
         let ahead = (1..n).find(|k| is_tip(start_at + k)).ok_or(CutError::TipInside)?;
         outline.start_at((start_at + n - back) % n);
         let sense = if outline.signed_area() < 0.0 { -1.0 } else { 1.0 };
-        let part = |nodes: &[Node]| {
+        // A part of the outline, closed by the cut.
+        let part = |nodes: &[Node], cut: &Line| {
             let mut nodes = nodes.to_vec();
-            if let Some(last) = nodes.last_mut() {
-                *last = last.without_out();
+            if let (Some(last), Some(on)) = (nodes.last_mut(), cut.nodes.first()) {
+                *last = Node { h_out: on.h_out, smooth: false, ..*last };
             }
-            if let Some(first) = nodes.first_mut() {
-                *first = first.without_in();
+            if let (Some(first), Some(on)) = (nodes.first_mut(), cut.nodes.last()) {
+                *first = Node { h_in: on.h_in, smooth: false, ..*first };
             }
+            nodes.extend(between(cut));
             Line { nodes, closed: true }.to_path()
         };
         let mut round = outline.nodes.clone();
         round.extend(outline.nodes.first().copied());
-        let regions = [part(round.get(..=back).unwrap_or(&[])), part(round.get(back..=back + ahead).unwrap_or(&[]))];
-        Ok(Self { outline, inner: piece.inner.clone(), start: back, end: back + ahead, sense, regions })
+        let regions = [part(round.get(..=back).unwrap_or(&[]), &line), part(round.get(back..=back + ahead).unwrap_or(&[]), &backwards(&line))];
+        Ok(Self { outline, inner: piece.inner.clone(), line, start: back, end: back + ahead, sense, regions })
     }
 
     pub fn tip(&self) -> Point {
@@ -198,8 +227,18 @@ impl Cut {
         node(&self.outline, self.start).p
     }
 
-    /// The length of the cut: of both legs of the new dart.
+    /// The cut itself, from its start to the tip.
+    pub fn line(&self) -> &Line {
+        &self.line
+    }
+
+    /// The length of the cut along it: of both legs of the new dart.
     pub fn length(&self) -> f64 {
+        length(&self.line)
+    }
+
+    /// How far the cut's start is from the tip, straight: that is what the opening depends on.
+    fn arm(&self) -> f64 {
         self.start().distance(self.tip())
     }
 
@@ -254,7 +293,7 @@ impl Cut {
             Amount::Percent(p) => self.dart(side).ok_or(CutError::NoDart)?.angle * p / 100.0,
             Amount::Degrees(d) => d.to_radians(),
             Amount::Cm(cm) => {
-                let half = cm / (2.0 * self.length());
+                let half = cm / (2.0 * self.arm());
                 if half.abs() > 1.0 {
                     return Err(CutError::TooWide);
                 }
@@ -266,7 +305,7 @@ impl Cut {
 
     /// The opening at the edge that turning by `angle` makes (cm).
     pub fn opening(&self, angle: f64) -> f64 {
-        2.0 * self.length() * (angle / 2.0).sin()
+        2.0 * self.arm() * (angle / 2.0).sin()
     }
 
     /// The turn of `side` by `angle`, positive opens the cut.
@@ -310,7 +349,13 @@ impl Cut {
         let mut inner = self.turned_inner(side, by);
         let mut joined = false;
         let (mut step, mut evened) = (0.0, 0.0);
-        if let Some(d) = self.dart(side).filter(|d| d.straight && (d.angle - angle).abs() < CLOSED)
+        let closed = self.dart(side).filter(|d| (d.angle - angle).abs() < CLOSED);
+        if closed.is_some()
+            && let Some(old) = join_curved(&mut nodes, visit)
+        {
+            inner.push(InnerPart { line: old, from: None, divided: false, moved: false });
+            joined = true;
+        } else if let Some(d) = closed.filter(|d| d.straight)
             && let Some(old) = join_legs(&mut nodes, visit)
         {
             inner.push(InnerPart { line: old, from: None, divided: false, moved: false });
@@ -328,7 +373,7 @@ impl Cut {
     /// The outline's points after the turn, and where the visit of the tip is whose dart it closed.
     fn turned_nodes(&self, side: Side, by: Affine) -> (Vec<Node>, usize) {
         let n = self.outline.nodes.len();
-        let mut nodes = Vec::with_capacity(n + 3);
+        let mut nodes = Vec::with_capacity(n + 2 * self.line.nodes.len());
         let moves = |i: usize| match side {
             Side::A => i > 0 && i < self.start,
             Side::B => i > self.start && i < self.end,
@@ -351,24 +396,40 @@ impl Cut {
                     k.smooth = false;
                 }
             } else if i == self.start {
-                let (first, second) = (k.without_out(), k.without_in());
-                let (first, second) = if side == Side::A { (first.turned(by), second) } else { (first, second.turned(by)) };
-                nodes.extend([first, Node::corner(self.tip()), second]);
+                // Along the cut to the tip and back again: the same line twice, one of them turned.
+                let back = backwards(&self.line);
+                let ends = |line: &Line| (line.nodes.first().map_or(k.p, |n| n.h_out), line.nodes.last().map_or(self.tip(), |n| n.h_in));
+                let ((out, arrive), (leave, home)) = (ends(&self.line), ends(&back));
+                let turned = |mut leg: Vec<Node>, turns: bool| {
+                    leg.iter_mut().filter(|_| turns).for_each(|n| *n = n.turned(by));
+                    leg
+                };
+                let first = Node { h_out: out, smooth: false, ..k };
+                let second = Node { h_in: home, smooth: false, ..k };
+                let (a, b) = (side == Side::A, side == Side::B);
+                let handle = |h: Point, turns: bool| if turns { turned_handle(h, self.tip()) } else { h };
+                nodes.extend(turned(std::iter::once(first).chain(between(&self.line)).collect(), a));
+                nodes.push(Node::new(self.tip(), handle(arrive, a), handle(leave, b)));
+                nodes.extend(turned(between(&back).chain([second]).collect(), b));
                 continue;
             } else if moves(i) {
                 k = k.turned(by);
             }
             nodes.push(k);
         }
-        // The cut added two points before the visit that ends part B.
-        let visit = if side == Side::A || self.end == n { 0 } else { self.end + 2 };
+        // The cut added its tip and second leg before the visit that ends part B.
+        let visit = if side == Side::A || self.end == n { 0 } else { self.end + 2 * (self.line.nodes.len() - 1) };
         (nodes, visit)
     }
 
     fn turned_inner(&self, side: Side, by: Affine) -> Vec<InnerPart> {
         let mut out = vec![];
         for (i, line) in self.inner.iter().enumerate() {
-            let parts = divide(line, self.start(), self.tip());
+            let parts = if is_straight(&self.line) {
+                divide(line, self.start(), self.tip())
+            } else {
+                divide_at(line, &split::meetings(line, &self.line))
+            };
             let divided = parts.len() > 1;
             for part in parts {
                 let moved = self.lies_on(&part, side);
@@ -392,6 +453,16 @@ impl Cut {
         }
         2 * on > all
     }
+}
+
+/// Does `line` run straight from its first point to its second and last?
+fn is_straight(line: &Line) -> bool {
+    line.nodes.len() == 2 && line.iter_segments().all(|s| s.p1 == s.p0 && s.p2 == s.p3)
+}
+
+/// The points of an open line between its ends.
+fn between(line: &Line) -> impl Iterator<Item = Node> + '_ {
+    line.nodes.iter().copied().take(line.nodes.len().saturating_sub(1)).skip(1)
 }
 
 fn node(line: &Line, i: usize) -> Node {
@@ -512,6 +583,36 @@ fn join_legs(nodes: &mut Vec<Node>, visit: usize) -> Option<Line> {
         nodes.extend([last.without_out(), first.without_in()]);
     }
     nodes.extend(kept);
+    Some(old)
+}
+
+/// Take the closed dart at point `visit` out of the outline when its legs are the same curve, as those of
+/// a dart that a curved cut opened: they lie on each other then and become one line, which is returned.
+fn join_curved(nodes: &mut Vec<Node>, visit: usize) -> Option<Line> {
+    let n = nodes.len();
+    let line = Line { nodes: std::mem::take(nodes), closed: true };
+    let same = |p: Point, q: Point| p.distance(q) < EQUAL_LEGS;
+    let at = |k: usize| (node(&line, (visit + n - k) % n), node(&line, (visit + k) % n));
+    let alike = |k: &usize| {
+        let ((a, b), (c, d)) = (at(*k), at(k - 1));
+        same(a.p, b.p) && same(a.h_out, b.h_in) && same(c.h_in, d.h_out)
+    };
+    let points = (1..n.saturating_sub(1) / 2).take_while(alike).count();
+    let leg: Vec<Node> = (0..=points).rev().map(|k| at(k).1).map(|n| Node { h_in: n.h_out, h_out: n.h_in, divides: false, ..n }).collect();
+    let mut old = Line { nodes: leg, closed: false };
+    if points == 0 || old.iter_segments().all(|s| bend(&s) <= STRAIGHT) {
+        *nodes = line.nodes;
+        return None;
+    }
+    if let Some(n) = old.nodes.first_mut() {
+        *n = n.without_in();
+    }
+    if let Some(n) = old.nodes.last_mut() {
+        *n = n.without_out();
+    }
+    let (last, first) = at(points);
+    nodes.push(Node { h_out: first.h_out, smooth: false, ..last });
+    nodes.extend((points + 1..n - points).map(|k| node(&line, (visit + k) % n)));
     Some(old)
 }
 

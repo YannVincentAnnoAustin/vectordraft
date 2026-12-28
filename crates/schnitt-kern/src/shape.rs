@@ -231,6 +231,17 @@ pub fn bend(s: &CubicBez) -> f64 {
     off(s.p1).max(off(s.p2))
 }
 
+/// `s` bent so that it runs through `to` where it was at `t`; its ends stay.
+pub fn bowed(s: &CubicBez, t: f64, to: Point) -> CubicBez {
+    let t = t.clamp(0.2, 0.8);
+    let by = to - s.eval(t);
+    let u = 1.0 - t;
+    // A straight segment gets handles first, a third of its length from either end.
+    let (p1, p2) = if s.p1 == s.p0 && s.p2 == s.p3 { (s.p0.lerp(s.p3, 1.0 / 3.0), s.p0.lerp(s.p3, 2.0 / 3.0)) } else { (s.p1, s.p2) };
+    let by = by + (s.eval(t) - CubicBez::new(s.p0, p1, p2, s.p3).eval(t));
+    CubicBez::new(s.p0, p1 + by / (3.0 * t * u), p2 + by / (3.0 * t * u), s.p3)
+}
+
 /// A pattern piece: its outline and the lines drawn inside it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Piece {

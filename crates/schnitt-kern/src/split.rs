@@ -137,7 +137,7 @@ fn touches(line: &Line, p: Point) -> bool {
 
 /// Where `line` is to be divided by `seam`: where they meet, and where a stretch begins and ends that
 /// lies on it.
-fn meetings(line: &Line, seam: &Line) -> Vec<Point> {
+pub(crate) fn meetings(line: &Line, seam: &Line) -> Vec<Point> {
     let mut out = crossings(line, seam);
     // A corner of the seam on the line is where they meet, however the crossing beside it is rounded.
     out.extend(seam.nodes.iter().map(|n| n.p).filter(|p| line.nearest(*p).is_some_and(|n| n.distance < TOUCH)));
@@ -193,7 +193,7 @@ fn half(outline: &Line, seam: &Line, first: bool) -> Option<Half> {
 }
 
 /// A node moved to `p` with its handles.
-fn moved(n: Node, p: Point) -> Node {
+pub(crate) fn moved(n: Node, p: Point) -> Node {
     let by = p - n.p;
     let handle = |h: Point| if h == n.p { p } else { h + by };
     Node { p, h_in: handle(n.h_in), h_out: handle(n.h_out), ..n }
@@ -272,7 +272,7 @@ pub(crate) fn hull(s: &kurbo::CubicBez) -> kurbo::Rect {
 }
 
 /// The line stays inside the outline between its ends and doesn't cross itself.
-fn check(outline: &Line, seam: &Line) -> Result<(), SplitError> {
+pub(crate) fn check(outline: &Line, seam: &Line) -> Result<(), SplitError> {
     let (Some(s), Some(e)) = (seam.nodes.first().map(|n| n.p), seam.nodes.last().map(|n| n.p)) else { return Err(SplitError::NoLine) };
     let at_end = |p: Point| p.distance(s) < 10.0 * TOUCH || p.distance(e) < 10.0 * TOUCH;
     let region = outline.to_path();

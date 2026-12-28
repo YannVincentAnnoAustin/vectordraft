@@ -4,7 +4,7 @@ use kurbo::Point;
 use schnitt_kern::allowance::keep::{self, Given, plan_for};
 use schnitt_kern::allowance::{allowance, check};
 use schnitt_kern::measure::{is_corner, length, seams};
-use schnitt_kern::points::{PointError, bent, between, divided, moved, place_from, shapes, toggled};
+use schnitt_kern::points::{PointError, along, bent, between, crossings_near, divided, moved, place_from, shapes, toggled, way};
 use schnitt_kern::{Line, Node};
 
 /// 40 × 60 cm; its right side is one curve of two segments that bulges out.
@@ -111,4 +111,43 @@ fn seam_allowances_run_on_past_a_dividing_point() {
         let stepped = allowance(&new, &plan_for(&two, &new, false)).unwrap().cut_line;
         assert!(stepped.signed_area().abs() > after.cut_line.signed_area().abs());
     }
+}
+
+#[test]
+fn a_measure_runs_along_the_line_past_its_corners_the_shorter_way() {
+    let line = piece();
+    let side = seams(&line)[1].length;
+    // From a place on the top edge, past the corner, into the bulging side.
+    let (a, b) = (Point::new(30.0, 0.0), line.nearest(Point::new(43.0, 15.0)).unwrap().p);
+    let w = way(&line, a, b).unwrap();
+    assert!(w.forwards && w.long > 24.0 && w.long < 27.0);
+    let (at, stretch) = along(&line, &w.from, w.forwards, 17.5).unwrap();
+    assert_eq!(at.seg, 1);
+    assert!((between(&line, &at).unwrap().far[0] - 7.5).abs() < 1e-5);
+    assert!((stretch.iter().map(|s| kurbo::ParamCurveArclen::arclen(s, 1e-7)).sum::<f64>() - 17.5).abs() < 1e-5);
+    assert_eq!(stretch.first().unwrap().p0, a);
+    assert!(stretch.last().unwrap().p3.distance(at.p) < 1e-9);
+    // Back again, and backwards over the line's first point.
+    let back = way(&line, b, a).unwrap();
+    assert!(!back.forwards && (back.long - w.long).abs() < 1e-6);
+    let round = way(&line, Point::new(5.0, 0.0), Point::new(0.0, 7.0)).unwrap();
+    assert!(!round.forwards && (round.long - 12.0).abs() < 1e-9);
+    assert!(along(&line, &round.from, false, 12.0).unwrap().0.p.distance(Point::new(0.0, 7.0)) < 1e-9);
+    // Not farther than the line goes.
+    assert_eq!(along(&line, &w.from, true, 160.0 + side).unwrap_err(), PointError::TooFar);
+    let open = Line::polyline([(0.0, 0.0), (10.0, 0.0), (10.0, 5.0)]);
+    let w = way(&open, Point::new(2.0, 0.0), Point::new(10.0, 1.0)).unwrap();
+    assert_eq!(along(&open, &w.from, true, 13.5).unwrap_err(), PointError::TooFar);
+    assert!(along(&open, &w.from, true, 13.0).unwrap().0.p.distance(Point::new(10.0, 5.0)) < 1e-9);
+    assert!(way(&open, Point::new(2.0, 0.2), Point::new(10.0, 1.0)).is_none(), "2 mm beside it is not on it");
+}
+
+#[test]
+fn lines_cross_where_they_meet_but_not_where_they_run_along_each_other() {
+    let line = piece();
+    let level = Line::polyline([(-5.0, 30.0), (60.0, 30.0)]);
+    let at = crossings_near(&line, &level, Point::new(43.5, 30.4), 1.0);
+    assert!(!at.is_empty() && at.iter().all(|p| p.distance(Point::new(44.0, 30.0)) < 1e-6), "{at:?}");
+    assert!(crossings_near(&line, &level, Point::new(20.0, 30.0), 1.0).is_empty());
+    assert!(crossings_near(&line, &line, line.nearest(Point::new(43.0, 15.0)).unwrap().p, 1.0).is_empty());
 }
