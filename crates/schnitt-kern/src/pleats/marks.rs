@@ -122,18 +122,20 @@ fn folds(gap: &Gap, raw: &Raw) -> Vec<Vec<Point>> {
 /// Places along the hidden folds, where they lie when the pleat is laid.
 pub(super) fn hidden(gap: &Gap) -> Vec<Point> {
     let by = motions(&gap.main, gap.home, gap.under);
-    let at = |share: f64, layer: usize| {
+    let ends = [corners(gap, 0), corners(gap, 1)];
+    // Fold number `j` as far as the cut edge: where that is steep the fold ends before the pleat's lines do.
+    let at = |share: f64, j: usize, layer: usize| {
         let fold = gap.main.crease(share);
-        let ends = |k: usize| corners(gap, k);
-        let start = ends(0).map_or(gap.main.a[0], |_| fold.meets(gap.main.a[0], gap.main.b[0]));
-        let end = gap.until.map_or(fold.meets(gap.main.a[1], gap.main.b[1]), |[a, b]| fold.meets(a, b));
+        let cut = |k: usize| ends[k].as_ref().and_then(|c| c.get(j)).copied();
+        let start = cut(0).unwrap_or(gap.main.a[0]);
+        let end = cut(1).unwrap_or_else(|| gap.until.map_or(fold.meets(gap.main.a[1], gap.main.b[1]), |[a, b]| fold.meets(a, b)));
         let by = by.get(layer).copied().unwrap_or(gap.home);
         [0.1, 0.3, 0.5, 0.7, 0.9].map(|t| by * start.lerp(end, t))
     };
     match gap.under {
-        Under::First => at(0.5, 0).to_vec(),
-        Under::Last => at(0.5, 1).to_vec(),
-        Under::Both => at(0.25, 0).into_iter().chain(at(0.75, 3)).collect(),
+        Under::First => at(0.5, 1, 0).to_vec(),
+        Under::Last => at(0.5, 1, 1).to_vec(),
+        Under::Both => at(0.25, 1, 0).into_iter().chain(at(0.75, 3, 3)).collect(),
     }
 }
 

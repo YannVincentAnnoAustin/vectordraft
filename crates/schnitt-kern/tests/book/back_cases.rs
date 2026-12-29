@@ -90,6 +90,34 @@ pub fn below_waist(wide: f64, dart: f64, deep: f64) -> Piece {
     ])
 }
 
+/// Half a round yoke over shoulder and arm, the body below it and the half of a sleeve below it, that fit. The
+/// centre is on the left.
+pub fn yoke_body_sleeve(high: f64, wide: f64) -> [Piece; 3] {
+    let yoke = piece(vec![
+        node((0.0, high), (0.0, high), (5.0, high)),
+        node((9.0, 0.0), (8.0, 5.0), (15.0, 1.2)),
+        node((30.0, 14.0), (25.5, 6.5), (24.0, 20.0)),
+        node((0.0, high + 15.0), (12.0, high + 15.0), (0.0, high + 15.0)),
+    ]);
+    let body = piece(vec![
+        node((0.0, 0.0), (0.0, 0.0), (8.0, 0.0)),
+        node((wide, -1.5), (wide - 6.0, -1.0), (wide + 0.6, 2.4)),
+        node((wide + 5.0, 3.4), (wide + 2.0, 3.4), (wide + 5.0, 3.4)),
+        Node::corner((wide + 6.0, 45.0)),
+        node((0.0, 46.0), (8.0, 46.0), (0.0, 46.0)),
+    ]);
+    let cm = |p: &Piece, i: usize| schnitt_kern::measure::seams(&p.outline)[i].length;
+    let top = cm(&yoke, 2) - cm(&body, 0);
+    let sleeve = piece(vec![
+        Node::corner((16.0, 0.0)),
+        Node::corner((16.0, 50.0)),
+        Node::corner((3.0, 49.5)),
+        Node::corner((0.0, 4.0)),
+        node((16.0 - top, 0.0), (15.0 - top, 3.4), (16.0 - top, 0.0)),
+    ]);
+    [yoke, body, sleeve]
+}
+
 const ARMHOLE: usize = 2;
 const SIDE: usize = 3;
 const NECK: usize = 0;
@@ -104,6 +132,11 @@ fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Pie
 pub fn cases() -> Vec<Case> {
     let lone = || vec![long_back()];
     let both = || vec![long_front(), long_back()];
+    let diamonds = || {
+        let mut all = yoke_body_sleeve(8.0, 20.0).to_vec();
+        all.extend(yoke_body_sleeve(3.0, 21.0));
+        all
+    };
     let peplums = || vec![below_waist(18.0, 3.0, 9.0), below_waist(17.0, 2.6, 11.0)];
     vec![
         case("openBack", &[], lone(), &[&[(0, CENTRE, 0.4)]]),
@@ -120,6 +153,8 @@ pub fn cases() -> Vec<Case> {
         case("peplum", &[("fromSide", 5.0), ("rise", 0.0)], peplums(), &[&[(0, 5, 0.3)], &[(1, 5, 0.3)]]),
         case("peplum", &[("form", 1.0)], both(), &[&[(0, 4, 0.2)], &[(1, 4, 0.2)]]),
         case("peplum", &[("form", 1.0), ("waistUp", 24.0), ("sideOut", 0.0)], both(), &[&[(0, 4, 0.2)]]),
+        case("diamondPleats", &[], diamonds(), &[&[(0, 1, 0.5)], &[(1, 0, 0.5)], &[(2, 0, 0.5)], &[(3, 1, 0.5)], &[(4, 0, 0.5)], &[(5, 0, 0.5)]]),
+        case("diamondPleats", &[("overBody", 3.0), ("pleatDeep", 2.0), ("overArm", 1.0)], diamonds(), &[&[(0, 1, 0.5)], &[(1, 0, 0.5)]]),
         case("armholeBand", &[], both(), &[&[(0, ARMHOLE, 0.6)], &[(1, ARMHOLE, 0.6)]]),
         case("armholeBand", &[("bandFold", 0.0)], both(), &[&[(0, ARMHOLE, 0.5)], &[(1, ARMHOLE, 0.7)]]),
     ]

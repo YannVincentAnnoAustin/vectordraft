@@ -250,3 +250,18 @@ fn a_peplum_keeps_its_waist_and_widens_its_hem() {
         assert!(say(&o, "Hem of both pieces") > say(&o, "Hem of both pieces before") + 6.0);
     }
 }
+
+/// Laid, every edge is as long as it was, and the folds meet at the seams.
+#[test]
+fn diamond_pleats_meet_at_the_seams() {
+    let (c, o) = made("diamondPleats", &[]);
+    assert_eq!(o.changes.len(), c.pieces.len());
+    near(say(&o, "Lower edge of the front yoke"), say(&o, "The same with its pleats laid"));
+    near(say(&o, "Lower edge of the front yoke"), say(&o, "Upper edges of front and sleeve"));
+    for (i, count) in [6, 4, 5].into_iter().cycle().take(6).enumerate() {
+        let arrows = o.changes[i].lines.iter().filter(|l| l.look == Look::Arrow).count();
+        assert_eq!(arrows, count, "{i}");
+        // Each pleat takes the same cloth along its whole length.
+        assert!(area(o.changes[i].outline.as_ref().unwrap()) > area(&c.pieces[i].outline) + 100.0);
+    }
+}
