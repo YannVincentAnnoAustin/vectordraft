@@ -5,16 +5,18 @@ use kurbo::Affine;
 
 use super::kind::{Key, Kind, Measures};
 use super::made::Made;
-use super::parts::{Draft, From, Laid, Seam, divided, finished, laid, on_rest, on_upper, prepared};
-use super::run::{arrives, chain, close, curve, cut, end, leaves, long, pulled, right, solve, start, straight};
+use super::parts::{Draft, From, Laid, Seam, darts, divided, finished, laid, on_rest, on_upper, prepared};
+use super::run::{arrives, at, bow_to, chain, close, curve, cut, end, leaves, long, pulled, right, solve, start, straight};
 use super::side::{Arm, Body, Sleeve, Torso, swung};
-use super::{Anchor, SleeveError, Turn, lay};
+use super::{Anchor, SleeveError, Turn, lay, yokes};
 use crate::shape::{Line, backwards, inside};
 
 /// How far below its corner a square sleeve is cut under the arm to open it (cm).
 const CUT_BELOW: f64 = 6.0;
 /// A sleeve may lose so much of its width under the arm (cm).
 const NARROWER: f64 = 6.0;
+/// How far the seam from a yoke to the notch bows, as a part of its length.
+const BOW: f64 = 0.08;
 
 pub(super) fn loose(front: &Body, back: &Body, sleeve: &Sleeve, m: &Measures) -> Result<Made, SleeveError> {
     let mut notes = vec![];
@@ -28,15 +30,20 @@ pub(super) fn loose(front: &Body, back: &Body, sleeve: &Sleeve, m: &Measures) ->
             let arm = lowered(arm, lower)?;
             return swung(&arm, arm.underarm(), body.underarm(), body, gap);
         }
-        apart(body, arm, gap, m.get(Key::Apart))
+        let arm = apart(body, arm, gap, m.get(Key::Apart))?;
+        slimmed(arm, 0.5 * m.get(Key::Slim)).ok_or(SleeveError::NoRoom)
     })?;
     let from = |s: &Laid| match m.kind {
-        Kind::LooseOutside => s.shoulder() + m.get(Key::From),
+        Kind::LooseOutside | Kind::LooseYokes => s.shoulder() + m.get(Key::From),
         Kind::LooseYoke => 0.0,
         _ => s.shoulder() - m.get(Key::From),
     };
     // Pushed in as they are, the halves go on almost straight from the shoulder: only that is a dart.
-    let dart = if m.kind == Kind::LooseYoke { sides.each_ref().map(Laid::shoulder) } else { [0.0; 2] };
+    let dart = match m.kind {
+        Kind::LooseYoke => sides.each_ref().map(Laid::shoulder),
+        Kind::LooseYokes => darts(&sides, |s| if m.get(Key::Form) < 1.5 { from(s) } else { 0.0 }),
+        _ => [0.0; 2],
+    };
     let [seam_f, seam_b] = sides.each_ref().map(|s| seam(s, from(s), m).ok_or(SleeveError::NoRoom));
     let [front, back] = sides;
     let ended = |s: &Laid, seam: &Path, by: f64| if square { lifted(s, seam, m.get(Key::Lift) + by) } else { bent(s, seam, lower + by) };
@@ -49,8 +56,12 @@ pub(super) fn loose(front: &Body, back: &Body, sleeve: &Sleeve, m: &Measures) ->
     let one = |side: Laid, path: Path, (under, low): (Line, Line)| {
         let side = Laid { arm: Arm { under, low: low.clone(), ..side.arm }, ..side };
         let seam = Seam { from: path.from, path: path.common, body: path.body, sleeve: low };
-        let drafts = divided(&side, &seam).ok_or(SleeveError::NoRoom)?;
-        Ok::<(Torso, Vec<Draft>), SleeveError>((side.body, drafts.into()))
+        let drafts = match path.yoke {
+            Some(Yoke::Above(edge)) => yokes::below(&side, m, &edge, &seam.path, &seam.body)?,
+            Some(Yoke::InOne(edge)) => yokes::folded(&side, divided(&side, &seam).ok_or(SleeveError::NoRoom)?, edge, m)?,
+            None => divided(&side, &seam).ok_or(SleeveError::NoRoom)?.into(),
+        };
+        Ok::<(Torso, Vec<Draft>), SleeveError>((side.body, drafts))
     };
     Ok(Made::of(finished([one(front, seam_f, new_f)?, one(back, seam_b, new_b)?], m, dart)?, notes))
 }
@@ -78,14 +89,35 @@ fn apart(body: &Torso, arm: &Arm, gap: f64, apart: f64) -> Result<Arm, SleeveErr
     Ok(arm.turned(Affine::rotate_about(angle, top)))
 }
 
+/// The sleeve made narrower by `cm` along the upper arm.
+fn slimmed(arm: Arm, cm: f64) -> Option<Arm> {
+    if cm <= 0.0 {
+        return Some(arm);
+    }
+    let [_, hem] = cut(&arm.hem, cm)?;
+    let by = right(end(&arm.upper) - start(&arm.upper)) * cm;
+    let moved = arm.upper.turned(Affine::translate(by));
+    Some(Arm { upper: pulled(&moved, start(&hem) - end(&moved)), hem, cap: pulled(&arm.cap, by), ..arm })
+}
+
+/// A yoke that the seam begins at: with its own edge, or in one with the sleeve and with an edge so long.
+enum Yoke {
+    Above(yokes::Edge),
+    InOne(f64),
+}
+
 /// The new seam: where it begins, what piece and sleeve have in common, and how the piece goes on.
 struct Path {
     from: From,
     common: Line,
     body: Line,
+    yoke: Option<Yoke>,
 }
 
 fn seam(laid: &Laid, from: f64, m: &Measures) -> Option<Path> {
+    if m.kind == Kind::LooseYokes {
+        return with_yoke(laid, m);
+    }
     let body = &laid.body;
     let beside = body.notch() - body.out * m.get(Key::Inset);
     let corner = body.underarm();
@@ -103,12 +135,29 @@ fn seam(laid: &Laid, from: f64, m: &Measures) -> Option<Path> {
         let low = beside + body.down * (corner - beside).dot(body.down);
         let room = (corner - low).dot(body.out) > 1.0;
         let common = chain(&[&curve(begins, out, beside, body.down), &straight(beside, low)]);
-        return room.then(|| Path { from, common, body: straight(low, corner) });
+        return room.then(|| Path { from, common, body: straight(low, corner), yoke: None });
     }
     let way = arrives(&body.upper);
     let rest = curve(beside, way, corner, body.out);
     let [first, second] = cut(&rest, m.get(Key::Lower)).filter(|[_, l]| long(l) > 2.0)?;
-    Some(Path { from, common: chain(&[&curve(begins, out, beside, way), &first]), body: second })
+    Some(Path { from, common: chain(&[&curve(begins, out, beside, way), &first]), body: second, yoke: None })
+}
+
+/// The seam of a sleeve below a yoke, or in one with it: down to the notch, where sleeve and piece part.
+fn with_yoke(laid: &Laid, m: &Measures) -> Option<Path> {
+    let body = &laid.body;
+    let (notch, way) = (body.notch(), arrives(&body.upper));
+    let low = curve(notch, way, body.underarm(), body.out);
+    let form = m.get(Key::Form).round();
+    if form < 2.0 {
+        let edge = yokes::edge(laid, m, form > 0.5)?;
+        let meets = at(&edge.line, long(&edge.line) - m.get(Key::Meets))?;
+        let common = bow_to(meets, notch, way, -BOW * meets.distance(notch));
+        return Some(Path { from: From::Rest(0.0), common, body: low, yoke: Some(Yoke::Above(edge)) });
+    }
+    let (from, edge, along) = yokes::strip(laid, m, Some(m.get(Key::YokeBack)))?;
+    let common = chain(&[&edge, &curve(end(&edge), along, notch, way)]);
+    Some(Path { from, common, body: low, yoke: Some(Yoke::InOne(long(&edge))) })
 }
 
 /// The sleeve's seam under the arm without its uppermost `depth`, and its edge from there to the seam's

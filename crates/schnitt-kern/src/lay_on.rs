@@ -10,8 +10,10 @@ use crate::overlap::{flat, meet, winding};
 use crate::shape::{Line, Piece, SAME, backwards};
 
 mod bat;
+mod bust;
 mod drawn;
 mod gusset;
+mod half;
 mod hole;
 mod kimono;
 mod kind;
@@ -22,7 +24,9 @@ mod raglan;
 pub(crate) mod run;
 mod side;
 mod small;
+mod square;
 mod whole;
+mod yokes;
 
 pub use hole::{Edges, Reshape, reshape};
 pub use kind::{Key, Kind, Measure, Measures, Unit};
@@ -399,11 +403,14 @@ pub fn sleeve(front: &Body, back: &Body, sleeve: Option<&Sleeve>, m: &Measures) 
         | Kind::Princess
         | Kind::CrossSeam
         | Kind::PointedYoke
-        | Kind::RoundYoke => raglan::raglan(front, back, arm()?, m),
-        Kind::Kite | Kind::Underarm | Kind::SidePanel | Kind::SeamToCorner => kimono::kimono(front, back, arm()?, m),
-        Kind::LooseYoke | Kind::LooseInside | Kind::LooseOutside | Kind::Square => loose::loose(front, back, arm()?, m),
-        Kind::Bat | Kind::WideBat | Kind::DeepBat | Kind::BatRaglan => bat::bat(front, back, arm()?, m),
-        Kind::DrawnBat | Kind::FoldBat => drawn::drawn(front, back, m),
+        | Kind::RoundYoke
+        | Kind::RaglanToCentre
+        | Kind::FloatingYoke => raglan::raglan(front, back, arm()?, m),
+        Kind::Kite | Kind::Underarm | Kind::SidePanel | Kind::SeamToCorner | Kind::SquareKimono => kimono::kimono(front, back, arm()?, m),
+        Kind::HalfKimono => half::half([front, back], arm()?, m),
+        Kind::LooseYoke | Kind::LooseInside | Kind::LooseOutside | Kind::Square | Kind::LooseYokes => loose::loose(front, back, arm()?, m),
+        Kind::Bat | Kind::WideBat | Kind::DeepBat | Kind::BatRaglan | Kind::SquareBat => bat::bat(front, back, arm()?, m),
+        Kind::DrawnBat | Kind::BustBat | Kind::FoldBat => drawn::drawn(front, back, m),
         Kind::Tulip | Kind::Cuff => match arm()? {
             Sleeve::Whole(whole) => alone(whole, m),
             Sleeve::Halves(_) => Err(SleeveError::Divided),

@@ -5,12 +5,16 @@ use kurbo::{Affine, Point, Vec2};
 
 use super::SleeveError;
 use super::bat::under;
+use super::bust::bust;
 use super::kind::{Key, Kind, Measures};
 use super::made::{Joint, Made, Note, Role};
 use super::parts::{Draft, carried};
 use super::run::{arrives, at, chain, close, curve, cut, end, hit, long, right, solve, start, straight};
 use super::side::{Body, Torso};
 use crate::shape::{Line, backwards};
+
+/// What the note calls the length that the front gets at the centre.
+const LONGER: &str = "Centre of the front, longer than the back by";
 
 pub(super) fn drawn(front: &Body, back: &Body, m: &Measures) -> Result<Made, SleeveError> {
     let mut notes = vec![];
@@ -25,24 +29,42 @@ pub(super) fn drawn(front: &Body, back: &Body, m: &Measures) -> Result<Made, Sle
     // The front goes to where the front lies.
     let place = Torso::of(front, m, &mut vec![])?;
     let to_front = place.back * Affine::translate(place.neck() - body.neck());
+    let fuller = if m.kind == Kind::BustBat { Some(bust(&body, &new, &rest, m).ok_or(SleeveError::NoRoom)?) } else { None };
     let one = |role: Role, rest: &Line, by: Affine| {
         let outline = close(&[&new.upper, &new.hem, &backwards(&new.under), &new.side, rest]);
-        let seams = vec![(Joint::UpperArm, new.upper.clone()), (Joint::UnderArm, new.under.clone()), (Joint::Side, new.side.clone())];
+        let upper = match &fuller {
+            // The dart divides the shoulder of the front.
+            Some(b) => {
+                let [a, z] = cut(&new.upper, b.shoulder).ok_or(SleeveError::NoRoom)?;
+                vec![(Joint::Shoulder, a), (Joint::UpperArm, z)]
+            }
+            None => vec![(Joint::UpperArm, new.upper.clone())],
+        };
+        let sides = [(Joint::UnderArm, new.under.clone()), (Joint::Side, new.side.clone())];
+        let seams = upper.into_iter().chain(sides).collect();
         let mut drafts = [Draft::new(role, outline, vec![body.tip(), start(&new.under)], seams)];
         carried(&body.inner, &[], &mut drafts);
         let [draft] = drafts;
         Ok::<_, SleeveError>(draft.checked()?.turned(by))
     };
+    if let Some(b) = &fuller {
+        let cm = m.get(Key::Fuller);
+        let front = super::bust::fuller(&body, &new, &rest, b, cm).ok_or(SleeveError::NoRoom)?.checked()?;
+        notes.push(Note::Length(LONGER, cm));
+        return Ok(Made::of(vec![front.turned(to_front), one(Role::Back, &body.rest, body.back)?], notes));
+    }
     Ok(Made::of(vec![one(Role::Front, &rest, to_front)?, one(Role::Back, &body.rest, body.back)?], notes))
 }
 
 /// What the sleeve adds: its upper edge from the neck, its hem, the seam under the arm from the side to the
 /// hem, and what is left of the side.
-struct Added {
-    upper: Line,
-    hem: Line,
-    under: Line,
-    side: Line,
+pub(super) struct Added {
+    pub upper: Line,
+    pub hem: Line,
+    pub under: Line,
+    pub side: Line,
+    /// The corner that the seam under the arm goes around.
+    pub corner: Point,
 }
 
 /// The sleeve goes on straight from the shoulder, and its hem is square to that.
@@ -62,6 +84,7 @@ fn at_shoulder(body: &Torso, m: &Measures) -> Option<Added> {
         hem: straight(ends, low),
         under,
         side,
+        corner,
     })
 }
 

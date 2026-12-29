@@ -94,6 +94,11 @@ pub enum Joint {
     /// The cuff's lower edge and the hem of the sleeve.
     FrontCuff,
     BackCuff,
+    /// The armhole below the notch, where only that part is the same on the sleeve.
+    Low,
+    /// From the corner that a gusset would have to the side.
+    FrontCorner,
+    BackCorner,
 }
 
 /// A finished piece.
@@ -137,6 +142,12 @@ pub enum Note {
     Narrow(f64),
     /// The piece ends at the waist, where it needs a seam.
     WaistSeam,
+    /// The back of the sleeve reaches the centre: it needs a seam or a fold there.
+    AtCentre,
+    /// The free edges of a loose yoke and the armhole below it need facings.
+    Facings,
+    /// A length worth knowing (cm), and what it is.
+    Length(&'static str, f64),
 }
 
 impl Note {
@@ -146,6 +157,9 @@ impl Note {
             Self::NotOpened => "The armhole was not opened: choose the tip of the dart, too",
             Self::Narrow(_) => "Only {cm} cm are left between the seams: too little for two seam allowances",
             Self::WaistSeam => "This piece ends at the waist and needs a seam there",
+            Self::AtCentre => "The back of the sleeve reaches the centre: cut it with a seam or a fold there",
+            Self::Facings => "The free edges of the yoke and the armhole below it need facings",
+            Self::Length(what, _) => what,
         }
     }
 }

@@ -20,6 +20,9 @@ const NOT_OPENED: &str =
 const NARROW: &str = "There is hardly room for two seam allowances between the seams under the arm";
 const WAIST: &str = "The piece in one ends at the waist and needs a seam there";
 
+const AT_CENTRE: &str = "The back of the sleeve reaches the centre back: cut it with a seam there, or on the fold";
+const FACINGS: &str = "The yoke lies loose on the body: face its free edges and the armhole below it";
+
 const PUSHED: &str = "Sleeve and piece overlapped at the gusset, so the sleeve was pushed in at the shoulder until they were clear. With a part of the bust dart in the armhole there is more room";
 const FLAT: &str = "The parts would cross each other: use a sleeve without an elbow dart, or smaller values";
 /// By how much it is pushed in at a time (cm).
@@ -164,6 +167,12 @@ fn told(made: Made, bodies: Option<&[BodyAt; 2]>, arm: Option<&SleeveAt>, mut ou
             Note::NotOpened => NOT_OPENED,
             Note::Narrow(_) => NARROW,
             Note::WaistSeam => WAIST,
+            Note::AtCentre => AT_CENTRE,
+            Note::Facings => FACINGS,
+            Note::Length(what, cm) => {
+                out.say(what, *cm, Unit::Cm);
+                continue;
+            }
         };
         if !out.notes.contains(&note) {
             out.notes.push(note);

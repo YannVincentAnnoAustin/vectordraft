@@ -145,6 +145,12 @@ pub(super) fn prepared_and_fitted(
     Ok((bodies, arms))
 }
 
+/// A piece and the half of the sleeve that was laid on it, with the edge over the shoulder.
+pub(super) fn laid_on(which: Which, body: &Torso, arm: Arm) -> Result<Laid, SleeveError> {
+    let (upper, over) = outer(body, &arm, BLEND).ok_or(SleeveError::NoRoom)?;
+    Ok(Laid { which, body: body.clone(), arm, upper, over })
+}
+
 /// Lay both halves on with `put`, which gets the space at the shoulder, `gap` at the front. At the back it
 /// is changed until the edges along the upper arm differ by no more than the shoulders did.
 pub(super) fn laid(
@@ -155,11 +161,7 @@ pub(super) fn laid(
 ) -> Result<[Laid; 2], SleeveError> {
     let [body_f, body_b] = bodies;
     let [arm_f, arm_b] = arms;
-    let made = |which: Which, body: &Torso, arm: &Arm, gap: f64| {
-        let arm = put(which, body, arm, gap)?;
-        let (upper, over) = outer(body, &arm, BLEND).ok_or(SleeveError::NoRoom)?;
-        Ok::<_, SleeveError>(Laid { which, body: body.clone(), arm, upper, over })
-    };
+    let made = |which: Which, body: &Torso, arm: &Arm, gap: f64| laid_on(which, body, put(which, body, arm, gap)?);
     let front = made(Which::Front, &body_f, &arm_f, gap)?;
     let wanted = long(&front.upper) + long(&body_b.shoulder) - long(&body_f.shoulder);
     // The back has to be possible as it is typed; only then is it changed.

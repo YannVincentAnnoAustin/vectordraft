@@ -108,3 +108,21 @@ pub(super) fn panel(edges: &[Edges; 2]) -> Option<Draft> {
     let downs = [down(&edges[0], cf, -1.0), down(&edges[1], cb, 1.0)];
     Some(drawn([straight(cf, high), straight(cb, high)], downs))
 }
+
+/// Half a kite: the corner, and a straight edge in the middle that is sewn to the other piece, `side` long down
+/// along its side and `under` long up along its sleeve.
+pub(super) fn half(edges: &Edges, [side, under]: [f64; 2], back: bool) -> Option<Draft> {
+    let corner = edges.corner;
+    let (up, down) = (long(&edges.up), long(&edges.down));
+    // Down along the middle; the front has it on its right.
+    let low = Point::new(corner.x, corner.y + down);
+    let high = circles(low, side + under, corner, up)?[1];
+    let middle = high.lerp(low, under / (side + under));
+    let (raise, fall) = (straight(corner, high), straight(corner, low));
+    let (sleeve, body) = (straight(middle, high), straight(middle, low));
+    let own = if back { [Joint::BackGussetSleeve, Joint::BackGusset] } else { [Joint::FrontGussetSleeve, Joint::FrontGusset] };
+    let other = if back { [Joint::FrontGussetSleeve, Joint::FrontGusset] } else { [Joint::BackGussetSleeve, Joint::BackGusset] };
+    let seams = vec![(own[0], raise.clone()), (own[1], fall.clone()), (other[0], sleeve), (other[1], body)];
+    let around = close(&[&raise, &straight(high, middle), &straight(middle, low), &backwards(&fall)]);
+    Some(Draft::new(Role::Gusset, around, vec![middle], seams))
+}
