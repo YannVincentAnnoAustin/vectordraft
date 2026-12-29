@@ -58,7 +58,9 @@ fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Pie
 
 fn cases() -> Vec<Case> {
     let coat = || vec![jacket()];
+    let halves = || vec![skirt(), skirt()];
     let mid: &[&[(usize, usize, f64)]] = &[&[(0, CENTRE, 0.4)]];
+    let both: &[&[(usize, usize, f64)]] = &[&[(0, 4, 0.6)], &[(1, 4, 0.6)]];
     vec![
         case("frontEdge", &[], coat(), mid),
         case("frontEdge", &[("shape", 1.0), ("over", 0.0)], coat(), mid),
@@ -89,6 +91,16 @@ fn cases() -> Vec<Case> {
             mid,
         ),
         case("frontBand", &[("way", 1.0), ("width", 7.0), ("collar", 8.0), ("closed", 1.0), ("buttons", 4.0), ("first", 14.0), ("last", 2.0)], coat(), mid),
+        case("vent", &[("length", 23.0), ("width", 4.0), ("flare", 0.6), ("flareOther", 0.8), ("more", 1.0)], halves(), both),
+        case("vent", &[("length", 24.0), ("facing", 1.0), ("flare", 0.6), ("flareOther", 0.8), ("more", 1.0)], halves(), both),
+        case("vent", &[("length", 22.0), ("width", 3.0), ("slant", 2.0), ("under", 1.0), ("mitre", 0.0)], halves(), both),
+        case("vent", &[("length", 22.0), ("width", 3.0), ("slant", 2.0), ("under", 1.0), ("closed", 1.0)], halves(), both),
+        case(
+            "vent",
+            &[("length", 24.0), ("width", 3.0), ("slant", 1.4), ("mitre", 0.0), ("corner", 8.0), ("flare", -1.0), ("closed", 1.0), ("buttons", 2.0), ("beside", 1.5)],
+            halves(),
+            both,
+        ),
     ]
 }
 
