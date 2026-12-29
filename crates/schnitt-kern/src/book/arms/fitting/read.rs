@@ -4,10 +4,10 @@
 use kurbo::{Affine, Point, Vec2};
 
 use super::super::found;
-use super::super::set_in::Arm;
+use super::super::set_in::{Arm, Runs};
 use super::super::walk::{CURVE, Edge, bulge, origins};
 use crate::book::{Change, Drawn, Inner, Look, NO_ROOM, Part, Taken, Work};
-use crate::lay_on::run::{at, between, chain, cut, end, long, start, straight};
+use crate::lay_on::run::{at, between, chain, close, cut, end, long, start, straight};
 use crate::measure::seams;
 use crate::shape::{Line, Node, backwards};
 
@@ -257,4 +257,56 @@ pub fn finished(arm: &mut Arm) -> Res<Change> {
 pub fn bowed(a: Point, b: Point, off: Vec2) -> Line {
     let (p, q) = (a.lerp(b, 1.0 / 3.0) + off * (4.0 / 3.0), a.lerp(b, 2.0 / 3.0) + off * (4.0 / 3.0));
     Line { nodes: vec![Node::new(a, a, p), Node::new(b, q, b)], closed: false }
+}
+
+/// A sleeve in one piece; an elbow dart at its hem is left out.
+pub fn whole(w: &Work<'_>, i: usize, out: &mut crate::book::Outcome) -> Res<Arm> {
+    let mut arm = any(w, i)?;
+    if arm.is_part() {
+        return Err("Use a sleeve in one piece for this".into());
+    }
+    if Arm::fill(&mut arm.now.hem) {
+        out.notes.push(super::DARTED);
+    }
+    Ok(arm)
+}
+
+/// The places at the seams `high` above the hem, along each: how far down the back seam, and how far up the front one.
+pub fn at_seams(arm: &Arm, high: f64) -> Res<[f64; 2]> {
+    let back = long(&arm.now.back) - high;
+    if high < 0.2 || back < 1.0 || long(&arm.now.front) - high < 1.0 {
+        return Err("The sleeve is too short for this".into());
+    }
+    Ok([back, high])
+}
+
+/// The sleeve parted across at these places of its seams: what is above, and what is below.
+pub fn across(arm: &Arm, [b, f]: [f64; 2]) -> Res<[Line; 2]> {
+    let Runs { cap, back, hem, front } = &arm.now;
+    let (p, q) = (on(back, b)?, on(front, f)?);
+    let above = close(&[cap, &piece_of(back, 0.0, b)?, &straight(p, q), &piece_of(front, f, long(front))?]);
+    let below = close(&[&piece_of(back, b, long(back))?, hem, &piece_of(front, 0.0, f)?, &straight(q, p)]);
+    Ok([above, below])
+}
+
+/// Every corner within an open line made round, with up to `reach` on either side of it.
+pub fn eased_all(line: &Line, reach: f64) -> Line {
+    let mut made = line.clone();
+    let mut at = vec![];
+    let mut far = 0.0;
+    for i in 1..line.nodes.len().saturating_sub(1) {
+        let long = crate::measure::segment_length(line, i - 1);
+        far += long;
+        if let (Some(a), Some(b)) = crate::measure::directions(line, i)
+            && a.cross(b).abs() > 0.01
+        {
+            let next = crate::measure::segment_length(line, i);
+            at.push((far, reach.min(0.45 * long).min(0.45 * next)));
+        }
+    }
+    // From the end on, so that the places before stay where they are.
+    for (cm, reach) in at.into_iter().rev() {
+        made = eased_at(&made, cm, reach);
+    }
+    made
 }

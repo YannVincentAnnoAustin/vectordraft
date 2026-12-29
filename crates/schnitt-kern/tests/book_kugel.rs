@@ -25,8 +25,6 @@ fn cases() -> Vec<Case> {
     let high = |p: Point| -p.y;
     let (cap2, curve2) = (seam_at(&upper, high), seam_at(&under, high));
     let hem2 = seam_at(&upper, |p| p.y);
-    let short_hem = seam_at(&short, |p| p.y);
-    let _ = (short_hem, hem2);
     let [jacket, panel] = panelled();
     let (hole, side) = (Point::new(18.0, 10.0), Point::new(45.0, 21.0));
     vec![
@@ -46,6 +44,16 @@ fn cases() -> Vec<Case> {
         case("openShoulder", &[], &[&whole, &front, &back], &[&[(0, cap)], &[(1, holes[0])], &[(2, holes[1])]]),
         case("openShoulder", &[], &[&upper], &[&[(0, cap2)]]),
         case("shoulderTab", &[], &[&front, &back, &whole], &[&[(0, holes[0])], &[(1, holes[1])], &[(2, cap)]]),
+        case("hemDarts", &[], &[&whole], &[&[(0, hem)]]),
+        case("hemDarts", &[], &[&darted], &[&[(0, cap)]]),
+        case("blouson", &[], &[&whole], &[&[(0, hem)]]),
+        case("flaredCuff", &[], &[&whole], &[&[(0, hem)]]),
+        case("flaredCuff", &[], &[&upper, &under], &[&[(0, hem2)], &[(1, curve2)]]),
+        case("tieCuff", &[], &[&whole], &[&[(0, hem)]]),
+        case("tieCuff", &[], &[], &[&[]]),
+        case("tabOverCuff", &[], &[&whole], &[&[(0, hem)]]),
+        case("tabOverCuff", &[("tabWide", 3.0)], &[&upper], &[&[(0, hem2)]]),
+        case("pointedCuff", &[], &[&whole], &[&[(0, hem)]]),
         case("pressing", &[], &[&jacket], &[&[(0, Point::new(18.6, 34.0))], &[(0, Point::new(18.6, 46.0))]]),
         case("pressing", &[("iron", 1.0)], &[&jacket], &[&[(0, Point::new(20.0, 58.0))], &[(0, Point::new(18.4, 43.0))]]),
         case("hemToCuff", &[], &[&whole, &cuff(24.0)], &[&[(0, hem)], &[(1, Point::new(210.0, 80.0))]]),
