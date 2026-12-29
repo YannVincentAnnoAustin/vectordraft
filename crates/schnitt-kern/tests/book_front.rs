@@ -41,6 +41,13 @@ fn jacket() -> Piece {
     }
 }
 
+/// A front with a pointed neck.
+fn vee_neck() -> Piece {
+    let mut p = front();
+    p.outline.nodes[0] = Node::new((0.0, 17.0), (0.0, 17.0), (4.0, 11.0));
+    p
+}
+
 /// The front of a bib with a narrow strap.
 fn bib() -> Piece {
     Piece {
@@ -190,6 +197,10 @@ fn cases() -> Vec<Case> {
         lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 1.0)], jacket(), &[(0, CENTRE, 0.4), (0, 0, 0.5)]),
         lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 2.0), ("reach", 7.0)], jacket(), &[(0, CENTRE, 0.4)]),
         Case { group: "lining", ..case("allInOne", &[("form", 1.0)], vec![bib()], &[&[(0, 0, 0.5)], &[(0, 2, 0.5)]]) },
+        case("ribbing", &[("shorten", 1.0), ("corner", 5.0)], vec![front(), back()], &[&[(0, 4, 0.8), (1, 4, 0.8)]]),
+        case("ribbing", &[("share", 88.0), ("height", 1.5), ("ends", 1.0)], vec![vee_neck(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]),
+        case("ribbing", &[("share", 92.0), ("height", 4.5), ("ends", 2.0), ("twice", 0.0)], vec![front(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]),
+        case("ribbing", &[("ends", 2.0), ("doubled", 0.0), ("height", 4.0)], vec![front(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]),
         across("pleatPocket", &[
             ("pleats", 1.0),
             ("fold", 2.0),
