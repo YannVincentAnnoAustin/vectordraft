@@ -17,7 +17,7 @@ const ACCURACY: f64 = 1e-7;
 
 /// A straight line without ends.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Fold {
+pub(crate) struct Fold {
     pub p: Point,
     /// Its direction, 1 long.
     pub d: Vec2,
