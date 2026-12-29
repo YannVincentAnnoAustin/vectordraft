@@ -56,6 +56,18 @@ fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Pie
     Case { group: "details", kind, set, clicks: clicks.iter().map(at).collect(), pieces, line: None }
 }
 
+/// A pocket where it is put down on the front of the jacket.
+fn spot(kind: &'static str, set: &'static [(&'static str, f64)], at: (f64, f64)) -> Case {
+    Case { clicks: vec![vec![(0, Point::from(at))], vec![], vec![]], ..case(kind, set, vec![jacket()], &[]) }
+}
+
+/// A pocket that lies across the side seam of two skirt pieces, the second one turned over.
+fn across(kind: &'static str, set: &'static [(&'static str, f64)]) -> Case {
+    let c = case(kind, set, vec![skirt(), skirt()], &[&[], &[(0, 4, 0.4)], &[(1, 4, 0.4)]]);
+    let at = on(&c.pieces[0], 4, 0.6) + kurbo::Vec2::new(-6.5, 0.0);
+    Case { clicks: vec![vec![(0, at)], c.clicks[1].clone(), c.clicks[2].clone()], ..c }
+}
+
 fn cases() -> Vec<Case> {
     let coat = || vec![jacket()];
     let halves = || vec![skirt(), skirt()];
@@ -101,6 +113,37 @@ fn cases() -> Vec<Case> {
             halves(),
             both,
         ),
+        spot("cargo", &[("sides", 3.0), ("width", 14.5), ("depth", 16.5), ("gusset", 1.0), ("hem", 0.0), ("flap", 0.0)], (16.0, 30.0)),
+        spot("cargo", &[("sides", 3.0), ("width", 12.0), ("depth", 14.0), ("pleat", 3.0), ("tilt", -6.0), ("shape", 3.0)], (15.0, 30.0)),
+        spot(
+            "pleatPocket",
+            &[
+                ("pleats", 1.0),
+                ("fold", 1.0),
+                ("pleat", 4.0),
+                ("width", 14.0),
+                ("depth", 14.0),
+                ("point", 0.0),
+                ("left", 2.0),
+                ("shape", 3.0),
+                ("flapDepth", 6.5),
+                ("flapWider", 1.0),
+                ("buttons", 0.0),
+            ],
+            (14.0, 28.0),
+        ),
+        across("pleatPocket", &[
+            ("pleats", 1.0),
+            ("fold", 2.0),
+            ("pleat", 4.0),
+            ("between", 4.0),
+            ("width", 19.0),
+            ("depth", 21.0),
+            ("point", 0.0),
+            ("shape", 3.0),
+            ("flapDepth", 6.0),
+            ("flapWider", 1.0),
+        ]),
     ]
 }
 
@@ -118,6 +161,11 @@ fn tried(c: &Case, by: Affine, back: bool) -> Result<Outcome, String> {
     let k = g.kind(c.kind).unwrap();
     let mut values = Values::default();
     c.set.iter().for_each(|(key, v)| values.set(k.field(key).unwrap(), *v));
+    // A pocket is put down level on the page; here it turns with the pieces that it lies across.
+    if c.clicks.get(1).is_some_and(|all| !all.is_empty()) && k.key == "pleatPocket" {
+        let [_, _, x, y, ..] = by.as_coeffs();
+        values.set(k.field("tilt").unwrap(), (-x).atan2(y).to_degrees());
+    }
     g.work(k, &values, &input(c, by, back))
 }
 
