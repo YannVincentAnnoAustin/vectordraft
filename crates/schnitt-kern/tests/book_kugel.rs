@@ -28,9 +28,19 @@ fn cases() -> Vec<Case> {
     let [jacket, panel] = panelled();
     let (hole, side) = (Point::new(18.0, 10.0), Point::new(45.0, 21.0));
     vec![
-        case("lessEase", &[], &[&whole, &front, &back], &[&[(0, cap)], &[], &[(1, holes[0])], &[(2, holes[1])]]),
-        case("lessEase", &[], &[&darted], &[&[(0, cap)]]),
-        case("lessEase", &[("shorter", 1.5)], &[&upper, &under], &[&[(0, cap2)], &[(1, curve2)]]),
+        case("capEase", &[], &[&whole, &front, &back], &[&[(0, cap)], &[], &[(1, holes[0])], &[(2, holes[1])]]),
+        case("capEase", &[], &[&darted], &[&[(0, cap)]]),
+        case("capEase", &[("shorter", 1.5)], &[&upper, &under], &[&[(0, cap2)], &[(1, curve2)]]),
+        case("capEase", &[("cap", 1.0)], &[&upper, &under], &[&[(0, cap2)], &[(1, curve2)]]),
+        case("capEase", &[("cap", 2.0)], &[&whole, &front, &back], &[&[(0, cap)], &[], &[(1, holes[0])], &[(2, holes[1])]]),
+        case("longerCap", &[], &[&darted, &front, &back], &[&[(0, cap)], &[(1, holes[0])], &[(2, holes[1])]]),
+        case("longerCap", &[("side", 1.0), ("longer", 2.0)], &[&upper], &[&[(0, cap2)]]),
+        case("clubSleeve", &[("gather", 1.0), ("cap", 9.0), ("hem", 3.0)], &[&darted], &[&[(0, cap)]]),
+        case("puffSleeve", &[("gather", 1.0), ("cap", 9.0), ("hem", 6.0), ("apart", 3.0)], &[&short], &[&[(0, seam_at(&short, high))]]),
+        case("armhole", &[("hem", 1.0)], &[&front, &back, &whole], &[&[(0, holes[0])], &[(1, holes[1])], &[(2, cap)]]),
+        case("elbowDart", &[("to", 1.0)], &[&darted], &[&[(0, cap)]]),
+        case("elbowDart", &[("to", 2.0)], &[&darted], &[&[(0, cap)]]),
+        case("upperSeam", &[("fit", 1.0), ("ahead", 1.5)], &[&darted, &front, &back], &[&[(0, cap)], &[(1, holes[0])], &[(2, holes[1])]]),
         case("evenSeams", &[], &[&whole], &[&[(0, cap)]]),
         case("deepenSide", &[], &[&jacket, &panel], &[&[(0, hole)], &[(1, side)]]),
         case("deepenSide", &[("slim", 0.5)], &[&jacket, &panel, &upper, &under], &[&[(0, hole)], &[(1, side)], &[(2, cap2)], &[(3, curve2)]]),

@@ -310,3 +310,21 @@ pub fn eased_all(line: &Line, reach: f64) -> Line {
     }
     made
 }
+
+/// The cap after it was opened: smooth, and at its highest place higher by `raise`, less and less down to the notches.
+pub fn lifted(arm: &mut Arm, raise: f64) -> Res<()> {
+    arm.smooth_cap(arm.cap_length());
+    let up = arm.up();
+    let along = |arm: &Arm, p| super::super::walk::along(&arm.now.cap, p).ok_or(NO_ROOM);
+    let (a, b) = (along(arm, arm.notches[0])?, along(arm, arm.notches[1])?);
+    let base = start(&arm.now.cap);
+    let places: Vec<f64> = (0..=60).map(|k| a + (b - a) * f64::from(k) / 60.0).collect();
+    let height = |cm: f64| at(&arm.now.cap, cm).map_or(f64::NEG_INFINITY, |p| (p - base).dot(up));
+    let top = places.iter().copied().max_by(|p, q| height(*p).total_cmp(&height(*q))).ok_or(NO_ROOM)?;
+    let by = |cm: f64| up * (raise * if cm < top { soft((cm - a) / (top - a).max(0.1)) } else { soft((b - cm) / (b - top).max(0.1)) });
+    let nodes: Vec<f64> = [0.0, 0.25, 0.5, 0.75].into_iter().flat_map(|t| [a + t * (top - a), b - t * (b - top)]).chain([top]).collect();
+    let cap = bent(&noded(&arm.now.cap, &nodes), by);
+    arm.top = on(&arm.now.cap, top)? + up * raise;
+    arm.now.cap = cap;
+    Ok(())
+}

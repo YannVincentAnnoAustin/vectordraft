@@ -1,4 +1,4 @@
-//! Less ease in the cap of a finished sleeve: a wedge from the top to the hem is laid over.
+//! Less or more ease in the cap of a finished sleeve: a wedge from the top to the hem is laid over or opened.
 
 use kurbo::Point;
 
@@ -10,21 +10,27 @@ use crate::book::{Ask, Field, Kind, NO_ROOM, Outcome, Pick, Unit, Work};
 use crate::lay_on::run::{at, end, hit, long, solve, start};
 use crate::spread::Opening;
 
-pub const KEY: &str = "lessEase";
+pub const KEY: &str = "capEase";
 const UNDER: &str = "Curve of the under sleeve";
 
 pub fn kind() -> Kind {
     Kind {
         key: KEY,
-        label: "Take Ease out of a Finished Sleeve",
+        label: "Change the Ease of a Finished Sleeve",
         chapter: CHANGED,
-        about: "The sleeve is laid over in a wedge from the cap to the hem, so the cap gets shorter and the hem stays.",
+        about: "The sleeve is laid over or opened in a wedge from the cap to the hem, so only the cap changes in length.",
         asks: vec![Ask::one(Pick::Seam, CAP), Ask::maybe(Pick::Seam, UNDER), Ask::maybe(Pick::Seam, FRONT), Ask::maybe(Pick::Seam, BACK)],
-        fields: vec![Field::cm("shorter", "Cap Shorter by", 1.0, 0.1, 6.0), swapped()],
+        fields: vec![
+            Field::choice("cap", "Cap of the Sleeve", &[("shorter", "Shorter"), ("longer", "Longer"), ("share", "With This Much Ease")]),
+            Field::cm("shorter", "Cap Shorter by", 1.0, 0.1, 6.0).with("cap", 0),
+            Field::cm("longer", "Cap Longer by", 1.0, 0.1, 6.0).with("cap", 1),
+            Field::number("share", "Ease, Part of the Armhole", Unit::Percent, 8.0, 0.0, 15.0).with("cap", 2),
+            swapped(),
+        ],
     }
 }
 
-/// Laid over by the angle `turn` along the line from `from` on the cap to `to` at the hem, and the cap smoothed there.
+/// Laid over by the angle `turn`, or opened when it is less than 0, along the line from `from` on the cap to `to` at the hem, and the cap smoothed there.
 fn laid_over(arm: &Arm, from: Point, to: Point, turn: f64) -> Res<Arm> {
     let mut made = arm.clone();
     let wide = 2.0 * from.distance(to) * (0.5 * turn).sin();
@@ -42,7 +48,10 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     }
     let hole = |i: usize| w.taken(i).map(|(t, g)| found::body(t, g, i - 2, None, 0)).transpose();
     let holes = [hole(2)?, hole(3)?];
-    let shorter = w.get("shorter");
+    let around = match &holes {
+        [Some(f), Some(b)] => Some(f.armhole + b.armhole),
+        _ => None,
+    };
     // With one seam the wedge ends in the middle of the hem, with two at its back corner.
     let low = if under.is_some() { end(&upper.now.back) } else { upper.middle };
     let across = under.as_ref().map(|u| {
@@ -69,23 +78,31 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     };
     let caps = |(a, b): &(Arm, Option<Arm>)| a.cap_length() + b.as_ref().map_or(0.0, Arm::cap_length);
     let before = upper.cap_length() + under.as_ref().map_or(0.0, Arm::cap_length);
+    let shorter = match w.count("cap") {
+        0 => w.get("shorter"),
+        1 => -w.get("longer"),
+        _ => before - around.ok_or("Click both armholes too: the ease is a part of them")? * (1.0 + 0.01 * w.get("share")),
+    };
+    if shorter.abs() < 0.01 {
+        return Err("The cap has this much ease already".into());
+    }
     let near = shorter / upper.top.distance(low);
     let off = |turn: f64| made(turn).ok().map(|m| before - caps(&m) - shorter);
-    let turn = solve(off, near, 0.2 * near, [0.05 * near, 3.0 * near]).ok_or("The cap cannot be this much shorter")?;
+    let turn = solve(off, near, 0.2 * near.abs(), [(3.0 * near).min(0.05 * near), (3.0 * near).max(0.05 * near)])
+        .ok_or("The cap cannot be changed this much: change the armhole or the width of the sleeve instead")?;
     let done = made(turn)?;
     let mut out = Outcome::default();
     let (cap, whole) = if under.is_some() { ("Cap of both parts", "Cap of both parts before") } else { ("Cap of the sleeve", "Cap before") };
     out.say(whole, before, Unit::Cm);
     out.say(cap, caps(&done), Unit::Cm);
-    out.say("Laid over at the cap", 2.0 * upper.top.distance(low) * (0.5 * turn).sin(), Unit::Cm);
-    if let [Some(f), Some(b)] = &holes {
-        let around = f.armhole + b.armhole;
+    out.say(if turn > 0.0 { "Laid over at the cap" } else { "Opened at the cap" }, 2.0 * upper.top.distance(low) * (0.5 * turn).sin().abs(), Unit::Cm);
+    if let Some(around) = around {
         out.say("Both armholes", around, Unit::Cm);
         out.say("Ease of the cap before", before - around, Unit::Cm);
         out.say("Ease of the cap", caps(&done) - around, Unit::Cm);
         out.say("Ease, part of the armhole", 100.0 * (caps(&done) / around - 1.0), Unit::Percent);
         if caps(&done) < around {
-            out.notes.push("The cap is shorter than the armholes now: take out less");
+            out.notes.push("The cap is shorter than the armholes now: leave it longer");
         }
     } else {
         out.notes.push("Click both armholes too, to see how much ease is left");

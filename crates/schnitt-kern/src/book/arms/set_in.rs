@@ -481,7 +481,7 @@ fn at_middle(line: &Line) -> Option<Point> {
 }
 
 /// A curve from `a` in direction `out` to `b`, arriving in direction `into`, full like a cap.
-fn eased(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
+pub fn eased(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
     let v = b - a;
     let across = out.cross(into);
     // Where the two directions meet.
