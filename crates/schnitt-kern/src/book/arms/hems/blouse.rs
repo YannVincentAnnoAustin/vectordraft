@@ -47,7 +47,10 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         let hem = corner - up * (deep + low) + out * (w.get("wider") - w.get("backIn"));
         let way = (fold - top).normalize();
         let v = hem - fold;
-        let nodes = vec![Node::new(fold, fold, fold + way * (0.45 * v.hypot())), Node::new(hem, hem - v.normalize().lerp(-up - out * 0.25, 0.5) * (0.3 * v.hypot()), hem)];
+        let nodes = vec![
+            Node::new(fold, fold, fold + way * (0.45 * v.hypot())),
+            Node::new(hem, hem - v.normalize().lerp(-up - out * 0.25, 0.5) * (0.3 * v.hypot()), hem),
+        ];
         Ok(chain(&[&straight(top, fold), &Line { nodes, closed: false }]))
     };
     let new_back = seam(&back, at[0], side, w.get("seamLow"))?;

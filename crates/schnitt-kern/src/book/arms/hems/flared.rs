@@ -62,7 +62,8 @@ struct Drawing {
 
 fn draw(w: &Work<'_>, l: &Lower) -> Res<Drawing> {
     let high = w.get("cuffUp");
-    let split = |s: &Line| cut(s, long(s) - high).filter(|_| long(s) > high + 2.0).ok_or("The sleeve is too short for this cuff: begin it nearer to the hem");
+    let split =
+        |s: &Line| cut(s, long(s) - high).filter(|_| long(s) > high + 2.0).ok_or("The sleeve is too short for this cuff: begin it nearer to the hem");
     let [[_, lf], [_, lb]] = [split(&l.seams[0])?, split(&l.seams[1])?];
     let lower = |s: &Line, out: Vec2| {
         let to = end(s) - l.up * w.get("cuffDown") + out * w.get("flareOut");
@@ -202,7 +203,12 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let top = backwards(&d.top);
     let sewn;
     if let Some(u) = &mut under {
-        let meets = |s: &Line| crossings(&d.top, s).first().map(|p| far_along(&d.top, *p)).ok_or("The cuff's upper edge does not meet the back seam: let it begin elsewhere");
+        let meets = |s: &Line| {
+            crossings(&d.top, s)
+                .first()
+                .map(|p| far_along(&d.top, *p))
+                .ok_or("The cuff's upper edge does not meet the back seam: let it begin elsewhere")
+        };
         let (a, b) = (meets(&arm.now.back)?, meets(&u.now.back.turned(lay))?);
         let whole = long(&d.top);
         let mine = chain(&[&backwards(&piece_of(&d.top, 0.0, a)?), &front_end]);
@@ -237,9 +243,12 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     out.parts.push(hanging(cuff, -up, 2));
     let wide = w.get("binding");
     let mut band = Part::new("Einfassung Stulpe", crate::book::details::draw::rect(4.0 * wide, long(&d.open) + 2.0));
-    band.lines = [1.0, 2.0, 3.0].map(|k| crate::book::details::draw::fold(Point::new(k * wide, 0.0), Point::new(k * wide, long(&d.open) + 2.0))).to_vec();
+    band.lines =
+        [1.0, 2.0, 3.0].map(|k| crate::book::details::draw::fold(Point::new(k * wide, 0.0), Point::new(k * wide, long(&d.open) + 2.0))).to_vec();
     band.count = 2;
     out.parts.push(band.upright());
-    out.notes.push("The cuff laps over from the front seam to the open edge: sew its inner end to the sleeve up to the step, then its upper edge all round");
+    out.notes.push(
+        "The cuff laps over from the front seam to the open edge: sew its inner end to the sleeve up to the step, then its upper edge all round",
+    );
     Ok(out)
 }

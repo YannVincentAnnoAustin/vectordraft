@@ -64,7 +64,11 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let both = |a: [Point; 2], b: [Point; 2]| a.into_iter().chain(b).collect::<Vec<_>>();
     let mut out = Outcome::default();
     let mut ties = put("Bindeband", band(far, far - slant, 0.0, wide), 2, both(mark(loose, 0.0), mark(loose, wide)));
-    ties.lines = [-top, top].into_iter().zip([-between, between]).map(|(a, b)| drawn(Line::polyline([(a, 0.0), (b, wide)]), "Manschettenende", Look::Help)).collect();
+    ties.lines = [-top, top]
+        .into_iter()
+        .zip([-between, between])
+        .map(|(a, b)| drawn(Line::polyline([(a, 0.0), (b, wide)]), "Manschettenende", Look::Help))
+        .collect();
     out.parts.push(ties);
     out.parts.push(put("Manschette oben", band(top, between, 0.0, wide), 2, both(mark(loose, 0.0), mark(loose, wide))));
     out.parts.push(put("Manschette unten", band(between, low, wide, high), 4, mark(loose, wide).to_vec()));

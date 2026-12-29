@@ -185,13 +185,18 @@ fn sleeve(w: &Work<'_>, [mut upper, under]: [Arm; 2], grown: f64, strip: f64, ou
         open(&mut arm, low, [wedge, 0.0])?;
         let (cap, up) = (arm.now.cap.clone(), arm.up());
         let whole = long(&cap);
-        let depth = |u: f64| lower * if u < low + 0.5 * wedge { soft(u / (low + 0.5 * wedge)) } else { soft((whole - u) / (whole - low - 0.5 * wedge)) };
+        let depth =
+            |u: f64| lower * if u < low + 0.5 * wedge { soft(u / (low + 0.5 * wedge)) } else { soft((whole - u) / (whole - low - 0.5 * wedge)) };
         let cap = noded(&cap, &[0.5 * low, low, low + wedge, 0.5 * (low + wedge + whole)]);
         arm.now.cap = bent(&cap, |u| -up * depth(u));
         Ok(arm)
     };
     let off = |wedge: f64| made(wedge).ok().map(|a| a.cap_length() - under.cap_length() - grown);
-    let wedge = if grown < 1e-6 { 0.0 } else { solve(off, strip.max(0.2), 0.1, [0.0, 12.0]).ok_or("The under sleeve is lowered too much for this armhole: lower it less")? };
+    let wedge = if grown < 1e-6 {
+        0.0
+    } else {
+        solve(off, strip.max(0.2), 0.1, [0.0, 12.0]).ok_or("The under sleeve is lowered too much for this armhole: lower it less")?
+    };
     let mut under = made(wedge)?;
     // The front seam goes towards the underside, and is as before at the hem.
     let over = 0.01 * w.get("move") * wedge;

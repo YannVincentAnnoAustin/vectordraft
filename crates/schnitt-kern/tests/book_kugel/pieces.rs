@@ -168,3 +168,27 @@ pub fn panelled() -> [Bit; 2] {
     let of = |nodes, notches| Bit { piece: Piece { outline: Line { nodes, closed: true }, inner: vec![] }, notches };
     [of(front, vec![Point::new(17.8, 14.0)]), of(panel, vec![])]
 }
+
+/// The front and the back of a blouse with short sleeves cut on.
+pub fn cut_on() -> [Bit; 2] {
+    let node = |p: (f64, f64), i: (f64, f64), o: (f64, f64)| schnitt_kern::Node::new(Point::from(p), Point::from(i), Point::from(o));
+    let one = |neck: f64, x: f64| {
+        let nodes = vec![
+            node((0.0, neck), (6.0, neck), (0.0, neck)),
+            node((0.0, 60.0), (0.0, 60.0), (0.0, 60.0)),
+            node((24.0, 60.0), (24.0, 60.0), (24.0, 55.0)),
+            node((21.5, 42.0), (22.0, 47.0), (21.5, 35.0)),
+            node((30.0, 25.0), (25.0, 25.0), (30.0, 25.0)),
+            node((38.0, 8.0), (38.0, 8.0), (28.0, 4.5)),
+            node((8.0, 0.0), (18.0, 2.5), (7.5, neck * 0.6)),
+        ];
+        let outline = Line { nodes, closed: true }.turned(Affine::translate((x, 0.0)));
+        Bit { piece: Piece { outline, inner: vec![] }, notches: vec![] }
+    };
+    [one(8.0, 0.0), one(3.0, 120.0)]
+}
+
+pub fn on_shoulder() -> Point {
+    let m = front();
+    m.at[0].midpoint(m.at[1])
+}

@@ -6,7 +6,7 @@ use super::super::plain::CHANGED;
 use super::super::set_in::Arm;
 use super::super::{BACK, CAP, FRONT, found, swapped};
 use super::read::{Res, any, finished};
-use crate::book::{Ask, Field, Kind, NO_ROOM, Outcome, Pick, Unit, Work};
+use crate::book::{Ask, Field, Kind, Outcome, Pick, Unit, Work};
 use crate::lay_on::run::{at, end, hit, long, solve, start};
 use crate::spread::Opening;
 
@@ -95,7 +95,11 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let (cap, whole) = if under.is_some() { ("Cap of both parts", "Cap of both parts before") } else { ("Cap of the sleeve", "Cap before") };
     out.say(whole, before, Unit::Cm);
     out.say(cap, caps(&done), Unit::Cm);
-    out.say(if turn > 0.0 { "Laid over at the cap" } else { "Opened at the cap" }, 2.0 * upper.top.distance(low) * (0.5 * turn).sin().abs(), Unit::Cm);
+    out.say(
+        if turn > 0.0 { "Laid over at the cap" } else { "Opened at the cap" },
+        2.0 * upper.top.distance(low) * (0.5 * turn).sin().abs(),
+        Unit::Cm,
+    );
     if let Some(around) = around {
         out.say("Both armholes", around, Unit::Cm);
         out.say("Ease of the cap before", before - around, Unit::Cm);
@@ -116,4 +120,3 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     }
     Ok(out)
 }
-

@@ -8,7 +8,7 @@ use super::walk::along;
 use super::{BACK, CAP, FRONT, found, fuller, notches, share, swapped};
 use crate::book::clicks::within;
 use crate::book::{Ask, Drawn, Field, Kind, Look, NO_ROOM, Outcome, Part, Pick, Unit, Work};
-use crate::cut::{Amount, divide_at};
+use crate::cut::divide_at;
 use crate::lay_on::run::{arrives, at, between, chain, close, curve, cut, end, far_along, long, pulled, pulled_at_start, solve, start, straight};
 use crate::shape::{Line, Node, backwards, bowed, crosses_itself, inside};
 use crate::split::meetings;
@@ -64,7 +64,7 @@ pub fn kinds() -> Vec<Kind> {
             "Seam along the Upper Arm",
             "The sleeve is divided from the top to the hem, and the ease of the cap is taken out in the seam.",
             vec![
-                Field::choice("fit", "Take Out at the Cap", &[("take", "This Much"), ("ease", "As the Armholes Ask")]),
+                Field::choice("fit", "How Much Is Taken Out", &[("take", "This Much"), ("ease", "As the Armholes Ask")]),
                 Field::cm("take", "Take Out at the Cap", 2.5, 0.0, 6.0).with("fit", 0),
                 Field::cm("ease", "Ease That Stays in the Cap", 1.5, 0.0, 6.0).with("fit", 1),
                 Field::cm("bow", "Seam Bends Out at the Upper Arm by", 0.4, 0.0, 2.0),
@@ -241,11 +241,11 @@ fn bent(a: Point, b: Point, by: f64, to: Vec2) -> Line {
 
 /// A seam that divides the sleeve: its edge on the part with the front and on the one with the back, each
 /// down from the cap, and what of the hem goes with each.
-struct Seam {
-    front: Line,
-    back: Line,
-    hem_front: Line,
-    hem_back: Line,
+pub struct Seam {
+    pub front: Line,
+    pub back: Line,
+    pub hem_front: Line,
+    pub hem_back: Line,
 }
 
 fn two_piece(w: &Work<'_>, arm: &Arm) -> Result<Outcome, String> {
@@ -307,7 +307,7 @@ fn upper_seam(w: &Work<'_>, arm: &Arm, armholes: Option<f64>) -> Result<Outcome,
 }
 
 /// The two parts, the one with the front first.
-fn divided(arm: &Arm, seam: &Seam, cap_front: &Line, cap_back: &Line, names: [&str; 2]) -> Result<Outcome, String> {
+pub fn divided(arm: &Arm, seam: &Seam, cap_front: &Line, cap_back: &Line, names: [&str; 2]) -> Result<Outcome, String> {
     let front = close(&[cap_front, &seam.front, &seam.hem_front, &arm.now.front]);
     let back = close(&[cap_back, &arm.now.back, &seam.hem_back, &backwards(&seam.back)]);
     let edges = [&seam.front, &seam.back];

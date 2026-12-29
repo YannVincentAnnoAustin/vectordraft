@@ -7,7 +7,7 @@ use super::super::found;
 use super::super::set_in::{Arm, Runs};
 use super::super::walk::{CURVE, Edge, bulge, origins};
 use crate::book::{Change, Drawn, Inner, Look, NO_ROOM, Part, Taken, Work};
-use crate::lay_on::run::{at, between, chain, close, cut, end, long, start, straight};
+use crate::lay_on::run::{at, chain, close, cut, end, long, start, straight};
 use crate::measure::seams;
 use crate::shape::{Line, Node, backwards};
 
@@ -147,9 +147,8 @@ pub fn trimmed(outline: &Line, inner: &[Inner]) -> Vec<Inner> {
     let one = |i: &Inner| {
         let parts = crate::cut::divide_at(&i.line, &crate::split::meetings(&i.line, outline));
         let divided = i.divided || parts.len() > 1;
-        let on = |l: &Line| {
-            at(l, 0.5 * long(l)).is_some_and(|p| crate::shape::inside(&area, p) || outline.nearest(p).is_some_and(|n| n.distance < 0.02))
-        };
+        let on =
+            |l: &Line| at(l, 0.5 * long(l)).is_some_and(|p| crate::shape::inside(&area, p) || outline.nearest(p).is_some_and(|n| n.distance < 0.02));
         parts.into_iter().filter(on).map(|line| Inner { line, from: i.from, divided }).collect::<Vec<_>>()
     };
     inner.iter().flat_map(one).collect()
@@ -179,18 +178,6 @@ pub fn hanging(mut part: Part, down: Vec2, count: usize) -> Part {
     part.count = count;
     part.grain = Some((crate::book::clicks::within(&part.outline), down));
     part
-}
-
-pub fn segment(a: Point, b: Point) -> Line {
-    straight(a, b)
-}
-
-/// The nodes `i` to `k` of an open line.
-pub fn nodes(line: &Line, i: usize, k: usize) -> Line {
-    if i >= k {
-        return Line { nodes: line.nodes.get(i).map(|n| Node::corner(n.p)).into_iter().collect(), closed: false };
-    }
-    between(&Line { closed: true, ..line.clone() }, i, k)
 }
 
 /// A seam, down from the underarm, with its hem end moved by `by` across, and up or down so far that it is `length` long.

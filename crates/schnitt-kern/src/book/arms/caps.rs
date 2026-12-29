@@ -5,6 +5,7 @@ use super::{Kind, Outcome, Work};
 mod boxed;
 mod cones;
 mod cutout;
+mod strap;
 mod tab;
 mod vees;
 
@@ -12,7 +13,7 @@ mod vees;
 const CHAPTER: &str = "Shaped Caps";
 
 pub(super) fn kinds() -> Vec<Kind> {
-    vec![cones::kind(), vees::kind(), boxed::kind(), cutout::kind(), tab::kind()]
+    vec![cones::kind(), vees::kind(), boxed::kind(), cutout::kind(), tab::kind(), strap::kind()]
 }
 
 /// What a function of this file makes; none for one that is not here.
@@ -23,6 +24,7 @@ pub(super) fn run(w: &Work<'_>) -> Option<Result<Outcome, String>> {
         boxed::KEY => boxed::run(w),
         cutout::KEY => cutout::run(w),
         tab::KEY => tab::run(w),
+        strap::KEY => strap::run(w),
         _ => return None,
     };
     Some(made)

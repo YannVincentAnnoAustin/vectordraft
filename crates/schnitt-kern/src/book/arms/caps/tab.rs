@@ -129,7 +129,8 @@ fn half(t: &Tab, b: &BodyAt, cap: &Line, notch: Point, gap: f64, from_neck: f64)
     let bisector = ends.midpoint(ends_now) - pivot;
     let side = |p: Point| bisector.cross(p - pivot);
     let sense = side(ends);
-    let deep = solve(|cm| at(&layer, cm).map(|p| side(p) / sense), 0.3 * open, 0.2, [0.0, 0.6 * long(&layer)]).ok_or("The fold beside the tab opens too far")?;
+    let deep = solve(|cm| at(&layer, cm).map(|p| side(p) / sense), 0.3 * open, 0.2, [0.0, 0.6 * long(&layer)])
+        .ok_or("The fold beside the tab opens too far")?;
     let first = piece_of(&layer, 0.0, deep)?;
     let second = backwards(&first.turned(mirror(pivot, end(&first))));
     let tip = tip.turned(turn);

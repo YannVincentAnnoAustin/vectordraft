@@ -73,11 +73,11 @@ fn outlines(o: &Outcome) -> Vec<&Line> {
 }
 
 fn sound(key: &str, o: &Outcome) {
-    assert!(!outlines(o).is_empty(), "{key}");
+    assert!(!outlines(o).is_empty() || o.changes.iter().any(|c| !c.notches.is_empty()), "{key}");
     for l in outlines(o) {
         assert!(l.closed && !crosses_itself(l) && area(l) > 5.0, "{key}: {}", area(l));
     }
-    for c in &o.changes {
+    for c in o.changes.iter().filter(|c| c.outline.is_some()) {
         assert_eq!(c.segments.len(), c.outline.as_ref().unwrap().segments(), "{key}");
         assert!(c.segments.iter().all(Option::is_some), "{key}");
     }
@@ -137,7 +137,9 @@ fn reversed(a: &Marked, b: &Marked, by: Affine) -> bool {
 #[test]
 fn the_seams_of_a_laid_sleeve_are_told_and_agree() {
     let shoulders = laid::shoulders(&schnitt_kern::lay_on::Measures::default()).abs();
-    for k in group().kinds.iter().filter(|k| k.asks.len() == 3 && k.asks[2].label.starts_with("Cap") && k.asks[2].least == 1) {
+    // These two take a sleeve and both armholes, but lay nothing on.
+    let laid = |k: &&Kind| !["shoulderTab", "easeNotches"].contains(&k.key);
+    for k in group().kinds.iter().filter(|k| k.asks.len() == 3 && k.asks[2].label.starts_with("Cap") && k.asks[2].least == 1).filter(laid) {
         let made = work(k, &Values::default(), &input(k, &[front(), back(), arm()], true));
         for s in made.says.iter().filter(|s| s.label.contains("longer") || s.label.contains("difference")) {
             let upper = s.label.starts_with("Seam along the upper arm") || s.label.starts_with("Shoulder");

@@ -26,6 +26,7 @@ fn cases() -> Vec<Case> {
     let (cap2, curve2) = (seam_at(&upper, high), seam_at(&under, high));
     let hem2 = seam_at(&upper, |p| p.y);
     let [jacket, panel] = panelled();
+    let [blouse, behind] = cut_on();
     let (hole, side) = (Point::new(18.0, 10.0), Point::new(45.0, 21.0));
     vec![
         case("capEase", &[], &[&whole, &front, &back], &[&[(0, cap)], &[], &[(1, holes[0])], &[(2, holes[1])]]),
@@ -33,6 +34,7 @@ fn cases() -> Vec<Case> {
         case("capEase", &[("shorter", 1.5)], &[&upper, &under], &[&[(0, cap2)], &[(1, curve2)]]),
         case("capEase", &[("cap", 1.0)], &[&upper, &under], &[&[(0, cap2)], &[(1, curve2)]]),
         case("capEase", &[("cap", 2.0)], &[&whole, &front, &back], &[&[(0, cap)], &[], &[(1, holes[0])], &[(2, holes[1])]]),
+        case("easeNotches", &[], &[&front, &back, &whole], &[&[(0, holes[0])], &[(1, holes[1])], &[(2, cap)]]),
         case("longerCap", &[], &[&darted, &front, &back], &[&[(0, cap)], &[(1, holes[0])], &[(2, holes[1])]]),
         case("longerCap", &[("side", 1.0), ("longer", 2.0)], &[&upper], &[&[(0, cap2)]]),
         case("clubSleeve", &[("gather", 1.0), ("cap", 9.0), ("hem", 3.0)], &[&darted], &[&[(0, cap)]]),
@@ -54,11 +56,14 @@ fn cases() -> Vec<Case> {
         case("openShoulder", &[], &[&whole, &front, &back], &[&[(0, cap)], &[(1, holes[0])], &[(2, holes[1])]]),
         case("openShoulder", &[], &[&upper], &[&[(0, cap2)]]),
         case("shoulderTab", &[], &[&front, &back, &whole], &[&[(0, holes[0])], &[(1, holes[1])], &[(2, cap)]]),
+        case("strapPuff", &[], &[&whole, &front], &[&[(0, cap)], &[(1, on_shoulder())]]),
+        case("strapPuff", &[], &[&darted], &[&[(0, cap)]]),
         case("hemDarts", &[], &[&whole], &[&[(0, hem)]]),
         case("hemDarts", &[], &[&darted], &[&[(0, cap)]]),
         case("blouson", &[], &[&whole], &[&[(0, hem)]]),
         case("flaredCuff", &[], &[&whole], &[&[(0, hem)]]),
         case("flaredCuff", &[], &[&upper, &under], &[&[(0, hem2)], &[(1, curve2)]]),
+        case("turnedCuff", &[], &[&blouse, &behind], &[&[(0, Point::new(37.5, 9.0))], &[(1, Point::new(157.5, 9.0))]]),
         case("tieCuff", &[], &[&whole], &[&[(0, hem)]]),
         case("tieCuff", &[], &[], &[&[]]),
         case("tabOverCuff", &[], &[&whole], &[&[(0, hem)]]),
@@ -82,7 +87,7 @@ fn outlines(o: &Outcome) -> Vec<&Line> {
 }
 
 fn sound(name: &str, o: &Outcome) {
-    assert!(o.changes.iter().any(|c| c.outline.is_some() || !c.lines.is_empty()) || !o.parts.is_empty(), "{name}");
+    assert!(o.changes.iter().any(|c| c.outline.is_some() || !c.lines.is_empty() || !c.notches.is_empty()) || !o.parts.is_empty(), "{name}");
     for l in outlines(o) {
         assert!(l.closed && !crosses_itself(l) && area(l) > 5.0, "{name}: {}", area(l));
     }
@@ -157,3 +162,165 @@ fn the_ends_of_every_value_give_a_piece_or_a_sentence() {
     }
 }
 
+const SAME: f64 = 1e-3;
+
+/// What the first case of this function that has these values makes.
+fn of(kind: &str, set: &[(&'static str, f64)]) -> Outcome {
+    made(&with(kind, set))
+}
+
+/// That case with these values in place of its own.
+fn with(kind: &str, set: &[(&'static str, f64)]) -> Case {
+    let mut c = cases().into_iter().find(|c| c.kind == kind).unwrap();
+    c.set = set.to_vec();
+    c
+}
+
+/// How long the seams of a piece are.
+fn sides(l: &Line) -> Vec<f64> {
+    seams(l).iter().map(|s| s.length).collect()
+}
+
+fn has(l: &Line, cm: f64) -> bool {
+    sides(l).iter().any(|s| (s - cm).abs() < SAME)
+}
+
+fn changed(o: &Outcome, i: usize) -> &Line {
+    o.changes[i].outline.as_ref().unwrap()
+}
+
+/// These two are sewn together.
+fn sewn(o: &Outcome, a: &str, b: &str) {
+    assert!((say(o, a) - say(o, b)).abs() < SAME, "{a} {b}: {:?}", o.says);
+}
+
+#[test]
+fn the_cap_alone_changes_by_what_was_asked_for() {
+    let old = whole().piece.outline;
+    for (set, by) in [(&[("shorter", 1.5)][..], -1.5), (&[("cap", 1.0), ("longer", 2.0)][..], 2.0)] {
+        let o = of("capEase", set);
+        let new = changed(&o, 0);
+        let cap = say(&o, "Cap of the sleeve");
+        assert!((cap - say(&o, "Cap before") - by).abs() < SAME && has(new, cap), "{:?}", o.says);
+        assert_eq!(sides(&old).iter().filter(|s| has(new, **s)).count(), sides(&old).len() - 1, "hem and seams stay");
+    }
+    let o = of("capEase", &[("cap", 2.0), ("share", 5.0)]);
+    assert!((say(&o, "Ease, part of the armhole") - 5.0).abs() < 0.01);
+    let mut alone = with("capEase", &[("cap", 2.0)]);
+    alone.clicks[2].clear();
+    assert!(tried(&alone, ways()[0]).unwrap_err().contains("armholes"));
+    // About as much longer as the armholes got.
+    let o = of("longerCap", &[]);
+    let grown = say(&o, "Cap of the sleeve") - say(&o, "Cap before");
+    assert!((3.0..5.0).contains(&grown), "{grown}");
+}
+
+#[test]
+fn the_ease_is_shared_out_without_a_rest() {
+    let o = of("easeNotches", &[]);
+    let parts =
+        ["Ease from the front notch to the shoulder", "Ease from the shoulder to the back notch", "Ease from the back notch to the side seam"];
+    assert!((parts.iter().map(|p| say(&o, p)).sum::<f64>() - say(&o, "Ease of the cap")).abs() < SAME);
+    assert!(o.changes.iter().all(|c| c.outline.is_none() && !c.notches.is_empty()));
+}
+
+#[test]
+fn the_seams_of_a_finished_sleeve_fit_together() {
+    let o = of("evenSeams", &[]);
+    let (hem, all) = (say(&o, "Hem"), sides(changed(&o, 0)));
+    assert!(all.iter().any(|s| (s - hem).abs() < SAME));
+    sewn(&o, "Sleeve seam, front edge", "Sleeve seam, back edge");
+    let o = of("deepenSide", &[]);
+    sewn(&o, "Seam of the front to the side panel", "The same seam on the side panel");
+    let o = made(&cases().into_iter().filter(|c| c.kind == "deepenSide").nth(1).unwrap());
+    let grown = |a: &str, b: &str| say(&o, a) - say(&o, b);
+    let hole = grown("Armhole, front and side panel", "Armhole, front and side panel, before");
+    assert!(hole > 1.0 && grown("Cap of both sleeve parts", "Cap of both sleeve parts before") > 0.3 * hole, "{:?}", o.says);
+    // However the width is taken out, the hem fits the cuff with what is left for the placket.
+    let less = say(&of("hemToCuff", &[]), "Edge of the cuff") - say(&of("hemToCuff", &[]), "Hem when it is sewn");
+    for way in [1.0, 2.0] {
+        let o = of("hemToCuff", &[("way", way)]);
+        assert!((say(&o, "Edge of the cuff") - say(&o, "Hem when it is sewn") - less).abs() < SAME, "{:?}", o.says);
+    }
+}
+
+#[test]
+fn a_folded_cap_is_as_long_as_it_was() {
+    let old = |b: &Bit| sides(&b.piece.outline).into_iter().fold(0.0, f64::max);
+    for cone in [0.0, 1.0] {
+        let o = of("coneFolds", &[("cone", cone)]);
+        assert!((say(&o, "Cap when the folds are laid") - old(&short())).abs() < 0.1, "{:?} {}", o.says, old(&short()));
+        assert!(length(changed(&o, 0)) > length(&short().piece.outline) + 10.0, "the folds are in it");
+    }
+    let o = of("vFolds", &[]);
+    assert!((say(&o, "Cap when the pleats are laid") - old(&short())).abs() < 0.1, "{:?}", o.says);
+}
+
+#[test]
+fn shaped_caps_have_edges_that_fit() {
+    let o = of("boxCap", &[]);
+    let tabs = say(&o, "Inner edge of the front tab") + say(&o, "Inner edge of the back tab");
+    assert!((tabs - say(&o, "Lower cap")).abs() < SAME, "{:?}", o.says);
+    let o = of("shoulderTab", &[]);
+    sewn(&o, "Shoulder seam of the tab, front", "Shoulder seam of the tab, back");
+    let o = of("strapPuff", &[]);
+    sewn(&o, "New seam, front part", "New seam, back part");
+    let halves: f64 = say(&o, "Gather the front cap to") + say(&o, "Gather the back cap to");
+    assert!((8.0..13.0).contains(&halves) && say(&o, "Hem of both halves") > say(&o, "Gather the hem to"), "{:?}", o.says);
+    let strap = o.parts.iter().find(|p| p.name == "Riegel").unwrap();
+    assert!(has(&strap.outline, say(&o, "Strap on the sleeve") + say(&o, "Strap on the shoulder")));
+}
+
+#[test]
+fn cuffs_fit_the_hems_they_are_sewn_to() {
+    let o = of("flaredCuff", &[]);
+    sewn(&o, "Upper edge of the cuff", "Lower edge of the sleeve, without the step");
+    let o = of("tabOverCuff", &[]);
+    sewn(&o, "Hem beside the tab", "Edge of the cuff");
+    let o = of("pointedCuff", &[]);
+    sewn(&o, "Hem without the fold", "Edge of the cuff");
+    let o = of("turnedCuff", &[]);
+    sewn(&o, "Cuff at the upper arm, front", "Cuff at the upper arm, back");
+    let hem = say(&o, "Hem, front");
+    assert!(has(&o.parts[0].outline, hem) && has(&cut_on()[0].piece.outline, hem));
+    let o = of("hemDarts", &[("wrist", 16.0), ("meet", 1.5)]);
+    assert!((say(&o, "Hem when it is sewn") - 17.5).abs() < SAME, "{:?}", o.says);
+}
+
+#[test]
+fn an_elbow_dart_can_go_into_the_hem() {
+    let sewn_hem = |to: f64| {
+        let o = made(&case("elbowDart", &[("to", to)], &[&darted()], &[&[(0, on_cap())]]));
+        (say(&o, "Hem before"), say(&o, "Hem"), say(&o, "Width of the dart"), o)
+    };
+    let (before, straight, wide, o) = sewn_hem(1.0);
+    sewn(&o, "Sleeve seam, front edge", "Sleeve seam, back edge");
+    assert!(before < straight && straight < before + wide, "taken in at the seams");
+    let (before, out, wide, _) = sewn_hem(2.0);
+    assert!((out - before - 2.0 * wide).abs() < 0.8, "{before} {out} {wide}");
+}
+
+#[test]
+fn gathers_at_the_top_leave_the_rest_of_the_cap() {
+    let o = made(&case("clubSleeve", &[("gather", 1.0)], &[&whole()], &[&[(0, on_cap())]]));
+    let rest = say(&o, "Cap of the sleeve") - say(&o, "Gather between the new notches");
+    assert!(say(&o, "Gathered to") > 9.0 && say(&o, "Gather between the new notches") > say(&o, "Gathered to") + 5.0);
+    assert!((rest + say(&o, "Gathered to") - say(&o, "Cap before")).abs() < 0.3, "{:?}", o.says);
+}
+
+#[test]
+fn a_wrong_click_is_told_in_a_sentence() {
+    let front = body(0);
+    let hem = Point::new(10.0, 60.0);
+    for c in cases().iter().filter(|c| !["pressing", "tieCuff", "armhole", "turnedCuff"].contains(&c.kind) && !c.clicks[0].is_empty()) {
+        let mut c = c.clone();
+        let at = c.clicks[0][0].0;
+        c.bits[at] = front.clone();
+        c.clicks[0] = vec![(at, hem)];
+        if let Err(e) = tried(&c, ways()[0]) {
+            assert!(e.len() > 10 && !e.contains('\n'), "{} {e}", c.kind);
+        } else {
+            panic!("{} took the hem of a front", c.kind);
+        }
+    }
+}

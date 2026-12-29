@@ -69,7 +69,8 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         chain(&[&half(c, out_of, across), &backwards(&half(d, -into, -across))])
     };
     let near = (arm.top - middle).dot(up);
-    let high = solve(|h| Some(long(&made(h)) - sum), near, 0.25, [1.0, 60.0]).ok_or("The lower cap cannot be made as long as the tabs: begin them lower")?;
+    let high =
+        solve(|h| Some(long(&made(h)) - sum), near, 0.25, [1.0, 60.0]).ok_or("The lower cap cannot be made as long as the tabs: begin them lower")?;
     let inner = made(high);
     let tab = |from, to, h: f64| [straight(from, from + up * h), straight(from + up * h, to + up * h), straight(to + up * h, to)];
     let (f, g) = (tab(a, c, highs[0]), tab(d, b, highs[1]));
