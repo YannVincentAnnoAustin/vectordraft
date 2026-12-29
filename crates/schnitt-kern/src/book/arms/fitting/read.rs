@@ -245,3 +245,16 @@ pub fn dart(hem: &Line, a: f64, b: f64, high: f64, up: Vec2) -> Res<Line> {
     let tip = p.midpoint(q) + if square.dot(up) < 0.0 { -square } else { square } * high;
     Ok(Line::polyline([p, tip, q]))
 }
+
+/// The change that comes of a sleeve: whole, and with its inner lines only where there is cloth.
+pub fn finished(arm: &mut Arm) -> Res<Change> {
+    arm.sound()?;
+    arm.inner = trimmed(&arm.now.outline(), &arm.inner);
+    Ok(arm.change())
+}
+
+/// A straight line that bends by `off` in its middle.
+pub fn bowed(a: Point, b: Point, off: Vec2) -> Line {
+    let (p, q) = (a.lerp(b, 1.0 / 3.0) + off * (4.0 / 3.0), a.lerp(b, 2.0 / 3.0) + off * (4.0 / 3.0));
+    Line { nodes: vec![Node::new(a, a, p), Node::new(b, q, b)], closed: false }
+}

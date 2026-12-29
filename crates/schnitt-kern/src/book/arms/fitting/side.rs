@@ -5,7 +5,7 @@ use kurbo::{Point, Vec2};
 use super::super::set_in::Arm;
 use super::super::walk::{CURVE, Edge, SIDE, from_end, origins, way};
 use super::super::{FRONT, found};
-use super::read::{Res, bent, noded, on, piece_of, seam_to, soft};
+use super::read::{Res, bent, finished, noded, on, piece_of, seam_to, soft};
 use crate::book::{Ask, Change, Field, Inner, Kind, NO_ROOM, Outcome, Pick, Unit, Work};
 use crate::lay_on::run::{at, chain, close, cut, end, hit, long, pulled, pulled_at_start, solve, start};
 use crate::shape::{Line, backwards, crosses_itself};
@@ -141,14 +141,13 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let hem = backwards(&panel.now.hem);
     let [seam, hem] = slimmer(&shorter(&seam)?, &hem, into(&seam, start(&panel.now.back)), slim, up)?;
     (panel.now.front, panel.now.hem) = (backwards(&seam), backwards(&hem));
-    panel.sound()?;
     let after = long(&front.hole) + panel.cap_length();
     out.say("Armhole, front and side panel, before", before, Unit::Cm);
     out.say("Armhole, front and side panel", after, Unit::Cm);
     out.say("Seam of the front to the side panel", long(&front.side), Unit::Cm);
     out.say("The same seam on the side panel", long(&seam), Unit::Cm);
     out.changes.push(front.change()?);
-    out.changes.push(panel.change());
+    out.changes.push(finished(&mut panel)?);
     match (w.taken(2), w.taken(3)) {
         (None, None) => out.notes.push("Click both parts of the sleeve too: they have to grow with the armhole"),
         (Some((t, g)), Some((u, h))) => {
@@ -222,9 +221,8 @@ fn sleeve(w: &Work<'_>, [mut upper, under]: [Arm; 2], grown: f64, strip: f64, ou
     out.say("Front sleeve seam moved by", over, Unit::Cm);
     out.say("Front sleeve seam, upper sleeve", long(&upper.now.front), Unit::Cm);
     out.say("Front sleeve seam, under sleeve", long(&under.now.front), Unit::Cm);
-    for arm in [upper, under] {
-        arm.sound()?;
-        out.changes.push(arm.change());
+    for mut arm in [upper, under] {
+        out.changes.push(finished(&mut arm)?);
     }
     Ok(())
 }

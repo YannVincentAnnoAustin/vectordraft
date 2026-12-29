@@ -6,7 +6,7 @@ use super::super::laid::sewn;
 use super::super::plain::CHANGED;
 use super::super::set_in::Arm;
 use super::super::swapped;
-use super::read::{FOLD, LAID, Res, any, arrow, dart, drawn, hem_to, on, piece_of};
+use super::read::{FOLD, LAID, Res, any, arrow, dart, drawn, finished, hem_to, on, piece_of};
 use crate::book::{Ask, Field, Kind, Look, Outcome, Pick, Unit, Work};
 use crate::lay_on::run::{chain, long};
 use crate::shape::{Line, inside};
@@ -103,9 +103,8 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let folded = if lines.is_empty() { 0.0 } else { over };
     out.say("Hem when it is sewn", sewn(&arm.now.hem) - folded, Unit::Cm);
     arm.seams_said(&mut out);
-    arm.sound()?;
     out.notes.push("Set the slit first, and move a dart or pleat that meets it");
-    let mut change = arm.change();
+    let mut change = finished(&mut arm)?;
     (change.lines, change.notches) = (lines, notches);
     out.changes.push(change);
     Ok(out)

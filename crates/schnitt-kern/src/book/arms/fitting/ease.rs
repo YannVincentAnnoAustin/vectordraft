@@ -5,7 +5,7 @@ use kurbo::Point;
 use super::super::plain::CHANGED;
 use super::super::set_in::Arm;
 use super::super::{BACK, CAP, FRONT, found, swapped};
-use super::read::{Res, any};
+use super::read::{Res, any, finished};
 use crate::book::{Ask, Field, Kind, NO_ROOM, Outcome, Pick, Unit, Work};
 use crate::lay_on::run::{at, end, hit, long, solve, start};
 use crate::spread::Opening;
@@ -94,9 +94,8 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     done.0.seams_said(&mut out);
     out.notes.push("The top of the cap moved a little: check the notches on the cap");
     let (one, two) = done;
-    for arm in std::iter::once(one).chain(two) {
-        arm.sound().map_err(|_| NO_ROOM.to_owned())?;
-        out.changes.push(arm.change());
+    for mut arm in std::iter::once(one).chain(two) {
+        out.changes.push(finished(&mut arm)?);
     }
     Ok(out)
 }

@@ -6,12 +6,13 @@ use super::found::{SleeveAt, whole_cap};
 use super::laid::sewn;
 use super::walk::{CURVE, Edge, SIDE, Shifted, along, bulge, from_end, origins};
 use crate::book::{Change, Given, Inner, NO_ROOM, Outcome, Unit};
-use crate::cut::Amount;
+use crate::cut::{Amount, divide_at};
 use crate::lay_on::run::{at, between, chain, close, cut, end, long, start, straight};
 use crate::lay_on::{Edges, WholeSleeve};
 use crate::measure::directions;
 use crate::points::ON_LINE;
-use crate::shape::{Line, Node, Piece, backwards, crosses_itself};
+use crate::shape::{Line, Node, Piece, backwards, crosses_itself, inside};
+use crate::split::meetings;
 use crate::spread::{Opening, spread};
 
 /// The parts of a sleeve's edge, each going on where the one before ends.
@@ -237,6 +238,29 @@ impl Arm {
         Ok(())
     }
 
+    /// The sleeve taken apart: each region of it, as it was, goes its own way. `now` is the new edge.
+    pub fn parted(&mut self, parts: Vec<(Line, Affine)>, now: Runs) {
+        let regions: Vec<_> = parts.iter().map(|(l, by)| (l.to_path(), by)).collect();
+        let far = |l: &Line, p: Point| if inside(&l.to_path(), p) { 0.0 } else { l.nearest(p).map_or(f64::INFINITY, |n| n.distance) };
+        let motion = |p: Point| parts.iter().min_by(|a, b| far(&a.0, p).total_cmp(&far(&b.0, p))).map_or(Affine::IDENTITY, |(_, by)| *by);
+        let mut inner = vec![];
+        for i in &self.inner {
+            let at: Vec<Point> = parts.iter().flat_map(|(l, _)| meetings(&i.line, l)).collect();
+            let pieces = divide_at(&i.line, &at);
+            let divided = i.divided || pieces.len() > 1;
+            for line in pieces {
+                let Some(middle) = at_middle(&line) else { continue };
+                let by = regions.iter().find(|(r, _)| inside(r, middle)).map_or_else(|| motion(middle), |(_, by)| **by);
+                inner.push(Inner { line: line.turned(by), from: i.from, divided });
+            }
+        }
+        self.inner = inner;
+        self.notches = self.notches.map(|p| motion(p) * p);
+        self.note(&parts);
+        self.now = now;
+        self.redraw();
+    }
+
     /// From the front underarm to the back one.
     pub fn across(&self) -> Vec2 {
         if self.is_part() {
@@ -450,6 +474,10 @@ impl Arm {
     pub fn upper(&self) -> Line {
         straight(self.top, self.middle)
     }
+}
+
+fn at_middle(line: &Line) -> Option<Point> {
+    at(line, 0.5 * long(line))
 }
 
 /// A curve from `a` in direction `out` to `b`, arriving in direction `into`, full like a cap.

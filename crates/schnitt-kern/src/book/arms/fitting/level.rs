@@ -4,7 +4,7 @@ use kurbo::{Point, Vec2};
 
 use super::super::plain::CHANGED;
 use super::super::{CAP, swapped};
-use super::read::{Res, any, seam_to};
+use super::read::{Res, any, finished, seam_to};
 use crate::book::{Ask, Kind, Outcome, Pick, Unit, Work};
 use crate::lay_on::run::{end, long, pulled, start};
 use crate::shape::{Line, backwards};
@@ -59,7 +59,6 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     arm.new_hem(0.0);
     out.say("Hem", long(&arm.now.hem), Unit::Cm);
     arm.seams_said(&mut out);
-    arm.sound()?;
-    out.changes.push(arm.change());
+    out.changes.push(finished(&mut arm)?);
     Ok(out)
 }

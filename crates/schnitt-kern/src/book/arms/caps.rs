@@ -1,12 +1,27 @@
-//! Sleeve caps opened, folded or squared.
+//! Shaped caps: deep folds, pleats across the sleeve, a square top, a cut-out at the shoulder.
 
-use crate::book::{Kind, Outcome, Work};
+use super::{Kind, Outcome, Work};
+
+mod boxed;
+mod cones;
+mod cutout;
+mod vees;
+
+/// Sleeves whose cap is made up of more than a curve.
+const CHAPTER: &str = "Shaped Caps";
 
 pub(super) fn kinds() -> Vec<Kind> {
-    vec![]
+    vec![cones::kind(), vees::kind(), boxed::kind(), cutout::kind()]
 }
 
 /// What a function of this file makes; none for one that is not here.
-pub(super) fn run(_: &Work<'_>) -> Option<Result<Outcome, String>> {
-    None
+pub(super) fn run(w: &Work<'_>) -> Option<Result<Outcome, String>> {
+    let made = match w.kind.key {
+        cones::KEY => cones::run(w),
+        vees::KEY => vees::run(w),
+        boxed::KEY => boxed::run(w),
+        cutout::KEY => cutout::run(w),
+        _ => return None,
+    };
+    Some(made)
 }
