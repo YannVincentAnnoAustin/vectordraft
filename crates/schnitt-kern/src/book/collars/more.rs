@@ -5,9 +5,10 @@ use crate::book::{Kind, Outcome, Work};
 mod common;
 mod folded;
 mod shirts;
+mod stands;
 
 pub(super) fn kinds() -> Vec<Kind> {
-    [folded::kinds(), shirts::kinds()].into_iter().flatten().collect()
+    [folded::kinds(), shirts::kinds(), stands::kinds()].into_iter().flatten().collect()
 }
 
 /// What a function of this file makes; none for one that is not here.
@@ -19,6 +20,8 @@ pub(super) fn run(w: &Work<'_>) -> Option<Result<Outcome, String>> {
         "doubleCollar" => shirts::double(w),
         "foldedPoints" => shirts::folded_points(w),
         "plastron" => shirts::plastron(w),
+        "standOnFront" => stands::on_front(w),
+        "splitStand" => stands::split(w),
         _ => return None,
     })
 }

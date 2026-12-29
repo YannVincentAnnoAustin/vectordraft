@@ -302,3 +302,62 @@ pub fn dipped(neck: f64, overlap: f64, [back, front]: [f64; 2], share: f64) -> R
 pub fn up_from(on: Vec2) -> Vec2 {
     -crate::collar::curve::left(on)
 }
+
+/// The line beside `of` from `from` to `to` along it (cm), as far to its left as `wide` says at each place.
+pub fn swelling(of: &Line, [from, to]: [f64; 2], count: usize, wide: impl Fn(f64) -> f64) -> Res<Line> {
+    let at = |cm: f64| Ok::<Point, String>(crate::collar::curve::along(of, cm).ok_or_else(no_room)? + wide(cm) * crate::collar::curve::left(way_at(of, cm)?));
+    let step = 0.02;
+    let mut through = vec![];
+    for i in 0..=count {
+        let cm = from + (to - from) * i as f64 / count as f64;
+        let (a, b) = ((cm - step).max(from), (cm + step).min(to));
+        through.push((at(cm)?, (at(b)? - at(a)?).normalize()));
+    }
+    Ok(flow(&through))
+}
+
+/// The seam and the outer edge of a collar, both from the front to the centre back, cut in `cuts` places (cm from
+/// the centre back along the outer edge) and opened there by `open` each; the seam is `length` long then.
+pub fn opened([seam, outer]: [&Line; 2], cuts: &[f64], open: f64, length: f64) -> Res<[Line; 2]> {
+    let (whole, edge) = (long(seam), long(outer));
+    if open <= 0.0 && (length - whole).abs() < 1e-9 {
+        return Ok([seam.clone(), outer.clone()]);
+    }
+    let along = crate::collar::curve::along;
+    let mut by = vec![Affine::IDENTITY];
+    let mut places = vec![[0.0, 0.0]];
+    for cut in cuts {
+        let q = along(outer, edge - cut).filter(|_| *cut < edge - 1.0).ok_or_else(no_room)?;
+        let s = far(seam, q);
+        let (p, d) = (along(seam, s).ok_or_else(no_room)?, way_at(seam, s)?);
+        if s < 1.0 || s > whole - 1.0 || places.last().is_some_and(|l| s <= l[0] + 0.5) {
+            return Err("The cuts lie too near the ends of the collar".into());
+        }
+        let angle = (q - p).cross(d).signum() * open / q.distance(p).max(0.5);
+        let before = by.last().copied().unwrap_or_default();
+        by.push(before * Affine::rotate_about(angle, p));
+        places.push([s, edge - cut]);
+    }
+    places.push([whole, edge]);
+    let of = |shift: f64| -> Res<[Line; 2]> {
+        let last = by.last().copied().unwrap_or_default();
+        let on = crate::collar::curve::way(last, way_at(seam, whole)?);
+        let make = |line: &Line, k: usize| -> Res<Line> {
+            let mut through = vec![];
+            for (i, (t, w)) in by.iter().zip(places.windows(2)).enumerate() {
+                let [a, b] = w else { continue };
+                let (from, to) = if k == 0 { (a[0], b[0]) } else { (a[1], b[1]) };
+                let t = if i + 1 == by.len() { Affine::translate(shift * on) * *t } else { *t };
+                for cm in if i + 1 == by.len() { vec![0.5 * (from + to), to] } else { vec![0.5 * (from + to)] } {
+                    through.push((t * along(line, cm).ok_or_else(no_room)?, crate::collar::curve::way(t, way_at(line, cm)?)));
+                }
+            }
+            let kept = far(line, through.first().ok_or_else(no_room)?.0);
+            Ok(crate::collar::curve::joined(&[&stretch(line, 0.0, kept)?, &flow(&through)]))
+        };
+        Ok([make(seam, 0)?, make(outer, 1)?])
+    };
+    let off = |shift: f64| of(shift).map_or(f64::NAN, |l| long(&l[0]) - length);
+    let shift = crate::collar::curve::solve((-4.0, 4.0), off).ok_or_else(|| told(CollarError::NoLength))?;
+    of(shift)
+}

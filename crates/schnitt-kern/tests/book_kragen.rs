@@ -36,6 +36,14 @@ fn cases() -> Vec<(&'static str, Set)> {
         ("spade", &[]),
         ("spade", &[("facing", 0.0), ("begin", 38.0)]),
         ("wideShawl", &[]),
+        ("standOnFront", &[]),
+        ("standOnFront", &[("style", 1.0)]),
+        ("standOnFront", &[("style", 2.0)]),
+        ("standOnFront", &[("lowerFront", 9.0), ("overlap", 0.0), ("rise", 0.0)]),
+        ("splitStand", &[]),
+        ("splitStand", &[("open", 1.2)]),
+        ("splitStand", &[("end", 1.0)]),
+        ("foldedPoints", &[]),
         ("doubleCollar", &[]),
         ("doubleCollar", &[("upper", 0.0), ("overlap", 0.0), ("wider", 1.0)]),
         ("plastron", &[]),
@@ -48,10 +56,38 @@ fn group() -> &'static Group {
     Group::of("collar").unwrap()
 }
 
-fn work(key: &str, values: &[(&str, f64)], pieces: &[Piece; 2], way: Way) -> Result<Outcome, String> {
+/// Half a collar as it is finished, with its centre back at the right.
+fn half_collar() -> Piece {
+    let c = |p: (f64, f64), a: (f64, f64), b: (f64, f64)| Node::new(Point::from(p), Point::from(a), Point::from(b));
+    let nodes = vec![
+        c((30.0, 14.0), (30.0, 14.0), (23.0, 14.0)),
+        c((11.0, 20.5), (16.0, 19.0), (11.0, 20.5)),
+        Node::corner((3.0, 9.5)),
+        c((30.0, 5.0), (20.0, 5.0), (30.0, 5.0)),
+    ];
+    Piece { outline: Line { nodes, closed: true }, inner: vec![] }
+}
+
+/// The pieces and clicks a function wants.
+fn clicked(key: &str, way: Way) -> Input {
+    match key {
+        "splitStand" => variants::input(&[laid(&half_collar(), way)], [0, 3].map(|s| vec![click(0, &half_collar(), s, 0.5, way)]).to_vec()),
+        "foldedPoints" => {
+            let mut taken = click(0, &half_collar(), 2, 0.5, way);
+            taken.at = way.0 * Point::new(3.0, 9.5);
+            variants::input(&[laid(&half_collar(), way)], vec![vec![taken]])
+        }
+        _ => {
+            let pieces = jacket();
+            let laid = [0, 1].map(|i| laid(&pieces[i], way));
+            variants::input(&laid, [0, 1].map(|i| vec![click(i, &pieces[i], NECK, 0.5, way)]).to_vec())
+        }
+    }
+}
+
+fn work(key: &str, values: &[(&str, f64)], way: Way) -> Result<Outcome, String> {
     let k = group().kind(key).unwrap();
-    let laid = [0, 1].map(|i| laid(&pieces[i], way));
-    let input = variants::input(&laid, [0, 1].map(|i| vec![click(i, &pieces[i], NECK, 0.5, way)]).to_vec());
+    let input = clicked(key, way);
     let made = group().work(k, &set(k, values), &input);
     if let Ok(made) = &made {
         let way = ways().iter().position(|w| w.0 == way.0 && w.1 == way.1).unwrap();
@@ -78,7 +114,7 @@ fn the_same_comes_out_whole_in_all_ways() {
     for (key, values) in cases().into_iter().filter(|(k, _)| only.as_deref().is_none_or(|o| o == *k)) {
         let mut first: Option<Vec<f64>> = None;
         for (i, way) in ways().into_iter().enumerate() {
-            let made = match work(key, values, &jacket(), way) {
+            let made = match work(key, values, way) {
                 Ok(made) => made,
                 Err(e) => {
                     bad.push(format!("{key} {values:?} {i}: {e}"));
