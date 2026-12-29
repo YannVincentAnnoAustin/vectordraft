@@ -47,7 +47,6 @@ pub fn long_front() -> Piece {
     ])
 }
 
-
 /// Half a front down to the waist with a dart from the armhole and one from the waist, both to the same point.
 /// Its centre is on the left.
 pub fn darted_front() -> Piece {
@@ -129,6 +128,20 @@ fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Pie
     Case { kind, set, clicks: clicks.iter().map(at).collect(), pieces }
 }
 
+/// Half a back skirt with a dart, its centre on the left.
+pub fn back_skirt() -> Piece {
+    piece(vec![
+        Node::corner((0.0, 0.0)),
+        Node::corner((10.0, 0.0)),
+        Node::corner((11.5, 12.5)),
+        Node::corner((13.0, 0.0)),
+        node((21.0, -1.2), (18.0, -0.2), (23.0, 6.0)),
+        node((25.0, 20.0), (25.0, 12.0), (25.0, 20.0)),
+        Node::corner((25.0, 68.0)),
+        Node::corner((0.0, 68.6)),
+    ])
+}
+
 /// A slit that lies across the side seams of two panels.
 fn across() -> Case {
     let panel = |a: f64, b: f64| piece(vec![Node::corner((a, 0.0)), Node::corner((b, 0.0)), Node::corner((b, 50.0)), Node::corner((a, 50.0))]);
@@ -171,6 +184,8 @@ pub fn cases() -> Vec<Case> {
         at(case("puffPocket", &[("puffFlap", 0.0), ("facing", 0.0), ("puffOut", 0.0), ("tilt", 10.0)], vec![long_front()], &[]), &[(11.0, 44.0)]),
         at(case("weltU", &[], vec![long_front()], &[]), &[(11.0, 52.0)]),
         across(),
+        case("slantSkirt", &[], vec![back_skirt()], &[&[(0, 6, 0.5)]]),
+        case("slantSkirt", &[("swapSeam", 1.0), ("offCentre", 0.0), ("facing", 0.0)], vec![back_skirt()], &[&[(0, 6, 0.5)]]),
         case("armholeBand", &[], both(), &[&[(0, ARMHOLE, 0.6)], &[(1, ARMHOLE, 0.6)]]),
         case("armholeBand", &[("bandFold", 0.0)], both(), &[&[(0, ARMHOLE, 0.5)], &[(1, ARMHOLE, 0.7)]]),
     ]

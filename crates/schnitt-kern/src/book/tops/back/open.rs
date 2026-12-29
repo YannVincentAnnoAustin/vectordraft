@@ -12,7 +12,8 @@ use crate::lay_on::run::{arrives, bow_to, chain, close, curve, cut, end, far_alo
 use crate::shape::{Line, SAME, backwards};
 use crate::split::crossings;
 
-const FORMS: &[(&str, &str)] = &[("slit", "Slit between the Shoulder Blades"), ("arc", "Halves End in an Arc"), ("crossed", "Halves Cross Each Other")];
+const FORMS: &[(&str, &str)] =
+    &[("slit", "Slit between the Shoulder Blades"), ("arc", "Halves End in an Arc"), ("crossed", "Halves Cross Each Other")];
 const CENTRE: &str = "Hintere Mitte";
 const NECK_SHORT: &str = "The neck of the back is shorter than that";
 const HEM_SHORT: &str = "The hem of the back is shorter than that";
@@ -174,7 +175,9 @@ fn whole(t: &Torso<'_>) -> Part {
 fn slit(w: &Work<'_>, t: &Torso<'_>) -> Res<Outcome> {
     let (neck, centre, hem) = (t.run(Role::Neck), t.run(Role::Centre), t.run(Role::Hem));
     let low = waist(w, t)?.y - w.get("ends");
-    let z = level(&centre, low).filter(|p| p.y < end(&hem).y - 1e-6 || w.get("ends") > 0.0).ok_or("The slit ends below the piece: click the waist higher up")?;
+    let z = level(&centre, low)
+        .filter(|p| p.y < end(&hem).y - 1e-6 || w.get("ends") > 0.0)
+        .ok_or("The slit ends below the piece: click the waist higher up")?;
     if low < start(&neck).y + 4.0 {
         return Err("There is no room for the slit between the neck and its end".into());
     }
@@ -189,7 +192,11 @@ fn slit(w: &Work<'_>, t: &Torso<'_>) -> Res<Outcome> {
         all.filter_map(|p| level(&centre, p.y).map(|c| p.x - c.x)).fold(f64::NEG_INFINITY, f64::max)
     };
     let hollow = w.get("hollow");
-    let bow = if hollow > 0.0 { solve(|b| Some(deepest(&bow_to(a, z, into, -b)) - hollow), hollow + 1.5, 0.5, [0.0, 14.0]).ok_or_else(no_room)? } else { 0.0 };
+    let bow = if hollow > 0.0 {
+        solve(|b| Some(deepest(&bow_to(a, z, into, -b)) - hollow), hollow + 1.5, 0.5, [0.0, 14.0]).ok_or_else(no_room)?
+    } else {
+        0.0
+    };
     let edge = bow_to(a, z, into, -bow);
     let runs = [Role::Shoulder, Role::Armhole, Role::Side].map(|r| t.run(r));
     let outline = close(&[&across, &neck, &runs[0], &runs[1], &runs[2], &hem, &rest, &backwards(&edge)]);

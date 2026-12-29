@@ -28,7 +28,11 @@ pub fn kind_of() -> Kind {
             Field::choice("smockArea", "Where", &[("field", "A Field around the Click"), ("whole", "The Whole Piece")]),
             field(Field::cm("smockWide", "Width of the Field", 20.0, 3.0, 150.0)),
             field(Field::cm("smockHigh", "Height of the Field", 12.0, 3.0, 150.0)),
-            Field::choice("smockOn", "Draw the Pattern", &[("cloth", "On a Cloth of Its Own, with the Width It Takes"), ("piece", "On the Piece, Which Has That Width Already")]),
+            Field::choice(
+                "smockOn",
+                "Draw the Pattern",
+                &[("cloth", "On a Cloth of Its Own, with the Width It Takes"), ("piece", "On the Piece, Which Has That Width Already")],
+            ),
             Field::number("moreWide", "Cloth in the Width, Times", Unit::Factor, 2.0, 1.0, 5.0).with("smockOn", 0),
             Field::number("moreHigh", "Cloth in the Height, Times", Unit::Factor, 1.0, 1.0, 5.0).with("smockOn", 0),
         ],

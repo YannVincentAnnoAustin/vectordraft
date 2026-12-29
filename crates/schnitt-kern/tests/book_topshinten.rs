@@ -306,3 +306,18 @@ fn a_welt_pocket_goes_on_over_a_seam() {
     assert!(slit(0) > 1.0 && slit(1) > 1.0);
     near(slit(0) + slit(1), say(&o, "Length of the slit"));
 }
+
+/// Both backs are as long as each other where they are sewn together, and the seams of the skirt stay.
+#[test]
+fn the_slanted_backs_fit_on_each_other() {
+    let (c, o) = made("slantSkirt", &[]);
+    near(say(&o, "Seam above the pleat, left"), say(&o, "Seam above the pleat, right"));
+    near(say(&o, "Outer edge of the pleat, left"), say(&o, "Outer edge of the pleat, right"));
+    let side = seams(&c.pieces[0].outline)[4].length;
+    for name in ["Hinterrock links", "Hinterrock rechts"] {
+        has(&part(&o, name).outline, side, 1);
+    }
+    // What one back gives beside the centre the other one gets, but for the slope of the waist.
+    let wide = |name: &str| area(&part(&o, name).outline);
+    assert!(wide("Hinterrock links") > wide("Hinterrock rechts") + 2.0 * 7.0 * 40.0);
+}

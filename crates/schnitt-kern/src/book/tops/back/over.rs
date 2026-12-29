@@ -70,7 +70,9 @@ fn divided(piece: &Piece, s: Point, e: Point) -> Res<[Half; 2]> {
     let darts: Vec<_> = open_darts(&piece.outline).into_iter().filter(|d| d.tip.distance(e) < ONE_TIP).collect();
     if darts.len() < 2 {
         let halves = split(piece, &straight(s, e), 0.05).map_err(said)?;
-        let one = |h: &crate::split::Half| Ok::<_, String>(Half { rest: rest(&h.piece.outline, s, e)?, by: Affine::IDENTITY, inner: h.piece.inner.clone() });
+        let one = |h: &crate::split::Half| {
+            Ok::<_, String>(Half { rest: rest(&h.piece.outline, s, e)?, by: Affine::IDENTITY, inner: h.piece.inner.clone() })
+        };
         return Ok([one(&halves[0])?, one(&halves[1])?]);
     }
     if darts.len() > 2 {
@@ -108,10 +110,7 @@ fn beside(on: &Line, (s, e): (Point, Point), n: Vec2, wide: f64, round: f64) -> 
     let d = (e - s).normalize();
     let round = round.min(0.7 * s.distance(e));
     let q = e - d * round + n * wide;
-    let end = Line {
-        nodes: vec![Node::new(q, q, q + d * (HANDLE * round)), Node::new(e, e + n * (HANDLE * wide), e)],
-        closed: false,
-    };
+    let end = Line { nodes: vec![Node::new(q, q, q + d * (HANDLE * round)), Node::new(e, e + n * (HANDLE * wide), e)], closed: false };
     let line = chain(&[&straight(q - d * (s.distance(e) + 40.0), q), &end]);
     let first = crossings(on, &line).into_iter().filter(|p| p.distance(e) > 0.01).map(|p| far_along(on, p)).min_by(f64::total_cmp).ok_or(WIDE)?;
     from_place(on, first, &line)

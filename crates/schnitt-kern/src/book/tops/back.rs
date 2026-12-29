@@ -10,6 +10,7 @@ mod open;
 mod over;
 mod peplum;
 mod pocket;
+mod slant;
 mod smock;
 
 const BACKS: &str = "Open Backs";
@@ -18,7 +19,17 @@ const POCKETS: &str = "Pockets on Tops and Coats";
 const OVERLAID: &str = "Laid Over and Pleated";
 
 pub(super) fn kinds() -> Vec<Kind> {
-    vec![open::kind_of(), over::kind_of(), band::kind_of(), peplum::kind_of(), diamonds::kind_of(), smock::kind_of(), pocket::puff_kind(), pocket::welt_kind()]
+    vec![
+        open::kind_of(),
+        over::kind_of(),
+        band::kind_of(),
+        peplum::kind_of(),
+        slant::kind_of(),
+        diamonds::kind_of(),
+        smock::kind_of(),
+        pocket::puff_kind(),
+        pocket::welt_kind(),
+    ]
 }
 
 /// What a function of this file makes; none for one that is not here.
@@ -31,6 +42,7 @@ pub(super) fn run(w: &Work<'_>) -> Option<Result<Outcome, String>> {
         "smocking" => Some(smock::run(w)),
         "puffPocket" => Some(pocket::puff(w)),
         "weltU" => Some(pocket::welt(w)),
+        "slantSkirt" => Some(slant::run(w)),
         "peplum" => Some(peplum::run(w)),
         _ => None,
     }

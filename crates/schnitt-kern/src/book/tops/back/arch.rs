@@ -5,8 +5,8 @@ use kurbo::{Affine, Point, Vec2};
 
 use super::cloth::{from_base, no_room, way};
 use super::peplum::evened;
-use crate::book::darts::shared::{Base, Res, kept};
 use crate::book::clicks::seam_of;
+use crate::book::darts::shared::{Base, Res, kept};
 use crate::book::{Drawn, Outcome, Part, Unit, Work};
 use crate::lay_on::run::{arrives, at, cut, end, far_along, leaves, long, part, start};
 use crate::made::curve::solved;

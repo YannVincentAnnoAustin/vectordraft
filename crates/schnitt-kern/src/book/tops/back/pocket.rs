@@ -243,7 +243,8 @@ fn lip(wide: f64, rise: f64, off: f64) -> Line {
     // The points are drawn out over the upper half of the ends.
     let from = -0.45 * rise;
     let arm = bow_to_point(Point::new(x + off, from), Point::new(x, -rise));
-    let right = chain(&[&straight(Point::new(0.0, off), Point::new(x + off, off)), &straight(Point::new(x + off, off), Point::new(x + off, from)), &arm]);
+    let right =
+        chain(&[&straight(Point::new(0.0, off), Point::new(x + off, off)), &straight(Point::new(x + off, off), Point::new(x + off, from)), &arm]);
     chain(&[&mirrored(&right), &right])
 }
 
@@ -277,7 +278,14 @@ pub fn welt(w: &Work<'_>) -> Res<Outcome> {
         let (outline, _) = rounded((rect(all, high), vec![None; 4]), &corners, 1.5)?;
         Ok(cut(Part::new(name, outline.turned(shift)), 2, DOWN))
     };
-    let mut out = Outcome { parts: vec![cut(welt, 2, DOWN), bag("Taschenbeutel klein", small, Affine::translate((-0.5 * all, below)))?, bag("Taschenbeutel groß", deep, at)?], ..Outcome::default() };
+    let mut out = Outcome {
+        parts: vec![
+            cut(welt, 2, DOWN),
+            bag("Taschenbeutel klein", small, Affine::translate((-0.5 * all, below)))?,
+            bag("Taschenbeutel groß", deep, at)?,
+        ],
+        ..Outcome::default()
+    };
     out.parts = out.parts.into_iter().map(|p| p.turned(on)).collect();
     out.say("Length of the slit", long(&slit), Unit::Cm);
     out.say("Width of the pocket bag", all, Unit::Cm);

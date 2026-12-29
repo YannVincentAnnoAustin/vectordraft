@@ -49,7 +49,10 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     {
         return Err("Front and back must be two pieces".into());
     }
-    let labels = [["Waist of the front", "Hem of the front before", "Hem of the front now"], ["Waist of the back", "Hem of the back before", "Hem of the back now"]];
+    let labels = [
+        ["Waist of the front", "Hem of the front before", "Hem of the front now"],
+        ["Waist of the back", "Hem of the back before", "Hem of the back now"],
+    ];
     for (i, [waist, before, now]) in labels.into_iter().enumerate() {
         if w.taken(i).is_none() {
             continue;
@@ -193,11 +196,8 @@ fn cut_on(w: &Work<'_>, i: usize) -> Res<Made> {
     let (one, two) = (down(centre.x + third)?, down(side.x - third)?);
     let bit = |from: f64, to: f64| crate::lay_on::run::part(&on.hem, from, to).filter(|_| to > from + 0.5).ok_or(NOT_ACROSS);
     let out = (w.get("sideOut") / side.distance(start(&on.rest))).min(0.8);
-    let by = [
-        Affine::rotate_about(angle, centre),
-        Affine::translate(Vec2::new(0.0, drop)),
-        Affine::rotate_about(-angle - 2.0 * (0.5 * out).asin(), side),
-    ];
+    let by =
+        [Affine::rotate_about(angle, centre), Affine::translate(Vec2::new(0.0, drop)), Affine::rotate_about(-angle - 2.0 * (0.5 * out).asin(), side)];
     let hem = evened(&[(bit(0.0, one)?, by[0]), (bit(one, two)?, by[1]), (bit(two, long(&on.hem))?, by[2])], None)?;
     let [low, rest] = cut(&on.rest, a).ok_or_else(no_room)?;
     let [upper, last] = cut(&rest, b - a).ok_or_else(no_room)?;
