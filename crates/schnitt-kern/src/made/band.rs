@@ -12,7 +12,15 @@ pub(super) const SEAMS: &[Need] = &[Need::Lengths("The edges the strip is sewn t
 const LENGTH: Measure = cm("length", "Waist", 76.0, 5.0, 300.0);
 const LAP: Measure = cm("lap", "Underlap", 3.0, 0.0, 15.0);
 
-pub(super) const STRAIGHT: &[Measure] = &[LENGTH, cm("width", "Finished width", 3.5, 1.0, 15.0), LAP, flag("folded", "In one with its inside", true)];
+pub(super) const STRAIGHT: &[Measure] = &[
+    LENGTH,
+    cm("width", "Finished width", 3.5, 1.0, 15.0),
+    LAP,
+    flag("folded", "In one with its inside", true),
+    flag("elastic", "Elastic in the back", false),
+    cm("over", "Elastic over the last part, this long", 25.0, 2.0, 200.0),
+    cm("shorter", "Elastic shorter by", 6.0, 0.0, 100.0),
+];
 pub(super) const POINTED: &[Measure] = &[
     LENGTH,
     cm("width", "Finished width", 4.5, 1.0, 15.0),
@@ -80,7 +88,17 @@ pub(super) fn plain(set: &Set, input: &Input) -> Result<Vec<Made>, MadeError> {
     let (mut made, sewn) = straight_band("Waistband", long, width, lap, set.on("folded"));
     made.notches = notches(input, &sewn, long, lap);
     closing(&mut made, long, lap, width);
-    Ok(vec![made])
+    if !set.on("elastic") {
+        return Ok(vec![made]);
+    }
+    let from = long - set.get("over");
+    let band = set.get("over") - set.get("shorter");
+    if band < 1.0 || from < 0.0 {
+        return Err(MadeError::NoRoom);
+    }
+    made.lines.push((straight(pt(from, 0.0), pt(from, -width)), Role::Seam));
+    let elastic = Line::polygon([pt(0.0, 0.0), pt(band, 0.0), pt(band, -width), pt(0.0, -width)]);
+    Ok(vec![made, straight_grain(Made::new("Elastic", elastic, 1))])
 }
 
 pub(super) fn pointed(set: &Set, input: &Input) -> Result<Vec<Made>, MadeError> {

@@ -74,6 +74,11 @@ fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Pie
     Case { group: "details", kind, set, clicks: clicks.iter().map(at).collect(), pieces, line: None }
 }
 
+/// One of the pieces that are made from measures.
+fn measured(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Piece>, clicks: &[&[(usize, usize, f64)]]) -> Case {
+    Case { group: "parts", ..case(kind, set, pieces, clicks) }
+}
+
 /// A pocket where it is put down on the front of the jacket.
 fn spot(kind: &'static str, set: &'static [(&'static str, f64)], at: (f64, f64)) -> Case {
     Case { clicks: vec![vec![(0, Point::from(at))], vec![], vec![]], ..case(kind, set, vec![jacket()], &[]) }
@@ -154,6 +159,10 @@ fn cases() -> Vec<Case> {
         case("backBelt", &[("way", 1.0), ("width", 4.0), ("beyond", 5.0), ("less", 1.0), ("end", 1.0), ("buttons", 1.0)], vec![back()], belt),
         case("backBelt", &[("way", 1.0), ("less", 2.0), ("beyond", 3.0)], vec![back()], belt),
         case("backBelt", &[("width", 6.0)], vec![shaped()], belt),
+        measured("cuff", &[("folded", 0.0), ("lap", 1.0), ("width", 7.5), ("corner", 2.0), ("buttons", 2.0)], vec![sleeve()], &[&[(0, 2, 0.5)]]),
+        measured("cuff", &[("lap", 1.0), ("width", 9.0), ("corner", 1.5), ("buttons", 2.0)], vec![sleeve()], &[&[(0, 2, 0.5)]]),
+        measured("cuffTurned", &[("lap", 1.0), ("width", 6.0), ("back", 7.0), ("links", 1.0)], vec![sleeve()], &[&[(0, 2, 0.5)]]),
+        measured("band", &[("width", 4.3), ("lap", 7.0), ("elastic", 1.0), ("over", 18.0)], halves(), &[&[(0, 0, 0.5), (0, 3, 0.5), (1, 3, 0.5), (1, 0, 0.5)]]),
         across("pleatPocket", &[
             ("pleats", 1.0),
             ("fold", 2.0),

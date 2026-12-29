@@ -15,13 +15,21 @@ pub(super) const NEEDS: &[Need] = &[Need::Lengths("The hem of the sleeve, alread
 const LENGTH: Measure = cm("length", "Around the wrist, with ease", 20.0, 5.0, 80.0);
 const LAP: Measure = cm("lap", "Lap at either end", 1.75, 0.0, 6.0);
 
-pub(super) const STRAIGHT: &[Measure] = &[LENGTH, cm("width", "Width", 5.0, 1.0, 20.0), LAP, flag("folded", "In one with its inside", true)];
+pub(super) const STRAIGHT: &[Measure] = &[
+    LENGTH,
+    cm("width", "Width", 5.0, 1.0, 20.0),
+    LAP,
+    flag("folded", "In one with its inside", true),
+    cm("corner", "Lower corners cut off by", 0.0, 0.0, 8.0),
+    count("buttons", "Buttons", 1.0, 1.0, 6.0),
+];
 pub(super) const TURNED: &[Measure] = &[
     LENGTH,
     cm("width", "Width", 5.0, 1.0, 20.0),
     cm("back", "Width of the turn-back", 6.0, 1.0, 25.0),
     cm("flare", "Turn-back wider at each side by", 0.5, 0.0, 5.0),
     LAP,
+    flag("links", "Four buttonholes for cuff links", false),
 ];
 pub(super) const SHAPED: &[Measure] = &[
     LENGTH,
@@ -51,10 +59,30 @@ pub(super) fn plain(set: &Set, input: &Input) -> Result<Vec<Made>, MadeError> {
     let folded = set.on("folded");
     let (mut made, _) = straight_band("Cuff", long + 2.0 * lap, width, 0.0, folded);
     made.cutting.count = if folded { 2 } else { 4 };
+    let (far, corner) = (long + 2.0 * lap, set.get("corner"));
+    if corner > 0.0 {
+        if corner > 0.45 * far || corner > width - 0.5 {
+            return Err(MadeError::NoRoom);
+        }
+        // The edge the sleeve is sewn to stays whole; in one with the inside, both layers lose their corners.
+        let up = -width + corner;
+        let side: &[(f64, f64)] = if folded { &[(0.0, up), (corner, -width), (0.0, -width - corner), (0.0, -2.0 * width)] } else { &[(0.0, up), (corner, -width)] };
+        let right = side.iter().map(|(x, y)| pt(far - x, *y));
+        let left = side.iter().rev().map(|(x, y)| pt(*x, *y));
+        made.outline = Line::polygon([pt(0.0, 0.0), pt(far, 0.0)].into_iter().chain(right).chain(left));
+        if folded {
+            made.lines.retain(|(_, role)| *role != Role::Fold);
+            made.lines.push((straight(pt(corner, -width), pt(far - corner, -width)), Role::Fold));
+        }
+    }
     mark(&mut made, input, long, lap);
     if lap >= 0.5 {
-        made.lines.extend(cross(pt(lap + long + 0.5 * lap, -0.5 * width)));
-        made.lines.push((straight(pt(0.5 * lap, -0.5 * width), pt(0.5 * lap + 1.5, -0.5 * width)), Role::Buttonhole));
+        let buttons = set.count("buttons");
+        for k in 1..=buttons {
+            let y = -width * k as f64 / (buttons + 1) as f64;
+            made.lines.extend(cross(pt(lap + long + 0.5 * lap, y)));
+            made.lines.push((straight(pt(0.5 * lap, y), pt(0.5 * lap + 1.5, y)), Role::Buttonhole));
+        }
     }
     Ok(vec![made])
 }
@@ -68,7 +96,12 @@ pub(super) fn turned(set: &Set, input: &Input) -> Result<Vec<Made>, MadeError> {
     let mut made = straight_grain(Made::new("Cuff", Line::polygon(corners), 4));
     made.lines.push((straight(pt(0.0, width), pt(far, width)), Role::Fold));
     mark(&mut made, input, long, lap);
-    if lap >= 0.5 {
+    if set.on("links") {
+        // Closed, the four lie on each other: at both ends of the wrist, in the middle of the cuff and of its turn-back.
+        for y in [0.5 * width, width + 0.5 * back] {
+            made.lines.extend([lap, lap + long].map(|x| (straight(pt(x - 0.75, y), pt(x + 0.75, y)), Role::Buttonhole)));
+        }
+    } else if lap >= 0.5 {
         made.lines.extend(cross(pt(lap + long + 0.5 * lap, 0.5 * width)));
         made.lines.push((straight(pt(0.5 * lap, 0.5 * width), pt(0.5 * lap + 1.5, 0.5 * width)), Role::Buttonhole));
     }

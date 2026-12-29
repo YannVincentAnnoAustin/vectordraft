@@ -23,7 +23,8 @@ fn kind(k: made::Kind) -> Kind {
             made::Unit::Count => number(Unit::Count),
             made::Unit::Flag => Entry::Tick(m.start > 0.5),
         };
-        Field { key: m.key, label: m.label, entry, with: None }
+        let with = matches!(m.key, "over" | "shorter").then_some(("elastic", 1));
+        Field { key: m.key, label: m.label, entry, with }
     };
     let (chapter, about) = said(k);
     Kind { key: k.key(), label: k.label(), chapter, about, asks, fields: k.measures().iter().map(field).collect() }
@@ -79,6 +80,7 @@ fn german(name: &str) -> &str {
     match name {
         "Bias strip" => "Schrägstreifen",
         "Cuff" => "Manschette",
+        "Elastic" => "Gummiband",
         "Flounce" => "Volant",
         "Godet" => "Godet",
         "Peplum" => "Schößchen",
