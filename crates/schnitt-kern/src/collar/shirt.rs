@@ -16,7 +16,7 @@ const PAST: f64 = 2.0;
 
 /// The seam that comes down from the centre back, raised there, to its lowest place near the front, and
 /// rises a little to the centre front.
-pub(super) fn swayed(whole: f64, raise: f64, front: f64) -> Result<Line, CollarError> {
+pub(crate) fn swayed(whole: f64, raise: f64, front: f64) -> Result<Line, CollarError> {
     let of = |w: f64| {
         let (back, far) = (Point::new(0.0, -raise), w - DIP);
         let dip = Point::new(-far, 0.0);
@@ -29,7 +29,7 @@ pub(super) fn swayed(whole: f64, raise: f64, front: f64) -> Result<Line, CollarE
 
 /// The front edge from `from` to the corner, and the outer edge from there to `top` at the centre back. The
 /// corner is moved to the front along `on`, square to that is the front edge without it.
-pub(super) fn edges(set: &Settings, from: Point, on: Vec2, top: Point, more: f64) -> Result<[Line; 2], CollarError> {
+pub(crate) fn edges(set: &Settings, from: Point, on: Vec2, top: Point, more: f64) -> Result<[Line; 2], CollarError> {
     let (long, point) = (set.get(F::Front), set.get(F::Point));
     let high = (long * long - point * point).max(0.0).sqrt();
     if high < 0.5 {
@@ -44,11 +44,11 @@ pub(super) fn edges(set: &Settings, from: Point, on: Vec2, top: Point, more: f64
 }
 
 /// Where the outer corner of a collar with these edges is.
-pub(super) fn corner_of(edges: &[Line; 2]) -> Point {
+pub(crate) fn corner_of(edges: &[Line; 2]) -> Point {
     first(&edges[1]).unwrap_or_default()
 }
 
-pub(super) fn shirt(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
+pub(crate) fn shirt(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
     let neck = necks(front, back, set)?;
     let parts = if set.kind == Kind::Shirt { one_piece(&neck, set)? } else { two_pieces(&neck, set)? };
     let [front, back] = neck.changed;

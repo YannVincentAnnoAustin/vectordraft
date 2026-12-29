@@ -15,28 +15,28 @@ const ACCURACY: f64 = 1e-10;
 const FLAT: f64 = 1e-6;
 
 /// The length of a line, finer than [`crate::measure::length`].
-pub(super) fn long(line: &Line) -> f64 {
+pub(crate) fn long(line: &Line) -> f64 {
     line.iter_segments().map(|s| s.arclen(ACCURACY)).sum()
 }
 
 /// `v` turned by a quarter against the clock, as seen on the page.
-pub(super) fn left(v: Vec2) -> Vec2 {
+pub(crate) fn left(v: Vec2) -> Vec2 {
     Vec2::new(v.y, -v.x)
 }
 
 /// `v` turned by `degrees` with the clock, as seen on the page.
-pub(super) fn turned(v: Vec2, degrees: f64) -> Vec2 {
+pub(crate) fn turned(v: Vec2, degrees: f64) -> Vec2 {
     let (sin, cos) = degrees.to_radians().sin_cos();
     Vec2::new(cos * v.x - sin * v.y, sin * v.x + cos * v.y)
 }
 
 /// `v` moved by `by` without its shift.
-pub(super) fn way(by: Affine, v: Vec2) -> Vec2 {
+pub(crate) fn way(by: Affine, v: Vec2) -> Vec2 {
     by * v.to_point() - by * Point::ZERO
 }
 
 /// The curve that leaves `a` along `u` and comes to `b` along `v`, with the handles of an arc.
-pub(super) fn arc(a: Point, u: Vec2, b: Point, v: Vec2) -> CubicBez {
+pub(crate) fn arc(a: Point, u: Vec2, b: Point, v: Vec2) -> CubicBez {
     let (u, v) = (u.normalize(), v.normalize());
     let angle = u.cross(v).atan2(u.dot(v)).abs();
     let chord = a.distance(b);
@@ -46,23 +46,23 @@ pub(super) fn arc(a: Point, u: Vec2, b: Point, v: Vec2) -> CubicBez {
 }
 
 /// The curve from `a` to `b` that leaves along the way to `x` and arrives from there.
-pub(super) fn round(a: Point, x: Point, b: Point) -> CubicBez {
+pub(crate) fn round(a: Point, x: Point, b: Point) -> CubicBez {
     CubicBez::new(a, a.lerp(x, 2.0 / 3.0), b.lerp(x, 2.0 / 3.0), b)
 }
 
 /// The curve from `a` to `b` through `at` halfway, which comes to `b` along `v`, over `share` of the way.
-pub(super) fn through(a: Point, at: Point, b: Point, (v, share): (Vec2, f64)) -> CubicBez {
+pub(crate) fn through(a: Point, at: Point, b: Point, (v, share): (Vec2, f64)) -> CubicBez {
     let p2 = b - share * a.distance(b) * v.normalize();
     let sum = (8.0 * at.to_vec2() - a.to_vec2() - b.to_vec2()) / 3.0;
     CubicBez::new(a, (sum - p2.to_vec2()).to_point(), p2, b)
 }
 
-pub(super) fn straight(a: Point, b: Point) -> CubicBez {
+pub(crate) fn straight(a: Point, b: Point) -> CubicBez {
     CubicBez::new(a, a, b, b)
 }
 
 /// Curves that follow each other as one open line. Where it goes on in its direction there is no corner.
-pub(super) fn line(curves: impl IntoIterator<Item = CubicBez>) -> Line {
+pub(crate) fn line(curves: impl IntoIterator<Item = CubicBez>) -> Line {
     let mut nodes: Vec<Node> = vec![];
     for c in curves {
         match nodes.last_mut() {
@@ -79,13 +79,13 @@ pub(super) fn line(curves: impl IntoIterator<Item = CubicBez>) -> Line {
 }
 
 /// Lines that follow each other as one.
-pub(super) fn joined(lines: &[&Line]) -> Line {
+pub(crate) fn joined(lines: &[&Line]) -> Line {
     line(lines.iter().flat_map(|l| l.iter_segments()))
 }
 
 /// The outline made of lines that follow each other, the last one leading back to the first. What is
 /// missing between two of them is drawn straight.
-pub(super) fn ring(lines: &[&Line]) -> Line {
+pub(crate) fn ring(lines: &[&Line]) -> Line {
     let mut curves: Vec<CubicBez> = vec![];
     for c in lines.iter().flat_map(|l| l.iter_segments()).filter(|c| c.p0.distance(c.p3) > SAME) {
         if let Some(last) = curves.last().map(|l| l.p3).filter(|p| p.distance(c.p0) > SAME) {
@@ -109,7 +109,7 @@ pub(super) fn ring(lines: &[&Line]) -> Line {
 }
 
 /// The line `width` beside `of`, on its left as it runs, seen on the page.
-pub(super) fn parallel(of: &Line, width: f64) -> Option<Line> {
+pub(crate) fn parallel(of: &Line, width: f64) -> Option<Line> {
     if width <= 0.0 {
         return (width == 0.0).then(|| of.clone());
     }
@@ -118,20 +118,20 @@ pub(super) fn parallel(of: &Line, width: f64) -> Option<Line> {
 }
 
 /// The place `cm` along an open line.
-pub(super) fn along(line: &Line, cm: f64) -> Option<Point> {
+pub(crate) fn along(line: &Line, cm: f64) -> Option<Point> {
     let to = line.nodes.len().checked_sub(1)?;
     Some(place_on(line, &Seam { from: 0, to, start: first(line)?, end: last(line)?, length: 0.0 }, cm))
 }
 
 /// An open line up to the place `cm` along it, and from there.
-pub(super) fn parted(line: &Line, cm: f64) -> Option<[Line; 2]> {
+pub(crate) fn parted(line: &Line, cm: f64) -> Option<[Line; 2]> {
     let parts = divide_at(line, &[along(line, cm)?]);
     let [a, b] = parts.as_slice() else { return None };
     Some([a.clone(), b.clone()])
 }
 
 /// `outline` with its corner at `at` rounded; as it is without a reach.
-pub(super) fn rounded(outline: Line, at: Point, reach: f64) -> Result<Line, CollarError> {
+pub(crate) fn rounded(outline: Line, at: Point, reach: f64) -> Result<Line, CollarError> {
     if reach <= 0.0 {
         return Ok(outline);
     }
@@ -140,20 +140,20 @@ pub(super) fn rounded(outline: Line, at: Point, reach: f64) -> Result<Line, Coll
 }
 
 /// The direction an open line leaves in, and the one it arrives in.
-pub(super) fn ends(line: &Line) -> Option<(Vec2, Vec2)> {
+pub(crate) fn ends(line: &Line) -> Option<(Vec2, Vec2)> {
     Some((directions(line, 0).1?, directions(line, line.nodes.len().checked_sub(1)?).0?))
 }
 
-pub(super) fn first(line: &Line) -> Option<Point> {
+pub(crate) fn first(line: &Line) -> Option<Point> {
     line.nodes.first().map(|n| n.p)
 }
 
-pub(super) fn last(line: &Line) -> Option<Point> {
+pub(crate) fn last(line: &Line) -> Option<Point> {
     line.nodes.last().map(|n| n.p)
 }
 
 /// Where `f`, which rises between `low` and `high`, is 0.
-pub(super) fn solve((mut low, mut high): (f64, f64), f: impl Fn(f64) -> f64) -> Option<f64> {
+pub(crate) fn solve((mut low, mut high): (f64, f64), f: impl Fn(f64) -> f64) -> Option<f64> {
     if !(f(low) <= 0.0 && f(high) >= 0.0) {
         return None;
     }

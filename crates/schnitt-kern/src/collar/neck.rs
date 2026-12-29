@@ -19,14 +19,14 @@ const LEAST: f64 = 1.0;
 const LOW: f64 = 0.5;
 
 /// How long half of the neck is, whichever way the piece lies and whether it is half a piece or a whole one.
-pub(super) fn half_length(half: Half<'_>) -> Result<f64, CollarError> {
+pub(crate) fn half_length(half: Half<'_>) -> Result<f64, CollarError> {
     let outline = &half.piece.outline;
     let s = *seams(outline).get(half.neck).filter(|_| outline.closed).ok_or(CollarError::NoOutline)?;
     Ok(if (s.start.y - s.end.y).abs() < LEVEL { 0.5 * s.length } else { s.length })
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct Body {
+pub(crate) struct Body {
     pub outline: Line,
     /// For each segment, the piece's own it lies on or takes the place of.
     from: Vec<Option<usize>>,
@@ -44,15 +44,19 @@ pub(super) struct Body {
 
 impl Body {
     pub fn new(half: Half<'_>, past: f64) -> Result<Self, CollarError> {
-        let old = &half.piece.outline;
-        let s = *seams(old).get(half.neck).filter(|_| old.closed && old.nodes.len() > 3).ok_or(CollarError::NoOutline)?;
+        let s = *seams(&half.piece.outline).get(half.neck).ok_or(CollarError::NoOutline)?;
         if (s.start.y - s.end.y).abs() < LEVEL {
             return Err(CollarError::WholePiece);
         }
+        Self::with_shoulder(half, past, s.start.y < s.end.y)
+    }
+
+    /// The same however the piece lies on the page: `against` when its neck starts at the shoulder.
+    pub fn with_shoulder(half: Half<'_>, past: f64, against: bool) -> Result<Self, CollarError> {
+        let old = &half.piece.outline;
+        let s = *seams(old).get(half.neck).filter(|_| old.closed && old.nodes.len() > 3).ok_or(CollarError::NoOutline)?;
         let n = old.nodes.len();
         let own: Vec<Option<usize>> = (0..n).map(Some).collect();
-        // The shoulder is the end farther up on the page.
-        let against = s.start.y < s.end.y;
         let (mut outline, mut from) = if against { turned_back(old, &own) } else { (old.clone(), own) };
         let first = if against { n - 1 - s.to } else { s.from };
         let top = if s.to > s.from { s.to - s.from } else { s.to + n - s.from };
@@ -270,14 +274,14 @@ impl Body {
 }
 
 /// Front and back with their necks as wide and deep as `set` says, and how long half of each neck is.
-pub(super) struct Necks {
+pub(crate) struct Necks {
     pub front: f64,
     pub back: f64,
     pub changed: [Option<Changed>; 2],
 }
 
 /// How long half of the neck is once it is `wider` and `lower`, and the piece where that changes it.
-pub(super) fn one_neck(half: Half<'_>, wider: f64, lower: f64, past: f64) -> Result<(f64, Option<Changed>), CollarError> {
+pub(crate) fn one_neck(half: Half<'_>, wider: f64, lower: f64, past: f64) -> Result<(f64, Option<Changed>), CollarError> {
     if wider <= 0.0 && lower <= 0.0 && past <= 0.0 {
         return Ok((half_length(half)?, None));
     }
@@ -287,7 +291,7 @@ pub(super) fn one_neck(half: Half<'_>, wider: f64, lower: f64, past: f64) -> Res
     Ok((long(&neck), body.is_changed().then(|| body.changed(half, &neck))))
 }
 
-pub(super) fn necks(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Necks, CollarError> {
+pub(crate) fn necks(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Necks, CollarError> {
     let wider = set.get(F::Wider);
     let (front, new_front) = one_neck(front, wider, set.get(F::LowerFront), set.get(F::Past))?;
     let (back, new_back) = one_neck(back, wider, set.get(F::LowerBack), 0.0)?;

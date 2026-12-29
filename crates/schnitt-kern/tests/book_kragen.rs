@@ -1,0 +1,108 @@
+//! Collars and hoods of the books that are more than a neck's length and a few heights. The pieces are invented.
+
+#![allow(clippy::unwrap_used)]
+
+use kurbo::{Affine, Point, Shape};
+use schnitt_kern::book::*;
+use schnitt_kern::measure::{area, length, seams, segment_length};
+use schnitt_kern::shape::crosses_itself;
+use schnitt_kern::{Line, Node, Piece};
+
+#[allow(dead_code)]
+#[path = "book/bodies.rs"]
+mod bodies;
+#[path = "book/show.rs"]
+mod show;
+#[allow(dead_code)]
+#[path = "book/variants.rs"]
+mod variants;
+use bodies::{NECK, back, front};
+use variants::{Way, click, laid, said, set, ways};
+
+/// The front and the back of a jacket.
+fn jacket() -> [Piece; 2] {
+    [front(), back()].map(|mut p| {
+        p.outline.nodes.iter_mut().filter(|n| n.p.y > 42.0).for_each(|n| *n = Node::corner((n.p.x, n.p.y + 26.0)));
+        p
+    })
+}
+
+type Set = &'static [(&'static str, f64)];
+
+fn cases() -> Vec<(&'static str, Set)> {
+    vec![
+        ("slipOn", &[]),
+        ("slipOn", &[("facing", 1.0), ("upper", 0.0), ("round", 1.0)]),
+        ("spade", &[]),
+        ("spade", &[("facing", 0.0), ("begin", 38.0)]),
+        ("wideShawl", &[]),
+        ("doubleCollar", &[]),
+        ("doubleCollar", &[("upper", 0.0), ("overlap", 0.0), ("wider", 1.0)]),
+        ("plastron", &[]),
+        ("plastron", &[("band", 0.0), ("long", 10.0)]),
+        ("wideShawl", &[("facing", 0.0), ("under", 9.0), ("begin", 40.0)]),
+    ]
+}
+
+fn group() -> &'static Group {
+    Group::of("collar").unwrap()
+}
+
+fn work(key: &str, values: &[(&str, f64)], pieces: &[Piece; 2], way: Way) -> Result<Outcome, String> {
+    let k = group().kind(key).unwrap();
+    let laid = [0, 1].map(|i| laid(&pieces[i], way));
+    let input = variants::input(&laid, [0, 1].map(|i| vec![click(i, &pieces[i], NECK, 0.5, way)]).to_vec());
+    let made = group().work(k, &set(k, values), &input);
+    if let Ok(made) = &made {
+        let way = ways().iter().position(|w| w.0 == way.0 && w.1 == way.1).unwrap();
+        if way == 0 {
+            let name: String = values.iter().map(|(k, v)| format!("-{k}{v}")).collect();
+            show::show(&format!("{key}{name}"), &input, made);
+        }
+    }
+    made
+}
+
+fn measures(o: &Outcome) -> Vec<f64> {
+    let sum = |lines: &[Drawn]| lines.iter().map(|d| length(&d.line)).sum::<f64>();
+    let changes = o.changes.iter().flat_map(|c| [c.outline.as_ref().map_or(0.0, area), sum(&c.lines), c.notches.len() as f64]);
+    let parts = o.parts.iter().flat_map(|p| [area(&p.outline), length(&p.outline), sum(&p.lines), p.notches.len() as f64]);
+    changes.chain(parts).chain(o.says.iter().map(|s| s.value)).collect()
+}
+
+/// Everything comes out whole, and the same however the pieces lie.
+#[test]
+fn the_same_comes_out_whole_in_all_ways() {
+    let only = std::env::var("ONLY").ok();
+    let mut bad = vec![];
+    for (key, values) in cases().into_iter().filter(|(k, _)| only.as_deref().is_none_or(|o| o == *k)) {
+        let mut first: Option<Vec<f64>> = None;
+        for (i, way) in ways().into_iter().enumerate() {
+            let made = match work(key, values, &jacket(), way) {
+                Ok(made) => made,
+                Err(e) => {
+                    bad.push(format!("{key} {values:?} {i}: {e}"));
+                    continue;
+                }
+            };
+            assert!(!made.parts.is_empty() || !made.changes.is_empty(), "{key}");
+            for l in made.changes.iter().filter_map(|c| c.outline.as_ref()).chain(made.parts.iter().map(|p| &p.outline)) {
+                assert!(l.closed && !crosses_itself(l), "{key} {values:?} {i}");
+            }
+            for c in made.changes.iter().filter(|c| c.outline.is_some()) {
+                assert_eq!(c.outline.as_ref().unwrap().segments(), c.segments.len(), "{key}");
+            }
+            for p in &made.parts {
+                assert!(p.from.as_ref().is_none_or(|(_, s)| s.len() == p.outline.segments()), "{key} {}", p.name);
+                assert!(p.notches.iter().all(|n| p.outline.nearest(*n).unwrap().distance < 1e-3), "{key} {values:?} {}: {:?}", p.name, p.notches);
+            }
+            let all = measures(&made);
+            let first = first.get_or_insert_with(|| all.clone());
+            assert_eq!(first.len(), all.len(), "{key} {i}");
+            for (a, b) in first.iter().zip(&all) {
+                assert!((a - b).abs() < 1e-3, "{key} {values:?} {i}: {first:?} {all:?}");
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}

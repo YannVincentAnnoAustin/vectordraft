@@ -10,16 +10,16 @@ use crate::facing::FacingError;
 use crate::lapel::LapelError;
 use crate::shape::{Line, Piece};
 
-mod curve;
+pub(crate) mod curve;
 mod cut_on;
 mod flat;
 mod hood;
 mod kind;
-mod laid;
-mod neck;
-mod shawl;
-mod shirt;
-mod stand;
+pub(crate) mod laid;
+pub(crate) mod neck;
+pub(crate) mod shawl;
+pub(crate) mod shirt;
+pub(crate) mod stand;
 mod wide;
 
 pub use kind::{Entry, Field, Kind, Settings, Tick};
@@ -114,13 +114,13 @@ pub struct Part {
 }
 
 impl Part {
-    fn new(what: What, outline: Line, sewn: Line) -> Self {
+    pub(crate) fn new(what: What, outline: Line, sewn: Line) -> Self {
         Self { what, outline, sewn, roll: None, joins: None, centre: None, fold: false, notches: vec![], grain: Vec2::new(0.0, 1.0) }
     }
 
     /// With its centre from `a` to `b`: upper layers and stands lie on the fold and with the grain
     /// there, the under collar on the bias with a seam.
-    fn centred(mut self, a: Point, b: Point) -> Self {
+    pub(crate) fn centred(mut self, a: Point, b: Point) -> Self {
         self.centre = Some(Line::polyline([a, b]));
         self.fold = self.what != What::UnderCollar;
         let along = (b - a).normalize();
@@ -129,7 +129,7 @@ impl Part {
         self
     }
 
-    fn turned(mut self, by: Affine) -> Self {
+    pub(crate) fn turned(mut self, by: Affine) -> Self {
         (self.outline, self.sewn) = (self.outline.turned(by), self.sewn.turned(by));
         self.roll = self.roll.map(|l| l.turned(by));
         self.joins = self.joins.map(|l| l.turned(by));

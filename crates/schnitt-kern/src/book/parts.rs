@@ -23,7 +23,7 @@ fn kind(k: made::Kind) -> Kind {
             made::Unit::Count => number(Unit::Count),
             made::Unit::Flag => Entry::Tick(m.start > 0.5),
         };
-        Field { key: m.key, label: m.label, entry, with: None }
+        Field { key: m.key, label: m.label, entry, with: None, starts: None }
     };
     let (chapter, about) = said(k);
     Kind { key: k.key(), label: k.label(), chapter, about, asks, fields: k.measures().iter().map(field).collect() }
