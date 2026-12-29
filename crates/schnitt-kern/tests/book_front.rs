@@ -74,6 +74,21 @@ fn cases() -> Vec<Case> {
         case("hiddenPlacket", &[("way", 2.0), ("width", 3.5), ("less", 0.0), ("first", 6.0), ("spacing", 9.0)], coat(), mid),
         case("hiddenPlacket", &[("way", 1.0), ("width", 4.0), ("less", 0.0), ("buttons", 4.0), ("spacing", 10.0), ("stop", 24.0)], coat(), mid),
         case("hiddenPlacket", &[("width", 2.0), ("less", 0.2), ("buttons", 4.0), ("apart", 1.0)], coat(), mid),
+        case("sleeveSlit", &[("whole", 1.0), ("length", 12.0), ("cap", 2.5), ("point", 1.5)], vec![sleeve()], &[&[(0, 2, 0.8)]]),
+        case("sleeveSlit", &[("length", 21.0), ("cap", 4.0), ("share", 50.0), ("buttons", 2.0)], vec![sleeve()], &[&[(0, 2, 0.8)]]),
+        case(
+            "neckSlit",
+            &[("length", 36.0), ("width", 6.0), ("pointed", 0.0), ("shut", 0.0), ("edge", 1.0), ("pleat", 6.0), ("first", 5.0), ("last", 12.0)],
+            coat(),
+            mid,
+        ),
+        case(
+            "frontBand",
+            &[("way", 1.0), ("width", 7.0), ("collar", 7.0), ("closed", 1.0), ("round", 1.5), ("first", 1.5), ("last", 2.0)],
+            coat(),
+            mid,
+        ),
+        case("frontBand", &[("way", 1.0), ("width", 7.0), ("collar", 8.0), ("closed", 1.0), ("buttons", 4.0), ("first", 14.0), ("last", 2.0)], coat(), mid),
     ]
 }
 
