@@ -48,7 +48,7 @@ const TURNS: &str = "The curve has no room here. Change where it begins or ends"
 pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let (t, given) = w.taken(0).ok_or(MOVE)?;
     let mut f = Front::clicked(w, (t, given))?;
-    let (begin, step, over) = (w.get("begin"), w.get("step"), w.get("over"));
+    let (begin, step) = (w.get("begin"), w.get("step"));
     let shape = w.count("shape");
     let [neck, own, low] = f.e.sides();
     if begin > f.e.length - 1.0 {

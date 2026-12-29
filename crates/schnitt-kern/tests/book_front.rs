@@ -70,6 +70,10 @@ fn cases() -> Vec<Case> {
         case("zipEdge", &[], coat(), mid),
         case("zipEdge", &[("whole", 0.0), ("collar", 7.0), ("slope", 1.0)], coat(), mid),
         case("zipEdge", &[("teeth", 1.0), ("guard", 0.0)], coat(), mid),
+        case("buttons", &[("centre", 7.5), ("beside", 1.3), ("count", 2.0), ("first", 30.0), ("last", 26.0)], coat(), mid),
+        case("hiddenPlacket", &[("way", 2.0), ("width", 3.5), ("less", 0.0), ("first", 6.0), ("spacing", 9.0)], coat(), mid),
+        case("hiddenPlacket", &[("way", 1.0), ("width", 4.0), ("less", 0.0), ("buttons", 4.0), ("spacing", 10.0), ("stop", 24.0)], coat(), mid),
+        case("hiddenPlacket", &[("width", 2.0), ("less", 0.2), ("buttons", 4.0), ("apart", 1.0)], coat(), mid),
     ]
 }
 

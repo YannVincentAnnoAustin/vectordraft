@@ -71,7 +71,7 @@ impl Front {
 }
 
 /// What becomes of the piece that was clicked once `e` has its new outline: lines that were cut off are gone.
-fn changed(w: &Work<'_>, t: &Taken, e: &Edge) -> Result<Change, String> {
+pub(super) fn changed(w: &Work<'_>, t: &Taken, e: &Edge) -> Result<Change, String> {
     let mut change = e.change(t.piece);
     let new = change.outline.as_ref().ok_or(MOVE)?;
     let inner = Base::new(w, t.piece, &[])?.inner(new);
