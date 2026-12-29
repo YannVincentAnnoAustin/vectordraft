@@ -38,6 +38,18 @@ pub fn with_line(line: Line) -> Piece {
     Piece { inner: vec![line], ..darted() }
 }
 
+/// The same with two level lines on it.
+pub fn marked() -> Piece {
+    let level = |y: f64, ends: [(f64, f64); 2]| ends.map(|(a, z)| Line::polyline([(a, y), (z, y)]));
+    let [a, b] = level(19.0, [(0.0, 9.9), (10.3, 21.0)]);
+    let [c, d] = level(36.0, [(0.0, 8.7), (10.9, 25.3)]);
+    Piece { inner: vec![a, b, c, d], ..darted() }
+}
+
+fn lines(kind: &'static str, set: &'static [(&'static str, f64)]) -> Case {
+    Case { pieces: vec![marked()], ..front(kind, set) }
+}
+
 /// What a function is tried with: the clicks are a piece and a place for each ask, or a line of the first piece.
 pub struct Case {
     pub kind: &'static str,
@@ -160,6 +172,18 @@ pub fn cases() -> Vec<Case> {
             vec![vec![(0, Point::new(0.0, 25.0))], vec![(0, Point::new(22.7, 35.0))]],
         ),
         case("seamFan", &[("count", 6.0), ("open", 5.0)], vec![smooth()], vec![vec![(0, Point::new(13.0, 2.0))], vec![(0, Point::new(0.0, 25.0))]]),
+        lines("bustGathers", &[]),
+        lines("bustGathers", &[("form", 1.0)]),
+        lines("bustGathers", &[("form", 2.0)]),
+        lines("roundYoke", &[]),
+        lines("wrapFront", &[]),
+        lines("wrapFront", &[("form", 1.0)]),
+        lines("bustTucks", &[]),
+        lines("bustTucks", &[("form", 1.0)]),
+        lines("pleatClosure", &[]),
+        lines("heartInsert", &[]),
+        lines("drapedFront", &[]),
+        case("stolePleat", &[], vec![marked(), blade()], vec![vec![(0, Point::new(4.0, 25.0))], vec![(1, Point::new(4.0, 25.0))]]),
         own("bustGathers", &[("more", 3.0)], &[(6.0, 43.6), (6.0, 26.0), (14.0, 25.0), (25.8, 27.0)]),
     ]
 }

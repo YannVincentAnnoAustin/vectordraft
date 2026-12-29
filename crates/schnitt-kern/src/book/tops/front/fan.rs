@@ -1,6 +1,6 @@
 //! Width between two seams: one gets longer and is gathered, the other one stays or opens as well.
 
-use kurbo::{Affine, Shape, Vec2};
+use kurbo::{Affine, Vec2};
 
 use super::BUST;
 use super::cuts::{dot, region};

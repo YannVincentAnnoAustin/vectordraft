@@ -3,14 +3,14 @@
 
 use kurbo::{Affine, Point, Vec2};
 
-use crate::book::darts::shared::{Res, kept, said};
-use crate::book::shape::torso::{Role, Torso, inner, trimmed};
+use crate::book::darts::shared::{Res, kept, on_cloth, said};
+use crate::book::shape::torso::{Role, Torso};
 use crate::book::{Change, Drawn, NO_ROOM, Part, Work};
 use crate::bridge::{Bit, Join};
 use crate::closed::{OpenDart, open_darts};
 use crate::cut::leg;
 use crate::flat::{Cone, Flat};
-use crate::lay_on::run::{far_along, long, start};
+use crate::lay_on::run::{end, far_along, hit, part, start};
 use crate::shape::{Line, Node};
 use crate::split::moved;
 
@@ -149,7 +149,7 @@ impl<'a> Bust<'a> {
             return Ok(d.0);
         }
         let hem = self.t.run(Role::Hem);
-        let cm = crate::lay_on::run::hit(&hem, self.tip, Vec2::new(0.0, 1.0)).ok_or(NO_ROOM)?;
+        let cm = hit(&hem, self.tip, Vec2::new(0.0, 1.0)).ok_or(NO_ROOM)?;
         Ok(self.role(Role::Hem)[0] + cm)
     }
 
@@ -186,8 +186,8 @@ impl<'a> Bust<'a> {
         let mut lines: Vec<Drawn> = vec![];
         for (l, m) in &moves {
             let own = self.t.base.inner(&self.t.base.piece.outline);
-            let cut = own.into_iter().flat_map(|i| crate::book::darts::shared::on_cloth(&i.line, l)).map(|l| kept(l.turned(*m)));
-            lines.extend(cut);
+            let cut = own.into_iter().flat_map(|i| on_cloth(&i.line, l)).flat_map(|i| on_cloth(&i.turned(*m), &line));
+            lines.extend(cut.map(kept));
         }
         let mut part = self.t.base.part(name, line, lines, &back);
         part.grain = Some((crate::book::clicks::within(&part.outline), self.down()));
@@ -219,11 +219,6 @@ pub fn notch_on(t: &Torso<'_>, [a, b]: [f64; 2], place: &dyn Fn(Point) -> f64) -
     b - share * (b - a)
 }
 
-/// The lines of a piece where its `moves` took them, without what lies on no cloth of `new`.
-pub fn carried(lines: Vec<crate::book::Inner>, moves: &Moves, new: &Line) -> Vec<Line> {
-    trimmed(inner(lines, moves), new).into_iter().map(|i| i.line).collect()
-}
-
 impl Open<'_> {
     /// Where a part of the edge begins and ends.
     pub fn role(&self, r: Role) -> [f64; 2] {
@@ -243,7 +238,7 @@ impl Open<'_> {
 
     /// The two ends of the edge at the opening: that of the edge before it, and where it goes on behind it.
     pub fn mouth(&self) -> [Point; 2] {
-        [crate::lay_on::run::end(&self.flat.edge), start(&self.flat.edge)]
+        [end(&self.flat.edge), start(&self.flat.edge)]
     }
 
     /// The turn that lays the edge behind the opening onto that before it. Its inverse lays the first onto the second.
@@ -273,7 +268,7 @@ impl Open<'_> {
         let mut out = vec![];
         for w in cuts.windows(2) {
             let [x, y] = w else { continue };
-            let line = crate::lay_on::run::part(&self.flat.edge, *x, *y).ok_or(NO_ROOM)?;
+            let line = part(&self.flat.edge, *x, *y).ok_or(NO_ROOM)?;
             let join = if (y - b).abs() < 1e-9 { last } else { self.join(self.at + y) };
             out.push(Bit::new(line.turned(by), join));
         }
@@ -302,9 +297,5 @@ impl Open<'_> {
     /// The place on the edge nearest to `p`.
     pub fn place(&self, p: Point) -> f64 {
         (self.at + far_along(&self.flat.edge, p)).rem_euclid(self.whole)
-    }
-
-    pub fn length(&self) -> f64 {
-        long(&self.flat.edge)
     }
 }

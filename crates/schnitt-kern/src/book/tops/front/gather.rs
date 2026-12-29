@@ -4,15 +4,15 @@
 use kurbo::{Affine, Point, Vec2};
 
 use super::bust::{Bust, Moves, Open, REACH};
-use super::cuts::{Course, Extra, Widths, plain, region, slash, wide};
+use super::cuts::{Course, Extra, Slashed, Widths, plain, region, slash, wide};
 use super::{BUST, FRONT};
-use crate::book::darts::shared::{Res, on_cloth};
-use crate::book::shape::torso::Role;
-use crate::book::{Ask, Drawn, Field, Kind, Look, NO_ROOM, Outcome, Pick, Unit, Work};
+use crate::book::darts::shared::{Base, Res, names, on_cloth};
+use crate::book::shape::torso::{Role, Torso};
+use crate::book::{Ask, Field, Kind, NO_ROOM, Outcome, Pick, Unit, Work};
 use crate::bridge::{Bit, Join, bridged, outline, wedge};
-use crate::lay_on::run::{at, chain, end, far_along, hit, long, part, pulled_at_start, start, straight};
+use crate::lay_on::run::{at, chain, end, far_along, hit, long, part, pulled, pulled_at_start, start, straight};
 use crate::shape::{Line, Node, backwards};
-use crate::split::crossings;
+use crate::split::{crossings, darts};
 
 const FORMS: &[(&str, &str)] =
     &[("round", "Seam from the Neck to the Side"), ("slash", "Slash at the Centre"), ("waist", "One Side of the Waist Dart"), ("own", "My Own Line")];
@@ -70,10 +70,7 @@ pub fn noted(out: &mut Outcome, b: &Bust<'_>) {
     if b.led {
         out.notes.push("The darts were led on to the bust point first, where the longer one ends");
     }
-    if b.t.base.given.piece.inner.len() > crate::split::darts(&b.t.base.given.piece).len() + 40 {
-        return;
-    }
-    if crate::split::darts(&b.t.base.given.piece).iter().any(|d| d.other.is_some()) {
+    if darts(&b.t.base.given.piece).iter().any(|d| d.other.is_some()) {
         out.notes.push("The dart drawn inside the piece stayed as it is. To use it, cut the piece at the waist first");
     }
 }
@@ -160,7 +157,7 @@ fn round(w: &Work<'_>, b: &Bust<'_>) -> Res<Outcome> {
 }
 
 /// What comes of a slash: the front changed.
-pub fn slashed(b: &Bust<'_>, made: &super::cuts::Slashed) -> Outcome {
+pub fn slashed(b: &Bust<'_>, made: &Slashed) -> Outcome {
     let mut out = Outcome::default();
     out.changes.push(b.change(&made.outline, &made.moves));
     out
@@ -189,7 +186,7 @@ fn at_centre(w: &Work<'_>, b: &Bust<'_>) -> Res<Outcome> {
     Ok(gathered(b, &made))
 }
 
-fn gathered(b: &Bust<'_>, made: &super::cuts::Slashed) -> Outcome {
+fn gathered(b: &Bust<'_>, made: &Slashed) -> Outcome {
     let mut out = slashed(b, made);
     out.say(GATHER_TO, long(&made.plain), Unit::Cm);
     out.say(GATHER_FROM, long(&made.wide), Unit::Cm);
@@ -203,7 +200,7 @@ fn waist(w: &Work<'_>, b: &Bust<'_>) -> Res<Outcome> {
     let o = b.open(h, b.role(Role::Centre)[0] + 0.1)?;
     let [inner, outer] = [o.mouth()[1], o.mouth()[0]];
     let (count, by) = (w.count("cuts"), w.get("more"));
-    let ([s0, s1], [_, _]) = (b.role(Role::Side), b.role(Role::Hem));
+    let [s0, s1] = b.role(Role::Side);
     let leg = straight(b.tip, outer);
     let (side, whole) = (o.arc(s0, s1)?, long(&leg));
     let share = |k: usize| k as f64 / (count + 1) as f64;
@@ -246,10 +243,7 @@ fn waist(w: &Work<'_>, b: &Bust<'_>) -> Res<Outcome> {
     }
     let mut out = Outcome::default();
     let new = outline(&bits, REACH);
-    let mut change = b.change(&new, &moves);
-    change.notches = vec![b.point_on_page(b.tip.lerp(inner, 0.02)), b.point_on_page(b.tip.lerp(inner, 0.98))];
-    change.notches.clear();
-    out.changes.push(change);
+    out.changes.push(b.change(&new, &moves));
     out.say(GATHER_TO, b.tip.distance(inner), Unit::Cm);
     out.say(GATHER_FROM, long(&gathers), Unit::Cm);
     out.say("Side seam before and after", b.long(Role::Side), Unit::Cm);
@@ -274,7 +268,7 @@ fn drawn(o: &Open<'_>, line: &Line) -> Option<(Line, [bool; 2])> {
         if gap.hypot() > 2.0 {
             return None;
         }
-        all = chain(&[&crate::lay_on::run::pulled(&all, gap * 0.5), &pulled_at_start(&l, gap * -0.5)]);
+        all = chain(&[&pulled(&all, gap * 0.5), &pulled_at_start(&l, gap * -0.5)]);
     }
     let on = |p: Point| o.flat.edge.nearest(p).filter(|n| n.distance < NEAR).map(|n| n.p);
     let (a, z) = (on(start(&all)), on(end(&all)));
@@ -282,7 +276,7 @@ fn drawn(o: &Open<'_>, line: &Line) -> Option<(Line, [bool; 2])> {
         all = pulled_at_start(&all, p - start(&all));
     }
     if let Some(p) = z {
-        all = crate::lay_on::run::pulled(&all, p - end(&all));
+        all = pulled(&all, p - end(&all));
     }
     Some((all, [a.is_some(), z.is_some()]))
 }
@@ -290,8 +284,8 @@ fn drawn(o: &Open<'_>, line: &Line) -> Option<(Line, [bool; 2])> {
 /// The darts in a line that somebody drew: a seam, or a slash when it ends in the piece.
 fn own(w: &Work<'_>, clicked: &Line) -> Res<Outcome> {
     let (c, _) = w.taken(0).ok_or(NO_ROOM)?;
-    let mut t = crate::book::shape::torso::Torso::at_page(w, c)?;
-    t.base = crate::book::darts::shared::Base::new(w, c.piece, std::slice::from_ref(clicked))?;
+    let mut t = Torso::at_page(w, c)?;
+    t.base = Base::new(w, c.piece, std::slice::from_ref(clicked))?;
     let b = Bust::read(t)?;
     let line = clicked.turned(b.t.to);
     let hold = b.role(Role::Centre)[0] + 0.1;
@@ -322,7 +316,7 @@ fn own(w: &Work<'_>, clicked: &Line) -> Res<Outcome> {
             let side_end = o.flat.along(from, false) > o.flat.along(to, true);
             let extra = extra.filter(|_| on_wide).map(|e| Extra { cm: if side_end { e.cm } else { q - 0.6 * (q - notches[0]) }, ..e });
             let widths = Widths { at: vec![(q, 1.0)], extra, notches };
-            let names = crate::book::darts::shared::names(&[
+            let names = names(&[
                 plain(&o, &Course { line: &l, from, to }, Affine::IDENTITY)?.0,
                 wide(&o, &Course { line: &l, from, to }, &widths, false)?.outline,
             ]);
@@ -340,9 +334,4 @@ fn own(w: &Work<'_>, clicked: &Line) -> Res<Outcome> {
 fn stays_right(b: &Bust<'_>, o: &Open<'_>, line: &Line) -> bool {
     // To the right lies the edge from the opening on to the line.
     o.flat.along(b.role(Role::Centre)[0], false) < o.flat.along(o.place(start(line)), true)
-}
-
-/// A mark on the page.
-pub fn marked(b: &Bust<'_>, line: &Line, name: &'static str, look: Look) -> Drawn {
-    Drawn { line: b.on_page(line), name, look }
 }

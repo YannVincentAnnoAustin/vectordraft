@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use kurbo::{Affine, Point};
+use kurbo::{Affine, ParamCurve, Point, Shape};
 use schnitt_kern::book::*;
 use schnitt_kern::measure::{area, length, seams};
 use schnitt_kern::shape::crosses_itself;
@@ -17,6 +17,13 @@ mod garments;
 mod show;
 use bust_cases::*;
 use garments::*;
+
+/// How far a line runs out of a part (cm).
+fn sticks_out(part: &Line, line: &Line) -> f64 {
+    let area = part.to_path();
+    let looks = line.iter_segments().flat_map(|s| [0.02, 0.25, 0.5, 0.75, 0.98].map(|t| s.eval(t)));
+    looks.filter(|p| area.winding(*p) == 0).map(|p| part.nearest(p).unwrap().distance).fold(0.0, f64::max)
+}
 
 fn input(c: &Case, by: Affine, back: bool) -> Input {
     let mut input = clicked(&c.pieces, &c.clicks, by, back);
@@ -97,6 +104,11 @@ fn the_same_comes_out_mirrored_turned_and_drawn_backwards() {
             for (_, from, p) in made.parts.iter().filter_map(|p| p.from.as_ref().map(|(i, f)| (i, f, p))) {
                 assert_eq!(from.len(), p.outline.segments(), "{} {}", c.kind, p.name);
             }
+            for p in &made.parts {
+                for l in &p.lines {
+                    assert!(sticks_out(&p.outline, &l.line) < 0.05, "{} {} {:?}", c.kind, p.name, l.line);
+                }
+            }
             let now = measures(&made);
             assert_eq!(now.len(), plain.len());
             for (i, (a, b)) in now.iter().zip(&plain).enumerate() {
@@ -165,4 +177,101 @@ fn a_dart_is_shared_among_stitched_pleats() {
     show::show("92_dartShare", &input, &made);
     let stitched = made.changes[0].lines.iter().filter(|l| l.name == "Steppnaht").count();
     assert!(stitched >= 3, "{stitched}");
+}
+
+fn said(o: &Outcome, label: &str) -> f64 {
+    o.says.iter().find(|s| s.label.starts_with(label)).ok_or(label).unwrap().value
+}
+
+/// Does this outline have a seam of this length?
+fn has(l: &Line, long: f64) {
+    let all: Vec<f64> = seams(l).iter().map(|s| s.length).collect();
+    assert!(all.iter().any(|a| (a - long).abs() < 1e-3), "{long}: {all:?}");
+}
+
+fn first(kind: &str, set: &[(&str, f64)]) -> Outcome {
+    let c = cases().into_iter().find(|c| c.kind == kind && c.set == set).ok_or(kind).unwrap();
+    plain(&c)
+}
+
+fn part<'a>(o: &'a Outcome, name: &str) -> &'a Line {
+    &o.parts.iter().find(|p| p.name == name).ok_or(name).unwrap().outline
+}
+
+/// What is sewn together is equally long but for the stretch that is gathered.
+#[test]
+fn seams_beside_the_gathers_match() {
+    let o = first("bustGathers", &[]);
+    let beside = said(&o, "Seam up to") + said(&o, "Seam behind");
+    has(part(&o, "Vorderteil Mitte"), beside + said(&o, "Gather to"));
+    has(part(&o, "Vorderteil Seite"), beside + said(&o, "Length of the edge"));
+    let o = first("wrapFront", &[]);
+    has(part(&o, "Vorderteil oben"), said(&o, "Wrapped edge"));
+    has(part(&o, "Beleg"), said(&o, "Wrapped edge"));
+    let o = first("roundYoke", &[]);
+    for name in ["Passe vorne", "Vorderteil unten"] {
+        has(part(&o, name), said(&o, "Rounded seam"));
+    }
+    has(part(&o, "Passe vorne"), said(&o, "Gather to"));
+    has(part(&o, "Vorderteil unten"), said(&o, "Length of the edge"));
+    let o = first("stolePleat", &[]);
+    for name in ["Vorderteil mit Falte", "Rückenteil unten"] {
+        has(part(&o, name), said(&o, "Seam across the back"));
+    }
+    has(part(&o, "Vorderteil mit Falte"), said(&o, "Seam of the band"));
+    assert!((said(&o, "Seam of the band") - said(&o, "Edge of the pleat")).abs() < 1e-3);
+}
+
+/// The seams that nothing is laid into stay as long as they were with the darts closed.
+#[test]
+fn other_seams_keep_their_length() {
+    let old: Vec<f64> = seams(&darted().outline).iter().map(|s| s.length).collect();
+    let (neck, shoulder, armhole, side) = (old[0], old[1] + old[4], old[5], old[6]);
+    for (kind, set) in
+        [("bustGathers", vec![("form", 1.0)]), ("bustGathers", vec![("form", 2.0)]), ("bustTucks", vec![("form", 1.0)]), ("pleatClosure", vec![])]
+    {
+        let o = first(kind, &set);
+        let new = o.changes[0].outline.as_ref().unwrap();
+        [neck, shoulder, armhole, side].iter().for_each(|l| has(new, *l));
+    }
+    let o = first("seamFan", &[]);
+    has(o.changes[0].outline.as_ref().unwrap(), seams(&smooth().outline)[2].length);
+}
+
+/// More width asked for is more width in the gathers, and the plain part stays the same.
+#[test]
+fn extra_width_goes_into_the_gathers_only() {
+    let with = |more: f64| {
+        let g = Group::of("tops").unwrap();
+        let k = g.kind("bustGathers").unwrap();
+        let mut values = Values::default();
+        values.set(k.field("more").unwrap(), more);
+        g.work(k, &values, &input(&cases()[0], Affine::IDENTITY, false)).unwrap()
+    };
+    let (none, much) = (with(0.0), with(4.0));
+    assert!(said(&much, "Length of the edge") > said(&none, "Length of the edge") + 2.0);
+    assert!((area(part(&none, "Vorderteil Mitte")) - area(part(&much, "Vorderteil Mitte"))).abs() < 1e-6);
+}
+
+/// Every function on pieces that it is not made for: a whole piece or a sentence.
+#[test]
+fn other_pieces_give_a_sentence() {
+    let g = Group::of("tops").unwrap();
+    let pieces = [smooth(), blade(), lapelled(), sleeve(), trousers(), skirt()];
+    for c in cases() {
+        let k = g.kind(c.kind).unwrap();
+        for p in &pieces {
+            let all = vec![p.clone(); c.pieces.len()];
+            let clicks: Clicks = c.clicks.iter().enumerate().map(|(i, a)| a.iter().map(|(at, _)| (*at, on(p, i, 0.5))).collect()).collect();
+            match g.work(k, &Values::default(), &clicked(&all, &clicks, Affine::IDENTITY, false)) {
+                Ok(made) => {
+                    let outlines = made.changes.iter().filter_map(|c| c.outline.as_ref()).chain(made.parts.iter().map(|p| &p.outline));
+                    outlines.for_each(|l| assert!(l.closed && !crosses_itself(l), "{}", c.kind));
+                }
+                Err(e) => assert!(!e.is_empty() && !e.ends_with('.'), "{}: {e}", c.kind),
+            }
+        }
+    }
+    let twice = clicked(&[blade()], &vec![vec![(0, Point::new(4.0, 25.0))]; 2], Affine::IDENTITY, false);
+    assert!(g.work(g.kind("stolePleat").unwrap(), &Values::default(), &twice).is_err());
 }

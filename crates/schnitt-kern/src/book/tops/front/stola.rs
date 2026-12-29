@@ -14,7 +14,7 @@ use crate::book::{Ask, Drawn, Field, Kind, Look, NO_ROOM, Outcome, Part, Pick, U
 use crate::bridge::{Bit, Join, outline};
 use crate::closed::open_darts;
 use crate::flat::{Cone, Flat};
-use crate::lay_on::run::{at, chain, curve, end, leaves, long, part, right, solve, start, straight};
+use crate::lay_on::run::{chain, curve, end, leaves, long, part, right, solve, start, straight};
 use crate::shape::{Line, backwards};
 
 /// The dart of the shoulder blade opens into the neck this far from the shoulder meanwhile (cm).

@@ -206,9 +206,14 @@ pub(crate) fn near((part, m): &(Line, Affine), p: Point) -> f64 {
     part.turned(*m).nearest(p).map_or(f64::INFINITY, |n| n.distance)
 }
 
-/// Both sides of `region` when `ray` runs over it, else the region.
+/// Both sides of `region` when `ray` runs over it, else the region. A ray that ends just on a corner may be
+/// told to miss it, so it is tried beside the corner as well.
 pub(crate) fn divided(region: Line, ray: &Line) -> Vec<Line> {
+    let from = ray.nodes.first().map_or(Point::ZERO, |n| n.p);
     let whole = crate::shape::Piece { outline: region, inner: vec![] };
-    let halves = crate::split::trimmed(&whole.outline, ray, 1e-3).and_then(|l| crate::split::split(&whole, &l, 1e-3).ok());
+    let halves = [0.0, 2e-4, -2e-4].into_iter().find_map(|turn| {
+        let line = crate::split::trimmed(&whole.outline, &ray.turned(Affine::rotate_about(turn, from)), 1e-3)?;
+        crate::split::split(&whole, &line, 1e-3).ok()
+    });
     halves.map_or_else(|| vec![whole.outline], |h| h.map(|h| h.piece.outline).into())
 }

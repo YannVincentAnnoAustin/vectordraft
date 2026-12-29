@@ -81,8 +81,7 @@ fn course(w: &Work<'_>, b: &Bust<'_>, o: &super::bust::Open<'_>) -> Res<Course> 
     let under = hit(&hem, Point::new(x, b.tip.y), Vec2::new(0.0, 1.0)).and_then(|cm| at(&hem, cm)).ok_or(NO_ROOM)?;
     let corner = under - Vec2::new(0.0, w.get("high"));
     let side = up_side(o, w.get("side"))?;
-    let (first, last) = (start(&backwards(&hems[1])), o.point(side)?);
-    let first = if low > 1e-6 { end(&backwards(&hems[1])).lerp(first, 1.0) } else { first };
+    let (first, last) = (end(&hems[1]), o.point(side)?);
     let one = straight(first, corner);
     let edge = straight(o.point(from)?, start(&hems[0]));
     Ok(Course { from, edge, line: chain(&[&one, &straight(corner, last)]), corner: long(&one), side, hem: hems })
@@ -177,7 +176,7 @@ fn faced(b: &Bust<'_>, on: &Part, edge: &Line, wide: f64) -> Res<Part> {
     let seam = (0..all.len()).min_by(|x, y| far(x).total_cmp(&far(y))).ok_or(NO_ROOM)?;
     let made = crate::facing::facing(&piece, seam, wide).map_err(|e| e.to_string())?;
     let mut strip = Part::new("Beleg", made.piece.outline);
-    strip.grain = Some((mid.lerp(crate::book::clicks::within(&strip.outline), 1.0), b.down()));
+    strip.grain = Some((crate::book::clicks::within(&strip.outline), b.down()));
     strip.count = 2;
     let old = on.from.as_ref();
     strip.from = old.map(|(i, from)| (*i, made.segments.iter().map(|s| s.and_then(|s| from.get(s).copied().flatten())).collect()));
