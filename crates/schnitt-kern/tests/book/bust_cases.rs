@@ -1,0 +1,74 @@
+//! What the functions for the bust are tried with. The pieces are invented.
+
+use super::*;
+
+/// Half a front, its centre on the left, with a dart in the shoulder and one in the waist that end at the bust.
+/// Seams: neck 0, shoulder 1, legs 2 and 3, shoulder 4, armhole 5, side 6, waist 7, legs 8 and 9, waist 10,
+/// centre 11.
+pub fn darted() -> Piece {
+    let tip = Point::new(9.7, 22.5);
+    let top = Point::new(11.0, 1.4);
+    let low = Point::new(8.2, 43.7);
+    let (open, waist) = (Affine::rotate_about(14f64.to_radians(), tip), Affine::rotate_about(-9f64.to_radians(), tip));
+    let shoulder = top + (top - Point::new(7.0, 0.0)).normalize() * 8.0;
+    Piece {
+        outline: Line {
+            nodes: vec![
+                Node::new((0.0, 8.0), (0.0, 8.0), (4.5, 8.0)),
+                Node::new((7.0, 0.0), (6.6, 5.0), (7.0, 0.0)),
+                Node::corner(top),
+                Node::corner(tip),
+                Node::corner(open * top),
+                Node::new(open * shoulder, open * shoulder, (19.5, 14.0)),
+                Node::new((26.0, 23.5), (19.5, 22.5), (26.0, 23.5)),
+                Node::corner((25.0, 43.0)),
+                Node::corner(waist * low),
+                Node::corner(tip),
+                Node::corner(low),
+                Node::corner((0.0, 43.4)),
+            ],
+            closed: true,
+        },
+        inner: vec![],
+    }
+}
+
+/// The same with a line drawn on it.
+pub fn with_line(line: Line) -> Piece {
+    Piece { inner: vec![line], ..darted() }
+}
+
+/// What a function is tried with: the clicks are a piece and a place for each ask, or a line of the first piece.
+pub struct Case {
+    pub kind: &'static str,
+    pub set: &'static [(&'static str, f64)],
+    pub pieces: Vec<Piece>,
+    pub clicks: Clicks,
+    pub line: Option<(usize, usize)>,
+}
+
+pub fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Piece>, clicks: Clicks) -> Case {
+    Case { kind, set, clicks, pieces, line: None }
+}
+
+fn front(kind: &'static str, set: &'static [(&'static str, f64)]) -> Case {
+    case(kind, set, vec![darted()], vec![vec![(0, Point::new(4.0, 25.0))]])
+}
+
+fn own(kind: &'static str, set: &'static [(&'static str, f64)], line: &[(f64, f64)]) -> Case {
+    Case {
+        line: Some((1, 0)),
+        ..case(kind, set, vec![with_line(Line::polyline(line.iter().copied()))], vec![vec![(0, Point::new(4.0, 25.0))], vec![]])
+    }
+}
+
+pub fn cases() -> Vec<Case> {
+    vec![
+        front("bustGathers", &[]),
+        front("bustGathers", &[("form", 1.0)]),
+        front("bustGathers", &[("form", 2.0)]),
+        own("bustGathers", &[], &[(0.0, 30.0), (12.0, 30.0), (25.7, 29.0)]),
+        own("bustGathers", &[], &[(0.0, 15.0), (6.0, 17.0)]),
+        own("bustGathers", &[("more", 3.0)], &[(6.0, 43.6), (6.0, 26.0), (14.0, 25.0), (25.8, 27.0)]),
+    ]
+}

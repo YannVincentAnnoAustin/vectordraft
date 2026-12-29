@@ -2,11 +2,21 @@
 
 use crate::book::{Kind, Outcome, Work};
 
+mod bust;
+mod cuts;
+mod gather;
+
+const BUST: &str = "Gathers and Pleats at the Bust";
+const FRONT: &str = "Front, half, with open darts";
+
 pub(super) fn kinds() -> Vec<Kind> {
-    vec![]
+    vec![gather::kind()]
 }
 
 /// What a function of this file makes; none for one that is not here.
-pub(super) fn run(_: &Work<'_>) -> Option<Result<Outcome, String>> {
-    None
+pub(super) fn run(w: &Work<'_>) -> Option<Result<Outcome, String>> {
+    Some(match w.kind.key {
+        "bustGathers" => gather::run(w),
+        _ => return None,
+    })
 }

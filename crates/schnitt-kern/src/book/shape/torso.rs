@@ -201,7 +201,7 @@ fn fill(segments: &mut [Option<usize>], new: &Line, old: &Line, parts: &[(Line, 
 }
 
 /// The lines on a piece whose `parts`, as they were, moved.
-fn inner(lines: Vec<Inner>, parts: &[(Line, Affine)]) -> Vec<Inner> {
+pub(crate) fn inner(lines: Vec<Inner>, parts: &[(Line, Affine)]) -> Vec<Inner> {
     let areas: Vec<_> = parts.iter().map(|(l, _)| l.to_path()).collect();
     let moves = parts.iter().any(|(_, m)| !still(m));
     let place = |bit: &Line| {
@@ -230,7 +230,7 @@ fn inner(lines: Vec<Inner>, parts: &[(Line, Affine)]) -> Vec<Inner> {
 }
 
 /// The lines without what lies on no cloth any more.
-fn trimmed(lines: Vec<Inner>, outline: &Line) -> Vec<Inner> {
+pub(crate) fn trimmed(lines: Vec<Inner>, outline: &Line) -> Vec<Inner> {
     let area = outline.to_path();
     let on = |p: Point| inside(&area, p) || outline.nearest(p).is_some_and(|n| n.distance < 0.02);
     let mut out = vec![];
