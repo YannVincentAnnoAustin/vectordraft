@@ -1,0 +1,107 @@
+//! Invented pieces for open backs, peplums, seams that overlap and pleats over a whole piece, and what is
+//! clicked on them.
+
+use super::*;
+
+pub struct Case {
+    pub kind: &'static str,
+    pub set: &'static [(&'static str, f64)],
+    pub pieces: Vec<Piece>,
+    pub clicks: Clicks,
+}
+
+fn node(p: (f64, f64), h_in: (f64, f64), h_out: (f64, f64)) -> Node {
+    Node::new(p, h_in, h_out)
+}
+
+fn piece(nodes: Vec<Node>) -> Piece {
+    Piece { outline: Line { nodes, closed: true }, inner: vec![] }
+}
+
+/// Half a waisted back, its centre on the left. The waist is at 41.
+pub fn long_back() -> Piece {
+    let mut p = piece(vec![
+        node((0.0, 0.0), (0.0, 0.0), (3.6, 0.0)),
+        node((7.4, -2.4), (6.6, -0.8), (7.4, -2.4)),
+        node((19.4, 1.8), (19.4, 1.8), (16.6, 9.0)),
+        node((23.4, 20.6), (17.4, 19.6), (23.4, 20.6)),
+        Node { smooth: true, ..node((20.8, 41.0), (22.4, 32.0), (20.4, 47.0)) },
+        node((24.0, 68.0), (24.0, 58.0), (24.0, 68.0)),
+        Node::corner((1.6, 68.0)),
+        node((1.6, 41.0), (1.6, 41.0), (1.4, 30.0)),
+    ]);
+    p.inner.push(Line::polyline([(12.0, 26.0), (13.2, 41.0), (12.0, 56.0), (10.8, 41.0), (12.0, 26.0)]));
+    p
+}
+
+/// Half a waisted front, its centre on the left.
+pub fn long_front() -> Piece {
+    piece(vec![
+        node((0.0, 7.0), (0.0, 7.0), (4.4, 7.0)),
+        node((7.4, -1.4), (7.0, 4.0), (7.4, -1.4)),
+        node((19.0, 3.2), (19.0, 3.2), (15.4, 10.0)),
+        node((23.6, 21.4), (16.2, 20.8), (23.6, 21.4)),
+        Node { smooth: true, ..node((21.0, 41.8), (22.4, 32.0), (20.6, 48.0)) },
+        node((24.4, 68.6), (24.4, 58.0), (24.4, 68.6)),
+        Node::corner((0.0, 69.0)),
+    ])
+}
+
+
+/// Half a front down to the waist with a dart from the armhole and one from the waist, both to the same point.
+/// Its centre is on the left.
+pub fn darted_front() -> Piece {
+    piece(vec![
+        node((0.0, 8.0), (0.0, 8.0), (4.5, 8.0)),
+        node((7.0, 0.0), (6.6, 5.0), (7.0, 0.0)),
+        node((19.0, 4.0), (19.0, 4.0), (17.6, 7.6)),
+        node((16.8, 14.5), (16.6, 11.0), (16.8, 14.5)),
+        Node::corner((9.5, 26.0)),
+        node((20.293, 17.692), (20.293, 17.692), (21.2, 20.4)),
+        node((25.0, 23.0), (22.6, 22.6), (25.0, 23.0)),
+        Node::corner((23.5, 44.0)),
+        Node::corner((12.0, 44.0)),
+        Node::corner((9.5, 26.0)),
+        Node::corner((7.0, 44.0)),
+        Node::corner((0.0, 44.0)),
+    ])
+}
+
+/// The point where the darts of [`darted_front`] end.
+pub const TIP: Point = Point::new(9.5, 26.0);
+
+/// The case with places anywhere on its first piece added as further clicks.
+fn at(mut c: Case, all: &[(f64, f64)]) -> Case {
+    c.clicks.extend(all.iter().map(|p| vec![(0, Point::from(*p))]));
+    c
+}
+
+const ARMHOLE: usize = 2;
+const SIDE: usize = 3;
+const NECK: usize = 0;
+
+const CENTRE: usize = 5;
+
+fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Piece>, clicks: &[&[(usize, usize, f64)]]) -> Case {
+    let at = |all: &&[(usize, usize, f64)]| all.iter().map(|(p, s, share)| (*p, on(&pieces[*p], *s, *share))).collect();
+    Case { kind, set, clicks: clicks.iter().map(at).collect(), pieces }
+}
+
+pub fn cases() -> Vec<Case> {
+    let lone = || vec![long_back()];
+    let both = || vec![long_front(), long_back()];
+    vec![
+        case("openBack", &[], lone(), &[&[(0, CENTRE, 0.4)]]),
+        case("openBack", &[("ends", 0.0), ("hollow", 0.0), ("facing", 0.0)], lone(), &[&[(0, CENTRE, 0.4)], &[(0, SIDE, 0.5)]]),
+        case("openBack", &[("form", 1.0)], lone(), &[&[(0, CENTRE, 0.4)]]),
+        case("openBack", &[("form", 1.0), ("facing", 0.0), ("under", 0.0), ("neckOff", 3.0)], vec![back()], &[&[(0, CENTRE, 0.4)]]),
+        case("openBack", &[("form", 2.0)], lone(), &[&[(0, CENTRE, 0.4)]]),
+        case("openBack", &[("form", 2.0), ("facing", 3.0)], lone(), &[&[(0, CENTRE, 0.4)]]),
+        at(case("overlapSeam", &[], vec![darted_front()], &[&[(0, NECK, 0.25)]]), &[(9.5, 26.0)]),
+        at(case("overlapSeam", &[("below", 1.0), ("swap", 1.0)], vec![darted_front()], &[&[(0, NECK, 0.5)]]), &[(9.5, 26.0), (0.0, 8.0)]),
+        at(case("overlapSeam", &[], vec![darted_front()], &[&[(0, NECK, 0.25)]]), &[(9.5, 26.0), (11.8, 1.6)]),
+        at(case("overlapSeam", &[("facing", 2.0)], vec![long_front()], &[&[(0, 5, 0.6)]]), &[(12.0, 0.53)]),
+        case("armholeBand", &[], both(), &[&[(0, ARMHOLE, 0.6)], &[(1, ARMHOLE, 0.6)]]),
+        case("armholeBand", &[("bandFold", 0.0)], both(), &[&[(0, ARMHOLE, 0.5)], &[(1, ARMHOLE, 0.7)]]),
+    ]
+}
