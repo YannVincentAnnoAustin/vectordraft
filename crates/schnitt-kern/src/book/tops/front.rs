@@ -7,6 +7,7 @@ mod bust;
 mod closure;
 mod cuts;
 mod drape;
+mod fan;
 mod gather;
 mod heart;
 mod laid;
@@ -20,7 +21,18 @@ const BUST: &str = "Gathers and Pleats at the Bust";
 const FRONT: &str = "Front, half, with open darts";
 
 pub(super) fn kinds() -> Vec<Kind> {
-    vec![gather::kind(), yoke::kind(), wrap::kind(), tucks::kind(), closure::kind(), heart::kind(), drape::kind(), pass::kind(), stola::kind()]
+    vec![
+        gather::kind(),
+        yoke::kind(),
+        wrap::kind(),
+        tucks::kind(),
+        closure::kind(),
+        heart::kind(),
+        drape::kind(),
+        pass::kind(),
+        stola::kind(),
+        fan::kind(),
+    ]
 }
 
 /// What a function of this file makes; none for one that is not here.
@@ -35,6 +47,7 @@ pub(super) fn run(w: &Work<'_>) -> Option<Result<Outcome, String>> {
         "drapedFront" => drape::run(w),
         "passClosure" => pass::run(w),
         "stolePleat" => stola::run(w),
+        "seamFan" => fan::run(w),
         _ => return None,
     })
 }

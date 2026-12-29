@@ -62,6 +62,10 @@ fn own(kind: &'static str, set: &'static [(&'static str, f64)], line: &[(f64, f6
     }
 }
 
+/// Seams of [`smooth`].
+pub const SIDE: usize = 3;
+pub const HEM: usize = 4;
+
 /// Half a front without darts, its centre on the left.
 pub fn smooth() -> Piece {
     Piece {
@@ -148,6 +152,14 @@ pub fn cases() -> Vec<Case> {
         case("passClosure", &[], vec![smooth()], vec![vec![(0, Point::new(0.0, 25.0))], vec![]]),
         Case { line: Some((1, 0)), ..case("passClosure", &[], vec![lapelled()], vec![vec![(0, Point::new(0.0, 60.0))], vec![]]) },
         case("stolePleat", &[], vec![darted(), blade()], vec![vec![(0, Point::new(4.0, 25.0))], vec![(1, Point::new(4.0, 25.0))]]),
+        case("seamFan", &[], vec![smooth()], vec![vec![(0, Point::new(0.0, 25.0))], vec![(0, Point::new(18.5, 14.0))]]),
+        case(
+            "seamFan",
+            &[("count", 1.0), ("open", 8.0), ("other", 8.0)],
+            vec![smooth()],
+            vec![vec![(0, Point::new(0.0, 25.0))], vec![(0, Point::new(22.7, 35.0))]],
+        ),
+        case("seamFan", &[("count", 6.0), ("open", 5.0)], vec![smooth()], vec![vec![(0, Point::new(13.0, 2.0))], vec![(0, Point::new(0.0, 25.0))]]),
         own("bustGathers", &[("more", 3.0)], &[(6.0, 43.6), (6.0, 26.0), (14.0, 25.0), (25.8, 27.0)]),
     ]
 }

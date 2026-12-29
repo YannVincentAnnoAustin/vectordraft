@@ -130,3 +130,39 @@ fn values_at_their_limits_give_whole_pieces_or_a_sentence() {
         }
     }
 }
+
+fn of_pleats(kind: &str, set: &[(&str, f64)], piece: Piece, clicks: Clicks) -> (Input, Outcome) {
+    let g = Group::of("pleats").unwrap();
+    let k = g.kind(kind).unwrap();
+    let mut values = Values::default();
+    set.iter().for_each(|(key, v)| values.set(k.field(key).unwrap(), *v));
+    let input = clicked(&[piece], &clicks, Affine::IDENTITY, false);
+    let made = g.work(k, &values, &input).unwrap();
+    (input, made)
+}
+
+/// A pleat that falls open keeps its width at the hem, which gets that much longer.
+#[test]
+fn a_pleat_can_fall_open_at_its_second_end() {
+    let clicks = || vec![vec![(0, on(&smooth(), SIDE, 0.4))], vec![(0, on(&smooth(), HEM, 0.5))]];
+    let deep = [("toward", 1.0), ("depth", 3.0), ("depthEnd", 10.0)];
+    let (_, folded) = of_pleats("pleat", &deep, smooth(), clicks());
+    let (input, open) = of_pleats("pleat", &[&deep[..], &[("loose", 1.0)]].concat(), smooth(), clicks());
+    show::show("91_pleat_loose", &input, &open);
+    let outline = open.changes[0].outline.as_ref().unwrap();
+    assert!(!crosses_itself(outline));
+    let hem = |o: &Outcome| o.says.iter().find(|s| s.label == "Edge at the second click, pleats laid").unwrap().value;
+    let before = open.says.iter().find(|s| s.label == "Edge at the second click, before").unwrap().value;
+    assert!((hem(&folded) - before).abs() < 0.05, "{} {before}", hem(&folded));
+    assert!(hem(&open) > before + 9.0, "{} {before}", hem(&open));
+}
+
+/// One dart in three pleats that are stitched down for a while.
+#[test]
+fn a_dart_is_shared_among_stitched_pleats() {
+    let clicks = vec![vec![(0, Point::new(9.9, 43.0))], vec![(0, Point::new(6.5, 43.62)), (0, Point::new(8.2, 43.7)), (0, Point::new(13.5, 43.55))]];
+    let (input, made) = of_pleats("dartShare", &[("stitched", 5.0)], darted(), clicks);
+    show::show("92_dartShare", &input, &made);
+    let stitched = made.changes[0].lines.iter().filter(|l| l.name == "Steppnaht").count();
+    assert!(stitched >= 3, "{stitched}");
+}

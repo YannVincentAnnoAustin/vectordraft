@@ -120,6 +120,34 @@ pub fn stretched(line: &Line, want: f64) -> Line {
     if (long(&made) - want).abs() < 1e-6 { made } else { line.clone() }
 }
 
+/// `line` with its start and its end moved; what lies between moves by its share of both.
+fn pulled_apart(line: &Line, first: Vec2, last: Vec2) -> Line {
+    let v = end(line) - start(line);
+    if v.hypot() < SAME {
+        return line.clone();
+    }
+    let g = v / v.hypot2();
+    let by = last - first;
+    let shear = Affine::new([1.0 + by.x * g.x, by.y * g.x, by.x * g.y, 1.0 + by.y * g.y, 0.0, 0.0]);
+    let a = start(line).to_vec2();
+    line.turned(Affine::translate(a + first) * shear * Affine::translate(-a))
+}
+
+/// `line` with both of its ends moved along itself by the same amount until it is `want` long.
+pub fn stretched_evenly(line: &Line, want: f64) -> Line {
+    let mut by = 0.0;
+    let mut made = line.clone();
+    for _ in 0..40 {
+        let off = want - long(&made);
+        if off.abs() < 1e-10 {
+            break;
+        }
+        by += 0.5 * off;
+        made = pulled_apart(line, leaves(line) * -by, arrives(line) * by);
+    }
+    if (long(&made) - want).abs() < 1e-6 { made } else { line.clone() }
+}
+
 /// The closed line through all `bits`. Evened stretches reach no farther than from corner to corner, nor
 /// farther than `reach` from where the parts meet. Where one has to stay as long as it was, its end moves.
 pub fn outline(bits: &[Bit], reach: f64) -> Line {
