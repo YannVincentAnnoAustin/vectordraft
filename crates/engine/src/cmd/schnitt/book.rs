@@ -258,7 +258,7 @@ fn label(s: &Session, part: &Part) -> Result<Node> {
         "cut",
         &json!(if part.fold {
             "fold"
-        } else if part.count > 1 && part.count % 2 == 0 {
+        } else if part.count > 1 && part.count.is_multiple_of(2) {
             "mirrored"
         } else {
             "plain"

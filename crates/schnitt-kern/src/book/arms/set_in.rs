@@ -35,6 +35,7 @@ impl Runs {
     }
 }
 
+#[derive(Clone)]
 pub struct Arm {
     number: usize,
     was: Line,

@@ -133,7 +133,7 @@ fn rows(s: &Session) -> Result<(Vec<Row>, Vec<String>)> {
         out.push(Row { name, label, edge, halves: fold && !opened });
     }
     if out.is_empty() {
-        return Err(bad(COMMAND, "there is no pattern piece to lay out"));
+        return Err(bad(COMMAND, "there is no pattern piece on this artboard: click a piece, or the artboard they lie on"));
     }
     Ok((out, elsewhere))
 }

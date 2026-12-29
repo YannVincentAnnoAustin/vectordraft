@@ -39,15 +39,14 @@ pub(super) fn section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let at = app.session.active().map(|d| (d.uid, d.revision));
     let p = json!({ "width": now.width, "nap": now.nap });
     if clicked(&Button::new(tl!("Work Out the Cloth")).enabled(at.is_some()).show(ui)) {
-        now.said = match app.run("schnitt.cloth", p.clone()) {
-            Ok(said) => at.map(|at| (at, said)),
-            Err(e) => {
-                app.status(e);
-                None
-            }
-        };
+        let said = app.run("schnitt.cloth", p.clone()).unwrap_or_else(|e| json!({ "error": e }));
+        now.said = at.map(|at| (at, said));
+        super::let_go_after_click(ui);
     }
     let said = now.said.as_ref().filter(|(when, _)| Some(*when) == at).map(|(_, said)| said.clone());
+    if let Some(e) = said.as_ref().and_then(|s| s["error"].as_str()) {
+        Text::new(crate::i18n::msg(super::notice::reason(e))).show(ui);
+    }
     for m in said.iter().flat_map(|s| s["materials"].as_array().into_iter().flatten()) {
         let of = |key: &str| m[key].as_f64().unwrap_or_default();
         // Cloth is bought in steps of 5 cm.
@@ -59,6 +58,7 @@ pub(super) fn section(app: &mut VectorcraftApp, ui: &mut Ui) {
     Text::new(tl!("In one layer. Each piece counts as often as its label says; one on the fold counts whole.")).show(ui);
     if clicked(&Button::new(tl!("Parts List on a Page of Its Own")).enabled(at.is_some()).show(ui)) {
         super::run(app, "schnitt.partsList", p);
+        super::let_go_after_click(ui);
     }
     ui.data_mut(|d| d.insert_temp(id, now));
 }

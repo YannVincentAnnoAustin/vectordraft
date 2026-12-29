@@ -11,7 +11,7 @@ use crate::split::crossings;
 /// A dart to be drawn: the middle of its mouth, which way it points from the tip up, how long it is and how
 /// wide.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Dart {
+pub(crate) struct Dart {
     pub middle: Point,
     pub up: Vec2,
     pub deep: f64,
@@ -64,13 +64,13 @@ pub(super) fn waist(a: (Point, Vec2), darts: &[Dart], b: (Point, Vec2)) -> (Vec<
 
 impl Half {
     /// The place where `line` meets the waist, with its darts bridged.
-    pub(super) fn on_level(&self, line: &Line) -> Result<Point, SkirtError> {
+    pub(crate) fn on_level(&self, line: &Line) -> Result<Point, SkirtError> {
         crossings(&self.level(), line).into_iter().min_by(|a, b| a.y.total_cmp(&b.y)).ok_or(SkirtError::NoRoom)
     }
 
     /// The same waist with `darts` instead of its own ones: as wide in their proportions as it takes for the
     /// waist to stay as long as it is once they are closed.
-    pub(super) fn redarted(&self, darts: &[Dart]) -> Result<Self, SkirtError> {
+    pub(crate) fn redarted(&self, darts: &[Dart]) -> Result<Self, SkirtError> {
         self.redarted_to(darts, self.sewn(), self.top())
     }
 
@@ -116,7 +116,7 @@ impl Half {
     }
 
     /// The waist without its darts, straight across them.
-    pub(super) fn filled(&self) -> Self {
+    pub(crate) fn filled(&self) -> Self {
         Self { waist: vec![chain_over(&self.waist)], legs: vec![], ..self.clone() }
     }
 

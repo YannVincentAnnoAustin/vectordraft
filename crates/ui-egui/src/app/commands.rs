@@ -711,7 +711,7 @@ impl VectorcraftApp {
         if id == "file.newProfiles.applyDefaults" {
             self.set_profile_defaults_status(error);
         } else {
-            self.ui.status = error.to_string();
+            self.ui.status = crate::schnitt::reason(error).to_owned();
             self.ui.profile_defaults_warning = None;
             if id == "script.run" {
                 crate::script_runs::keep_failure_name(self);
@@ -885,7 +885,9 @@ impl VectorcraftApp {
 
     /// Show a transient status message.
     pub fn status(&mut self, s: impl Into<String>) {
-        self.ui.status = s.into();
+        let s = s.into();
+        // Without the name of the pattern-cutting command: nobody asked for one by that name.
+        self.ui.status = crate::schnitt::reason(&s).to_owned();
         self.ui.status_command_warnings = None;
         self.ui.status_print_parts = None;
         self.ui.status_reveal_error = None;

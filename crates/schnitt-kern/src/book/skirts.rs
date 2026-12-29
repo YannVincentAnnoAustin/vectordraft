@@ -1,9 +1,13 @@
 //! Skirts, from [`crate::skirts`]: the block from measures, and what is made of the front and the back of a
 //! skirt. The waist is clicked; centre, side seam and hem are found from there.
 
-use super::{Ask, Field, Group, Kind, NO_ROOM, Outcome, Pick, Unit, Work};
+use super::{Ask, Field, Group, Kind, Outcome, Pick, Unit, Work};
 
+mod culottes;
 mod draw;
+mod dress;
+mod edges;
+mod more;
 mod panels;
 mod shape;
 
@@ -243,6 +247,9 @@ pub(super) fn group() -> Group {
             Field::cm("by", "Change by", 1.0, 0.1, 4.0),
         ],
     );
+    kinds.extend(culottes::kinds());
+    kinds.extend(more::kinds());
+    kinds.extend(dress::kinds());
     Group { key: "skirts", label: "Skirts", kinds, run }
 }
 
@@ -323,6 +330,8 @@ fn made(w: &Work<'_>) -> Result<Outcome, String> {
         "kilt" => panels::kilt(w),
         "vent" => panels::vent(w),
         "lining" => panels::lining(w),
-        _ => Err(NO_ROOM.into()),
+        "dress" => dress::run(w),
+        k if k.starts_with("culottes") => culottes::run(w),
+        _ => more::run(w),
     }
 }

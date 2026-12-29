@@ -17,7 +17,7 @@ mod kilt;
 mod read;
 mod tulip;
 mod vent;
-mod waist;
+pub(crate) mod waist;
 mod wrap;
 mod yoke;
 
@@ -196,11 +196,11 @@ pub(crate) fn last(line: &Line) -> Point {
 }
 
 /// The direction a line leaves its start in, and the one it arrives in at its end.
-fn leaves(line: &Line) -> Vec2 {
+pub(crate) fn leaves(line: &Line) -> Vec2 {
     directions(line, 0).1.unwrap_or(Vec2::new(1.0, 0.0))
 }
 
-fn arrives(line: &Line) -> Vec2 {
+pub(crate) fn arrives(line: &Line) -> Vec2 {
     directions(line, line.nodes.len().saturating_sub(1)).0.unwrap_or(Vec2::new(1.0, 0.0))
 }
 
@@ -224,7 +224,7 @@ fn chain_over(lines: &[Line]) -> Line {
 
 /// The curve from `a`, which it leaves along `out`, to `b`, where it arrives along `into`: an arc where the
 /// two directions allow it.
-fn bow(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
+pub(crate) fn bow(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
     let (out, into) = (out.normalize(), into.normalize());
     let turn = out.cross(into).atan2(out.dot(into)).abs();
     let chord = b - a;
@@ -237,7 +237,7 @@ fn bow(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
 }
 
 /// A smooth line from `start` through `places`, each with the direction it is passed in, to `end`.
-fn through(places: &[(Point, Vec2)]) -> Line {
+pub(crate) fn through(places: &[(Point, Vec2)]) -> Line {
     let parts: Vec<Line> = places.windows(2).filter_map(|w| Some(bow(w.first()?.0, w.first()?.1, w.last()?.0, w.last()?.1))).collect();
     let mut line = chain(&parts);
     let n = line.nodes.len();

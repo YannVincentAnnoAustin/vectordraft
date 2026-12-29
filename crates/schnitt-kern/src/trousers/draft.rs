@@ -55,6 +55,8 @@ pub struct Rules {
     pub thigh: f64,
     /// The seams end at the knee, where the front is taken in so much at the side.
     pub ends_at_knee: Option<f64>,
+    /// So far above the hem the seams run straight down to it; 0 where they go on as they come from the knee.
+    pub square: f64,
 }
 
 impl Rules {
@@ -80,6 +82,7 @@ impl Rules {
         back_top: 0.75,
         thigh: 0.0,
         ends_at_knee: None,
+        square: 6.0,
     };
     /// For large sizes: more room in the crotch, smaller darts in front.
     pub const LARGE: Self =
@@ -185,7 +188,7 @@ pub fn block(m: &Body, r: &Rules) -> Result<[Drawn; 2], TrouserError> {
     let (z, tip_up) = (pt(0.0, seat), pt(wide + crotch, seat));
     let (out, inn, square) = match r.ends_at_knee {
         Some(by) => (pt(by, knee), pt(2.0 * crease - by, knee), 0.0),
-        None => (pt(crease - 0.25 * m.hem + r.hem, m.side - m.shorter), pt(crease + 0.25 * m.hem - r.hem, m.side - m.shorter), 6.0),
+        None => (pt(crease - 0.25 * m.hem + r.hem, m.side - m.shorter), pt(crease + 0.25 * m.hem - r.hem, m.side - m.shorter), r.square),
     };
     if inn.x - out.x < 4.0 {
         return Err(TrouserError::NoRoom);
@@ -314,9 +317,17 @@ struct Lower {
 }
 
 impl Lower {
-    /// From the hem at `end` up to the knee.
-    fn up(&self, end: Point, knee: Point) -> Run {
+    /// It has no hem square to its seams, but goes on below the knee.
+    fn slanted(&self, end: Point, knee: Point) -> bool {
+        self.square < 0.05 && end.y > knee.y + 0.1
+    }
+
+    /// From the hem at `end` up to the knee, where it goes on in the direction `way`.
+    fn up(&self, end: Point, knee: Point, way: Vec2) -> Run {
         let on = pt(end.x, end.y - self.square);
+        if self.slanted(end, knee) {
+            return Run::bent(end, knee - end, knee, way, None);
+        }
         if self.square < 0.05 {
             return Run::default();
         }
@@ -333,6 +344,9 @@ impl Lower {
     }
 
     fn way(&self, end: Point, knee: Point, to: Point) -> Vec2 {
+        if self.slanted(end, knee) {
+            return unit(unit(knee - end) + unit(to - knee));
+        }
         if self.square < 0.05 { unit(to - knee) } else { unit(knee - pt(end.x, end.y - self.square)) }
     }
 
@@ -341,7 +355,7 @@ impl Lower {
         let way = self.way(hem, k, tip);
         let half = k + 0.5 * k.distance(tip) * way;
         let upper = Run::curve(k, k.lerp(half, 2.0 / 3.0), tip.lerp(half, 2.0 / 3.0), tip, None);
-        self.cut(joined(self.up(hem, k), upper)).back()
+        self.cut(joined(self.up(hem, k, way), upper)).back()
     }
 
     /// The side over `z` on the seat line to `top`.
@@ -358,7 +372,7 @@ impl Lower {
             upper = Run::bent(k, way, to, along, None).then(Run::bent(to, along, z, lean, None));
         }
         let hip = Run::curve(z, z + 0.42 * (z.y - top.y) * lean, top.lerp(z + 0.42 * (z.y - top.y) * lean, 0.45), top, None);
-        let mut out = self.cut(joined(self.up(hem, k), upper).then(hip));
+        let mut out = self.cut(joined(self.up(hem, k, way), upper).then(hip));
         for n in &mut out.line.nodes {
             n.smooth = n.p.distance(z) < 1e-9;
         }

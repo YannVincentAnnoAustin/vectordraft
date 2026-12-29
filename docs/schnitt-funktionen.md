@@ -97,6 +97,7 @@ Buch: 34, 37, 40, 44, 46, 64
 - **Abnäher in eine gezeichnete Linie legen:** Zeichne eine Linie von der Kante zur Abnäherspitze. Klicke den Abnäher an, dann die Linie. (18, 54, 57)
 - **Geschwungene Abnäher über das ganze Vorderteil:** Klappe das Vorderteil zuerst auf. Klicke an jedem Brustpunkt einen Abnäher an, dann wo der erste neue beginnt und wo der zweite beginnt; ohne den letzten Klick beginnt der zweite auf dem ersten. (18, 19)
 - **Kante abkneifen:** Klicke die Stelle an, wo die Kante absteht. Der Keil läuft zur nächsten Abnäherspitze oder dorthin, wo du als Zweites klickst. (35, 40, 46, 64)
+- **Rücken ohne Taillenabnäher** (9): Für ein Rückenteil, das in der Taille endet. Klicke den Taillenabnäher, dann das Einsatzzeichen am Armloch. Der Abnäher wird zum Armloch zugelegt. Mit weniger als 100 % wird der Rest an der Seitennaht weggenommen.
 
 ### Passen
 
@@ -195,6 +196,7 @@ Klicke die Armkugel des Ärmels an. Mit den beiden Armlöchern dazu siehst du au
 Klicke die Armkugel des Ärmels an, die Armlöcher nur, wenn du die Einhalteweite sehen willst.
 - **Trompetenärmel** (92): Beide Nähte schwingen zum Saum hin aus.
 - **Kugel flacher oder höher** (82, 90): Die Kugellänge bleibt gleich, nur Höhe und Breite ändern sich.
+- **Ärmel für Schulterpolster** (113): Klicke die Armkugel, dann (wenn du willst) Armloch vorne und hinten. Vorher Vorder- und Rückenteil mit „Schulter erhöhen und verbreitern“ ändern.
 - **Ellenbogenabnäher in die Naht** (81): Der Ärmel braucht dafür einen Abnäher am Saum.
 - **Zweiteiliger Ärmel** (86): Die Naht läuft durch den Ellenbogen und nimmt den Abnäher auf.
 - **Naht am Oberarm** (87): Der Ärmel wird in Vorder- und Hinterhälfte geteilt. Die Einhalteweite fällt dabei in der Naht weg.
@@ -241,6 +243,29 @@ Klicke nur die Taille des Vorderrocks an.
 - **Gehschlitz in der hinteren Mitte** (R79): Klicke die Taille des Rückenrocks an. Mach den Schlitz zuletzt: Die anderen Funktionen lassen ihn weg.
 - **Rockfutter** (R81, R82): Klicke zuerst die Taille des Rückenrocks an, dann die des Vorderrocks. Hat der Rock einen Schlitz, gib seine Maße wie beim Gehschlitz an.
 
+### Hosenröcke
+
+Nimm den Rock ohne Falten und in der Länge, die du brauchst. Klicke die Taille des Vorderrocks an, dann die des Hinterrocks. Trage Hüfte und Leibhöhe ein. Den geraden Hosenrock (R9, R70) gibt es unter „Teile aus Maßen“.
+
+- **Leicht ausgestellter Hosenrock** (R71): Die vorderen Abnäher werden zugelegt und öffnen den Saum, der Hinterrock öffnet sich gleich weit.
+- **Hosenrock aus dem Glockenrock** (R72): Klicke die Taillen eines Glockenrocks an. Das Beinteil wird an der Mitte aufgesperrt, den Fadenlauf wählst du.
+- **Hosenrock mit Falten** (R73): Vorne und hinten entsteht eine Kellerfalte an der Mitte und bis zu zwei Falten daneben. Die Abnäher verschwinden in den Falten.
+- **Formbund mit umgelegten Spitzen** (R74): Klicke die Taillen des Rocks an, aus dem der Hosenrock entstanden ist, nicht die des Hosenrocks.
+
+### Eingeschnittene Rocktaschen
+
+- **Tütentasche** (R26): Klicke die Taille vorne an, auf Wunsch auch hinten, dann wird die Seitennaht verglichen.
+- **Tasche mit waagerechtem Eingriff** (R28 bis R30): Klicke nur die Taille vorne an. Du bekommst Vorderrock, Seitenteil und Taschenbeutel. Mit 0 Fältchen bleibt das Seitenteil glatt.
+
+### Volantröcke
+
+- **Volant aus dem Saum** (R67): Der Rock wird unten kürzer, der Streifen wird zum Volant. Mehr Grad geben mehr Wellen.
+- **Überrock mit Wasserfallvolant** (R69): Klicke die Taille vorne an. Den Innenrock machst du aus demselben Rock mit „Länge und Seitennähte“.
+
+### Kleiderröcke
+
+- **Kleiderrock-Grundform** (R10, R75, R77): Kein Klick, sie entsteht aus deinen Maßen. Bei „Teile“ wählst du auch „Mit Wiener Naht“. Rückenbreite, Armlochdurchmesser und Brustbreite sollen zusammen den halben Brustumfang ergeben. Der Schulterblattabnäher fehlt.
+
 ### Passform
 
 - **An die Figur anpassen**: Klicke die Taille vorne an, dann die Taille hinten, und wähle, was nicht passt. Die Taille bleibt so lang, wie sie war.
@@ -259,6 +284,8 @@ Kein Klick. Gib deine Maße ein, dann entstehen die Teile.
 - **Bundfaltenhose** (H4) und **Weite Hose** (H5): die Weite für die Falten ist schon dabei.
 - **Bermuda** (H6): endet über dem Knie. Für H7 nimm die Bundfaltenhose und kürze sie.
 - **Leggins** (H10): ein Teil ohne Seitennaht. Probiere die Dehnung des Stoffs vorher aus.
+- **Kniebundhose** (H8, H33): Vorderhose, Hinterhose und Kniebund. Am Saum wählst du Abnäher oder Kräuselung. Den Untertritt schneidest du danach mit „Gehschlitz oder Seitenschlitz“ an.
+- **Steghose** (H9): „Kürzer wegen der Dehnung“ sind 3 bis 8 %, je nach Stoff. Die anderen Hosenfunktionen nehmen ein Teil mit Steg nicht mehr an, stelle Taille und Leibhöhe deshalb über die Maße ein.
 
 ### Form der Beine
 
@@ -269,6 +296,7 @@ Klicke die Innenbeinnaht vorne, dann hinten.
 - **Gerade Hose ohne Bügelfalte** (H47): Die Seite fällt gerade, der Spalt wird 1 cm breiter.
 - **Ausgestellt ab dem Knie** (H42): am Knie enger, am Saum weiter. „Beginn über dem Knie“ macht daraus eine Schlaghose.
 - **Weite Hose** (H45): gerade Nähte vom Gesäß bis zum weiten Saum. Kürze sie danach, wenn du flache Schuhe trägst.
+- **Weite Hose, am Bruch geöffnet** (H48): Der Abnäher am Bruch wird geschlossen, das Bein öffnet sich am Bruch. So fällt die Weite auch vorne und hinten.
 
 ### Länge und Saum
 
@@ -296,6 +324,7 @@ Klicke die Innenbeinnaht vorne, dann hinten.
 
 - **Latz und Träger** (H51): Klicke die Innenbeinnaht vorne, dann hinten. Die Hose bleibt, wie sie ist; Latz und Träger kommen dazu.
 - **Overall** (H49, H50): Klicke die Innenbeinnaht vorne und hinten, dann die Taille des Vorderteils und des Rückenteils. „An der Taille länger“ 2 bis 3 cm gibt die Form mit Mehrlänge.
+- **Sommeroverall mit gereihtem Oberteil** (H52): Abnäher mit „Abnäher auf mehrere Stellen verteilen“ in die Taille legen, dort mit „Abnäher als weiche Falte“ zur Kräuselung machen, Ausschnitt mit „Kante abkneifen“, Hose mit „Bundfalten vorne“ weiter machen.
 
 ### Passform
 

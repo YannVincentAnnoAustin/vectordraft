@@ -24,7 +24,7 @@ fn said(app: &VectorcraftApp) -> Option<String> {
 }
 
 /// An error without the name of the command: the user asked for nothing by that name.
-pub(super) fn reason(text: &str) -> &str {
+pub(crate) fn reason(text: &str) -> &str {
     text.strip_prefix("invalid parameters for `schnitt.").and_then(|t| t.split_once("`: ")).map_or(text, |(_, why)| why)
 }
 

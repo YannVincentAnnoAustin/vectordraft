@@ -13,6 +13,7 @@ mod seam;
 mod shared;
 mod shoulder;
 mod turning;
+mod without;
 mod yoke;
 
 const DRAW: &str = "Drawing with Closed Darts";
@@ -55,6 +56,7 @@ fn kinds() -> Vec<Kind> {
         fields
     };
     vec![
+        without::kind(),
         kind(
             "close",
             ("Close Darts to Draw", DRAW),
@@ -246,6 +248,7 @@ fn run(w: &Work<'_>) -> Result<Outcome, String> {
         "sideSeam" => pieces::side_seam(w),
         "raise" => raise::raise(w),
         "shift" => pieces::shift(w),
+        without::KEY => without::run(w),
         _ => Err(NO_ROOM.into()),
     }
 }

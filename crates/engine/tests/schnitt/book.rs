@@ -80,6 +80,8 @@ fn clicks_one_after_the_other_and_enter_draw_a_collar_in_one_step() {
     }
     let wide = piece_of(&doc, front).unwrap();
     assert!(wide.piece != before && wide.cutting.is_some());
+    // The next picture of the page finds the document changed.
+    t.overlays();
     assert!(t.s.tool_options()["ready"].is_null(), "the next collar begins anew");
     t.run("edit.undo", json!({}));
     assert_eq!(piece_of(&t.doc(), front).unwrap().piece, before);

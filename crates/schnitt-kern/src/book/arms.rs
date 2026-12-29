@@ -9,6 +9,7 @@ mod fuller;
 mod laid;
 mod names;
 mod origin;
+mod pad;
 mod plain;
 mod reshape;
 mod set_in;

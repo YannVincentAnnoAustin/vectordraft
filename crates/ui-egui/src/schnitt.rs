@@ -50,6 +50,7 @@ mod smooth;
 use label::label_section;
 use lapel::lapel_section;
 use layout::layout_section;
+pub(crate) use notice::reason;
 use pocket::pocket_section;
 use points::{curve_section, point_section};
 use smooth::smooth_section;
@@ -91,6 +92,12 @@ pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
     app.try_select_tool(tool)?;
     if let Some(kind) = p.get("kind").filter(|k| !k.is_null()) {
         run(app, "tool.setOption", json!({ "tool": tool, "values": { "kind": kind } }));
+    }
+    // What had the keys in the panel goes with the tool before; Enter is for the new one.
+    if let Some(ctx) = &app.ui_ctx
+        && let Some(id) = ctx.memory(|m| m.focused())
+    {
+        ctx.memory_mut(|m| m.surrender_focus(id));
     }
     crate::panel_docking::reveal_panel(app, ID)
 }

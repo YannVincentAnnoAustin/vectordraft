@@ -31,6 +31,16 @@ pub(super) fn make(set: &Set, input: &Input) -> Result<Vec<Made>, MadeError> {
     Ok(vec![one("Front", front, eighth + set.get("front"), 0.0)?, one("Back", back, eighth + set.get("back"), set.get("flat"))?])
 }
 
+/// The seam of the crotch from the inner leg up to the centre, `wide` to the left of `corner` and as far above
+/// it. It passes the line square from the corner to the chord in its middle, or `flat` farther out.
+pub(crate) fn crotch(corner: Point, wide: f64, flat: f64) -> Line {
+    let (inner, upper) = (corner - Vec2::new(wide, 0.0), corner - Vec2::new(0.0, wide));
+    let far = wide / std::f64::consts::SQRT_2;
+    let k = 4.0 / 3.0 * (1.0 - (0.5 * far + flat) / far);
+    let toward = |p: Point| p + k * (corner - p);
+    Line { nodes: vec![Node::new(inner, inner, toward(inner)), Node::new(upper, toward(upper), upper)], closed: false }
+}
+
 fn leg(name: &'static str, base: &Base, deep: f64, wide: f64, flat: f64, long: f64) -> Result<Made, MadeError> {
     let (half, by) = Half::of(base)?;
     let y = half.top.y + deep;
@@ -38,12 +48,9 @@ fn leg(name: &'static str, base: &Base, deep: f64, wide: f64, flat: f64, long: f
     if wide < 1.0 || upper.y < half.top.y + 1.0 {
         return Err(MadeError::NoRoom);
     }
-    // The curve passes the line square from the corner to the chord in its middle, or `flat` farther out.
-    let far = wide / std::f64::consts::SQRT_2;
-    let k = 4.0 / 3.0 * (1.0 - (0.5 * far + flat) / far);
-    let toward = |p: Point| p + k * (corner - p);
     let hem = pt(-wide, y + long);
-    let mut nodes = vec![Node::corner(hem), Node::new(inner, inner, toward(inner)), Node::new(upper, toward(upper), upper)];
+    let mut nodes = vec![Node::corner(hem)];
+    nodes.extend(crotch(corner, wide, flat).nodes);
     nodes.extend(half.outline.nodes.iter().skip(1));
     // The old corner of the hem lies on the way now.
     if let Some(first) = half.outline.nodes.first() {

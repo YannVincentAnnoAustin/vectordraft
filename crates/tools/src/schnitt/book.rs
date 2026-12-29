@@ -167,6 +167,8 @@ struct State {
     made: Option<Result<(Outcome, Shown), String>>,
     /// The document they were drawn in: once it changed they are done with.
     drawn: Option<(u64, u64)>,
+    /// Drawn without a click: what the same measures make again is not shown until one of them changes.
+    quiet: bool,
 }
 
 pub struct BookTool {
@@ -253,7 +255,7 @@ impl BookTool {
         let mut state = self.state.borrow_mut();
         let Some(kind) = self.kind().filter(|_| state.revision != Some(cx.revision)) else { return };
         if state.drawn.is_some_and(|r| r != cx.revision) {
-            *state = State::default();
+            *state = State { quiet: kind.asks.iter().all(|a| a.least == 0), ..State::default() };
         }
         state.revision = Some(cx.revision);
         state.taken.resize_with(kind.asks.len(), Vec::new);
@@ -456,7 +458,7 @@ impl Tool for BookTool {
         {
             Self::mark(&mut out, cx, ask.what, &hit, NOW, false);
         }
-        if let Some(Ok((_, s))) = &state.made {
+        if let Some(Ok((_, s))) = state.made.as_ref().filter(|_| !state.quiet) {
             let path = |path: &BezPath, color, width, dashed| Overlay::Path { path: path.clone(), color, width, dashed };
             out.extend([path(&s.changed, DONE, 2.0, false), path(&s.parts, NOW, 2.0, false)]);
             out.extend([path(&s.lines, DONE, 1.0, false), path(&s.folds, NOW, 1.0, true)]);
@@ -538,7 +540,8 @@ impl Tool for BookTool {
                 }
             }
         }
-        self.state.get_mut().revision = None;
+        let state = self.state.get_mut();
+        (state.revision, state.quiet) = (None, false);
     }
 
     fn options_set(&mut self, cx: &ToolContext) -> Vec<Action> {

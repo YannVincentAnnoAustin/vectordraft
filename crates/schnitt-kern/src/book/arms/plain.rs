@@ -14,7 +14,7 @@ use crate::shape::{Line, Node, backwards, bowed, crosses_itself, inside};
 use crate::split::meetings;
 
 pub const FULLER: &str = "Fuller Sleeves";
-const CHANGED: &str = "Changes to the Sleeve";
+pub const CHANGED: &str = "Changes to the Sleeve";
 /// The elbow is about this far down the upper arm.
 const ELBOW: f64 = 0.55;
 
@@ -66,6 +66,7 @@ pub fn kinds() -> Vec<Kind> {
             vec![Field::cm("take", "Take Out at the Cap", 2.5, 0.0, 6.0), Field::cm("bow", "Seam Bends Out at the Upper Arm by", 0.4, 0.0, 2.0)],
         ),
     ]);
+    all.push(super::pad::kind());
     for k in &mut all {
         k.fields.extend(notches(false));
         k.fields.push(swapped());
@@ -92,6 +93,7 @@ pub fn run(w: &Work<'_>) -> Result<Outcome, String> {
         "trumpet" => trumpet(w, &mut arm)?,
         "capHeight" => cap_height(w, &mut arm)?,
         "elbowDart" => elbow_dart(w, &mut arm)?,
+        super::pad::KEY => super::pad::run(w, &mut arm, around)?,
         "twoPiece" => two_piece(w, &arm)?,
         _ => upper_seam(w, &arm)?,
     };

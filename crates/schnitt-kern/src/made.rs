@@ -16,7 +16,7 @@ mod bodice;
 mod contour;
 mod corset;
 mod cuff;
-mod culottes;
+pub(crate) mod culottes;
 pub(crate) mod curve;
 mod dirndl;
 mod fitted;
