@@ -404,3 +404,21 @@ fn interfacing_leads_its_grain_to_the_point_of_a_collar() {
         assert!(area(&made.parts[0].outline) < area(&collar.outline));
     }
 }
+
+/// On a front that has the neck already the pieces are the same.
+#[test]
+fn a_lapel_is_laid_on_a_neck_that_is_there() {
+    let drawn = made("appliedLapel", Plain, &[], ways()[0]).unwrap();
+    let front = Piece { outline: drawn.changes[0].outline.clone().unwrap(), inner: vec![] };
+    let all = seams(&front.outline);
+    let neck = all.iter().position(|s| (s.length - said(&drawn, "New neck of the front")).abs() < 1e-6).unwrap();
+    let k = group().kind("appliedLapel").unwrap();
+    for way in ways() {
+        let input = variants::input(&[laid(&front, way)], vec![vec![variants::click(0, &front, neck, 0.5, way)]]);
+        let made = group().work(k, &set(k, &[("neckline", 1.0)]), &input).unwrap();
+        assert!(made.changes[0].outline.is_none() && !made.changes[0].lines.is_empty());
+        for (a, b) in drawn.parts.iter().zip(&made.parts) {
+            assert!((area(&a.outline) - area(&b.outline)).abs() < 1e-3, "{}", a.name);
+        }
+    }
+}
