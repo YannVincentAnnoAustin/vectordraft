@@ -20,7 +20,7 @@ use super::super::typecmd::refresh_bounds;
 use super::super::{CommandSpec, bad, cmd, finite_numbers, has_doc, str_param};
 use super::placket::given_for;
 use super::pocket::drawn;
-use super::room::{Room, settle, skin};
+use super::room::{Room, settle, show, skin};
 use super::{HAIR, add_node, allowance, marks, set_geometry, write_lines};
 use crate::{Result, Session};
 
@@ -172,7 +172,6 @@ fn told(s: &Session, found: &[Found], made: &Outcome, pieces: &[(NodeId, NodeId)
     });
     let doc = s.doc().map(|st| &st.doc);
     let new: Vec<_> = pieces.iter().map(|(_, outline)| *outline).collect();
-    let bounds = |id: &NodeId| doc.as_ref().ok()?.node(*id)?.geometric_bounds();
     // A piece that grew may have moved off the others, out of what is in view.
     let begins = |id: NodeId| Some(bridge::piece_of(doc.as_ref().ok()?, id)?.piece.outline.nodes.first()?.p);
     let moved = |c: &Change| {
@@ -180,8 +179,8 @@ fn told(s: &Session, found: &[Found], made: &Outcome, pieces: &[(NodeId, NodeId)
         meant.zip(found.get(c.piece).and_then(|f| begins(f.outline))).is_some_and(|(a, b)| a.distance(b) > 1e-6)
     };
     let shows = !new.is_empty() || made.changes.iter().any(moved);
-    if let Some(b) = changed.iter().chain(&new).filter(|_| shows).filter_map(bounds).reduce(|a, b| a.union(b)) {
-        out["bounds"] = json!([b.x0, b.y0, b.x1, b.y1]);
+    if shows && let Ok(doc) = doc {
+        show(doc, changed.iter().chain(&new).copied(), &mut out);
     }
     changed.iter().for_each(|id| allowance::warn(s, *id, &mut out));
     if let Some(note) = made.notes.first().filter(|_| out.get("warning").is_none()) {

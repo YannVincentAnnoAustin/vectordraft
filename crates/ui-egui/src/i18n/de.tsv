@@ -13882,3 +13882,93 @@ file-filter	Applications	Anwendungen
 	glyph	Glyphe
 	last location	letzte Stelle
 	perpendicular	rechtwinklig
+	Click again	Noch einmal klicken
+	Double-click the tool	Doppelklick auf das Werkzeug
+	Drag outside a corner	Außen an einer Ecke ziehen
+	Up/Down	Hoch/Runter
+	Up or Down	Hoch oder Runter
+	Arrow keys	Pfeiltasten
+	Point at a path	Auf einen Pfad zeigen
+	[ or ]	[ oder ]
+	 for options	 öffnet die Optionen
+	 for options  |  	 öffnet die Optionen  |  
+	 an object in a group to select it  |  	 auf ein Objekt in einer Gruppe wählt nur dieses  |  
+	 to add the group it is in  |  	 nimmt seine Gruppe dazu  |  
+	 across objects to select  |  	 über Objekte wählt sie aus  |  
+	 to select one  |  	 wählt eins aus  |  
+	 to toggle  |  	 wählt dazu oder ab  |  
+	 to remove	 nimmt weg
+	 to remove  |  	 nimmt weg  |  
+	 to add  |  	 nimmt dazu  |  
+	 a path to add an anchor point	 auf einen Pfad setzt einen Ankerpunkt
+	 a path to add an anchor point  |  	 auf einen Pfad setzt einen Ankerpunkt  |  
+	 an anchor point to remove it	 auf einen Ankerpunkt entfernt ihn
+	 an anchor point to remove it  |  	 auf einen Ankerpunkt entfernt ihn  |  
+	 a smooth point to make it a corner  |  	 auf einen glatten Punkt macht eine Ecke daraus  |  
+	 a point to pull out its handles  |  	 an einem Punkt zieht seine Griffe heraus  |  
+	 to move it on its own	 bewegt ihn einzeln
+	 to add a point  |  	 setzt einen Punkt  |  
+	 to make the last segment straight or curved  |  	 macht das letzte Stück gerade oder rund  |  
+	 a closed path to type inside it  |  	 in einen geschlossenen Pfad schreibt darin  |  
+	 to type along it  |  	 schreibt daran entlang  |  
+	 a path to type along it  |  	 auf einen Pfad schreibt daran entlang  |  
+	 to type inside a closed path  |  	 schreibt in einen geschlossenen Pfad  |  
+	 a character to select it  |  	 auf einen Buchstaben wählt ihn aus  |  
+	 to move it  |  	 bewegt ihn  |  
+	 to scale or rotate it	 vergrößert oder dreht ihn
+	 an object to select similar ones  |  	 auf ein Objekt wählt ähnliche aus  |  
+	 around anchor points to select them  |  	 um Ankerpunkte wählt sie aus  |  
+	 around whole objects to select them  |  	 um ganze Objekte wählt sie aus  |  
+	 to close it  |  	 schließt sie  |  
+	 to remove the last corner	 nimmt die letzte Ecke zurück
+	 in 45° steps	 in 45°-Schritten
+	 in 45° steps  |  	 in 45°-Schritten  |  
+	 in 15° steps  |  	 in 15°-Schritten  |  
+	 while dragging to change the curve  |  	 beim Ziehen ändert die Rundung  |  
+	 while dragging to open or close it  |  	 beim Ziehen öffnet oder schließt ihn  |  
+	 while dragging to change the number of segments  |  	 beim Ziehen ändert die Zahl der Stücke  |  
+	 while dragging to change the number of dividers  |  	 beim Ziehen ändert die Zahl der Linien  |  
+	 the two ends, then a point to shape the arc  |  	 auf die zwei Enden, dann auf einen Punkt für die Rundung  |  
+	 to set the second end in 45° steps  |  	 setzt das zweite Ende in 45°-Schritten  |  
+	 to start over	 beginnt von vorn
+	 to start over  |  	 beginnt von vorn  |  
+	 from the center to draw  |  	 von der Mitte aus zeichnet  |  
+	 to keep it upright  |  	 hält die Form gerade  |  
+	 while dragging to change the number of sides or points  |  	 beim Ziehen ändert die Zahl der Ecken  |  
+	 two points to draw a circle, or press the second and drag to a third  |  	 auf zwei Punkte zeichnet einen Kreis; vom zweiten aus ziehen geht durch einen dritten  |  
+	 a size after the first point  |  	 einer Größe nach dem ersten Punkt  |  
+	 for the angle  |  	 wechselt zum Winkel  |  
+	 to paint a stroke  |  	 malt einen Strich  |  
+	 as you release to close the path  |  	 beim Loslassen schließt den Pfad  |  
+	 to smooth selected paths  |  	 glättet ausgewählte Pfade  |  
+	 to draw a path  |  	 zeichnet einen Pfad  |  
+	 to draw a straight line in 45° steps  |  	 zeichnet eine gerade Linie in 45°-Schritten  |  
+	 along a selected path to smooth it  |  	 entlang eines ausgewählten Pfads glättet ihn  |  
+	 along a selected path to erase that part of it	 entlang eines ausgewählten Pfads löscht dieses Stück
+	 over the ends of open paths to join them  |  	 über offene Enden verbindet sie  |  
+	 over art to erase it  |  	 über Formen radiert sie weg  |  
+	 to erase inside a rectangle  |  	 radiert in einem Rechteck  |  
+	 a path to split it there  |  	 auf einen Pfad teilt ihn dort  |  
+	 across shapes to cut them  |  	 quer über Formen schneidet sie  |  
+	 to cut along a straight line  |  	 schneidet an einer geraden Linie  |  
+	 part of a path to remove it up to the next crossings  |  	 auf ein Pfadstück entfernt es bis zur nächsten Kreuzung  |  
+	 across parts to remove them  |  	 über Stücke entfernt sie  |  
+	 a selected path to set the point that moves  |  	 auf einen ausgewählten Pfad setzt den Punkt, der sich bewegt  |  
+	 to transform the selection  |  	 verändert die Auswahl  |  
+	 an object to pick up its paint  |  	 auf ein Objekt übernimmt seine Farben  |  
+	 to read its lengths and area	 zeigt Längen und Fläche
+	 to turn the view  |  	 dreht die Ansicht  |  
+	 the canvas or the tool to reset the rotation  |  	 auf die Fläche oder das Werkzeug stellt die Drehung zurück  |  
+	 also resets it	 stellt sie auch zurück
+	 to move the printed pages  |  	 verschiebt die Druckseiten  |  
+	 the canvas or the tool to put them back	 auf die Fläche oder das Werkzeug setzt sie zurück
+	 by whole points	 in ganzen Punkten
+	 over selected paths to remove anchor points they can do without  |  	 über ausgewählte Pfade entfernt überflüssige Ankerpunkte  |  
+	 to remove more  |  	 entfernt mehr  |  
+	 an end of an open path to make it longer or shorter  |  	 an einem offenen Ende macht den Pfad länger oder kürzer  |  
+	 a corner point to cut it  |  	 an einem Eckpunkt schneidet die Ecke ab  |  
+	 an anchor point along its path  |  	 an einem Ankerpunkt schiebt ihn auf seinem Pfad entlang  |  
+	 two path segments for a circle that touches both  |  	 auf zwei Pfadstücke zeichnet einen Kreis, der beide berührt  |  
+	 from the second to set the radius  |  	 vom zweiten aus bestimmt den Radius  |  
+	 a handle to change one side  |  	 an einem Griff ändert eine Seite  |  
+	 to add a width point  |  	 setzt einen Breitenpunkt  |  

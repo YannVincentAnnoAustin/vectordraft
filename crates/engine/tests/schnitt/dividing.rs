@@ -260,9 +260,11 @@ fn a_piece_that_grows_between_two_full_artboards_goes_below_on_its_own() {
         t.run("schnitt.step", json!({}));
         let r = t.run("schnitt.measure", json!({"id": id}));
         let centre = r["seams"].as_array().unwrap().iter().position(|s| s["from"][0] == s["to"][0]).unwrap();
-        t.run(command, json!({"id": id, "seam": centre}));
+        let made = t.run(command, json!({"id": id, "seam": centre}));
         lie_apart(&t, 0.4);
         let (boards, now) = (t.doc().artboards.clone(), bounds(&t, NodeId(id)));
+        // The view is told where it went.
+        assert!(made["bounds"][1].as_f64().unwrap() <= now.y0 && made["bounds"][3].as_f64().unwrap() >= now.y1, "{command}: {made}");
         assert!(boards[1].rect.contains_rect(now), "{command}: {now:?} on {:?}", boards[1].rect);
         assert!(boards.iter().enumerate().all(|(i, b)| i == 1 || b.rect.intersect(boards[1].rect).area() <= 0.0), "{command}");
     }

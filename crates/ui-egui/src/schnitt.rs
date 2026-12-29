@@ -245,6 +245,9 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
         }
     }
     if matches!(id, "edit.undo" | "edit.redo") {
+        if app.session.tool_said().is_some() {
+            app.status("");
+        }
         app.session.forget_tool_said();
     }
     if id == "edit.undo" {
@@ -868,7 +871,8 @@ pub(crate) fn localized<'a>(ui: &Ui, overlays: &'a [Overlay], measuring: bool) -
         Some(decimal(ui, text.parse().ok()?, digits))
     };
     let written = |text: &str| {
-        if measuring {
+        // The drawing tools tell distance and angle in the same way. (A lone "D" is a circle's diameter.)
+        if measuring || (text.starts_with("D: ") && text.contains("\nAngle: ")) {
             return Some(readout(ui, text)).filter(|new| new != text);
         }
         match text.strip_suffix(" cm").and_then(number) {

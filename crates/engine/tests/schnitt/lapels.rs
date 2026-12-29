@@ -98,3 +98,33 @@ fn a_wider_neck_changes_both_pieces_in_one_step() {
         assert!(has(&mut t, id, shoulder - 1.0) && !has(&mut t, id, shoulder));
     }
 }
+
+/// With another artboard to the right, what is drawn beside a piece stays on the piece's own one, and the view is told where.
+#[test]
+fn collar_and_facing_stay_off_the_next_artboard() {
+    let mut t = sheet();
+    let front = plain_front(&mut t);
+    let back = plain_back(&mut t);
+    let on = |t: &Sheet, id: NodeId| t.doc().node(id).unwrap().geometric_bounds().unwrap();
+    let own = t.doc().artboards.iter().position(|a| a.rect.contains_rect(on(&t, front))).unwrap();
+    let r = t.doc().artboards[own].rect;
+    let next = craft_geom::Rect::new(r.x1 + 20.0, r.y0, r.x1 + 20.0 + r.width(), r.y1);
+    t.run("artboard.new", json!({ "x": next.x0, "y": next.y0, "width": next.width(), "height": next.height() }));
+    let next = *t.doc().artboards.iter().map(|a| &a.rect).find(|a| a.x0 > r.x1).unwrap();
+    let old = outlines(&t.doc(), None);
+    let made = t.run("schnitt.facing", json!({ "id": front.0, "seam": 0, "width": 4 }));
+    assert!(made["bounds"].is_array(), "{made}");
+    let long = |t: &mut Sheet, id: NodeId, long: f64| {
+        let seams = t.run("schnitt.measure", json!({ "id": id.0 }))["seams"].clone();
+        seams.as_array().unwrap().iter().position(|s| (s["length"].as_f64().unwrap() - long).abs() < 0.8).unwrap()
+    };
+    let (f, b) = (long(&mut t, front, 35.0), long(&mut t, back, 7.7));
+    let made = t.run("schnitt.lapel", json!({ "front": front.0, "frontSeam": f, "back": back.0, "backSeam": b, "at": 18 }));
+    let told: Vec<f64> = made["bounds"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    let new: Vec<_> = outlines(&t.doc(), None).into_iter().filter(|o| !old.contains(o)).collect();
+    assert_eq!(new.len(), 4);
+    for id in new {
+        assert!(t.doc().artboards[own].rect.contains_rect(on(&t, id)) && on(&t, id).intersect(next).area() < 1e-9, "{:?}", on(&t, id));
+    }
+    assert!(told[0] <= on(&t, front).x0 && told[3] >= on(&t, front).y1, "{told:?}");
+}

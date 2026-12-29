@@ -30,7 +30,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Unfold Piece",
         [],
         None,
-        "{id: the outline of a pattern piece, seam: the number of a straight seam in schnitt.measure's `seams`, from 0, at?: [x, y] pt on an edge that bends (`seam` may be left out then): the straight stretch there, up to where the edge bends, is the fold, and the rest of the edge stays an edge of both halves} mirrors the half piece at this seam, which lies on the fold, and makes one whole piece of both halves. The fold stays as a line down the middle; lines that end on it go on beyond, other lines and notches come twice. The piece moves off others it would lie on, and the artboard grows with it. Where the piece lies beyond the fold the halves lie on each other, to be corrected by hand; that place is marked until then → {id, area: cm², fold: [[x, y], [x, y]] pt as it was clicked, overlap: [x0, y0, x1, y1] pt around where the halves lie on each other, or null, warning?}",
+        "{id: the outline of a pattern piece, seam: the number of a straight seam in schnitt.measure's `seams`, from 0, at?: [x, y] pt on an edge that bends (`seam` may be left out then): the straight stretch there, up to where the edge bends, is the fold, and the rest of the edge stays an edge of both halves} mirrors the half piece at this seam, which lies on the fold, and makes one whole piece of both halves. The fold stays as a line down the middle; lines that end on it go on beyond, other lines and notches come twice. The piece moves off others it would lie on, and the artboard grows with it. Where the piece lies beyond the fold the halves lie on each other, to be corrected by hand; that place is marked until then → {id, area: cm², fold: [[x, y], [x, y]] pt as it was clicked, overlap: [x0, y0, x1, y1] pt around where the halves lie on each other, or null, bounds?: [x0, y0, x1, y1] pt around the piece when it had to move, warning?}",
         has_doc,
         run
     )]
@@ -52,7 +52,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let made = made.map_err(|e| bad(UNFOLD, e.to_string()))?;
     let area = measure::area(&made.piece.outline);
-    s.edit("Unfold Piece", |d, sel| {
+    let moved = s.edit("Unfold Piece", |d, sel| {
         let before = room::skin(&found.piece.outline, found.given.as_deref());
         for id in write(d, &found, &made)? {
             if sel.contains(id) {
@@ -60,11 +60,13 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         centre_line(d, &found, &made)?;
-        room::settle(d, found.outline, &before)?;
-        Ok(())
+        room::settle(d, found.outline, &before)
     })?;
     let fold = [made.fold.0, made.fold.1].map(|p| [p.x * PT_PER_CM, p.y * PT_PER_CM]);
     let mut out = json!({ "id": found.outline.0, "area": area, "fold": fold, "overlap": null });
+    if moved {
+        room::show(&s.doc()?.doc, [found.outline], &mut out);
+    }
     allowance::warn(s, found.outline, &mut out);
     let rows = s.doc()?.doc.node(found.outline).map(bridge::doubled).unwrap_or_default();
     if let Some(around) = rows.iter().flatten().map(|p| Rect::from_points(*p, *p)).reduce(|a, b| a.union(b)) {

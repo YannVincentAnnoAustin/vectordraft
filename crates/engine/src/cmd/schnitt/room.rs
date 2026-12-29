@@ -6,6 +6,7 @@ use schnitt_kern::Line;
 use schnitt_kern::allowance::allowance;
 use schnitt_kern::allowance::keep::{self, Given};
 use schnitt_kern::meet::inside;
+use serde_json::{Value, json};
 use vectorcraft_doc::{Document, NodeId, Scaling};
 use vectorcraft_tools::schnitt::bridge::{self, PT_PER_CM, to_pt};
 
@@ -224,11 +225,11 @@ fn taken(d: &Document, id: NodeId) -> Option<Taken> {
 }
 
 /// The part with outline `id` has grown from `before`: move it off the parts it lies on now, and let the
-/// artboard grow with it.
-pub(super) fn settle(d: &mut Document, id: NodeId, before: &Line) -> Result<()> {
+/// artboard grow with it. Says whether it moved.
+pub(super) fn settle(d: &mut Document, id: NodeId, before: &Line) -> Result<bool> {
     let line = |d: &Document, id: NodeId| bridge::first_line(d.node(id)?);
-    let Some(found) = bridge::piece_of(d, id) else { return Ok(()) };
-    let Some(now) = found.cutting.and_then(|c| line(d, c)).or_else(|| line(d, id)) else { return Ok(()) };
+    let Some(found) = bridge::piece_of(d, id) else { return Ok(false) };
+    let Some(now) = found.cutting.and_then(|c| line(d, c)).or_else(|| line(d, id)) else { return Ok(false) };
     let room = Room::beside(d, id, before);
     let round = |start: Vec2| [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)].map(|(x, y)| (start, Vec2::new(x, y)));
     let mut ways = round(Vec2::ZERO).to_vec();
@@ -253,5 +254,14 @@ pub(super) fn settle(d: &mut Document, id: NodeId, before: &Line) -> Result<()> 
         }
     }
     room.grow(d, &now.turned(Affine::translate(by)));
-    Ok(())
+    Ok(by != Vec2::ZERO)
+}
+
+/// Tell in `out` the box around the parts with the outlines `ids`, for the view to go there: they are new,
+/// or had to move out of the place where the user looks.
+pub(super) fn show(d: &Document, ids: impl IntoIterator<Item = NodeId>, out: &mut Value) {
+    let around = |id: NodeId| d.node(bridge::piece_of(d, id)?.cutting.unwrap_or(id))?.geometric_bounds();
+    if let Some(b) = ids.into_iter().filter_map(around).reduce(|a, b| a.union(b)) {
+        out["bounds"] = json!([b.x0, b.y0, b.x1, b.y1]);
+    }
 }

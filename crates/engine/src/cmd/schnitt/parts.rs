@@ -20,7 +20,7 @@ use vectorcraft_tools::schnitt::draft::{DraftPiece, copyable_at};
 
 use super::super::panelcmds::{artboards_art, beside_artboards, copy_artboard};
 use super::super::{CommandSpec, bad, cmd, finite_numbers, has_doc, id_param, number_or, switch_or};
-use super::room::{Room, skin};
+use super::room::{Room, show, skin};
 use super::take::{self, Made};
 use super::{allowance, black, line_path, picked, piece, point, set_geometry, sibling_with};
 use crate::{EngineError, Result, Session};
@@ -28,8 +28,6 @@ use crate::{EngineError, Result, Session};
 const SPLIT: &str = "schnitt.split";
 const FIT: &str = "schnitt.fit";
 const COPY: &str = "schnitt.copyOut";
-/// How far a new part is put from the one it comes from when nothing else is said (cm).
-const GAP: f64 = 2.0;
 /// How far the two parts of a divided piece are apart at least when nothing else is said (cm).
 const APART: f64 = 4.0;
 /// A dividing line that comes nearer than this to both tips of a dart runs through it (cm).
@@ -45,7 +43,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Divide Piece",
             [],
             None,
-            "{id: the outline of a pattern piece, start and end: [x, y] pt on its edge, or points: [[x, y] pt…] from edge to edge, or line: the id of an open path drawn over it from edge to edge (what sticks out is left off, and the path goes, unless it belongs to a draft or reaches far beyond the piece), gap?: cm=4 (how far the smaller part moves away at least; farther when allowances or other parts are in the way, not at all for 0), reach?: pt=3 (how far the line's ends may be off the edge)} divides the piece in two. Both get the line as a seam; where it runs through the tips of a dart drawn on the piece, each part gets the leg on its side and the cloth between falls away. Lines and objects on the piece go with the part they lie on → {ids: [the outlines, the larger part's first], id: the new outline, seams: [{id, from, to: [x, y] pt, length: cm}], length: cm of the larger part's new seam, areas: [cm²]}",
+            "{id: the outline of a pattern piece, start and end: [x, y] pt on its edge, or points: [[x, y] pt…] from edge to edge, or line: the id of an open path drawn over it from edge to edge (what sticks out is left off, and the path goes, unless it belongs to a draft or reaches far beyond the piece), gap?: cm=4 (how far the smaller part moves away at least; farther when allowances or other parts are in the way, not at all for 0), reach?: pt=3 (how far the line's ends may be off the edge)} divides the piece in two. Both get the line as a seam; where it runs through the tips of a dart drawn on the piece, each part gets the leg on its side and the cloth between falls away. Lines and objects on the piece go with the part they lie on → {ids: [the outlines, the larger part's first], id: the new outline, seams: [{id, from, to: [x, y] pt, length: cm}], length: cm of the larger part's new seam, areas: [cm²], bounds?: [x0, y0, x1, y1] pt around both parts}",
             has_doc,
             divide
         ),
@@ -175,6 +173,7 @@ fn divide(s: &mut Session, p: &Value) -> Result<Value> {
     let mut out = json!({ "ids": [found.outline.0, new.0], "id": new.0, "seams": seams, "length": length, "areas": [area(&large), area(&small)] });
     allowance::warn(s, found.outline, &mut out);
     allowance::warn(s, new, &mut out);
+    show(&s.doc()?.doc, [found.outline, new], &mut out);
     Ok(out)
 }
 
@@ -410,29 +409,6 @@ fn write_areas(d: &mut Document, parent: Option<NodeId>, draft: &[(NodeId, Line)
     group.transform(Affine::translate(by), Scaling::default());
     d.insert(parent, usize::MAX, group)?;
     Ok(Made { group: id, outline, name })
-}
-
-/// How far to move a copy so that it lies right of the whole draft, on nothing else (pt).
-pub(super) fn right_of(doc: &Document, draft: &[Line], copy: &Line) -> Vec2 {
-    let own = Affine::scale(PT_PER_CM) * copy.to_path();
-    let own = own.bounding_box();
-    let right = draft.iter().map(|l| l.to_path().bounding_box().x1).fold(f64::MIN, f64::max) * PT_PER_CM;
-    let gap = GAP * PT_PER_CM;
-    let mut others = vec![];
-    doc.walk(|n| {
-        if !matches!(n.kind, NodeKind::Layer { .. } | NodeKind::Group { .. }) {
-            others.extend(n.geometric_bounds());
-        }
-    });
-    let mut x = right + gap;
-    // Each step goes past one object at least, so this ends.
-    for _ in 0..=others.len() {
-        let there = own + Vec2::new(x - own.x0, 0.0);
-        let on = |b: &&craft_geom::Rect| b.x0 < there.x1 && b.x1 > there.x0 && b.y0 < there.y1 && b.y1 > there.y0;
-        let Some(next) = others.iter().filter(on).map(|b| b.x1).max_by(f64::total_cmp) else { break };
-        x = next + gap;
-    }
-    Vec2::new(x - own.x0, 0.0)
 }
 
 /// Is there anything on the page within `rect`?

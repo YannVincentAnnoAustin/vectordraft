@@ -1,5 +1,6 @@
 //! Facings and the button stand.
 
+use craft_geom::kurbo::Shape;
 use craft_geom::{Affine, PathData};
 use schnitt_kern::allowance::keep;
 use schnitt_kern::facing::{Facing, facing};
@@ -8,12 +9,11 @@ use schnitt_kern::{Line, measure};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use vectorcraft_doc::{Document, Node, NodeId, Scaling};
-use vectorcraft_tools::schnitt::bridge::{Found, subpath_of, to_cm};
+use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of};
 
 use super::super::{CommandSpec, bad, cmd, has_doc, number_or, switch_or};
-use super::parts::right_of;
 use super::pocket::drawn;
-use super::room::{Room, settle, skin};
+use super::room::{Room, settle, show, skin};
 use super::{HAIR, add_node, allowance, marks, piece, set_geometry};
 use crate::{Result, Session};
 
@@ -29,7 +29,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Button Stand",
             [],
             None,
-            "{id: the outline of a pattern piece, seam: the number of its centre front, a straight seam, in schnitt.measure's `seams`, from 0, overlap?: cm=1.5 (how far the piece goes on past it), facing?: cm=7 (the facing's width from the centre front; 0 for none), shoulder?: cm=2 (how much of the shoulder it takes; 0 for none), attached?: bool=true (the facing is cut in one with the piece, mirrored at the fold; else it is a piece of its own beside), buttons?: number=5, first?: cm=1.5 (from the upper end to the first button), spacing?: cm=8, hole?: cm=2 (a buttonhole's length; 0 for none)} gives the piece a button stand → {id, buttons: how many have room, facing?: the outline of the facing beside}",
+            "{id: the outline of a pattern piece, seam: the number of its centre front, a straight seam, in schnitt.measure's `seams`, from 0, overlap?: cm=1.5 (how far the piece goes on past it), facing?: cm=7 (the facing's width from the centre front; 0 for none), shoulder?: cm=2 (how much of the shoulder it takes; 0 for none), attached?: bool=true (the facing is cut in one with the piece, mirrored at the fold; else it is a piece of its own beside), buttons?: number=5, first?: cm=1.5 (from the upper end to the first button), spacing?: cm=8, hole?: cm=2 (a buttonhole's length; 0 for none)} gives the piece a button stand → {id, buttons: how many have room, facing?: the outline of the facing beside, bounds?: [x0, y0, x1, y1] pt around both when there is a facing or the piece had to move}",
             has_doc,
             stand
         ),
@@ -38,7 +38,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Facing",
             [],
             None,
-            "{id: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, width: cm} copies the strip along this seam, as wide everywhere, as a piece of its own beside the draft; a dart it runs over counts as closed. The piece stays as it is → {id: the group, outline}",
+            "{id: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, width: cm} copies the strip along this seam, as wide everywhere, as a piece of its own beside the draft; a dart it runs over counts as closed. The piece stays as it is → {id: the group, outline, bounds?: [x0, y0, x1, y1] pt around both pieces}",
             has_doc,
             strip
         ),
@@ -77,7 +77,10 @@ pub(super) struct New<'a> {
     pub name: &'a str,
 }
 
-/// Put `new`, which lies on the piece `found`, beside the draft, once `marked` drew its marks. Returns the
+/// Between a piece and the parts beside it (cm).
+const GAP: f64 = 3.0;
+
+/// Put `new`, which lies on the piece `found`, beside that piece on its artboard, once `marked` drew its marks. Returns the
 /// group and the outline.
 pub(super) fn part_beside(
     d: &mut Document,
@@ -86,7 +89,13 @@ pub(super) fn part_beside(
     parent: Option<NodeId>,
     marked: impl FnOnce(&mut Document, NodeId) -> Result<()>,
 ) -> Result<(NodeId, NodeId)> {
-    let by = right_of(d, std::slice::from_ref(&found.piece.outline), new.outline);
+    // The piece as it is now, perhaps moved.
+    let now = bridge::piece_of(d, found.outline);
+    let own = now.map_or_else(|| found.piece.outline.clone(), |f| skin(&f.piece.outline, f.given.as_deref()));
+    let mut room = Room::beside(d, found.outline, &own);
+    room.add(&own);
+    let outer = skin(new.outline, new.given.as_deref());
+    let by = room.place(&outer, &Room::sides(&outer, own.to_path().bounding_box(), GAP));
     let outline = drawn(d, std::slice::from_ref(new.outline), "Umriss", 1.0);
     let at = outline.id;
     let mut children = vec![Arc::new(outline)];
@@ -102,10 +111,9 @@ pub(super) fn part_beside(
     }
     marked(d, at)?;
     if let Some(group) = d.node_mut(id) {
-        group.transform(Affine::translate(by), Scaling::default());
+        group.transform(Affine::translate(by * PT_PER_CM), Scaling::default());
     }
-    let room = Room::beside(d, found.outline, &found.piece.outline);
-    room.grow(d, &new.outline.turned(Affine::translate(to_cm(by.to_point()).to_vec2())));
+    room.grow(d, &outer.turned(Affine::translate(by)));
     Ok((id, at))
 }
 
@@ -133,7 +141,7 @@ fn stand(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let made = placket(&found.piece, seam, &m).map_err(|e| bad(PLACKET, e.to_string()))?;
     let parent = s.doc()?.target_parent()?;
-    let facing = s.edit("Button Stand", |d, sel| {
+    let (moved, facing) = s.edit("Button Stand", |d, sel| {
         set_geometry(d, found.outline, PathData::single(subpath_of(&made.outline)))?;
         let mut lines = vec![(vec![made.centre.clone()], "Vordere Mitte")];
         lines.extend(made.fold.clone().map(|fold| (vec![fold], "Umbruch")));
@@ -154,12 +162,15 @@ fn stand(s: &mut Session, p: &Value) -> Result<Value> {
         if sel.contains(found.outline) {
             sel.select_path_whole(found.outline);
         }
-        settle(d, found.outline, &skin(&found.piece.outline, found.given.as_deref()))?;
-        made.facing.as_ref().map(|f| beside(d, &found, f, parent)).transpose()
+        let moved = settle(d, found.outline, &skin(&found.piece.outline, found.given.as_deref()))?;
+        Ok((moved, made.facing.as_ref().map(|f| beside(d, &found, f, parent)).transpose()?))
     })?;
     let mut out = json!({ "id": found.outline.0, "buttons": made.crosses.len() / 2 });
     if let Some((_, outline)) = facing {
         out["facing"] = json!(outline.0);
+    }
+    if moved || facing.is_some() {
+        show(&s.doc()?.doc, facing.map(|f| f.1).into_iter().chain([found.outline]), &mut out);
     }
     allowance::warn(s, found.outline, &mut out);
     if made.crosses.len() / 2 < m.buttons && out.get("warning").is_none() {
@@ -179,5 +190,7 @@ fn strip(s: &mut Session, p: &Value) -> Result<Value> {
         sel.set([made.0]);
         Ok(made)
     })?;
-    Ok(json!({ "id": id.0, "outline": outline.0 }))
+    let mut out = json!({ "id": id.0, "outline": outline.0 });
+    show(&s.doc()?.doc, [found.outline, outline], &mut out);
+    Ok(out)
 }
