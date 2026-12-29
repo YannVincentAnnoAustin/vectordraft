@@ -36,8 +36,14 @@ impl Bit {
 }
 
 /// `parts`, one after the other, as one even line. It leaves each of them no farther than `reach` before a
-/// gap, and a short one in its middle. Of a part that is only a point the direction is free.
+/// gap, and a longer one in its middle. Of a part that is only a point the direction is free. A fan of many
+/// parts gives one sweep through their middles.
 pub fn bridged(parts: &[Line], reach: f64) -> Line {
+    if let [a, b, c] = parts
+        && long(b) < reach
+    {
+        return bridged(&[a.clone(), c.clone()], reach);
+    }
     let last = parts.len().saturating_sub(1);
     let mut kept: Vec<Line> = vec![];
     for (i, l) in parts.iter().enumerate() {
@@ -49,8 +55,16 @@ pub fn bridged(parts: &[Line], reach: f64) -> Line {
         kept.push(crate::lay_on::run::part(l, from.min(to), to).unwrap_or_else(|| l.clone()));
     }
     // The direction at the end of what was kept, or that of the part there when only a point was.
+    let fan = parts.len() > 3;
     let way = |i: usize, out: bool| {
         let (l, k) = (parts.get(i)?, kept.get(i)?);
+        let ends = i == 0 || i == last;
+        if fan && !ends && long(k) < DOT {
+            return Some((start(kept.get(i + 1)?) - end(kept.get(i - 1)?)).normalize());
+        }
+        if ends && fan && long(k) < DOT {
+            return None;
+        }
         if long(l) < DOT {
             return None;
         }

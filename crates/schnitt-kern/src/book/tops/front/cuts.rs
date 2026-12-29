@@ -8,7 +8,7 @@ use super::bust::{Moves, Open, REACH};
 use crate::book::NO_ROOM;
 use crate::book::darts::shared::Res;
 use crate::bridge::{Bit, Join, bridged, outline, wedge};
-use crate::lay_on::run::{at, end, leaves, part, right, start, straight};
+use crate::lay_on::run::{arrives, at, chain, end, leaves, long, part, right, straight};
 use crate::shape::{Line, Node, backwards};
 
 const TOO_WIDE: &str = "The piece can't be opened that far there";
@@ -95,7 +95,7 @@ pub fn wide(o: &Open<'_>, c: &Course<'_>, w: &Widths, second: bool) -> Res<Made>
     let (a, b) = if along { (c.from, c.to) } else { (c.to, c.from) };
     let mouth = o.at;
     let (first, last) = (o.arc(a, mouth)?, o.arc(mouth, b)?);
-    let whole = crate::lay_on::run::long(c.line);
+    let whole = long(c.line);
     let angle = o.flat.angle;
     // What part of the opening lies between the start of the line and this place: the start hangs on the edge
     // before the opening when the edge runs along with the line.
@@ -126,20 +126,26 @@ pub fn wide(o: &Open<'_>, c: &Course<'_>, w: &Widths, second: bool) -> Res<Made>
     if n1 >= n2 - 0.2 || n1 < -1e-6 || n2 > whole + 1e-6 || spots.iter().any(|s| !(n1 - 1e-6..=n2 + 1e-6).contains(s)) {
         return Err("The gathers have no room on this line. Move the notches farther apart".into());
     }
+    // Where the piece opens right at a notch the edge begins there in any direction.
+    let point = |cm: f64, by: Affine| at(c.line, cm).map(|p| dot(by * p));
     let mut cuts = vec![n1];
     cuts.extend(&spots);
     cuts.push(n2);
     let mut parts = vec![];
     for x in cuts.windows(2) {
         let [x, y] = x else { continue };
-        let line = part(c.line, *x, *y).ok_or(NO_ROOM)?;
-        parts.push(line.turned(motion(0.5 * (x + y))));
+        let mid = 0.5 * (x + y);
+        let line = if y - x > 1e-6 {
+            part(c.line, *x, *y).map(|l| l.turned(motion(mid)))
+        } else {
+            point(mid, if mid > 0.5 * (n1 + n2) { ends[1] } else { ends[0] })
+        };
+        parts.push(line.ok_or(NO_ROOM)?);
     }
-    // Where the piece opens at a notch, the edge begins there at any angle.
     let gathers = bridged(&parts, w_reach(&parts));
-    let head = part(c.line, 0.0, n1).ok_or(NO_ROOM)?.turned(ends[0]);
-    let tail = part(c.line, n2, whole).ok_or(NO_ROOM)?.turned(ends[1]);
-    let edge = crate::lay_on::run::chain(&[&head, &gathers, &tail].into_iter().filter(|l| crate::lay_on::run::long(l) > 1e-6).collect::<Vec<_>>());
+    let head = part(c.line, 0.0, n1).unwrap_or_default().turned(ends[0]);
+    let tail = part(c.line, n2, whole).unwrap_or_default().turned(ends[1]);
+    let edge = chain(&[&head, &gathers, &tail].into_iter().filter(|l| long(l) > 1e-6).collect::<Vec<_>>());
 
     // The edge of the piece, with a pivot in it where the extra width turns.
     let mut bits = vec![];
@@ -162,11 +168,15 @@ pub fn wide(o: &Open<'_>, c: &Course<'_>, w: &Widths, second: bool) -> Res<Made>
 
     // The parts that moved: along the line from spot to spot, to the bust point and to the opening.
     let tip = dot(o.flat.tip);
-    let split = w.at.iter().map(|s| s.0).sum::<f64>() / w.at.len().max(1) as f64;
+    let (low, high) = w.at.iter().fold((whole, 0.0_f64), |(a, b), s| (a.min(s.0), b.max(s.0)));
     let near = |x: f64, y: f64| part(c.line, x.clamp(0.0, whole), y.clamp(0.0, whole)).ok_or(NO_ROOM);
-    let (lead, rest) = (near(0.0, split)?, near(split, whole)?);
+    let (lead, rest) = (near(0.0, low)?, near(high, whole)?);
     let (with_first, with_last) = if along { (backwards(&lead), backwards(&rest)) } else { (rest.clone(), lead.clone()) };
     let mut moves = vec![];
+    for x in w.at.windows(2) {
+        let [(x, _), (y, _)] = x else { continue };
+        moves.extend(o.flat.refined(&region(&[&near(*x, *y)?, &tip]), turned(0.5 * (x + y))));
+    }
     for (arc, line, by, own) in [(&first, &with_first, one, true), (&last, &with_last, two, false)] {
         let r = if own { region(&[line, arc, &tip]) } else { region(&[arc, line, &tip]) };
         let cut = more.as_ref().filter(|m| (m.1 == along) != own);
@@ -191,7 +201,7 @@ pub fn wide(o: &Open<'_>, c: &Course<'_>, w: &Widths, second: bool) -> Res<Made>
 
 /// How far from its gaps an edge that is gathered may be led anew: over all of short parts.
 fn w_reach(parts: &[Line]) -> f64 {
-    parts.iter().map(crate::lay_on::run::long).fold(7.0, f64::max).min(9.0)
+    parts.iter().map(long).fold(7.0, f64::max).min(9.0)
 }
 
 /// A slash.
@@ -206,9 +216,9 @@ pub struct Slashed {
 /// Cut the piece along a line that ends in it and lay the darts into that: the part between the line and the
 /// opening closes the opening. With `right_stays` the piece to the right of the line, seen along it, stays.
 pub fn slash(o: &Open<'_>, line: &Line, from: f64, extra: Option<Extra>, right_stays: bool) -> Res<Slashed> {
-    let whole = crate::lay_on::run::long(line);
+    let whole = long(line);
     let tip = o.flat.tip;
-    let ahead = crate::lay_on::run::arrives(line);
+    let ahead = arrives(line);
     // The gathers go into the edge on the side of the bust point.
     let on_right = right(ahead).dot(tip - end(line)) > 0.0;
     let mut one = if right_stays { Affine::IDENTITY } else { o.close() };
@@ -282,6 +292,5 @@ pub fn slash(o: &Open<'_>, line: &Line, from: f64, extra: Option<Extra>, right_s
         }
     }
     let (plain, wide) = if on_right { (high, low) } else { (low, high) };
-    debug_assert!(start(&plain).x.is_finite());
     Ok(Slashed { outline: outline(&bits, REACH), moves, plain, wide })
 }

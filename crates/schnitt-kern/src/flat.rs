@@ -202,12 +202,12 @@ impl Flat {
     }
 }
 
-fn near((part, m): &(Line, Affine), p: Point) -> f64 {
+pub(crate) fn near((part, m): &(Line, Affine), p: Point) -> f64 {
     part.turned(*m).nearest(p).map_or(f64::INFINITY, |n| n.distance)
 }
 
 /// Both sides of `region` when `ray` runs over it, else the region.
-fn divided(region: Line, ray: &Line) -> Vec<Line> {
+pub(crate) fn divided(region: Line, ray: &Line) -> Vec<Line> {
     let whole = crate::shape::Piece { outline: region, inner: vec![] };
     let halves = crate::split::trimmed(&whole.outline, ray, 1e-3).and_then(|l| crate::split::split(&whole, &l, 1e-3).ok());
     halves.map_or_else(|| vec![whole.outline], |h| h.map(|h| h.piece.outline).into())

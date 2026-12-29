@@ -40,7 +40,7 @@ fn mark(m: Mark) -> (&'static str, Look) {
 }
 
 /// The lines and arrows of laid pleats.
-pub(super) fn drawn<'a>(marks: impl IntoIterator<Item = &'a (Mark, Line)>, arrows: impl IntoIterator<Item = &'a Line>) -> Vec<Drawn> {
+pub(in crate::book) fn drawn<'a>(marks: impl IntoIterator<Item = &'a (Mark, Line)>, arrows: impl IntoIterator<Item = &'a Line>) -> Vec<Drawn> {
     let line = |(m, l): &(Mark, Line)| {
         let (name, look) = mark(*m);
         Drawn { line: l.clone(), name, look }
