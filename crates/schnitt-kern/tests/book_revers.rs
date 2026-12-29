@@ -386,3 +386,21 @@ fn wrong_clicks_are_told() {
     let at = place_on(&pieces[0].outline, &seams(&pieces[0].outline)[bodies::HEM], 0.4 * seams(&pieces[0].outline)[bodies::HEM].length);
     assert!(named(&made, "Vorderteil unten").outline.nodes.iter().any(|n| n.p.distance(at) < 1e-3));
 }
+
+/// The interfacing of an under collar: its grain leads to the collar's point, and it is cut twice.
+#[test]
+fn interfacing_leads_its_grain_to_the_point_of_a_collar() {
+    let lining = Group::of("lining").unwrap();
+    let k = lining.kind("interfacing").unwrap();
+    for way in ways() {
+        let collar = Piece { outline: Line::polygon([(0.0, 0.0), (20.0, 2.0), (23.0, 9.0), (0.0, 7.0)]), inner: vec![] };
+        let on = |seam: usize| vec![variants::click(0, &collar, seam, 0.5, way)];
+        let mut point = variants::click(0, &collar, 2, 0.0, way);
+        point.at = way.0 * Point::new(23.0, 9.0);
+        let input = variants::input(&[laid(&collar, way)], vec![on(0), on(3), vec![point.clone()]]);
+        let made = lining.work(k, &set(k, &[("inset", 0.2)]), &input).unwrap();
+        let (at, grain) = made.parts[0].grain.unwrap();
+        assert!((point.at - at).cross(grain).abs() < 1e-6 && !made.parts[0].fold && made.parts[0].count == 2);
+        assert!(area(&made.parts[0].outline) < area(&collar.outline));
+    }
+}

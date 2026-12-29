@@ -153,7 +153,7 @@ pub fn standing(w: &Work<'_>) -> Res<Outcome> {
     let mut p = collar::Part::new(What::Collar, outline, sewn.clone()).centred(end, top);
     p.notches.push((Mark::Shoulder, along(&sewn, behind).ok_or_else(no_room)?));
     let mut p = part(p.turned(h.body.frame));
-    (p.name, p.count) = ("Stehkragen".into(), 4);
+    (p.name, p.count) = ("Stehkragen".into(), if p.fold { 2 } else { 4 });
     let mut parts = vec![p];
     out.say("Collar seam", long(&sewn), crate::book::Unit::Cm);
     out.say(TAKES, takes, crate::book::Unit::Cm);
