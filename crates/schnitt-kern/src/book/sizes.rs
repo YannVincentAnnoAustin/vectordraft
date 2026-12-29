@@ -13,6 +13,8 @@ const AT_ONCE: f64 = 4.0;
 /// Seams that keep their difference to this are right (cm).
 const RIGHT: f64 = 1e-3;
 
+mod table;
+
 pub(super) fn group() -> Group {
     let asks = || {
         vec![
@@ -68,7 +70,7 @@ pub(super) fn group() -> Group {
         asks: asks(),
         fields: std::iter::once(BODY).chain(measures(&more, -20.0, 20.0)).chain([DARTS]).collect(),
     };
-    Group { key: "sizes", label: "Sizes", kinds: vec![sizes, fit], run }
+    Group { key: "sizes", label: "Sizes", kinds: [sizes, fit].into_iter().chain(table::kinds()).collect(), run }
 }
 
 const BODY: Field = Field::choice("body", "The Pieces Are", &[("half", "Half the Body"), ("whole", "The Whole Body")]);
@@ -128,6 +130,9 @@ fn steps(w: &Work<'_>) -> Steps {
 }
 
 fn run(w: &Work<'_>) -> Result<Outcome, String> {
+    if let Some(made) = table::run(w) {
+        return made;
+    }
     let (which, model) = model(w)?;
     let mut out = if w.kind.key == "measure" { fit(w, &which, &model)? } else { sizes(w, &which, &model)? };
     found(&mut out, &which, &model);

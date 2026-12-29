@@ -7,8 +7,12 @@ use super::{Ask, Change, Drawn, Entry, Field, Group, Inner, Kind, Look, NO_ROOM,
 use crate::collar::{self, Changed, Half, Mark, Settings, Tick, What, collar};
 use crate::shape::Line;
 
+mod lapels;
+mod more;
+
 pub(super) fn group() -> Group {
-    Group { key: "collar", label: "Collars and Hoods", kinds: collar::Kind::ALL.into_iter().map(kind).collect(), run }
+    let kinds = collar::Kind::ALL.into_iter().map(kind).chain(more::kinds()).chain(lapels::kinds());
+    Group { key: "collar", label: "Collars and Hoods", kinds: kinds.collect(), run }
 }
 
 fn kind(k: collar::Kind) -> Kind {
@@ -147,6 +151,9 @@ fn name(what: What) -> &'static str {
 }
 
 fn run(w: &Work<'_>) -> Result<Outcome, String> {
+    if let Some(made) = [more::run, lapels::run].into_iter().find_map(|f| f(w)) {
+        return made;
+    }
     let kind = collar::Kind::from_key(w.kind.key).ok_or(NO_ROOM)?;
     let (Some((front, before)), Some((back, behind))) = (w.taken(0), w.taken(1)) else { return Err(NO_ROOM.into()) };
     if front.piece == back.piece {

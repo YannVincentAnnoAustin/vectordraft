@@ -9,6 +9,7 @@ mod help;
 mod moves;
 mod pieces;
 mod raise;
+mod reshape;
 mod seam;
 mod shared;
 mod shoulder;
@@ -31,7 +32,7 @@ const MAKE: &[(&str, &str)] = &[("several", "Several Darts"), ("short", "One Sho
 const USE: &[(&str, &str)] = &[("cut", "Divide the Piece There"), ("edge", "New Edge of the Piece"), ("draw", "Only Draw It")];
 
 pub(super) fn group() -> Group {
-    Group { key: "darts", label: "Darts and Seams through Them", kinds: kinds(), run }
+    Group { key: "darts", label: "Darts and Seams through Them", kinds: kinds().into_iter().chain(reshape::kinds()).collect(), run }
 }
 
 fn kind(key: &'static str, (label, chapter): (&'static str, &'static str), about: &'static str, asks: Vec<Ask>, fields: Vec<Field>) -> Kind {
@@ -230,6 +231,9 @@ fn kinds() -> Vec<Kind> {
 }
 
 fn run(w: &Work<'_>) -> Result<Outcome, String> {
+    if let Some(made) = reshape::run(w) {
+        return made;
+    }
     match w.kind.key {
         "close" => draw::close(w),
         "open" => draw::open(w),

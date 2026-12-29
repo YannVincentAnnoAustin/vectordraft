@@ -4,8 +4,12 @@
 use super::{Ask, Field, Group, Kind, NO_ROOM, Outcome, Pick, Unit, Work};
 use crate::lay_on::{self, Key};
 
+mod caps;
+mod cut_on;
+mod fitting;
 mod found;
 mod fuller;
+mod hems;
 mod laid;
 mod names;
 mod origin;
@@ -20,7 +24,12 @@ const BACK: &str = "Armhole of the back";
 const CAP: &str = "Cap of the sleeve";
 
 pub(super) fn group() -> Group {
-    let kinds = lay_on::Kind::ALL.into_iter().map(laid_kind).chain([reshape::kind()]).chain(plain::kinds());
+    let kinds = lay_on::Kind::ALL
+        .into_iter()
+        .map(laid_kind)
+        .chain([reshape::kind()])
+        .chain(plain::kinds())
+        .chain([cut_on::kinds(), caps::kinds(), hems::kinds(), fitting::kinds()].into_iter().flatten());
     Group { key: "arms", label: "Sleeve Shapes and Yokes", kinds: kinds.collect(), run }
 }
 
@@ -81,6 +90,9 @@ fn percent(share: f64) -> f64 {
 }
 
 fn run(w: &Work<'_>) -> Result<Outcome, String> {
+    if let Some(made) = [cut_on::run, caps::run, hems::run, fitting::run].into_iter().find_map(|f| f(w)) {
+        return made;
+    }
     if w.kind.key == reshape::KEY {
         return reshape::run(w);
     }

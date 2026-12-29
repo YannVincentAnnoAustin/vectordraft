@@ -17,11 +17,15 @@ mod collars;
 mod compare;
 mod darts;
 mod details;
+mod fit;
 mod lining;
 mod parts;
 mod pleats;
+mod shape;
 mod sizes;
 mod skirts;
+mod tailored;
+mod tops;
 mod trousers;
 
 /// What a click takes.
@@ -362,15 +366,19 @@ pub fn groups() -> &'static [Group] {
     static ALL: LazyLock<Vec<Group>> = LazyLock::new(|| {
         vec![
             collars::group(),
+            shape::group(),
             darts::group(),
             pleats::group(),
             arms::group(),
+            tops::group(),
+            tailored::group(),
             skirts::group(),
             trousers::group(),
             details::group(),
             parts::group(),
             lining::group(),
             compare::group(),
+            fit::group(),
             sizes::group(),
         ]
     });

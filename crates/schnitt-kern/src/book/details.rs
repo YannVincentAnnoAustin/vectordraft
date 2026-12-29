@@ -6,6 +6,7 @@ use crate::shape::crosses_itself;
 
 mod draw;
 mod edge;
+mod fronts;
 mod hems;
 mod marks;
 mod pockets;
@@ -16,7 +17,17 @@ mod yoke;
 mod zips;
 
 pub(super) fn group() -> Group {
-    let kinds = [slits::kinds(), zips::kinds(), vent::kinds(), pockets::kinds(), tabs::kinds(), hems::kinds(), yoke::kinds(), marks::kinds()];
+    let kinds = [
+        slits::kinds(),
+        zips::kinds(),
+        vent::kinds(),
+        pockets::kinds(),
+        tabs::kinds(),
+        hems::kinds(),
+        yoke::kinds(),
+        marks::kinds(),
+        fronts::kinds(),
+    ];
     Group { key: "details", label: "Closures and Details", kinds: kinds.into_iter().flatten().collect(), run }
 }
 
@@ -27,6 +38,9 @@ fn run(w: &Work<'_>) -> Result<Outcome, String> {
 }
 
 fn make(w: &Work<'_>) -> Result<Outcome, String> {
+    if let Some(made) = fronts::run(w) {
+        return made;
+    }
     match w.kind.key {
         "sleeveSlit" => slits::sleeve(w),
         "neckSlit" => slits::neck(w),

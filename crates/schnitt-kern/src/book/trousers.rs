@@ -7,9 +7,12 @@ use crate::trousers::legs::Pair;
 use crate::trousers::{Leg, TrouserError};
 
 mod blocks;
+mod details;
 mod fit;
 mod legs;
 mod more;
+mod outdoor;
+mod overalls;
 mod waist;
 mod whole;
 
@@ -17,11 +20,24 @@ const FRONT: Ask = Ask::one(Pick::Seam, "Inner leg seam of the front");
 const BACK: Ask = Ask::one(Pick::Seam, "Inner leg seam of the back");
 
 pub(super) fn group() -> Group {
-    let all = [blocks::kinds(), legs::kinds(), waist::kinds(), whole::kinds(), fit::kinds(), more::kinds()];
+    let all = [
+        blocks::kinds(),
+        legs::kinds(),
+        waist::kinds(),
+        whole::kinds(),
+        fit::kinds(),
+        more::kinds(),
+        details::kinds(),
+        overalls::kinds(),
+        outdoor::kinds(),
+    ];
     Group { key: "trousers", label: "Trousers", kinds: all.into_iter().flatten().collect(), run }
 }
 
 fn run(w: &Work<'_>) -> Result<Outcome, String> {
+    if let Some(made) = [details::run, overalls::run, outdoor::run].into_iter().find_map(|f| f(w)) {
+        return made;
+    }
     let made = [blocks::run, legs::run, waist::run, whole::run, fit::run, more::run].into_iter().find_map(|f| f(w));
     made.ok_or(NO_ROOM)?.map_err(|e| e.to_string())
 }
