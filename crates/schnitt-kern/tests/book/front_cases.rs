@@ -205,6 +205,15 @@ pub fn cases() -> Vec<Case> {
         case("ribbing", &[("share", 88.0), ("height", 1.5), ("ends", 1.0)], vec![vee_neck(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]),
         case("ribbing", &[("share", 92.0), ("height", 4.5), ("ends", 2.0), ("twice", 0.0)], vec![front(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]),
         case("ribbing", &[("ends", 2.0), ("doubled", 0.0), ("height", 4.0)], vec![front(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]),
+        case(
+            "vent",
+            &[("length", 15.0), ("width", 3.0), ("slant", 0.0), ("under", 1.0), ("mitre", 0.0), ("closed", 1.0), ("other", 1.0)],
+            halves(),
+            both,
+        ),
+        case("tab", &[("length", 4.0), ("width", 2.4), ("closing", 2.0), ("move", 6.0)], coat(), mid),
+        case("loops", &[("width", 2.5), ("length", 9.0), ("centre", 0.0)], halves(), &[&[(0, 0, 0.3)], &[(1, 0, 0.3)]]),
+        case("drill", &[("before", 3.0), ("within", 0.5)], vec![skirt()], &[&[(0, 4, 0.5)], &[]]),
         across(
             "pleatPocket",
             &[
