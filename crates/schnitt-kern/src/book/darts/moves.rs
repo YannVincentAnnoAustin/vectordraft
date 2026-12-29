@@ -38,7 +38,7 @@ pub fn several(w: &Work<'_>) -> Res<Outcome> {
     };
     let made = if outer > 0.0 {
         // Which of the two lies farther from the centre: along the outline the first end of the dart comes first.
-        let last = super::reshape::aside::far_end(&base.piece.outline, &dart)? == 1;
+        let last = super::reshape::aside::far_end(w, &base.piece.outline, &dart)? == 1;
         unlike(&base.piece, &dart, &how, Some((outer, last)))
     } else {
         made_several(&base.piece, &dart, &how)

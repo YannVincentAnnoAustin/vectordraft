@@ -266,6 +266,19 @@ const NEW: &[&str] = &[
 ];
 
 #[test]
+fn a_dart_moves_to_the_side_and_back_to_the_centre() {
+    let input = input(&[back()], &[&[(0, (11.6, 5.0))]], &[], (Affine::IDENTITY, false));
+    for along in [0.0, 1.0] {
+        let x = |aside: f64| {
+            let out = work("darts", "several", &[("make", 2.0), ("aside", aside), ("along", along)], &input).unwrap();
+            let dart = schnitt_kern::closed::open_darts(out.changes[0].outline.as_ref().unwrap())[0];
+            dart.tip.x
+        };
+        assert!(x(-1.0) < 11.0 && x(1.0) > 11.8);
+    }
+}
+
+#[test]
 fn every_kind_is_tried() {
     let tried: std::collections::BTreeSet<_> = cases().iter().map(|c| c.kind).collect();
     for k in &Group::of("shape").unwrap().kinds {

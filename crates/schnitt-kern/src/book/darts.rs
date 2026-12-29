@@ -214,7 +214,7 @@ fn kinds() -> Vec<Kind> {
             two("Seam of the piece that gets wider", "Seam of the other piece"),
             vec![
                 Field::cm("by", "Move by", 1.0, -8.0, 8.0),
-                Field::tick("slanted", "Not as Much at the Lower End", false),
+                Field::tick("slanted", "Different at the Lower End", false),
                 Field::cm("low", "At the Lower End by", 6.0, -12.0, 12.0).with("slanted", 1),
                 Field::cm("even", "Even above the Lower End over", 0.0, 0.0, 80.0).with("slanted", 1),
             ],
