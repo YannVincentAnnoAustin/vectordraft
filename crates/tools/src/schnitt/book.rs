@@ -471,13 +471,16 @@ impl Tool for BookTool {
         if now.is_some_and(|(_, a)| self.hit(cx, a.what, p).is_some()) { Cursor::Hand } else { Cursor::Crosshair }
     }
 
-    /// `kind`, its values, `ask` (the number of what the next click is for), `taken` (how much was clicked for
+    /// `kind`, its values, `ask` (the number of what the next click is for, if there is one), `taken` (how much was clicked for
     /// each), `ready`, `says` ({label, value, unit}), `notes` and the `error` when nothing comes of it.
     fn options(&self) -> Value {
         let state = self.state.borrow();
         let Some(kind) = self.kind() else { return json!({}) };
         let values = self.values();
-        let mut out = json!({ "kind": kind.key, "ask": self.now(&state).map(|(i, _)| i) });
+        let mut out = json!({ "kind": kind.key });
+        if let Some((i, _)) = self.now(&state) {
+            out["ask"] = json!(i);
+        }
         for f in &kind.fields {
             out[f.key] = shown(f, values.get(f));
         }
