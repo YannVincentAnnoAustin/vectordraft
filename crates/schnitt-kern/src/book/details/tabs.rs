@@ -8,10 +8,13 @@ use crate::book::{Ask, Change, Field, Given, Kind, Look, Outcome, Part, Pick, Ta
 use crate::made::curve::{along, bent, chain};
 use crate::measure::length;
 use crate::over::over;
-use crate::shape::{Line, backwards, inside};
+use crate::shape::{Line, SAME, backwards, inside};
 use crate::split::crossings;
 
 const CHAPTER: &str = "Tabs and Loops";
+/// From the end of half a back belt to the middle of its button (cm).
+const INWARD: f64 = 1.8;
+const MISS: &str = "The belt does not reach both seams at this height";
 const ENDS: &[(&str, &str)] = &[("point", "Pointed"), ("round", "Round"), ("square", "Straight")];
 /// How far the handles of a quarter circle reach, for a radius of 1.
 const QUARTER: f64 = 0.552_284_749_830_793_6;
@@ -59,6 +62,9 @@ pub fn kinds() -> Vec<Kind> {
                 Field::cm("width", "Width", 6.4, 1.5, 20.0),
                 Field::cm("beyond", "Beyond the Centre by", 3.0, 1.0, 15.0).with("way", 1),
                 Field::cm("move", "Moved Down by", 0.0, -60.0, 60.0),
+                Field::cm("less", "Each Half Shorter Than the Back by", 0.0, 0.0, 6.0).with("way", 1),
+                Field::choice("end", "Shape of the End", &[("point", "Pointed"), ("square", "Straight")]).with("way", 1),
+                Field::choice("buttons", "Closed with", &[("one", "One Button"), ("two", "Two Buttons")]).with("way", 1),
             ],
         ),
         kind(
@@ -184,16 +190,31 @@ pub fn back_belt(w: &Work<'_>) -> Res<Outcome> {
     same_piece(t, c)?;
     let side = Edge::clicked((t, given), End::Upper, false)?;
     let mid = Edge::clicked((c, centre), End::Upper, false)?;
-    mid.straight()?;
-    let (down, across, wide) = (mid.chord(), -mid.out(mid.chord()), w.get("width"));
-    let at = side.seam.nearest(t.at).ok_or(MOVE)?.p + down * w.get("move");
+    let wide = w.get("width");
+    let mut down = mid.chord();
+    let mut at = side.seam.nearest(t.at).ok_or(MOVE)?.p + down * w.get("move");
+    let curved = mid.straight().is_err();
+    let mut back = 1.0;
+    if curved {
+        // A shaped centre: square to it where the belt lies, and the middle of the belt is cut straight.
+        let half = 0.5 * wide;
+        let near = Line::polyline([at + mid.out(down) * 60.0, at - mid.out(down) * 60.0]);
+        let p = crossings(&near, &mid.seam).into_iter().next().and_then(|p| mid.seam.nearest(p)).ok_or(MISS)?;
+        let on: f64 = (0..p.seg).map(|i| crate::measure::segment_length(&mid.seam, i)).sum::<f64>() + mid.seam.into_segment(&p);
+        let part = mid.stretch((on - half).max(0.0), (on + half).min(mid.length))?;
+        let (first, last) = part.nodes.first().zip(part.nodes.last()).ok_or(MISS)?;
+        down = (last.p - first.p).normalize();
+        at = side.seam.nearest(t.at).ok_or(MOVE)?.p + down * w.get("move");
+        back = 10.0;
+    }
+    let across = -mid.out(down);
     let reach = 2.0 * at.distance(mid.a) + 10.0;
     // Where a line square to the centre meets both seams.
     let level = |by: f64| {
         let c = mid.a + down * ((at - mid.a).dot(down) + by);
-        let line = Line::polyline([c - across, c + across * reach]);
+        let line = Line::polyline([c - across * back, c + across * reach]);
         let first = |seam: &Line| crossings(&line, seam).into_iter().min_by(|p, q| p.distance(c).total_cmp(&q.distance(c)));
-        first(&mid.seam).zip(first(&side.seam)).ok_or("The belt does not reach both seams at this height")
+        first(&mid.seam).zip(first(&side.seam)).ok_or(MISS)
     };
     let ((c1, s1), (c2, s2)) = (level(-0.5 * wide)?, level(0.5 * wide)?);
     let place = |p: Point| {
@@ -205,12 +226,27 @@ pub fn back_belt(w: &Work<'_>) -> Res<Outcome> {
     let mut bits = vec![bit(Line::polyline([c1, s1]), None), bit(edge.clone(), own), bit(Line::polyline([s2, c2]), None)];
     let halves = w.count("way") == 1;
     let beyond = w.get("beyond");
-    let middle = c1.midpoint(c2);
-    if halves {
-        let (a, b) = (c1 - across * (0.5 * beyond), c2 - across * (0.5 * beyond));
-        bits.push(bit(Line::polyline([c2, b]), None));
+    let less = if halves { w.get("less") } else { 0.0 };
+    if less > c1.distance(s1).min(c2.distance(s2)) - 1.0 {
+        return Err(MISS.into());
+    }
+    // The halves meet this much before the centre of the back.
+    let (d1, d2) = (c1 + across * less, c2 + across * less);
+    let middle = d1.midpoint(d2);
+    if halves && w.count("end") == 1 {
+        let (a, b) = (d1 - across * beyond, d2 - across * beyond);
+        bits = vec![bit(Line::polyline([a, s1]), None), bit(edge.clone(), own), bit(Line::polyline([s2, b]), None), bit(Line::polyline([b, a]), None)];
+    } else if halves {
+        let (a, b) = (d1 - across * (0.5 * beyond), d2 - across * (0.5 * beyond));
+        if less > SAME {
+            bits = vec![bit(Line::polyline([a, s1]), None), bit(edge.clone(), own), bit(Line::polyline([s2, b]), None)];
+        } else {
+            bits.push(bit(Line::polyline([c2, b]), None));
+        }
         bits.push(bit(Line::polyline([b, middle - across * beyond, a]), None));
-        bits.push(bit(Line::polyline([a, c1]), None));
+        if less <= SAME {
+            bits.push(bit(Line::polyline([a, c1]), None));
+        }
     } else {
         bits.push(bit(Line::polyline([c2, c1]), mid.sides()[1]));
     }
@@ -218,8 +254,15 @@ pub fn back_belt(w: &Work<'_>) -> Res<Outcome> {
     let mut belt = Part::new("Rückenriegel", outline);
     belt.from = Some((t.piece, segments));
     if halves {
-        belt.lines.push(drawn(Line::polyline([c1, c2]), "Hintere Mitte", Look::Plain));
-        belt.lines.push(hole(middle, -across, 2.0));
+        belt.lines.push(drawn(Line::polyline([d1, d2]), if less > SAME { "Mitte Riegel" } else { "Hintere Mitte" }, Look::Plain));
+        if w.count("buttons") == 0 {
+            belt.lines.push(hole(middle, -across, 2.0));
+        } else {
+            // Each half has a hole near its end, which lies on the button of the other one.
+            let off = across * (beyond - INWARD).max(0.5);
+            belt.lines.push(hole(middle - off, -across, 2.0));
+            belt.lines.extend(button(middle + off, across));
+        }
     } else {
         belt.fold = true;
     }
@@ -230,7 +273,7 @@ pub fn back_belt(w: &Work<'_>) -> Res<Outcome> {
     out.changes.push(Change { piece: t.piece, lines, notches: vec![s1, s2], ..Change::default() });
     out.say("Side seam behind the belt", (to - from).abs(), Unit::Cm);
     out.say("End of the belt in the side seam", length(&edge), Unit::Cm);
-    out.say("Whole belt from side to side", 2.0 * 0.5 * (c1.distance(s1) + c2.distance(s2)), Unit::Cm);
+    out.say("Whole belt from side to side", 2.0 * 0.5 * (c1.distance(s1) + c2.distance(s2)) - 2.0 * less, Unit::Cm);
     out.parts.push(belt);
     Ok(out)
 }

@@ -15,7 +15,7 @@ mod bodies;
 mod garments;
 #[path = "book/show.rs"]
 mod show;
-use bodies::{CENTRE, front};
+use bodies::{CENTRE, SIDE, back, front};
 use garments::*;
 
 /// The front of a jacket: seams as in [`front`], a hem that drops to the centre, a drawn waist dart and two
@@ -38,6 +38,24 @@ fn jacket() -> Piece {
             Line::polyline([(0.0, 45.0), (12.2, 45.0)]),
             Line::polyline([(0.0, 68.0), (25.8, 68.0)]),
         ],
+    }
+}
+
+/// The middle of a back between an arched seam and a shaped centre.
+fn shaped() -> Piece {
+    Piece {
+        outline: Line {
+            nodes: vec![
+                Node::new((0.0, 1.0), (1.6, 20.0), (0.0, 1.0)),
+                Node::corner((6.0, 0.0)),
+                Node::corner((11.0, 3.0)),
+                Node::new((13.0, 21.0), (12.0, 12.0), (12.0, 30.0)),
+                Node::new((14.0, 60.0), (13.0, 45.0), (14.0, 60.0)),
+                Node::new((0.0, 60.0), (0.0, 60.0), (1.6, 40.0)),
+            ],
+            closed: true,
+        },
+        inner: vec![],
     }
 }
 
@@ -70,6 +88,7 @@ fn across(kind: &'static str, set: &'static [(&'static str, f64)]) -> Case {
 
 fn cases() -> Vec<Case> {
     let coat = || vec![jacket()];
+    let belt: &[&[(usize, usize, f64)]] = &[&[(0, SIDE, 0.6)], &[(0, CENTRE, 0.5)]];
     let halves = || vec![skirt(), skirt()];
     let mid: &[&[(usize, usize, f64)]] = &[&[(0, CENTRE, 0.4)]];
     let both: &[&[(usize, usize, f64)]] = &[&[(0, 4, 0.6)], &[(1, 4, 0.6)]];
@@ -132,6 +151,9 @@ fn cases() -> Vec<Case> {
             ],
             (14.0, 28.0),
         ),
+        case("backBelt", &[("way", 1.0), ("width", 4.0), ("beyond", 5.0), ("less", 1.0), ("end", 1.0), ("buttons", 1.0)], vec![back()], belt),
+        case("backBelt", &[("way", 1.0), ("less", 2.0), ("beyond", 3.0)], vec![back()], belt),
+        case("backBelt", &[("width", 6.0)], vec![shaped()], belt),
         across("pleatPocket", &[
             ("pleats", 1.0),
             ("fold", 2.0),
