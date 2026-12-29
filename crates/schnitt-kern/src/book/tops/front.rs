@@ -4,6 +4,7 @@ use crate::book::{Kind, Outcome, Work};
 
 mod aslant;
 mod bust;
+mod closure;
 mod cuts;
 mod gather;
 mod laid;
@@ -15,7 +16,7 @@ const BUST: &str = "Gathers and Pleats at the Bust";
 const FRONT: &str = "Front, half, with open darts";
 
 pub(super) fn kinds() -> Vec<Kind> {
-    vec![gather::kind(), yoke::kind(), wrap::kind(), tucks::kind()]
+    vec![gather::kind(), yoke::kind(), wrap::kind(), tucks::kind(), closure::kind()]
 }
 
 /// What a function of this file makes; none for one that is not here.
@@ -25,6 +26,7 @@ pub(super) fn run(w: &Work<'_>) -> Option<Result<Outcome, String>> {
         "roundYoke" => yoke::run(w),
         "wrapFront" => wrap::run(w),
         "bustTucks" => tucks::run(w),
+        "pleatClosure" => closure::run(w),
         _ => return None,
     })
 }

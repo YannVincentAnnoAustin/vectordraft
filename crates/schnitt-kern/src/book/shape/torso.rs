@@ -139,6 +139,12 @@ impl<'a> Torso<'a> {
         if self.turned { backwards(&line) } else { line }
     }
 
+    /// An outline of the page on the common drawing.
+    pub fn common(&self, line: &Line) -> Line {
+        let line = line.turned(self.to);
+        if self.turned { backwards(&line) } else { line }
+    }
+
     /// `new`, an outline on the common drawing, back on the page. What is as it was is so to the last digit.
     pub fn outline(&self, new: &Line) -> Line {
         restored(self.page(new), &self.base.given.piece.outline)

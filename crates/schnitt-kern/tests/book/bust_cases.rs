@@ -74,6 +74,7 @@ pub fn cases() -> Vec<Case> {
         front("wrapFront", &[("form", 1.0)]),
         front("bustTucks", &[]),
         front("bustTucks", &[("form", 1.0)]),
+        front("pleatClosure", &[]),
         own("bustGathers", &[("more", 3.0)], &[(6.0, 43.6), (6.0, 26.0), (14.0, 25.0), (25.8, 27.0)]),
     ]
 }
