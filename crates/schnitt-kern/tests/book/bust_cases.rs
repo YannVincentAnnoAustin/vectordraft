@@ -80,6 +80,34 @@ pub fn smooth() -> Piece {
     }
 }
 
+/// Half a back, its centre on the left, with a dart in the shoulder and one in the waist.
+pub fn blade() -> Piece {
+    let tip = Point::new(9.5, 13.0);
+    let top = Point::new(11.0, 1.4);
+    let open = Affine::rotate_about(9f64.to_radians(), tip);
+    let shoulder = top + (top - Point::new(7.0, 0.0)).normalize() * 8.0;
+    Piece {
+        outline: Line {
+            nodes: vec![
+                Node::new((0.0, 2.0), (0.0, 2.0), (4.0, 2.0)),
+                Node::new((7.0, 0.0), (6.4, 1.6), (7.0, 0.0)),
+                Node::corner(top),
+                Node::corner(tip),
+                Node::corner(open * top),
+                Node::new(open * shoulder, open * shoulder, (19.0, 12.0)),
+                Node::new((24.0, 22.0), (19.5, 21.0), (24.0, 22.0)),
+                Node::corner((23.0, 43.0)),
+                Node::corner((12.5, 43.0)),
+                Node::corner((11.0, 26.0)),
+                Node::corner((9.5, 43.0)),
+                Node::corner((0.0, 43.0)),
+            ],
+            closed: true,
+        },
+        inner: vec![],
+    }
+}
+
 /// Half a jacket front whose edge lies before the centre, with a lapel and its roll line drawn on it.
 /// Seams: neck 0, shoulder 1, armhole 2, side 3, hem 4, edge 5, lapel 6 and 7.
 pub fn lapelled() -> Piece {
@@ -119,6 +147,7 @@ pub fn cases() -> Vec<Case> {
         case("drapedFront", &[("cuts", 2.0)], vec![darted()], vec![vec![(0, Point::new(4.0, 25.0))], vec![(0, Point::new(0.0, 32.0))]]),
         case("passClosure", &[], vec![smooth()], vec![vec![(0, Point::new(0.0, 25.0))], vec![]]),
         Case { line: Some((1, 0)), ..case("passClosure", &[], vec![lapelled()], vec![vec![(0, Point::new(0.0, 60.0))], vec![]]) },
+        case("stolePleat", &[], vec![darted(), blade()], vec![vec![(0, Point::new(4.0, 25.0))], vec![(1, Point::new(4.0, 25.0))]]),
         own("bustGathers", &[("more", 3.0)], &[(6.0, 43.6), (6.0, 26.0), (14.0, 25.0), (25.8, 27.0)]),
     ]
 }

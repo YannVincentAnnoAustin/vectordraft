@@ -40,8 +40,8 @@ pub struct Flat {
     pub parts: Vec<(Line, Affine)>,
     /// Where darts were closed (cm along the edge).
     pub joints: Vec<f64>,
-    at: f64,
-    whole: f64,
+    pub at: f64,
+    pub whole: f64,
 }
 
 fn closing(back: Vec2, out: Vec2, tip: Point) -> (Affine, f64) {

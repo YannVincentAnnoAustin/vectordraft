@@ -161,12 +161,7 @@ impl<'a> Bust<'a> {
 
     /// The place of the notch on the armhole.
     pub fn notch(&self) -> f64 {
-        let [a, b] = self.role(Role::Armhole);
-        let hole = self.t.run(Role::Armhole);
-        let known = self.t.base.given.notches.iter().map(|p| self.t.to * *p).filter(|p| hole.nearest(*p).is_some_and(|n| n.distance < 0.3));
-        let share = known.map(|p| (b - self.cone.place(p)) / (b - a)).filter(|s| (0.1..0.62).contains(s));
-        let share = share.min_by(|a, b| (a - NOTCH).abs().total_cmp(&(b - NOTCH).abs())).unwrap_or(NOTCH);
-        b - share * (b - a)
+        notch_on(&self.t, self.role(Role::Armhole), &|p| self.cone.place(p))
     }
 
     /// The front open at one place only. The part of the edge at `hold` stays.
@@ -213,6 +208,15 @@ impl<'a> Bust<'a> {
     pub fn point_on_page(&self, p: Point) -> Point {
         self.t.to.inverse() * p
     }
+}
+
+/// The place of the notch on the armhole from `a` to `b`, or where it usually is.
+pub fn notch_on(t: &Torso<'_>, [a, b]: [f64; 2], place: &dyn Fn(Point) -> f64) -> f64 {
+    let hole = t.run(Role::Armhole);
+    let known = t.base.given.notches.iter().map(|p| t.to * *p).filter(|p| hole.nearest(*p).is_some_and(|n| n.distance < 0.3));
+    let share = known.map(|p| (b - place(p)) / (b - a)).filter(|s| (0.1..0.62).contains(s));
+    let share = share.min_by(|a, b| (a - NOTCH).abs().total_cmp(&(b - NOTCH).abs())).unwrap_or(NOTCH);
+    b - share * (b - a)
 }
 
 /// The lines of a piece where its `moves` took them, without what lies on no cloth of `new`.

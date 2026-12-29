@@ -2,13 +2,13 @@
 //! piece. The side with the bust point gets the width, to be gathered or laid in pleats; the other one is
 //! closed and stays as it is drawn.
 
-use kurbo::{Affine, Point};
+use kurbo::{Affine, Point, Vec2};
 
 use super::bust::{Moves, Open, REACH};
 use crate::book::NO_ROOM;
 use crate::book::darts::shared::Res;
 use crate::bridge::{Bit, Join, bridged, outline, wedge};
-use crate::lay_on::run::{arrives, at, chain, end, leaves, long, part, right, straight};
+use crate::lay_on::run::{arrives, at, chain, curve, end, leaves, long, part, right, straight};
 use crate::shape::{Line, Node, backwards};
 
 const TOO_WIDE: &str = "The piece can't be opened that far there";
@@ -69,6 +69,12 @@ pub fn region(lines: &[&Line]) -> Line {
         first.h_in = if last.h_in == last.p { first.p } else { last.h_in };
     }
     Line { nodes, closed: true }
+}
+
+/// An even bow from `a` to `b` that begins in the direction `out`.
+pub fn arc(a: Point, out: Vec2, b: Point) -> Line {
+    let c = (b - a).normalize();
+    curve(a, out, b, c * (2.0 * out.dot(c)) - out)
 }
 
 pub fn dot(p: Point) -> Line {
