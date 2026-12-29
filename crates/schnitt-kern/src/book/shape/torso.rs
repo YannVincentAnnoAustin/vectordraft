@@ -264,7 +264,7 @@ pub fn level(line: &Line, y: f64) -> Option<Point> {
 }
 
 /// The place where a side seam comes in most, from its upper end on.
-fn waist_of(side: &Line) -> Option<Point> {
+pub fn waist_of(side: &Line) -> Option<Point> {
     let (a, b, whole) = (start(side), end(side), long(side));
     if whole < 8.0 {
         return None;

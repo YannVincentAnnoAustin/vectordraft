@@ -119,6 +119,23 @@ pub fn side() -> Piece {
     )
 }
 
+/// The middle part of a back with a seam from the shoulder down.
+pub fn middle_back() -> Piece {
+    piece(
+        vec![
+            node((0.0, 2.4), (0.0, 2.4), (4.6, 2.4)),
+            node((8.0, 0.0), (7.2, 1.9), (8.0, 0.0)),
+            node((12.0, 1.4), (12.0, 1.4), (12.6, 12.0)),
+            node((10.6, WAIST), (12.6, 28.0), (10.6, WAIST)),
+            Node::corner((13.8, 64.0)),
+            Node::corner((1.8, 64.0)),
+            Node::corner((1.8, WAIST)),
+            node((0.4, 22.0), (0.8, 30.0), (0.1, 16.0)),
+        ],
+        vec![],
+    )
+}
+
 /// The ways a piece can lie: as it is, the other way round, turned over and slanted.
 pub fn ways() -> Vec<(Affine, bool)> {
     let over = Affine::new([-1.0, 0.0, 0.0, 1.0, 60.0, 3.0]);

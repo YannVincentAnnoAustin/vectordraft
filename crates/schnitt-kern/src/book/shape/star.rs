@@ -96,14 +96,18 @@ pub fn mouth(t: &Torso<'_>, d: &OpenDart) -> [Point; 2] {
 
 /// Two parts of an edge as one that runs evenly from the one to the other.
 pub fn blended(a: &Line, b: &Line) -> Line {
-    if end(a).distance(start(b)) < 1e-9 {
+    if end(a).distance(start(b)) < 1e-9 && arrives(a).cross(leaves(b)).abs() < 0.01 {
         return chain(&[a, b]);
     }
-    let plain = || {
-        let gap = straight(end(a), start(b));
-        chain(&[a, &gap, b])
-    };
     let (la, lb) = (long(a), long(b));
+    let plain = || {
+        // Across the corner in one curve.
+        let near = cut(a, (la - BLEND).max(0.3 * la)).zip(cut(b, BLEND.min(0.7 * lb)));
+        near.map_or_else(
+            || chain(&[a, &straight(end(a), start(b)), b]),
+            |([head, near], [far, tail])| chain(&[&head, &curve(end(&head), leaves(&near), start(&tail), arrives(&far)), &tail]),
+        )
+    };
     let made = || {
         let [head, near] = cut(a, (la - BLEND).max(0.0))?;
         let [far, tail] = cut(b, BLEND.min(lb))?;

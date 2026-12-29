@@ -60,10 +60,7 @@ pub fn show(name: &str, input: &Input, made: &Outcome) {
     }
     b.y1 += 1.6 * (made.says.len() + made.notes.len()) as f64;
     for (x, y, s) in texts {
-        body += &format!(
-            "<text x=\"{x}\" y=\"{y}\" font-size=\"1.3\" font-family=\"sans-serif\">{}</text>\n",
-            s.replace('&', "&amp;").replace('<', "&lt;")
-        );
+        body += &format!("<text x=\"{x}\" y=\"{y}\" font-size=\"1.3\" font-family=\"sans-serif\">{}</text>\n", s.replace('&', "&amp;").replace('<', "&lt;"));
     }
     let head = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"{} {} {} {}\" width=\"{}\" height=\"{}\"><rect x=\"-900\" y=\"-900\" width=\"5000\" height=\"3000\" fill=\"white\"/>\n",

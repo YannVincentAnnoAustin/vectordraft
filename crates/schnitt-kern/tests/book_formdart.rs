@@ -53,6 +53,7 @@ const ON_BACK: Click = (1, (6.0, 30.0));
 
 fn cases() -> Vec<Case> {
     let both = || vec![front(), back()];
+    let three = || vec![front(), back(), side()];
     vec![
         case("shape", ("neck", "both"), &[], both(), &[&[NECK], &[NECK_BACK]]),
         case("shape", ("neck", "deep"), &[("wide", 2.0), ("front", 8.0), ("back", 1.5)], both(), &[&[NECK], &[NECK_BACK]]),
@@ -69,8 +70,41 @@ fn cases() -> Vec<Case> {
         case("shape", ("frontShorter", "armhole"), &[("by", 1.0), ("arm", 1.8), ("rest", 2.0)], vec![loose_front()], &[&[DART]]),
         case("shape", ("centreSlant", "start"), &[], vec![front()], &[&[DART]]),
         case("shape", ("centreSlant", "more"), &[("tilt", 2.0), ("arm", 1.2), ("rest", 2.0)], vec![front()], &[&[DART]]),
+        case("shape", ("longer", "start"), &[], three(), &[&[(0, (3.0, 64.4))], &[(1, (12.0, 64.0)), (2, (28.0, 64.0))]]),
+        case(
+            "shape",
+            ("longer", "shorter"),
+            &[("by", -6.0), ("lean", 0.0)],
+            three(),
+            &[&[(0, (3.0, 64.4))], &[(1, (12.0, 64.0)), (2, (28.0, 64.0))]],
+        ),
+        case("shape", ("flareSeams", "waist"), &[], three(), &[FLARED]),
+        case("shape", ("flareSeams", "hip"), &[("from", 1.0), ("hip", 8.0), ("by", 3.0)], three(), &[FLARED, &[(2, (22.6, WAIST))]]),
+        case(
+            "shape",
+            ("flareSeams", "above"),
+            &[("from", 2.0), ("above", 30.0), ("by", 8.0)],
+            vec![loose_front(), loose_back()],
+            &[&[(0, (28.8, 50.0)), (1, (25.9, 50.0))]],
+        ),
+        case("shape", ("noCentreSeam", "start"), &[], vec![side(), back()], &[&[(1, (0.6, 30.0))], &[(0, (21.0, 60.0))]]),
+        case("shape", ("noCentreSeam", "whole"), &[("by", 0.0), ("off", 1.0)], vec![side(), back()], &[&[(1, (0.6, 30.0))], &[(0, (21.0, 60.0))]]),
+        case("shape", ("noCentreSeam", "panel"), &[("by", 0.0), ("off", 1.0)], vec![middle_back()], &[&[(0, (0.6, 30.0))]]),
+        case("shape", ("noCentreSeam", "panel_none"), &[("by", 3.0), ("off", 2.0)], vec![middle_back()], &[&[(0, (0.6, 30.0))]]),
+        case("shape", ("backSeam", "armhole"), &[], vec![back()], &[&[(0, (20.6, 14.0))]]),
+        case("shape", ("backSeam", "shoulder"), &[("cross", 12.0)], vec![plain_back()], &[&[(0, (12.6, 1.7))]]),
+        case(
+            "shape",
+            ("backSeam", "loose"),
+            &[("place", 1.0), ("waist", 1.5), ("wide", 5.0), ("pinch", 0.5), ("meet", -4.0)],
+            vec![loose_back()],
+            &[&[(0, (20.6, 14.0))], &[(0, (25.55, WAIST))]],
+        ),
+        case("shape", ("backSeam", "front"), &[("pinch", 0.5), ("waist", 2.0), ("cross", 40.0)], vec![plain_front()], &[&[(0, (19.0, 15.0))]]),
     ]
 }
+
+const FLARED: &[Click] = &[(0, (28.8, 58.0)), (1, (26.2, 58.0)), (2, (21.0, 60.0)), (2, (35.0, 60.0))];
 
 /// Areas of the pieces and parts, lengths of what is drawn on them, and what the window tells.
 fn measures(o: &Outcome) -> Vec<f64> {
