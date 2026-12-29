@@ -53,7 +53,10 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         Line::polyline([corner, f.far])
     } else {
         let bow = turn - off * (0.5 * (f.far - turn).dot(-off));
-        let curve = Line { nodes: vec![Node::new(turn, turn, turn.lerp(bow, 2.0 / 3.0)), Node::new(f.far, f.far.lerp(bow, 2.0 / 3.0), f.far)], closed: false };
+        let curve = Line {
+            nodes: vec![Node::new(turn, turn, turn.lerp(bow, 2.0 / 3.0)), Node::new(f.far, f.far.lerp(bow, 2.0 / 3.0), f.far)],
+            closed: false,
+        };
         chain(&[Line::polyline([corner, turn]), curve])
     };
     let mut out = Outcome::default();

@@ -66,7 +66,8 @@ pub(super) fn plain(set: &Set, input: &Input) -> Result<Vec<Made>, MadeError> {
         }
         // The edge the sleeve is sewn to stays whole; in one with the inside, both layers lose their corners.
         let up = -width + corner;
-        let side: &[(f64, f64)] = if folded { &[(0.0, up), (corner, -width), (0.0, -width - corner), (0.0, -2.0 * width)] } else { &[(0.0, up), (corner, -width)] };
+        let side: &[(f64, f64)] =
+            if folded { &[(0.0, up), (corner, -width), (0.0, -width - corner), (0.0, -2.0 * width)] } else { &[(0.0, up), (corner, -width)] };
         let right = side.iter().map(|(x, y)| pt(far - x, *y));
         let left = side.iter().rev().map(|(x, y)| pt(*x, *y));
         made.outline = Line::polygon([pt(0.0, 0.0), pt(far, 0.0)].into_iter().chain(right).chain(left));

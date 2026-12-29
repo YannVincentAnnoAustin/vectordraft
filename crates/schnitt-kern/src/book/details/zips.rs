@@ -19,11 +19,15 @@ pub fn kinds() -> Vec<Kind> {
             "The front edge is folded in layers, so that the buttonholes lie out of sight.",
             vec![Ask::one(Pick::Seam, "Centre of the front")],
             vec![
-                Field::choice("way", "Number of Layers", &[
-                    ("four", "Four, the Inner Ones Narrower"),
-                    ("three", "Three, All a Little Wider"),
-                    ("two", "Two, Turned In Twice, Holes in Sight"),
-                ]),
+                Field::choice(
+                    "way",
+                    "Number of Layers",
+                    &[
+                        ("four", "Four, the Inner Ones Narrower"),
+                        ("three", "Three, All a Little Wider"),
+                        ("two", "Two, Turned In Twice, Holes in Sight"),
+                    ],
+                ),
                 Field::cm("width", "Width of the Placket", 3.0, 1.5, 10.0),
                 Field::cm("less", "Narrower or Wider by", 0.3, 0.0, 1.0),
                 Field::count("buttons", "Buttons", 5.0, 0.0, 20.0),
@@ -155,11 +159,7 @@ fn rounded_off(top: Point, edge: Point, down: Vec2, out: Vec2) -> Res<Line> {
     if (turn - top).dot(down) < 0.5 {
         return Err("There is no room for this stitching".into());
     }
-    let nodes = vec![
-        Node::new(top, top, top),
-        Node::new(turn, turn, turn + down * (REACH * out.hypot())),
-        Node::new(edge, edge - out * REACH, edge),
-    ];
+    let nodes = vec![Node::new(top, top, top), Node::new(turn, turn, turn + down * (REACH * out.hypot())), Node::new(edge, edge - out * REACH, edge)];
     Ok(Line { nodes, closed: false })
 }
 

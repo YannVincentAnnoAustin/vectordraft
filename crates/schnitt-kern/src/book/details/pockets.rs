@@ -7,8 +7,8 @@ use super::edge::{Edge, End, mirrored};
 use crate::book::darts::shared::on_cloth;
 use crate::book::{Ask, Change, Drawn, Field, Kind, Look, Outcome, Part, Pick, Unit, Work};
 use crate::lay_on::{Ends, lay_seam};
-use crate::pleats::{self, Hand, Mark, Pleat, lay};
 use crate::measure::segment_length;
+use crate::pleats::{self, Hand, Mark, Pleat, lay};
 use crate::pocket::STANDS_OUT;
 use crate::shape::{Line, Node, Piece, SAME};
 
@@ -41,7 +41,12 @@ pub fn kinds() -> Vec<Kind> {
                 Field::choice(
                     "sides",
                     "Gusset",
-                    &[("strip", "A Strip of Its Own"), ("folded", "A Strip Folded in the Middle"), ("on", "Cut in One with the Pocket"), ("only", "Only at the Sides, Folded in the Middle")],
+                    &[
+                        ("strip", "A Strip of Its Own"),
+                        ("folded", "A Strip Folded in the Middle"),
+                        ("on", "Cut in One with the Pocket"),
+                        ("only", "Only at the Sides, Folded in the Middle"),
+                    ],
                 ),
                 Field::cm("gusset", "Width of the Gusset", 3.0, 0.5, 12.0),
                 Field::cm("pleat", "Cloth in a Box Pleat in the Middle", 0.0, 0.0, 20.0),
@@ -66,7 +71,11 @@ pub fn kinds() -> Vec<Kind> {
                 Field::cm("depth", "Depth at the Sides", 12.5, 5.0, 60.0),
                 Field::cm("point", "Point at the Lower Edge", 2.5, 0.0, 10.0),
                 Field::choice("pleats", "Pleats", &[("one", "One in the Middle"), ("two", "Two")]),
-                Field::choice("fold", "How They Are Laid", &[("box", "Box Pleat, on Top"), ("inverted", "Inverted Pleat, Underneath"), ("outward", "Laid to the Outside")]),
+                Field::choice(
+                    "fold",
+                    "How They Are Laid",
+                    &[("box", "Box Pleat, on Top"), ("inverted", "Inverted Pleat, Underneath"), ("outward", "Laid to the Outside")],
+                ),
                 Field::cm("pleat", "Cloth in Each Pleat", 5.0, 0.4, 20.0),
                 Field::cm("hem", "Hem at the Upper Edge", 2.0, 0.0, 8.0),
                 Field::number("tilt", "Turned by", Unit::Degrees, 0.0, -90.0, 90.0),
@@ -182,7 +191,12 @@ fn put(w: &Work<'_>, (body, extra): (Line, f64), mut parts: Vec<Part>, out: &mut
         let (one, two) = (ends(&one), ends(&two));
         let laid = lay_seam(&given.piece, one, &b.1.piece, two, 0.0).map_err(|_| LAID)?;
         let next = b.1.piece.outline.turned(laid.by);
-        if !change.lines.iter().flat_map(|d| &d.line.nodes).all(|n| on_piece(&given.piece.outline, &Line::polyline([n.p])) || on_piece(&next, &Line::polyline([n.p]))) {
+        if !change
+            .lines
+            .iter()
+            .flat_map(|d| &d.line.nodes)
+            .all(|n| on_piece(&given.piece.outline, &Line::polyline([n.p])) || on_piece(&next, &Line::polyline([n.p])))
+        {
             out.notes.push(STANDS_OUT);
         }
         let back = laid.by.inverse();

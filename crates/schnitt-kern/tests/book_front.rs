@@ -11,210 +11,15 @@ use schnitt_kern::{Line, Node, Piece};
 #[allow(dead_code)]
 #[path = "book/bodies.rs"]
 mod bodies;
+#[path = "book/front_cases.rs"]
+mod front_cases;
 #[path = "book/garments.rs"]
 mod garments;
 #[path = "book/show.rs"]
 mod show;
 use bodies::{CENTRE, SIDE, back, front};
+use front_cases::*;
 use garments::*;
-
-/// The front of a jacket: seams as in [`front`], a hem that drops to the centre, a drawn waist dart and two
-/// level lines.
-fn jacket() -> Piece {
-    Piece {
-        outline: Line {
-            nodes: vec![
-                Node::new((0.0, 9.0), (0.0, 9.0), (5.0, 9.0)),
-                Node::new((8.0, 0.0), (7.5, 5.0), (8.0, 0.0)),
-                Node::new((23.0, 5.0), (23.0, 5.0), (19.0, 14.0)),
-                Node::new((26.0, 25.0), (20.0, 24.0), (25.0, 40.0)),
-                Node::new((26.5, 76.0), (25.0, 55.0), (26.5, 76.0)),
-                Node::corner((0.0, 77.0)),
-            ],
-            closed: true,
-        },
-        inner: vec![
-            Line::polyline([(13.0, 56.0), (12.2, 45.0), (13.4, 29.0), (14.4, 45.0), (14.8, 56.0)]),
-            Line::polyline([(0.0, 45.0), (12.2, 45.0)]),
-            Line::polyline([(0.0, 68.0), (25.8, 68.0)]),
-        ],
-    }
-}
-
-/// A front with a pointed neck.
-fn vee_neck() -> Piece {
-    let mut p = front();
-    p.outline.nodes[0] = Node::new((0.0, 17.0), (0.0, 17.0), (4.0, 11.0));
-    p
-}
-
-/// The front of a bib with a narrow strap.
-fn bib() -> Piece {
-    Piece {
-        outline: Line {
-            nodes: vec![
-                Node::new((0.0, 14.0), (0.0, 14.0), (6.0, 14.0)),
-                Node::new((11.0, 0.0), (9.0, 9.0), (11.0, 0.0)),
-                Node::new((15.0, 1.5), (15.0, 1.5), (14.0, 11.0)),
-                Node::new((23.0, 21.0), (16.0, 20.0), (23.0, 21.0)),
-                Node::corner((21.0, 43.0)),
-                Node::corner((0.0, 43.0)),
-            ],
-            closed: true,
-        },
-        inner: vec![],
-    }
-}
-
-/// The middle of a back between an arched seam and a shaped centre.
-fn shaped() -> Piece {
-    Piece {
-        outline: Line {
-            nodes: vec![
-                Node::new((0.0, 1.0), (1.6, 20.0), (0.0, 1.0)),
-                Node::corner((6.0, 0.0)),
-                Node::corner((11.0, 3.0)),
-                Node::new((13.0, 21.0), (12.0, 12.0), (12.0, 30.0)),
-                Node::new((14.0, 60.0), (13.0, 45.0), (14.0, 60.0)),
-                Node::new((0.0, 60.0), (0.0, 60.0), (1.6, 40.0)),
-            ],
-            closed: true,
-        },
-        inner: vec![],
-    }
-}
-
-struct Case {
-    group: &'static str,
-    kind: &'static str,
-    set: &'static [(&'static str, f64)],
-    pieces: Vec<Piece>,
-    clicks: Clicks,
-    /// The number of the line of the first piece that is clicked for the ask with this number.
-    line: Option<(usize, usize)>,
-}
-
-fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Piece>, clicks: &[&[(usize, usize, f64)]]) -> Case {
-    let at = |all: &&[(usize, usize, f64)]| all.iter().map(|(p, s, share)| (*p, on(&pieces[*p], *s, *share))).collect();
-    Case { group: "details", kind, set, clicks: clicks.iter().map(at).collect(), pieces, line: None }
-}
-
-/// One of the pieces that are made from measures.
-fn measured(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Piece>, clicks: &[&[(usize, usize, f64)]]) -> Case {
-    Case { group: "parts", ..case(kind, set, pieces, clicks) }
-}
-
-/// A facing along seams of one piece.
-fn lined(kind: &'static str, set: &'static [(&'static str, f64)], piece: Piece, clicks: &[(usize, usize, f64)]) -> Case {
-    Case { group: "lining", ..case(kind, set, vec![piece], &[clicks, &[]]) }
-}
-
-/// A pocket where it is put down on the front of the jacket.
-fn spot(kind: &'static str, set: &'static [(&'static str, f64)], at: (f64, f64)) -> Case {
-    Case { clicks: vec![vec![(0, Point::from(at))], vec![], vec![]], ..case(kind, set, vec![jacket()], &[]) }
-}
-
-/// A pocket that lies across the side seam of two skirt pieces, the second one turned over.
-fn across(kind: &'static str, set: &'static [(&'static str, f64)]) -> Case {
-    let c = case(kind, set, vec![skirt(), skirt()], &[&[], &[(0, 4, 0.4)], &[(1, 4, 0.4)]]);
-    let at = on(&c.pieces[0], 4, 0.6) + kurbo::Vec2::new(-6.5, 0.0);
-    Case { clicks: vec![vec![(0, at)], c.clicks[1].clone(), c.clicks[2].clone()], ..c }
-}
-
-fn cases() -> Vec<Case> {
-    let coat = || vec![jacket()];
-    let belt: &[&[(usize, usize, f64)]] = &[&[(0, SIDE, 0.6)], &[(0, CENTRE, 0.5)]];
-    let halves = || vec![skirt(), skirt()];
-    let mid: &[&[(usize, usize, f64)]] = &[&[(0, CENTRE, 0.4)]];
-    let both: &[&[(usize, usize, f64)]] = &[&[(0, 4, 0.6)], &[(1, 4, 0.6)]];
-    vec![
-        case("frontEdge", &[], coat(), mid),
-        case("frontEdge", &[("shape", 1.0), ("over", 0.0)], coat(), mid),
-        case("frontEdge", &[("shape", 2.0), ("over", 1.8)], coat(), mid),
-        case("frontEdge", &[("begin", 8.0), ("over", 2.0), ("step", 4.0), ("runs", 8.0)], coat(), mid),
-        case("frontEdge", &[("begin", 12.0), ("runs", 4.0), ("over", 6.0)], vec![front()], mid),
-        Case { line: Some((1, 0)), ..case("doubleBreasted", &[], coat(), &[mid[0], &[]]) },
-        case("doubleBreasted", &[("low", 6.0), ("fasten", 2.0), ("lean", 2.0)], vec![front()], &[mid[0], &[]]),
-        case("zipEdge", &[], coat(), mid),
-        case("zipEdge", &[("whole", 0.0), ("collar", 7.0), ("slope", 1.0)], coat(), mid),
-        case("zipEdge", &[("teeth", 1.0), ("guard", 0.0)], coat(), mid),
-        case("buttons", &[("centre", 7.5), ("beside", 1.3), ("count", 2.0), ("first", 30.0), ("last", 26.0)], coat(), mid),
-        case("hiddenPlacket", &[("way", 2.0), ("width", 3.5), ("less", 0.0), ("first", 6.0), ("spacing", 9.0)], coat(), mid),
-        case("hiddenPlacket", &[("way", 1.0), ("width", 4.0), ("less", 0.0), ("buttons", 4.0), ("spacing", 10.0), ("stop", 24.0)], coat(), mid),
-        case("hiddenPlacket", &[("width", 2.0), ("less", 0.2), ("buttons", 4.0), ("apart", 1.0)], coat(), mid),
-        case("sleeveSlit", &[("whole", 1.0), ("length", 12.0), ("cap", 2.5), ("point", 1.5)], vec![sleeve()], &[&[(0, 2, 0.8)]]),
-        case("sleeveSlit", &[("length", 21.0), ("cap", 4.0), ("share", 50.0), ("buttons", 2.0)], vec![sleeve()], &[&[(0, 2, 0.8)]]),
-        case(
-            "neckSlit",
-            &[("length", 36.0), ("width", 6.0), ("pointed", 0.0), ("shut", 0.0), ("edge", 1.0), ("pleat", 6.0), ("first", 5.0), ("last", 12.0)],
-            coat(),
-            mid,
-        ),
-        case(
-            "frontBand",
-            &[("way", 1.0), ("width", 7.0), ("collar", 7.0), ("closed", 1.0), ("round", 1.5), ("first", 1.5), ("last", 2.0)],
-            coat(),
-            mid,
-        ),
-        case("frontBand", &[("way", 1.0), ("width", 7.0), ("collar", 8.0), ("closed", 1.0), ("buttons", 4.0), ("first", 14.0), ("last", 2.0)], coat(), mid),
-        case("vent", &[("length", 23.0), ("width", 4.0), ("flare", 0.6), ("flareOther", 0.8), ("more", 1.0)], halves(), both),
-        case("vent", &[("length", 24.0), ("facing", 1.0), ("flare", 0.6), ("flareOther", 0.8), ("more", 1.0)], halves(), both),
-        case("vent", &[("length", 22.0), ("width", 3.0), ("slant", 2.0), ("under", 1.0), ("mitre", 0.0)], halves(), both),
-        case("vent", &[("length", 22.0), ("width", 3.0), ("slant", 2.0), ("under", 1.0), ("closed", 1.0)], halves(), both),
-        case(
-            "vent",
-            &[("length", 24.0), ("width", 3.0), ("slant", 1.4), ("mitre", 0.0), ("corner", 8.0), ("flare", -1.0), ("closed", 1.0), ("buttons", 2.0), ("beside", 1.5)],
-            halves(),
-            both,
-        ),
-        spot("cargo", &[("sides", 3.0), ("width", 14.5), ("depth", 16.5), ("gusset", 1.0), ("hem", 0.0), ("flap", 0.0)], (16.0, 30.0)),
-        spot("cargo", &[("sides", 3.0), ("width", 12.0), ("depth", 14.0), ("pleat", 3.0), ("tilt", -6.0), ("shape", 3.0)], (15.0, 30.0)),
-        spot(
-            "pleatPocket",
-            &[
-                ("pleats", 1.0),
-                ("fold", 1.0),
-                ("pleat", 4.0),
-                ("width", 14.0),
-                ("depth", 14.0),
-                ("point", 0.0),
-                ("left", 2.0),
-                ("shape", 3.0),
-                ("flapDepth", 6.5),
-                ("flapWider", 1.0),
-                ("buttons", 0.0),
-            ],
-            (14.0, 28.0),
-        ),
-        case("backBelt", &[("way", 1.0), ("width", 4.0), ("beyond", 5.0), ("less", 1.0), ("end", 1.0), ("buttons", 1.0)], vec![back()], belt),
-        case("backBelt", &[("way", 1.0), ("less", 2.0), ("beyond", 3.0)], vec![back()], belt),
-        case("backBelt", &[("width", 6.0)], vec![shaped()], belt),
-        measured("cuff", &[("folded", 0.0), ("lap", 1.0), ("width", 7.5), ("corner", 2.0), ("buttons", 2.0)], vec![sleeve()], &[&[(0, 2, 0.5)]]),
-        measured("cuff", &[("lap", 1.0), ("width", 9.0), ("corner", 1.5), ("buttons", 2.0)], vec![sleeve()], &[&[(0, 2, 0.5)]]),
-        measured("cuffTurned", &[("lap", 1.0), ("width", 6.0), ("back", 7.0), ("links", 1.0)], vec![sleeve()], &[&[(0, 2, 0.5)]]),
-        measured("band", &[("width", 4.3), ("lap", 7.0), ("elastic", 1.0), ("over", 18.0)], halves(), &[&[(0, 0, 0.5), (0, 3, 0.5), (1, 3, 0.5), (1, 0, 0.5)]]),
-        lined("facing", &[("pocket", 1.0), ("width", 8.0)], jacket(), &[(0, CENTRE, 0.4)]),
-        lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 1.0)], jacket(), &[(0, CENTRE, 0.4), (0, 0, 0.5)]),
-        lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 2.0), ("reach", 7.0)], jacket(), &[(0, CENTRE, 0.4)]),
-        Case { group: "lining", ..case("allInOne", &[("form", 1.0)], vec![bib()], &[&[(0, 0, 0.5)], &[(0, 2, 0.5)]]) },
-        case("ribbing", &[("shorten", 1.0), ("corner", 5.0)], vec![front(), back()], &[&[(0, 4, 0.8), (1, 4, 0.8)]]),
-        case("ribbing", &[("share", 88.0), ("height", 1.5), ("ends", 1.0)], vec![vee_neck(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]),
-        case("ribbing", &[("share", 92.0), ("height", 4.5), ("ends", 2.0), ("twice", 0.0)], vec![front(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]),
-        case("ribbing", &[("ends", 2.0), ("doubled", 0.0), ("height", 4.0)], vec![front(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]),
-        across("pleatPocket", &[
-            ("pleats", 1.0),
-            ("fold", 2.0),
-            ("pleat", 4.0),
-            ("between", 4.0),
-            ("width", 19.0),
-            ("depth", 21.0),
-            ("point", 0.0),
-            ("shape", 3.0),
-            ("flapDepth", 6.0),
-            ("flapWider", 1.0),
-        ]),
-    ]
-}
 
 fn input(c: &Case, by: Affine, back: bool) -> Input {
     let mut input = clicked(&c.pieces, &c.clicks, by, back);
@@ -331,4 +136,261 @@ fn values_at_their_limits_give_whole_pieces_or_a_sentence() {
             }
         }
     }
+}
+
+/// The case that is tried with these values too.
+fn made(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Piece>, clicks: &[&[(usize, usize, f64)]]) -> Outcome {
+    plain(&case(kind, set, pieces, clicks))
+}
+
+fn named(lines: &[Drawn], name: &str) -> Vec<Line> {
+    lines.iter().filter(|d| d.name == name).map(|d| d.line.clone()).collect()
+}
+
+fn middle(l: &Line) -> Point {
+    l.nodes[0].p.midpoint(l.nodes.last().unwrap().p)
+}
+
+const MID: &[&[(usize, usize, f64)]] = &[&[(0, CENTRE, 0.4)]];
+const SIDES: &[&[(usize, usize, f64)]] = &[&[(0, 4, 0.6)], &[(1, 4, 0.6)]];
+
+#[test]
+fn a_round_front_edge_leaves_the_centre_upright_and_ends_level_with_the_hem() {
+    let o = made("frontEdge", &[], vec![jacket()], MID);
+    let l = o.changes[0].outline.clone().unwrap();
+    // Nothing of the round edge has a corner in it, and it stays on this side of the overlap.
+    let left = l.nodes.iter().map(|n| n.p.x).fold(f64::INFINITY, f64::min);
+    near(left, -1.3);
+    let low = seams(&l).into_iter().map(|s| s.start.y.max(s.end.y)).fold(0.0, f64::max);
+    assert!(low <= 77.0 + 1e-6, "{low}");
+    assert!(say(&o, "Hem that is left") < say(&o, "Hem, before"));
+    let slanted = made("frontEdge", &[("shape", 2.0), ("over", 1.8)], vec![jacket()], MID);
+    assert!(area(slanted.changes[0].outline.as_ref().unwrap()) > area(&l));
+}
+
+#[test]
+fn both_rows_of_a_double_breasted_front_lie_equally_far_from_the_centre() {
+    let c = Case { line: Some((1, 0)), ..case("doubleBreasted", &[("lean", 0.0), ("fasten", 3.0)], vec![jacket()], &[MID[0], &[]]) };
+    let o = plain(&c);
+    let change = &o.changes[0];
+    let far = say(&o, "Button and buttonhole from the centre front");
+    let buttons = named(&change.lines, "Knöpfe");
+    assert_eq!(buttons.len(), 6);
+    buttons.iter().for_each(|b| near(middle(b).x, far));
+    let holes = named(&change.lines, "Knopflöcher");
+    // Each hole reaches a little beyond the place where its button sits, towards the edge.
+    for h in &holes {
+        let (a, b) = (h.nodes[0].p.x, h.nodes[1].p.x);
+        assert!(a.min(b) < -far && -far < a.max(b), "{a} {b} {far}");
+    }
+    // The dart turned as one, so that its middle is square to the new hem.
+    let dart = &change.inner.as_ref().unwrap()[0].line;
+    let hem = change.outline.as_ref().unwrap().clone();
+    let axis = dart.nodes[2].p - dart.nodes[0].p.midpoint(dart.nodes[4].p);
+    let on = hem.nearest(dart.nodes[0].p.midpoint(dart.nodes[4].p) - axis).unwrap();
+    let c = hem.segment(on.seg).unwrap();
+    let along = (c.p3 - c.p0).normalize();
+    assert!(along.dot(axis.normalize()).abs() < 0.05, "{}", along.dot(axis.normalize()));
+}
+
+#[test]
+fn the_strip_behind_a_zip_is_as_long_as_the_front_and_the_collar() {
+    let o = made("zipEdge", &[("whole", 1.0), ("collar", 7.0)], vec![jacket()], MID);
+    let edge = say(&o, "Edge that the zip is sewn to");
+    has(o.changes[0].outline.as_ref().unwrap(), edge, 1);
+    has(&part(&o, "Untertritt Reißverschluss").outline, edge + 7.0, 2);
+    assert!(o.changes[0].outline.as_ref().unwrap().nodes.iter().all(|n| n.p.x > 0.5));
+}
+
+#[test]
+fn a_row_of_buttons_is_mirrored_at_the_centre_front() {
+    let o = made("buttons", &[("centre", 6.0), ("beside", 1.5), ("set", 1.0)], vec![jacket()], MID);
+    let lines = &o.changes[0].lines;
+    let holes = named(lines, "Knopflöcher");
+    let buttons = named(lines, "Knöpfe");
+    assert_eq!(buttons.len(), 2 * holes.len());
+    buttons.iter().for_each(|b| near(middle(b).x - 6.0, 6.0 - 1.5));
+}
+
+#[test]
+fn a_placket_of_its_own_and_the_front_share_their_seam() {
+    let set = &[("apart", 1.0), ("buttons", 4.0)];
+    let o = made("hiddenPlacket", set, vec![jacket()], MID);
+    let seam = say(&o, "Seam of the placket");
+    let placket = part(&o, "Verdeckte Knopfleiste");
+    has(&placket.outline, seam, 1);
+    has(o.changes[0].outline.as_ref().unwrap(), seam, 1);
+    // Together they are the front with the placket cut on.
+    let whole = made("hiddenPlacket", &[("buttons", 4.0)], vec![jacket()], MID);
+    near(area(&placket.outline) + area(o.changes[0].outline.as_ref().unwrap()), area(whole.changes[0].outline.as_ref().unwrap()));
+}
+
+#[test]
+fn a_placket_turned_in_twice_shows_its_holes_on_the_centre() {
+    let o = made("hiddenPlacket", &[("way", 2.0), ("less", 0.0), ("stop", 10.0)], vec![jacket()], MID);
+    let lines = &o.changes[0].lines;
+    named(lines, "Knopflöcher").iter().flat_map(|l| &l.nodes).for_each(|n| near(n.p.x, 0.0));
+    let folds = named(lines, "Umbruch");
+    near(folds[0].nodes[0].p.x - folds[1].nodes[0].p.x, 3.0);
+    // The stitching ends at the edge, above the hem.
+    let stitch = &named(lines, "Stepplinie")[0];
+    let end = stitch.nodes.last().unwrap().p;
+    near(end.x, folds[0].nodes[0].p.x);
+    near(end.y, 77.0 - 10.0);
+}
+
+#[test]
+fn a_sleeve_slit_in_one_piece_is_both_parts_and_the_cut_between_them() {
+    let two = made("sleeveSlit", &[], vec![sleeve()], &[&[(0, 2, 0.8)]]);
+    let one = made("sleeveSlit", &[("whole", 1.0)], vec![sleeve()], &[&[(0, 2, 0.8)]]);
+    let (band, strip) = (part(&two, "Übertritt Ärmelschlitz"), part(&two, "Untertritt Ärmelschlitz"));
+    let whole = part(&one, "Besatz Ärmelschlitz");
+    let gap = area(&whole.outline) - area(&band.outline) - area(&strip.outline);
+    near(gap, length(&named(&whole.lines, "Schlitz")[0]));
+    // The cut lies on the slit of the sleeve.
+    near(middle(&named(&whole.lines, "Schlitz")[0]).distance(middle(&named(&one.changes[0].lines, "Schlitz")[0])), 0.0);
+}
+
+#[test]
+fn a_slanted_placket_has_its_buttons_under_the_holes_of_the_other_side() {
+    let o = made("neckSlit", &[("edge", 1.0), ("pleat", 6.0), ("width", 6.0), ("length", 30.0), ("pointed", 0.0)], vec![jacket()], MID);
+    let over = part(&o, "Blende oben");
+    let opening = say(&o, "Edge of the opening");
+    has(&over.outline, opening, 2);
+    has(&part(&o, "Blende unten").outline, opening, 1);
+    near(area(&over.outline), 2.0 * area(&part(&o, "Blende unten").outline));
+    // Half the pleat goes on beyond the centre.
+    let left = o.changes[0].outline.as_ref().unwrap().nodes.iter().map(|n| n.p.x).fold(f64::INFINITY, f64::min);
+    near(left, -3.0);
+}
+
+#[test]
+fn a_band_goes_on_over_the_collar() {
+    let set = &[("way", 1.0), ("collar", 7.0), ("closed", 1.0), ("round", 1.0), ("beside", 1.0)];
+    let o = made("frontBand", set, vec![jacket()], MID);
+    let band = part(&o, "Blende");
+    near(say(&o, "Edge of the band"), say(&o, "Edge of the front") + 7.0);
+    has(&band.outline, say(&o, "Edge of the band"), 1);
+    assert_eq!(band.count, 2);
+    // Every press stud is as far from the free edge, and all but its middle row is gone.
+    let edge = band.outline.nodes.iter().map(|n| n.p.x).fold(f64::INFINITY, f64::min);
+    let studs = named(&band.lines, "Knöpfe");
+    assert_eq!(studs.len(), 2 * (6 + 2));
+    studs.iter().for_each(|s| near(middle(s).x - edge, 1.0));
+}
+
+#[test]
+fn both_sides_of_a_vent_open_equally_long_and_a_doubled_one_folds_onto_itself() {
+    // At the straight centre nothing but the cloth of the vent is added.
+    let centre: &[&[(usize, usize, f64)]] = &[&[(0, 6, 0.6)], &[(1, 6, 0.6)]];
+    let old = area(&skirt().outline);
+    let added = |set| area(made("vent", set, vec![skirt(), skirt()], centre).changes[1].outline.as_ref().unwrap()) - old;
+    near(added(&[("mitre", 0.0), ("under", 1.0)]), 2.0 * added(&[("mitre", 0.0)]));
+    // Both seams end as far beside the old corner as was asked, and open equally long.
+    let o = made("vent", &[("flare", 0.6), ("flareOther", 0.8), ("mitre", 0.0)], vec![skirt(), skirt()], SIDES);
+    let corner = seams(&skirt().outline)[4];
+    let corner = if corner.start.y > corner.end.y { corner.start } else { corner.end };
+    for (i, (name, by)) in [("Umbruch", 0.6), ("Nahtlinie", 0.8)].into_iter().enumerate() {
+        let l = &named(&o.changes[i].lines, name)[0];
+        near(l.nodes[0].p.distance(corner), by);
+        assert!((length(l) - 19.0).abs() < 0.05);
+    }
+    // The holes lie on the buttons when both seams lie on each other.
+    let closed = made("vent", &[("closed", 1.0), ("mitre", 0.0)], vec![skirt(), skirt()], SIDES);
+    let seam = |p: Point| skirt().outline.nearest(p).unwrap().distance;
+    let buttons = named(&closed.changes[1].lines, "Knöpfe");
+    assert_eq!(buttons.len(), 8);
+    buttons.iter().for_each(|b| near(seam(middle(b)), 1.0));
+    let holes = named(&closed.changes[0].lines, "Knopflöcher");
+    assert_eq!(holes.len(), 4);
+    for h in holes {
+        let (a, b) = (seam(h.nodes[0].p), seam(h.nodes[1].p));
+        assert!(a.min(b) < 1.0 && 1.0 < a.max(b));
+    }
+}
+
+#[test]
+fn a_gusset_at_the_sides_only_is_as_long_as_the_pocket_there() {
+    let o = plain(&spot("cargo", &[("sides", 3.0), ("hem", 0.0)], (14.0, 40.0)));
+    near(say(&o, "Side of the pocket"), say(&o, "Edge of the gusset"));
+    let flat = plain(&spot("cargo", &[("sides", 3.0), ("hem", 0.0), ("narrower", 0.0)], (14.0, 40.0)));
+    // Twice the gusset on either side.
+    near(area(&part(&flat, "Blasebalgtasche").outline), (20.0 + 4.0 * 3.0) * 21.0);
+}
+
+#[test]
+fn a_pocket_across_the_side_seam_is_whole_on_both_pieces_together() {
+    let set = &[("width", 19.0), ("depth", 12.0), ("point", 0.0), ("flap", 0.0)];
+    let o = plain(&across("pleatPocket", set));
+    let sum: f64 = o.changes.iter().flat_map(|c| &c.lines).map(|d| length(&d.line)).sum();
+    assert_eq!(o.changes.len(), 2);
+    assert!((sum - 2.0 * (19.0 + 12.0)).abs() < 0.2, "{sum}");
+}
+
+#[test]
+fn halves_of_a_back_belt_close_shorter_than_the_back() {
+    let clicks: &[&[(usize, usize, f64)]] = &[&[(0, SIDE, 0.6)], &[(0, CENTRE, 0.5)]];
+    let belt = |set| say(&made("backBelt", set, vec![back()], clicks), "Whole belt from side to side");
+    near(belt(&[("way", 1.0)]) - belt(&[("way", 1.0), ("less", 1.5)]), 3.0);
+    let two = made("backBelt", &[("way", 1.0), ("less", 1.5), ("buttons", 1.0), ("end", 1.0)], vec![back()], clicks);
+    // Hole and button lie equally far on either side of the middle.
+    let p = part(&two, "Rückenriegel");
+    let (hole, button) = (&named(&p.lines, "Knopflöcher")[0], &named(&p.lines, "Knöpfe")[0]);
+    let axis = middle(&named(&p.lines, "Mitte Riegel")[0]).x;
+    let (a, b) = (hole.nodes[0].p.x, hole.nodes[1].p.x);
+    let there = 2.0 * axis - middle(button).x;
+    assert!(a.min(b) < there && there < a.max(b));
+}
+
+#[test]
+fn ribbing_leaves_the_corner_and_its_ends_meet_on_the_centre() {
+    let edges: &[&[(usize, usize, f64)]] = &[&[(0, 4, 0.8), (1, 4, 0.8)]];
+    let whole = made("ribbing", &[("shorten", 1.0)], vec![front(), back()], edges);
+    let left = made("ribbing", &[("shorten", 1.0), ("corner", 5.0)], vec![front(), back()], edges);
+    near(area(left.changes[0].outline.as_ref().unwrap()) - area(whole.changes[0].outline.as_ref().unwrap()), 5.0 * 6.0);
+    near(say(&whole, "Edges together") - say(&left, "Edges together"), 2.0 * 5.0);
+    // Laid to the neck, the slanted end lies on the centre: as steep as the neck is there.
+    let o = made("ribbing", &[("ends", 1.0), ("height", 2.0)], vec![vee_neck(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]);
+    let ends: Vec<f64> = seams(&part(&o, "Bündchen").outline).iter().filter(|s| (s.start.y - s.end.y).abs() > 1.0).map(|s| s.length).collect();
+    let n = vee_neck().outline.nodes[0];
+    let away = (n.h_out - n.p).normalize();
+    assert_eq!(ends.len(), 4);
+    ends.iter().for_each(|l| near(l * away.x, 2.0));
+}
+
+#[test]
+fn a_facing_carries_an_inner_pocket_and_is_as_wide_all_along() {
+    let one = plain(&lined("facing", &[("width", 8.0)], jacket(), &[(0, CENTRE, 0.4)]));
+    let two = plain(&lined("facing", &[("width", 8.0), ("pocket", 1.0)], jacket(), &[(0, CENTRE, 0.4)]));
+    near(area(&two.parts[0].outline) - area(&one.parts[0].outline), 9.0 * 10.0);
+    let c = Case { group: "lining", ..case("allInOne", &[("form", 1.0), ("round", 0.0)], vec![bib()], &[&[(0, 0, 0.5)], &[(0, 2, 0.5)]]) };
+    let o = plain(&c);
+    let l = &o.parts[0].outline;
+    // No place of the facing is farther than its width from both edges, but for the corner they form.
+    let bib = bib();
+    let edge = |i: usize| schnitt_kern::measure::seam_line(&bib.outline, &seams(&bib.outline)[i]);
+    let (neck, arm) = (edge(0), edge(2));
+    for n in &l.nodes {
+        let d = neck.nearest(n.p).unwrap().distance.min(arm.nearest(n.p).unwrap().distance);
+        assert!(d < 2.5 + 0.02, "{:?} {d}", n.p);
+    }
+}
+
+#[test]
+fn a_cuff_loses_only_its_corners() {
+    let hem: &[&[(usize, usize, f64)]] = &[&[(0, 2, 0.5)]];
+    let cuff = |set| plain(&measured("cuff", set, vec![sleeve()], hem));
+    let (plain_one, cut) = (cuff(&[("folded", 0.0)]), cuff(&[("folded", 0.0), ("corner", 2.0), ("buttons", 2.0)]));
+    let area_of = |o: &Outcome| area(&part(o, "Manschette").outline);
+    near(area_of(&plain_one) - area_of(&cut), 2.0 * 2.0);
+    near(area_of(&cuff(&[])) - area_of(&cuff(&[("corner", 2.0)])), 2.0 * 2.0 * 2.0);
+    assert_eq!(named(&part(&cut, "Manschette").lines, "Knopflöcher").len(), 2);
+    // Turned up along the fold and closed, the holes for the cuff links lie on each other.
+    let o = plain(&measured("cuffTurned", &[("links", 1.0), ("width", 6.0), ("back", 6.0)], vec![sleeve()], hem));
+    let p = part(&o, "Manschette");
+    let holes = named(&p.lines, "Knopflöcher");
+    let fold = middle(&named(&p.lines, "Umbruch")[0]).y;
+    assert_eq!(holes.len(), 4);
+    let ups: Vec<f64> = holes.iter().map(|h| (middle(h).y - fold).abs()).collect();
+    ups.iter().for_each(|u| near(*u, ups[0]));
 }

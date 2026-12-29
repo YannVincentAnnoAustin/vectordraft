@@ -265,7 +265,8 @@ fn strip(e: &Edge, (long, wide, slant): (f64, f64, f64), piece: usize) -> Res<(P
     let mut whole = e.clone();
     whole.point(from)?;
     let hem = whole.run(from, e.a)?;
-    let (outline, seams) = around(vec![hem, bit(e.stretch(0.0, long)?, own), bit(Line::polyline([stop, to]), None), reversed(bit(inner.clone(), None))]);
+    let (outline, seams) =
+        around(vec![hem, bit(e.stretch(0.0, long)?, own), bit(Line::polyline([stop, to]), None), reversed(bit(inner.clone(), None))]);
     let mut part = Part::new("Beleg Schlitz", outline);
     part.from = Some((piece, seams));
     Ok((cut(part, 1, e.chord()), chain(&[inner, Line::polyline([to, stop])])))

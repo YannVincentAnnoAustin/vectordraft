@@ -235,7 +235,8 @@ pub fn back_belt(w: &Work<'_>) -> Res<Outcome> {
     let middle = d1.midpoint(d2);
     if halves && w.count("end") == 1 {
         let (a, b) = (d1 - across * beyond, d2 - across * beyond);
-        bits = vec![bit(Line::polyline([a, s1]), None), bit(edge.clone(), own), bit(Line::polyline([s2, b]), None), bit(Line::polyline([b, a]), None)];
+        bits =
+            vec![bit(Line::polyline([a, s1]), None), bit(edge.clone(), own), bit(Line::polyline([s2, b]), None), bit(Line::polyline([b, a]), None)];
     } else if halves {
         let (a, b) = (d1 - across * (0.5 * beyond), d2 - across * (0.5 * beyond));
         if less > SAME {

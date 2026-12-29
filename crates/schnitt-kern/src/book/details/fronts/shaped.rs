@@ -144,10 +144,8 @@ fn slanted(w: &Work<'_>, f: &Front, (first, square): (Point, Vec2), (at, along):
     if (mid - upper).dot(f.down) < 0.5 {
         return Err("The button lies above the neck".into());
     }
-    let above = Line {
-        nodes: vec![Node::new(upper, upper, upper.lerp(reach, 0.6)), Node { smooth: true, ..Node::new(mid, reach, mid) }],
-        closed: false,
-    };
+    let above =
+        Line { nodes: vec![Node::new(upper, upper, upper.lerp(reach, 0.6)), Node { smooth: true, ..Node::new(mid, reach, mid) }], closed: false };
     let rounds = up > SAME && on > SAME;
     let (turn, rest) = if rounds { (mid + v * (below - up), part(&hem, on, length(&hem))) } else { (corner, hem) };
     let mut edge = chain(&[above, Line::polyline([mid, turn])]);

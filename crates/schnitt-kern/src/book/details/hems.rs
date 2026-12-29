@@ -206,11 +206,7 @@ fn shaped(w: &Work<'_>, (band, high, across): (f64, f64, f64)) -> Res<Line> {
         return Err("The ribbing is too short for these ends".into());
     }
     let left = if doubled { chain(&[end.clone(), backwards(&end.turned(Affine::reflect(Point::new(0.0, high), Vec2::new(1.0, 0.0))))]) } else { end };
-    let right = if both {
-        left.turned(Affine::new([-1.0, 0.0, 0.0, 1.0, band, 0.0]))
-    } else {
-        Line::polyline([(band, 0.0), (band, across)])
-    };
+    let right = if both { left.turned(Affine::new([-1.0, 0.0, 0.0, 1.0, band, 0.0])) } else { Line::polyline([(band, 0.0), (band, across)]) };
     Ok(closed(&[backwards(&left), straight(&left, &right), right.clone(), straight(&backwards(&right), &backwards(&left))]))
 }
 

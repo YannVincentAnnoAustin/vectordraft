@@ -7,8 +7,8 @@ use crate::book::details::draw::rounded;
 use crate::book::details::edge::{Edge, bit, reversed};
 use crate::book::{Drawn, Look, NO_ROOM, Outcome, Part, Unit, Work};
 use crate::closed::{Join, Side, joined};
-use crate::made::curve::chain;
 use crate::facing::{Facing, FacingError, comes_from, facing, part_with, run_through};
+use crate::made::curve::chain;
 use crate::made::lining::{beside_line, between, longer, meeting};
 use crate::measure::{Seam, length, place_on, seam_line, seams};
 use crate::over::Seams;
@@ -151,7 +151,11 @@ fn with_pocket(w: &Work<'_>, piece: &Piece, of: &[usize], made: Facing) -> Resul
             let tip = c.midpoint(d);
             let half = (d - c) * 0.5;
             Line {
-                nodes: vec![Node::new(a, a, a + by * bow.x), Node::new(tip, tip - half * bow.y, tip + half * bow.y), Node::new(b, b + by_b * bow.x, b)],
+                nodes: vec![
+                    Node::new(a, a, a + by * bow.x),
+                    Node::new(tip, tip - half * bow.y, tip + half * bow.y),
+                    Node::new(b, b + by_b * bow.x, b),
+                ],
                 closed: false,
             }
         }
@@ -254,18 +258,18 @@ fn even(piece: &Piece, [neck, shoulder, arm]: [&Seam; 3], (wide, bow): (f64, f64
         let at = line.nearest(meet)?;
         let i = line.insert(at.seg, at.t)?;
         let starts_at_shoulder = s.start.distance(top) < s.end.distance(top);
-        let nodes = if starts_at_shoulder { line.nodes.get(i..)?.iter().rev().map(|n| Node { h_in: n.h_out, h_out: n.h_in, ..*n }).collect() } else { line.nodes.get(..=i)?.to_vec() };
+        let nodes = if starts_at_shoulder {
+            line.nodes.get(i..)?.iter().rev().map(|n| Node { h_in: n.h_out, h_out: n.h_in, ..*n }).collect()
+        } else {
+            line.nodes.get(..=i)?.to_vec()
+        };
         Some(Line { nodes, closed: false })
     };
     let (one, two) = half(&a, neck).zip(half(&b, arm)).ok_or_else(too_wide)?;
     let whole = chain(&[one, crate::shape::backwards(&two)]);
     let on = run_through(outline, &whole, meet).ok_or_else(too_wide)?;
     let made = part_with(piece, &on, top).map_err(|e| e.to_string())?;
-    let (line, segments) = if bow > 0.01 {
-        rounded((made.piece.outline, made.segments), &[meet], bow)?
-    } else {
-        (made.piece.outline, made.segments)
-    };
+    let (line, segments) = if bow > 0.01 { rounded((made.piece.outline, made.segments), &[meet], bow)? } else { (made.piece.outline, made.segments) };
     Ok(Facing { piece: Piece { outline: line, inner: made.piece.inner }, segments, from: made.from })
 }
 
