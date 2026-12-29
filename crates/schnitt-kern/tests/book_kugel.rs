@@ -45,6 +45,7 @@ fn cases() -> Vec<Case> {
         case("boxCap", &[], &[&upper], &[&[(0, cap2)]]),
         case("openShoulder", &[], &[&whole, &front, &back], &[&[(0, cap)], &[(1, holes[0])], &[(2, holes[1])]]),
         case("openShoulder", &[], &[&upper], &[&[(0, cap2)]]),
+        case("shoulderTab", &[], &[&front, &back, &whole], &[&[(0, holes[0])], &[(1, holes[1])], &[(2, cap)]]),
         case("pressing", &[], &[&jacket], &[&[(0, Point::new(18.6, 34.0))], &[(0, Point::new(18.6, 46.0))]]),
         case("pressing", &[("iron", 1.0)], &[&jacket], &[&[(0, Point::new(20.0, 58.0))], &[(0, Point::new(18.4, 43.0))]]),
         case("hemToCuff", &[], &[&whole, &cuff(24.0)], &[&[(0, hem)], &[(1, Point::new(210.0, 80.0))]]),
