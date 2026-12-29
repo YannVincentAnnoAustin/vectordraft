@@ -1,7 +1,7 @@
 //! The pieces while they are drawn: a front or back with its half of the sleeve laid on, and the pieces
 //! that a seam makes of the two.
 
-use kurbo::{Affine, ParamCurve, Point};
+use kurbo::{Affine, ParamCurve, Point, Vec2};
 
 use super::SleeveError;
 use super::kind::{Key, Measures};
@@ -23,6 +23,10 @@ pub(super) struct Draft {
     pub role: Role,
     pub outline: Line,
     pub inner: Vec<Line>,
+    /// The folds of its pleats.
+    pub folds: Vec<Line>,
+    /// Its grain, where that isn't as on the piece it comes from.
+    pub way: Option<Vec2>,
     pub marks: Vec<Point>,
     /// Its seams by what they are sewn to: the same joint comes up twice among all pieces.
     pub seams: Vec<(Joint, Line)>,
@@ -30,7 +34,7 @@ pub(super) struct Draft {
 
 impl Draft {
     pub fn new(role: Role, outline: Line, marks: Vec<Point>, seams: Vec<(Joint, Line)>) -> Self {
-        Self { role, outline: outline.without_doubles(), inner: vec![], marks, seams }
+        Self { role, outline: outline.without_doubles(), inner: vec![], folds: vec![], way: None, marks, seams }
     }
 
     pub fn turned(&self, by: Affine) -> Self {
@@ -38,6 +42,8 @@ impl Draft {
             role: self.role,
             outline: self.outline.turned(by),
             inner: self.inner.iter().map(|l| l.turned(by)).collect(),
+            folds: self.folds.iter().map(|l| l.turned(by)).collect(),
+            way: self.way.map(|v| by * v.to_point() - by * Point::ZERO),
             marks: self.marks.iter().map(|p| by * *p).collect(),
             seams: self.seams.iter().map(|(j, l)| (*j, l.turned(by))).collect(),
         }
@@ -129,7 +135,7 @@ pub(super) fn prepared(
     m: &Measures,
     notes: &mut Vec<Note>,
 ) -> Result<([Torso; 2], [Arm; 2]), SleeveError> {
-    let bodies = deepened([Torso::of(front, m, notes)?, Torso::of(back, m, notes)?], m)?;
+    let bodies = deepened([Torso::of(front, m, notes)?, Torso::of(back, &m.at_back(), notes)?], m)?;
     Ok((bodies, Arm::pair(sleeve, m)?))
 }
 

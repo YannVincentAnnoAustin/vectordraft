@@ -66,7 +66,7 @@ fn plain(which: Which, body: &Torso, side: f64) -> Option<Draft> {
     let [first, rest] = cut(&body.side, side)?;
     let seams = vec![
         (Joint::Shoulder, body.shoulder.clone()),
-        (Joint::Low, body.low.clone()),
+        (which.of(Joint::FrontLow, Joint::BackLow), body.low.clone()),
         (which.of(Joint::FrontGusset, Joint::BackGusset), first),
         (Joint::Side, rest),
     ];
@@ -80,7 +80,7 @@ fn plain(which: Which, body: &Torso, side: f64) -> Option<Draft> {
 fn whole_half(which: Which, arm: &Arm, back: kurbo::Affine, under: f64) -> Option<Draft> {
     let [rest, last] = cut(&arm.under, long(&arm.under) - under)?;
     let seams = vec![
-        (Joint::Low, backwards(&arm.low)),
+        (which.of(Joint::FrontLow, Joint::BackLow), backwards(&arm.low)),
         (which.of(Joint::FrontGussetSleeve, Joint::BackGussetSleeve), last),
         (Joint::UnderArm, rest.clone()),
         (Joint::UpperArm, arm.upper.clone()),

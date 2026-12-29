@@ -59,6 +59,7 @@ pub(super) fn whole(front: &Draft, back: &Draft, dart: [f64; 2], m: &Measures) -
     marks.dedup_by(|a, b| a.distance(*b) < 0.02);
     let mut made = Draft::new(Role::Sleeve, outline, marks, seams);
     made.inner = front.inner.iter().chain(&back.inner).cloned().collect();
+    made.folds = front.folds.iter().chain(&back.folds).cloned().collect();
     if top > 0.0 {
         let middle = straight(on.start.midpoint(seam.start), on.end.midpoint(seam.end));
         made.inner.extend([straight(on.start, on.end), middle, straight(seam.start, seam.end)]);

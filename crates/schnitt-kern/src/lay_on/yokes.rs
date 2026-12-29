@@ -144,7 +144,7 @@ pub(super) fn folded(laid: &Laid, drafts: [Draft; 2], edge: f64, m: &Measures) -
     marks.extend([corner, other]);
     let mut opened = Draft::new(sleeve.role, made.outline.clone(), marks, seams);
     opened.inner = made.inner.iter().map(|i| i.line.clone()).collect();
-    opened.inner.extend([straight(corner, low), straight(other, low)]);
+    opened.folds = vec![straight(corner, low), straight(other, low)];
     Ok(vec![piece, opened])
 }
 

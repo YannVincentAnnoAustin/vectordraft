@@ -24,6 +24,9 @@ pub(super) fn drawn(front: &Body, back: &Body, m: &Measures) -> Result<Made, Sle
         let draft = folded(&body, m).ok_or(SleeveError::NoRoom)?.checked()?;
         return Ok(Made::of(vec![draft.turned(body.back)], notes));
     }
+    let body = if m.get(Key::Straight) > 0.5 { body.straightened() } else { body };
+    let wide = m.get(Key::Deepen) * m.get(Key::Widen);
+    let body = body.deepen(0.0, wide, m.get(Key::WidenHem)).ok_or(SleeveError::NoRoom)?;
     let new = at_shoulder(&body, m).ok_or(SleeveError::NoRoom)?;
     let rest = front_neck(&body, m).ok_or(SleeveError::NoRoom)?;
     // The front goes to where the front lies.
@@ -73,7 +76,6 @@ fn at_shoulder(body: &Torso, m: &Measures) -> Option<Added> {
     let along = arrives(&body.shoulder);
     let ends = body.tip() + along * (length - long(&body.shoulder));
     let low = ends + right(along) * m.get(Key::Hem);
-    let body = body.deepen(0.0, deep * m.get(Key::Widen), 0.0)?;
     let corner = at(&body.side, deep).filter(|_| deep < begins)?;
     let [_, side] = cut(&body.side, begins)?;
     let under = under(&body.side, begins, corner, low, Some(along), m.get(Key::Round))?;

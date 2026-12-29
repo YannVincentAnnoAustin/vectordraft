@@ -15,11 +15,13 @@ mod drawn;
 mod gusset;
 mod half;
 mod hole;
+mod joined;
 mod kimono;
 mod kind;
 mod loose;
 mod made;
 mod parts;
+mod pleated;
 mod raglan;
 pub(crate) mod run;
 mod side;
@@ -405,6 +407,7 @@ pub fn sleeve(front: &Body, back: &Body, sleeve: Option<&Sleeve>, m: &Measures) 
         | Kind::PointedYoke
         | Kind::RoundYoke
         | Kind::RaglanToCentre
+        | Kind::PleatRaglan
         | Kind::FloatingYoke => raglan::raglan(front, back, arm()?, m),
         Kind::Kite | Kind::Underarm | Kind::SidePanel | Kind::SeamToCorner | Kind::SquareKimono => kimono::kimono(front, back, arm()?, m),
         Kind::HalfKimono => half::half([front, back], arm()?, m),

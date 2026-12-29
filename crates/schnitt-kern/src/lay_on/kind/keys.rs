@@ -137,6 +137,33 @@ keys! {
     Folds "folds" Cm "Pleats at the corners of the yoke",
     /// How far from the centre front the free edge of a yoke begins on the neckline.
     Edge "edge" Cm "Free edge beside the centre front",
+    /// How much farther from the shoulder than in front the seam begins at the back; less than 0 for nearer.
+    BackMore "back_more" Cm "Width at the neck, more at the back",
+    /// How far the hem goes on over the upper arm for a pleat, how far above it the pleat's tip lies, and by how
+    /// much the front is opened below that.
+    Extend "extend" Cm "More hem over the upper arm",
+    Tip "tip" Cm "Tip of the pleat above the hem",
+    Open "open" Cm "Open the front below the pleat",
+    /// How far above the hem the back opens to meet the front.
+    OpenAbove "open_above" Cm "Open the back above the hem",
+    /// How much less than in front the armhole is opened at the back.
+    LessBack "less_back" Cm "Open the armhole at the back less",
+    /// How the seam runs where a form has several ways.
+    Line "line" Choice "Course of the seam",
+    /// Where the seam begins on the neckline from the shoulder, as a part of the neckline.
+    PartFront "part_front" Share "Start on the front neckline",
+    PartBack "part_back" Share "Start on the back neckline",
+    /// How far below the end of the shoulder the sleeve is divided across at the notch; 0 for not at all.
+    Divide "divide" Cm "Divide the sleeve below the shoulder",
+    /// What the seam of a panel takes in at the waist, and what the panel gains there.
+    Waist "waist" Cm "Take in at the waist",
+    Wider "wider" Cm "Wider at the waist",
+    /// The sleeve is opened from the underarm up to the seam beside the notch.
+    High "high" Yes "Open the sleeve up to the notch",
+    /// The centre is made straight from the neck to the hem.
+    Straight "straight" Yes "Straighten the centre",
+    /// How far behind the middle of the hem the seam from a yoke ends.
+    Behind "behind" Cm "Seam behind the middle of the hem",
     /// By how much the sleeve is made narrower along the upper arm.
     Slim "slim" Cm "Narrower along the upper arm",
     /// Where the bust point lies below the neck and beside the centre, and what the front gets there.

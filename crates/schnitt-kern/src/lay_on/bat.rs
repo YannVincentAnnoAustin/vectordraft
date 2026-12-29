@@ -20,7 +20,7 @@ const REACH: f64 = 0.6;
 
 pub(super) fn bat(front: &Body, back: &Body, sleeve: &Sleeve, m: &Measures) -> Result<Made, SleeveError> {
     let mut notes: Vec<Note> = vec![];
-    let bodies = [Torso::of(front, m, &mut notes)?, Torso::of(back, m, &mut notes)?];
+    let bodies = [Torso::of(front, m, &mut notes)?, Torso::of(back, &m.at_back(), &mut notes)?];
     let under_front = bodies[0].underarm();
     let wide = m.get(Key::Deepen) * m.get(Key::Widen);
     let [front, back] = bodies.map(|b| b.deepen(0.0, wide, m.get(Key::WidenHem)).ok_or(SleeveError::NoRoom));

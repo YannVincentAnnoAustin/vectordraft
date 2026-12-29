@@ -13,10 +13,14 @@ use crate::shape::{Line, backwards, inside};
 
 /// How far below its corner a square sleeve is cut under the arm to open it (cm).
 const CUT_BELOW: f64 = 6.0;
+/// How far below its corner a sleeve opened there starts to run out, as a multiple of the opening.
+const REACH: f64 = 4.0;
 /// A sleeve may lose so much of its width under the arm (cm).
 const NARROWER: f64 = 6.0;
 /// How far the seam from a yoke to the notch bows, as a part of its length.
 const BOW: f64 = 0.08;
+/// How far a seam like that of a raglan sleeve bows (cm).
+const RAGLAN: f64 = 1.0;
 
 pub(super) fn loose(front: &Body, back: &Body, sleeve: &Sleeve, m: &Measures) -> Result<Made, SleeveError> {
     let mut notes = vec![];
@@ -46,7 +50,7 @@ pub(super) fn loose(front: &Body, back: &Body, sleeve: &Sleeve, m: &Measures) ->
     };
     let [seam_f, seam_b] = sides.each_ref().map(|s| seam(s, from(s), m).ok_or(SleeveError::NoRoom));
     let [front, back] = sides;
-    let ended = |s: &Laid, seam: &Path, by: f64| if square { lifted(s, seam, m.get(Key::Lift) + by) } else { bent(s, seam, lower + by) };
+    let ended = |s: &Laid, seam: &Path, by: f64| if square { lifted(s, seam, m.get(Key::Lift) + by, m.get(Key::High) > 0.5) } else { bent(s, seam, lower + by) };
     let (seam_f, seam_b) = (seam_f?, seam_b?);
     // Both change by the same, one more and one less, until the halves are as different as they were.
     let both = |by: f64| Some((ended(&front, &seam_f, -by)?, ended(&back, &seam_b, by)?));
@@ -123,8 +127,8 @@ fn seam(laid: &Laid, from: f64, m: &Measures) -> Option<Path> {
     let corner = body.underarm();
     let (from, begins, out) = if m.kind == Kind::LooseYoke {
         // First along the shoulder, then round into the armhole.
-        let neck = m.get(Key::Neck);
-        let begins = on_rest(body, neck).filter(|_| neck < body.neckline - 0.5)?;
+        let neck = m.get(Key::Neck) + laid.which.of(0.0, m.get(Key::BackMore));
+        let begins = on_rest(body, neck).filter(|_| neck > 0.0 && neck < body.neckline - 0.5)?;
         (From::Rest(neck), begins, body.tip() - body.neck())
     } else {
         let begins = on_upper(laid, from)?;
@@ -135,12 +139,18 @@ fn seam(laid: &Laid, from: f64, m: &Measures) -> Option<Path> {
         let low = beside + body.down * (corner - beside).dot(body.down);
         let room = (corner - low).dot(body.out) > 1.0;
         let common = chain(&[&curve(begins, out, beside, body.down), &straight(beside, low)]);
+        if m.get(Key::High) > 0.5 {
+            // Sleeve and piece part beside the notch already.
+            let body = chain(&[&straight(beside, low), &straight(low, corner)]);
+            return room.then(|| Path { from, common: curve(begins, out, beside, laid.body.down), body, yoke: None });
+        }
         return room.then(|| Path { from, common, body: straight(low, corner), yoke: None });
     }
     let way = arrives(&body.upper);
+    let first_part = if m.kind == Kind::LooseYoke && m.get(Key::Line) > 0.5 { bow_to(begins, beside, way, -RAGLAN) } else { curve(begins, out, beside, way) };
     let rest = curve(beside, way, corner, body.out);
     let [first, second] = cut(&rest, m.get(Key::Lower)).filter(|[_, l]| long(l) > 2.0)?;
-    Some(Path { from, common: chain(&[&curve(begins, out, beside, way), &first]), body: second, yoke: None })
+    Some(Path { from, common: chain(&[&first_part, &first]), body: second, yoke: None })
 }
 
 /// The seam of a sleeve below a yoke, or in one with it: down to the notch, where sleeve and piece part.
@@ -181,19 +191,28 @@ fn bent(laid: &Laid, seam: &Path, depth: f64) -> Option<(Line, Line)> {
 }
 
 /// The same for a square sleeve, which lies with its corner on that of the piece: it is cut from the seam
-/// under the arm to the inner corner and opened by `by` for raising the arm.
-fn lifted(laid: &Laid, seam: &Path, by: f64) -> Option<(Line, Line)> {
+/// under the arm to the inner corner and opened by `by` for raising the arm; `high` from the underarm up to the
+/// place beside the notch.
+fn lifted(laid: &Laid, seam: &Path, by: f64, high: bool) -> Option<(Line, Line)> {
     let turns = start(&seam.body);
     let under = &laid.arm.under;
-    let [rest, piece] = cut(under, long(under) - CUT_BELOW)?;
+    // Opened at the very top, the seam runs out to the turned tip in one long bow.
+    let below = if high { (REACH * by).min(0.6 * long(under)) } else { CUT_BELOW };
+    let [rest, piece] = cut(under, long(under) - below)?;
     let low = backwards(&seam.body);
-    let sine = by / (2.0 * turns.distance(end(&rest)));
+    let sine = by / (2.0 * turns.distance(if high { end(under) } else { end(&rest) }));
     if sine.abs() > 0.5 {
         return None;
     }
     let angle = -2.0 * sine.asin();
     let turn = Affine::rotate_about(angle, turns);
-    let into = arrives(&piece.turned(turn));
-    let new = curve(end(&rest), arrives(&rest), turn * end(&piece), into);
+    let (from, along, to) = (end(&rest), arrives(&rest), turn * end(&piece));
+    let into = if high {
+        let across = (to - from).normalize();
+        across * (2.0 * along.dot(across)) - along
+    } else {
+        arrives(&piece.turned(turn))
+    };
+    let new = curve(from, along, to, into);
     Some((chain(&[&rest, &new]), low.turned(turn)))
 }

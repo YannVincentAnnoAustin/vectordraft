@@ -19,6 +19,8 @@ pub enum Kind {
     HalfRaglan,
     /// A raglan sleeve whose seam at the back ends at the centre.
     RaglanToCentre,
+    /// A short raglan sleeve in one piece, with a deep pleat from the neck over the shoulder.
+    PleatRaglan,
     /// A yoke across the shoulder is cut in one with the sleeve.
     YokeSleeve,
     /// The sleeve is cut in one with the middle of the piece; a side panel is cut off.
@@ -76,11 +78,12 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 32] = [
         Self::Raglan,
         Self::LooseRaglan,
         Self::HalfRaglan,
         Self::RaglanToCentre,
+        Self::PleatRaglan,
         Self::YokeSleeve,
         Self::Princess,
         Self::CrossSeam,
@@ -117,6 +120,7 @@ impl Kind {
             Self::LooseRaglan => ("loose_raglan", "Loose raglan sleeve for a pad", &LOOSE_RAGLAN),
             Self::HalfRaglan => ("half_raglan", "Half raglan sleeve", &HALF_RAGLAN),
             Self::RaglanToCentre => ("raglan_to_centre", "Raglan sleeve, to the centre at the back", &RAGLAN_TO_CENTRE),
+            Self::PleatRaglan => ("pleat_raglan", "Short raglan sleeve with a deep pleat", &PLEAT_RAGLAN),
             Self::YokeSleeve => ("yoke_sleeve", "Sleeve with a yoke in one", &YOKE_SLEEVE),
             Self::Princess => ("princess", "Sleeve in one, with a side panel", &PRINCESS),
             Self::CrossSeam => ("cross_seam", "Sleeve with a seam across the arm", &CROSS_SEAM),
@@ -198,6 +202,13 @@ impl Measures {
     pub fn get(&self, key: Key) -> f64 {
         let at = self.kind.measures().iter().position(|m| m.key == key);
         at.and_then(|i| self.values.get(i)).copied().unwrap_or(0.0)
+    }
+
+    /// The same for the back piece, whose armhole may be opened less.
+    pub(super) fn at_back(&self) -> Self {
+        let mut back = self.clone();
+        back.set(Key::Loosen, (self.get(Key::Loosen) - self.get(Key::LessBack)).max(0.0));
+        back
     }
 
     /// Change a measure. False for one that this form doesn't have or that is beyond what is allowed.

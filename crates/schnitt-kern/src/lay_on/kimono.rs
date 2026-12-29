@@ -107,7 +107,7 @@ pub(super) fn with_gusset(laid: &Laid, corner: Point, width: f64, m: &Measures, 
         }
     };
     let (down, side, rest) = if m.kind == Kind::SidePanel {
-        let far = hit(&body.rest, corner, body.down).ok_or(SleeveError::NoRoom)?;
+        let far = hit(&body.rest, corner, body.down * waist_of(body) - body.out * m.get(Key::Wider)).ok_or(SleeveError::NoRoom)?;
         let [strip, rest] = cut(&body.rest, far).ok_or(SleeveError::NoRoom)?;
         edges.below = [long(&strip); 2];
         let down = shaped(body, corner, end(&strip));
@@ -144,6 +144,14 @@ pub(super) fn with_gusset(laid: &Laid, corner: Point, width: f64, m: &Measures, 
     carry(laid, &mut drafts);
     let [draft] = drafts;
     Ok((draft, edges))
+}
+
+/// How far below the underarm the waist is: where the side lies farthest in.
+pub(super) fn waist_of(body: &Torso) -> f64 {
+    let whole = long(&body.side);
+    let places = (4..37).filter_map(|k| at(&body.side, f64::from(k) / 40.0 * whole));
+    let deepest = places.min_by(|a, b| a.to_vec2().dot(body.out).total_cmp(&b.to_vec2().dot(body.out)));
+    deepest.map_or(0.4 * whole, |p| (p - body.underarm()).dot(body.down)).max(1.0)
 }
 
 /// Say so when there is no room for two seam allowances.

@@ -17,6 +17,12 @@ pub fn kind(k: Kind) -> (&'static str, &'static str, &'static str, &'static str)
             raglan,
             "A raglan sleeve whose seam at the back runs across to the centre.",
         ),
+        K::PleatRaglan => (
+            "pleatRaglan",
+            "Short Raglan Sleeve with a Deep Pleat",
+            raglan,
+            "A short raglan sleeve in one piece, with a deep pleat from the neck over the shoulder.",
+        ),
         K::Princess => ("princess", "Sleeve in One with the Middle", raglan, "The sleeve is cut in one with the middle; a side panel is cut off."),
         K::CrossSeam => ("crossSeam", "Sleeve with a Seam across the Arm", raglan, "The top of the sleeve is cut in one with front and back."),
         K::YokeSleeve => ("yokeSleeve", "Sleeve in One with a Yoke", yoke, "A yoke across the shoulder is cut in one with the sleeve."),
@@ -141,6 +147,21 @@ pub fn measure(k: Key) -> (&'static str, &'static str) {
         Key::Meets => ("meets", "Sleeve Seam on the Yoke, from the Shoulder"),
         Key::Folds => ("folds", "Pleats at the Corners of the Yoke"),
         Key::Edge => ("edge", "Free Edge beside the Centre Front"),
+        Key::BackMore => ("backMore", "At the Neck, Wider at the Back by"),
+        Key::Extend => ("extend", "Lengthen the Hem over the Upper Arm by"),
+        Key::Tip => ("tip", "Tip of the Pleat Above the Hem"),
+        Key::Open => ("open", "Open the Front below the Pleat by"),
+        Key::OpenAbove => ("openAbove", "Open the Back Above the Hem at"),
+        Key::LessBack => ("lessBack", "Open the Armhole at the Back Less by"),
+        Key::Line => ("line", "Seam"),
+        Key::PartFront => ("partFront", "Seam on the Front Neckline, from the Shoulder"),
+        Key::PartBack => ("partBack", "Seam on the Back Neckline, from the Shoulder"),
+        Key::Divide => ("divide", "Divide the Sleeve across, Below the Shoulder by"),
+        Key::Waist => ("waist", "Take In at the Waist by"),
+        Key::Wider => ("wider", "Side Panel Wider at the Waist by"),
+        Key::High => ("high", "Open the Sleeve up to the Notch"),
+        Key::Straight => ("straight", "Straighten the Centre"),
+        Key::Behind => ("behind", "Seam at the Hem, Behind the Middle by"),
         Key::Slim => ("slim", "Make the Sleeve Narrower by"),
         Key::Bust => ("bust", "Bust Point Below the Neck"),
         Key::BustOut => ("bustOut", "Bust Point beside the Centre"),
@@ -149,9 +170,12 @@ pub fn measure(k: Key) -> (&'static str, &'static str) {
 }
 
 /// The ways there are for a measure that is a choice.
-pub fn ways(k: Key) -> &'static [(&'static str, &'static str)] {
-    match k {
-        Key::On => &[("front", "The Front"), ("back", "The Back")],
+pub fn ways(kind: Kind, k: Key) -> &'static [(&'static str, &'static str)] {
+    match (kind, k) {
+        (Kind::Raglan, Key::Line) => &[("curve", "Curved"), ("parts", "By Parts, Straight then Round"), ("bowed", "By Parts, Curved in Front")],
+        (Kind::YokeSleeve, Key::Line) => &[("shoulder", "Along the Shoulder"), ("behind", "Whole Back Yoke, Seam down the Sleeve")],
+        (_, Key::Line) => &[("yoke", "Like a Yoke"), ("raglan", "Like a Raglan Sleeve")],
+        (_, Key::On) => &[("front", "The Front"), ("back", "The Back")],
         _ => &[("pointed", "Pointed"), ("round", "Round"), ("joined", "In One with the Sleeve")],
     }
 }
@@ -194,7 +218,8 @@ pub fn joint(j: Joint) -> (&'static str, &'static str) {
         Joint::BackYoke => ("Yoke on the back", "Yoke on the back: difference"),
         Joint::FrontYokeSleeve => ("Yoke on the sleeve, front", "Yoke on the sleeve, front: difference"),
         Joint::BackYokeSleeve => ("Yoke on the sleeve, back", "Yoke on the sleeve, back: difference"),
-        Joint::Low => ("Armhole below the notch", "Armhole below the notch: longer on the sleeve by"),
+        Joint::FrontLow => ("Armhole below the notch, front", "Armhole below the notch, front: longer on the sleeve by"),
+        Joint::BackLow => ("Armhole below the notch, back", "Armhole below the notch, back: longer on the sleeve by"),
         Joint::FrontCorner => ("From the corner under the arm to the side, front", "From the corner under the arm to the side, front: difference"),
         Joint::BackCorner => ("From the corner under the arm to the side, back", "From the corner under the arm to the side, back: difference"),
         Joint::FrontCuff => ("Cuff on the hem, front", "Cuff on the hem, front: difference"),

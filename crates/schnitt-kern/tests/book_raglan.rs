@@ -74,8 +74,8 @@ fn sound(what: &str, o: &Outcome) {
     }
 }
 
-/// The new functions, each with its choices.
-const NEW: &[(&str, &[(&str, f64)])] = &[
+/// The new functions with their choices, and what the older ones can be made for.
+const CASES: &[(&str, &[(&str, f64)])] = &[
     ("raglanToCentre", &[]),
     ("raglanToCentre", &[("seam", 0.0)]),
     ("squareKimono", &[]),
@@ -90,13 +90,48 @@ const NEW: &[(&str, &[(&str, f64)])] = &[
     ("squareBat", &[("seam", 0.0)]),
     ("bustBat", &[]),
     ("floatingYoke", &[]),
+    ("pleatRaglan", &[]),
+    ("pleatRaglan", &[("extend", 0.0), ("open", 0.0)]),
     ("floatingYoke", &[("seam", 1.0)]),
+    ("raglan", &[("line", 1.0), ("seam", 0.0)]),
+    ("raglan", &[("line", 2.0)]),
+    ("raglan", &[("divide", 17.0), ("seam", 0.0)]),
+    ("raglan", &[("divide", 17.0), ("backMore", 1.0)]),
+    ("looseRaglan", &[("wear", 1.0)]),
+    ("looseRaglan", &[("wear", 2.0)]),
+    ("halfRaglan", &[("wear", 1.0)]),
+    ("princess", &[("wear", 1.0)]),
+    ("yokeSleeve", &[("wear", 1.0)]),
+    ("yokeSleeve", &[("line", 1.0), ("yoke", 3.0)]),
+    ("crossSeam", &[("wear", 1.0)]),
+    ("roundYoke", &[("wear", 1.0)]),
+    ("kite", &[("wear", 1.0)]),
+    ("kite", &[("wear", 2.0)]),
+    ("kite", &[("wear", 3.0)]),
+    ("underarm", &[("wear", 1.0)]),
+    ("sidePanel", &[("wear", 1.0)]),
+    ("seamToCorner", &[("wear", 1.0)]),
+    ("looseYoke", &[("wear", 1.0)]),
+    ("looseInside", &[("wear", 1.0)]),
+    ("looseInside", &[("wear", 2.0)]),
+    ("looseInside", &[("wear", 3.0)]),
+    ("looseOutside", &[("wear", 1.0)]),
+    ("looseOutside", &[("wear", 2.0)]),
+    ("looseOutside", &[("wear", 3.0)]),
+    ("square", &[("wear", 1.0)]),
+    ("bat", &[("wear", 1.0)]),
+    ("bat", &[("wear", 2.0)]),
+    ("bat", &[("wear", 3.0)]),
+    ("batRaglan", &[("wear", 1.0)]),
+    ("drawnBat", &[("wear", 1.0)]),
+    ("drawnBat", &[("wear", 2.0)]),
+    ("drawnBat", &[("wear", 3.0)]),
 ];
 
 #[test]
 fn every_way_comes_out_whole_however_the_pieces_lie() {
     let mut failed = vec![];
-    for (i, (key, set)) in NEW.iter().enumerate() {
+    for (i, (key, set)) in CASES.iter().enumerate() {
         let mut first: Option<Vec<f64>> = None;
         for (f, shown) in [(front_with_dart(), true), (front(), false)] {
             let mut ways = all_ways(&f);
@@ -104,6 +139,16 @@ fn every_way_comes_out_whole_however_the_pieces_lie() {
                 ways.push([&f, &back(), &arm()].map(|m| m.turned(Affine::rotate(by.to_radians()), by > 100.0)));
             }
             for (w, pieces) in ways.iter().enumerate() {
+                // A deep gusset needs the bust dart for room, and a seam through a dart at the hem has none.
+                let only = match (*key, set.first()) {
+                    ("kite", Some((_, way))) if *way > 1.5 => shown,
+                    ("princess", _) => !shown,
+                    _ => true,
+                };
+                if !only {
+                    assert!(made(key, set, pieces).is_err(), "{key} {set:?}");
+                    continue;
+                }
                 let o = match made(key, set, pieces) {
                     Ok(o) => o,
                     Err(e) => {
@@ -111,11 +156,11 @@ fn every_way_comes_out_whole_however_the_pieces_lie() {
                         continue;
                     }
                 };
-                if w == 0 && shown {
+                if w == 0 && (shown || first.is_none()) {
                     show::show(&format!("{i:02}-{key}"), &input(kind(key), pieces), &o);
                 }
                 sound(&format!("{key} {set:?} {w}"), &o);
-                if shown {
+                if shown || *key == "princess" {
                     let areas: Vec<f64> = o.parts.iter().map(|p| area(&p.outline)).collect();
                     let old = first.get_or_insert_with(|| areas.clone());
                     assert!(old.iter().zip(&areas).all(|(p, q)| (p - q).abs() < 0.02), "{key} {w}: {old:?} {areas:?}");
@@ -127,21 +172,15 @@ fn every_way_comes_out_whole_however_the_pieces_lie() {
 }
 
 #[test]
-fn probe() {
-    let p = [front_with_dart(), back(), arm()];
-    for (i, set) in [
-        &[("form", 2.0), ("folds", 0.0), ("slim", 0.0)][..],
-        &[("form", 2.0), ("folds", 0.0)],
-        &[("form", 2.0), ("folds", 4.0), ("slim", 0.0)],
-        &[("form", 2.0), ("folds", 4.0), ("seam", 1.0)],
-        &[("form", 2.0), ("folds", 1.0)],
-    ]
-    .iter()
-    .enumerate()
-    {
-        match made("looseYokes", set, &p) {
-            Ok(o) => show::show(&format!("p{i}"), &input(kind("looseYokes"), &p), &o),
-            Err(e) => println!("{i} {e}"),
+fn zz_dump() {
+    for (key, set) in CASES {
+        let f = if *key == "princess" { front() } else { front_with_dart() };
+        let o = made(key, set, &[f, back(), arm()]).unwrap();
+        println!("== {key} {set:?}");
+        for p in &o.parts {
+            println!("  part {} x{} area {:.1} lines {:?}", p.name, p.count, area(&p.outline), p.lines.iter().map(|l| (&l.name, l.line.segments())).collect::<Vec<_>>());
         }
+        for s in &o.says { println!("  say {} = {:.3}", s.label, s.value); }
+        for n in &o.notes { println!("  note {n:?}"); }
     }
 }

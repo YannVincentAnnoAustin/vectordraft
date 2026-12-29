@@ -21,6 +21,7 @@ const NARROW: &str = "There is hardly room for two seam allowances between the s
 const WAIST: &str = "The piece in one ends at the waist and needs a seam there";
 
 const AT_CENTRE: &str = "The back of the sleeve reaches the centre back: cut it with a seam there, or on the fold";
+const ARMHOLE: &str = "The sleeve ends at the notches: face the armhole below them";
 const FACINGS: &str = "The yoke lies loose on the body: face its free edges and the armhole below it";
 
 const PUSHED: &str = "Sleeve and piece overlapped at the gusset, so the sleeve was pushed in at the shoulder until they were clear. With a part of the bust dart in the armhole there is more room";
@@ -169,6 +170,7 @@ fn told(made: Made, bodies: Option<&[BodyAt; 2]>, arm: Option<&SleeveAt>, mut ou
             Note::WaistSeam => WAIST,
             Note::AtCentre => AT_CENTRE,
             Note::Facings => FACINGS,
+            Note::Armhole => ARMHOLE,
             Note::Length(what, cm) => {
                 out.say(what, *cm, Unit::Cm);
                 continue;
@@ -187,6 +189,7 @@ fn told(made: Made, bodies: Option<&[BodyAt; 2]>, arm: Option<&SleeveAt>, mut ou
         .map(|(i, p)| {
             let mut part = Part::new(names::role(p.role), p.piece.outline.clone());
             part.lines = p.piece.inner.iter().map(|l| Drawn { line: l.clone(), name: "Hilfslinie", look: Look::Plain }).collect();
+            part.lines.extend(p.folds.iter().map(|l| Drawn { line: l.clone(), name: "Faltenbruch", look: Look::Fold }));
             part.notches.clone_from(&p.marks);
             let front = matches!(p.role, Role::Front | Role::FrontSleeve | Role::FrontYoke | Role::FrontPanel | Role::FrontCuff | Role::Whole);
             let on_arm = matches!(p.role, Role::FrontSleeve | Role::BackSleeve | Role::Sleeve);
@@ -206,6 +209,7 @@ fn told(made: Made, bodies: Option<&[BodyAt; 2]>, arm: Option<&SleeveAt>, mut ou
                 part.count = 2;
                 part = part.upright();
             }
+            part.grain = p.way.map(|way| (within(&part.outline), way)).or(part.grain);
             part
         })
         .collect();

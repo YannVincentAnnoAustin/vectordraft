@@ -94,8 +94,9 @@ pub enum Joint {
     /// The cuff's lower edge and the hem of the sleeve.
     FrontCuff,
     BackCuff,
-    /// The armhole below the notch, where only that part is the same on the sleeve.
-    Low,
+    /// The armhole below the notch, where that is a seam of its own.
+    FrontLow,
+    BackLow,
     /// From the corner that a gusset would have to the side.
     FrontCorner,
     BackCorner,
@@ -109,6 +110,10 @@ pub struct Part {
     /// Where its notches are on its edge, and the strokes themselves, which point into the piece.
     pub marks: Vec<Point>,
     pub notches: Vec<Line>,
+    /// The folds of its pleats.
+    pub folds: Vec<Line>,
+    /// Its grain, where that isn't as on the piece it comes from.
+    pub way: Option<Vec2>,
 }
 
 /// Two seams that are sewn together. Both lie on the edges of their pieces.
@@ -146,6 +151,8 @@ pub enum Note {
     AtCentre,
     /// The free edges of a loose yoke and the armhole below it need facings.
     Facings,
+    /// The sleeve ends at the notches: the armhole below them needs a facing.
+    Armhole,
     /// A length worth knowing (cm), and what it is.
     Length(&'static str, f64),
 }
@@ -159,6 +166,7 @@ impl Note {
             Self::WaistSeam => "This piece ends at the waist and needs a seam there",
             Self::AtCentre => "The back of the sleeve reaches the centre: cut it with a seam or a fold there",
             Self::Facings => "The free edges of the yoke and the armhole below it need facings",
+            Self::Armhole => "The sleeve ends at the notches: the armhole below them needs a facing",
             Self::Length(what, _) => what,
         }
     }
@@ -190,7 +198,7 @@ impl Made {
         }
         let part = |d: Draft| {
             let notches = d.marks.iter().filter_map(|p| notch(&d.outline, None, *p)).collect();
-            Part { role: d.role, piece: Piece { outline: d.outline, inner: d.inner }, marks: d.marks, notches }
+            Part { role: d.role, piece: Piece { outline: d.outline, inner: d.inner }, marks: d.marks, notches, folds: d.folds, way: d.way }
         };
         notes.dedup();
         Self { parts: drafts.into_iter().map(part).collect(), sewn, notes }
@@ -210,6 +218,7 @@ impl Made {
             let by = Affine::translate(Vec2::new(from - bounds.x0, 0.0));
             x = Some(from + bounds.width() + gap);
             part.piece = Piece { outline: part.piece.outline.turned(by), inner: part.piece.inner.iter().map(|l| l.turned(by)).collect() };
+            part.folds.iter_mut().for_each(|l| *l = l.turned(by));
             part.marks.iter_mut().for_each(|p| *p = by * *p);
             part.notches.iter_mut().for_each(|l| *l = l.turned(by));
             for (of, line) in made.sewn.iter_mut().flat_map(|s| [&mut s.first, &mut s.second]) {
