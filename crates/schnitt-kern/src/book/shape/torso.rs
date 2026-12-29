@@ -5,7 +5,7 @@
 use kurbo::{Affine, ParamCurve, Point, Vec2};
 
 use crate::book::arms::walk::{CURVE, Edge, SIDE, Stretch, bulge};
-use crate::book::darts::shared::{Base, Res, replaced_segments, said};
+use crate::book::darts::shared::{Base, Res, on_cloth, replaced_segments, said};
 use crate::book::{Change, Given, Inner, NO_ROOM, Taken, Work};
 use crate::closed::{OpenDart, open_darts};
 use crate::cut::divide_at;
@@ -32,6 +32,8 @@ pub const NO_WAIST: &str = "This side seam has no waist: click the place on it w
 const WAISTED: f64 = 0.4;
 /// The grain says which way is up when the centre is no farther from it than this (radians).
 const UPRIGHT: f64 = 0.35;
+/// The same for the page.
+const LEVEL: f64 = 0.09;
 
 pub struct Torso<'a> {
     pub base: Base<'a>,
@@ -166,7 +168,7 @@ impl<'a> Torso<'a> {
         Change {
             piece: self.base.index,
             segments,
-            inner: Some(inner(self.base.inner(&self.base.piece.outline), &parts)),
+            inner: Some(trimmed(inner(self.base.inner(&self.base.piece.outline), &parts), &outline)),
             moved: parts.iter().filter(|(_, m)| !still(m)).map(|(l, m)| (l.turned(*m), *m)).collect(),
             outline: Some(outline),
             ..Change::default()
@@ -222,6 +224,21 @@ fn inner(lines: Vec<Inner>, parts: &[(Line, Affine)]) -> Vec<Inner> {
         match made.as_slice() {
             [(_, by)] => out.push(Inner { line: old.line.turned(*by), ..old }),
             _ => out.extend(made.into_iter().map(|(l, by)| Inner { line: l.turned(by), from: old.from, divided: true })),
+        }
+    }
+    out
+}
+
+/// The lines without what lies on no cloth any more.
+fn trimmed(lines: Vec<Inner>, outline: &Line) -> Vec<Inner> {
+    let area = outline.to_path();
+    let on = |p: Point| inside(&area, p) || outline.nearest(p).is_some_and(|n| n.distance < 0.02);
+    let mut out = vec![];
+    for l in lines {
+        if l.line.iter_segments().all(|s| (1..16).all(|k| on(s.eval(f64::from(k) / 16.0)))) {
+            out.push(l);
+        } else {
+            out.extend(on_cloth(&l.line, outline).into_iter().map(|line| Inner { line, from: l.from, divided: true }));
         }
     }
     out
@@ -341,7 +358,9 @@ fn read(outline: &Line, up: Option<Vec2>, hint: Option<(Role, Point)>) -> Res<Re
     line.start_at(zero);
     let p = |i: usize| line.nodes.get(i).map_or(Point::ZERO, |n| n.p);
     let chord = (p(ends[5]) - p(ends[0])).normalize();
-    let grain = up.map(|u| -u.normalize()).filter(|u| u.is_finite() && u.dot(chord) > UPRIGHT.cos());
+    // Without a grain up is up the page, unless the piece plainly lies aslant.
+    let near = if up.is_some() { UPRIGHT } else { LEVEL };
+    let grain = Some(-up.unwrap_or(Vec2::new(0.0, -1.0)).normalize()).filter(|u| u.is_finite() && u.dot(chord) > near.cos());
     let down = grain.unwrap_or(chord);
     // Out from the centre: to where the armhole is.
     let out = Vec2::new(down.y, -down.x);

@@ -53,6 +53,7 @@ const ON_BACK: Click = (1, (6.0, 30.0));
 
 fn cases() -> Vec<Case> {
     let both = || vec![front(), back()];
+    let both_loose = || vec![loose_front(), loose_back()];
     let three = || vec![front(), back(), side()];
     vec![
         case("shape", ("neck", "both"), &[], both(), &[&[NECK], &[NECK_BACK]]),
@@ -101,6 +102,27 @@ fn cases() -> Vec<Case> {
             &[&[(0, (20.6, 14.0))], &[(0, (25.55, WAIST))]],
         ),
         case("shape", ("backSeam", "front"), &[("pinch", 0.5), ("waist", 2.0), ("cross", 40.0)], vec![plain_front()], &[&[(0, (19.0, 15.0))]]),
+        case("darts", ("noBustDart", "start"), &[], both_loose(), &[&[DART], &[ON_BACK]]),
+        case("darts", ("noBustDart", "all_kept"), &[("arm", 1.0), ("stay", 0.0), ("side", 0.0)], both_loose(), &[&[DART], &[ON_BACK]]),
+        case("darts", ("noBustDart", "smaller"), &[("dart", 1.0), ("side", 100.0)], vec![front()], &[&[DART]]),
+        case("darts", ("noBladeDart", "start"), &[], vec![plain_front(), back()], &[&[(1, (11.6, 5.0))], &[(0, (12.0, 1.7))]]),
+        case("darts", ("noBladeDart", "wider"), &[("centre", 0.4), ("ease", 0.3)], vec![back()], &[&[(0, (11.6, 5.0))]]),
+        case("darts", ("pocketDart", "start"), &[], vec![soft_front()], &[&[DART]]),
+        case("darts", ("pocketDart", "slanted"), &[("depth", 8.0), ("fall", 4.0), ("short", 0.0)], vec![front()], &[&[DART]]),
+        case("darts", ("diamondDart", "back"), &[], vec![back()], &[&[ON]]),
+        case(
+            "darts",
+            ("diamondDart", "loose"),
+            &[("place", 1.0), ("more", 0.0), ("wide", 3.0)],
+            vec![loose_front()],
+            &[&[ON], &[(0, (28.55, WAIST))]],
+        ),
+        case("darts", ("looseYoke", "back"), &[], vec![back()], &[&[ON]]),
+        case("darts", ("looseYoke", "front"), &[("begin", 1.0), ("over", 1.0)], vec![plain_front()], &[&[ON]]),
+        Case {
+            lines: vec![(1, Line::polyline([(0.2, 12.0), (12.0, 13.5), (20.4, 11.0)]))],
+            ..case("darts", ("looseYoke", "drawn"), &[], vec![plain_back()], &[&[ON]])
+        },
     ]
 }
 
@@ -120,6 +142,9 @@ fn every_kind_is_tried() {
     let tried: std::collections::BTreeSet<_> = cases().iter().map(|c| c.kind).collect();
     for k in &Group::of("shape").unwrap().kinds {
         assert!(tried.contains(k.key), "{}", k.key);
+    }
+    for key in ["noBustDart", "noBladeDart", "pocketDart", "diamondDart", "looseYoke"] {
+        assert!(tried.contains(key), "{key}");
     }
 }
 

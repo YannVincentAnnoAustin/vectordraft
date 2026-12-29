@@ -4,7 +4,7 @@ use crate::book::{Ask, Field, Kind, Outcome, Work};
 
 mod fold;
 mod hem;
-mod length;
+pub(in crate::book) mod length;
 mod neck;
 mod seam;
 

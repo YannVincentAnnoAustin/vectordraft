@@ -135,54 +135,83 @@ fn tip_of([a, b]: [Point; 2], old: Point, leg: f64) -> Option<Point> {
     (leg > half).then(|| a.midpoint(b) + n * (leg * leg - half * half).sqrt())
 }
 
+/// The parts laid anew, before the edges are drawn.
+struct Laid {
+    first: Line,
+    second: Line,
+    arm_up: Line,
+    /// The lower armhole up to the point the lower side turns about, and the rest of it.
+    still: Line,
+    turns: Line,
+    on_hole: bool,
+    /// Where the hem opens.
+    foot: Option<f64>,
+    out: Affine,
+    side_up: Affine,
+    /// The new armhole below the opening.
+    arm_low: Line,
+    /// Along the shoulder, and what is left open on it.
+    along: Vec2,
+    left: f64,
+}
+
+fn laid(t: &Torso<'_>, c: &Cuts, how: &How) -> Res<Laid> {
+    let hole = t.run(Role::Armhole);
+    let arm = c.arm.map(|p| far_along(&hole, p));
+    let (first, second) = split_shoulder(t, c)?;
+    let [arm_up, rest] = cut(&hole, arm[0]).ok_or(NO_ROOM)?;
+    let arm_low = cut(&rest, arm[1] - arm[0]).ok_or(NO_ROOM)?[1].clone();
+    let hem = t.run(Role::Hem);
+
+    // The lower side turns out about its point.
+    let mut foot = None;
+    let mut out = Affine::IDENTITY;
+    if how.hem.abs() > 1e-9 {
+        if !t.darts(Role::Hem).is_empty() {
+            return Err("A dart begins at the hem of this piece: open the hem there and leave the hem closed here".into());
+        }
+        let cm = crate::lay_on::run::hit(&hem, how.about, Vec2::new(0.0, 1.0)).ok_or(NO_ROOM)?;
+        let p = at(&hem, cm).ok_or(NO_ROOM)?;
+        out = Affine::rotate_about(-2.0 * (0.5 * how.hem / p.distance(how.about)).clamp(-0.5, 0.5).asin(), how.about);
+        foot = Some(cm);
+    }
+    // Of the lower armhole only what lies beyond that point turns.
+    let far = far_along(&arm_low, how.about);
+    let on_hole = arm_low.nearest(how.about).is_some_and(|n| n.distance < 1e-3);
+    let [still, turns] = if on_hole { cut(&arm_low, far).ok_or(NO_ROOM)? } else { cut(&arm_low, 0.0).ok_or(NO_ROOM)? };
+    let arm_low = chain(&[&still, &turns.turned(out)]);
+    let lower = start(&arm_low);
+    let lower = if on_hole { lower } else { out * start(&turns) };
+
+    // The upper side hangs on the upper centre.
+    let hung = how.upper * c.tip;
+    let v = end(&arm_up) - c.tip;
+    let sine = (lower.y - how.arm - hung.y) / v.hypot();
+    if !(sine.abs() < 0.95) || v.x <= 0.0 {
+        return Err("The armhole can't be opened so far".into());
+    }
+    let turn = sine.asin() - v.y.atan2(v.x);
+    let side_up = Affine::translate((-how.over, 0.0)) * Affine::rotate_about(turn, hung) * Affine::translate(hung - c.tip);
+    let along = (side_up * end(&second) - how.upper * start(&first)).normalize();
+    let left = (side_up * start(&second) - how.upper * end(&first)).dot(along);
+    Ok(Laid { first, second, arm_up, still, turns, on_hole, foot, out, side_up, arm_low, along, left })
+}
+
 impl Star {
+    /// What the parts leave of the shoulder dart; less than 0 when they overlap there.
+    pub fn left(t: &Torso<'_>, c: &Cuts, how: &How) -> Option<f64> {
+        laid(t, c, how).ok().map(|l| l.left)
+    }
+
     pub fn of(t: &Torso<'_>, c: &Cuts, how: &How) -> Res<Self> {
-        let hole = t.run(Role::Armhole);
-        let (arm, neck) = (c.arm.map(|p| far_along(&hole, p)), t.run(Role::Neck));
-        let (first, second) = split_shoulder(t, c)?;
-        let centre = t.run(Role::Centre);
+        let Laid { first, second, arm_up, still, turns, on_hole, foot, out, side_up, arm_low, along, left } = laid(t, c, how)?;
+        let (neck, centre, side, hem) = (t.run(Role::Neck), t.run(Role::Centre), t.run(Role::Side), t.run(Role::Hem));
         let [low, up] = super::torso::at_height(&centre, c.tip.y)?;
-        let [arm_up, rest] = cut(&hole, arm[0]).ok_or(NO_ROOM)?;
-        let arm_low = cut(&rest, arm[1] - arm[0]).ok_or(NO_ROOM)?[1].clone();
-        let (side, hem) = (t.run(Role::Side), t.run(Role::Hem));
-
-        // The lower side turns out about its point.
-        let mut foot = None;
-        let mut out = Affine::IDENTITY;
-        if how.hem.abs() > 1e-9 {
-            if !t.darts(Role::Hem).is_empty() {
-                return Err("A dart begins at the hem of this piece: open the hem there and leave the hem closed here".into());
-            }
-            let cm = crate::lay_on::run::hit(&hem, how.about, Vec2::new(0.0, 1.0)).ok_or(NO_ROOM)?;
-            let p = at(&hem, cm).ok_or(NO_ROOM)?;
-            out = Affine::rotate_about(-2.0 * (0.5 * how.hem / p.distance(how.about)).clamp(-0.5, 0.5).asin(), how.about);
-            foot = Some((cm, p));
-        }
-        // Of the lower armhole only what lies beyond that point turns.
-        let far = far_along(&arm_low, how.about);
-        let on_hole = arm_low.nearest(how.about).is_some_and(|n| n.distance < 1e-3);
-        let [still, turns] = if on_hole { cut(&arm_low, far).ok_or(NO_ROOM)? } else { cut(&arm_low, 0.0).ok_or(NO_ROOM)? };
-        let arm_low = chain(&[&still, &turns.turned(out)]);
-        let lower = start(&arm_low);
-        let lower = if on_hole { lower } else { out * start(&turns) };
-
-        // The upper side hangs on the upper centre.
         let hung = how.upper * c.tip;
-        let v = end(&arm_up) - c.tip;
-        let r = v.hypot();
-        let sine = (lower.y - how.arm - hung.y) / r;
-        if !(sine.abs() < 0.95) || v.x <= 0.0 {
-            return Err("The armhole can't be opened so far".into());
-        }
-        let turn = sine.asin() - v.y.atan2(v.x);
-        let side_up = Affine::translate((-how.over, 0.0)) * Affine::rotate_about(turn, hung) * Affine::translate(hung - c.tip);
-
         let first_now = first.turned(how.upper);
         let second_now = second.turned(side_up);
         let mut arm_now = arm_up.turned(side_up);
         let (a, b) = (end(&first_now), start(&second_now));
-        let along = (end(&second_now) - start(&first_now)).normalize();
-        let left = (b - a).dot(along);
         if left < -NARROW {
             return Err(TOO_MUCH.into());
         }
@@ -216,7 +245,7 @@ impl Star {
         }
         let corner = end(&side_now);
         let hem_now = match foot {
-            Some((cm, _)) => {
+            Some(cm) => {
                 let [outer, inner] = cut(&hem, cm).ok_or(NO_ROOM)?;
                 let outer = pulled_at_start(&outer.turned(out), corner - out * start(&outer));
                 blended(&outer, &inner)
@@ -244,7 +273,7 @@ impl Star {
         let mut parts = vec![(area(&[&up, &neck, &first, &dot(c.tip)]), how.upper), (area(&[&second, &arm_up, &dot(c.tip)]), side_up)];
         match foot {
             None => parts.push((area(&[&still, &turns, &side, &hem, &low, &dot(c.tip)]), Affine::IDENTITY)),
-            Some((cm, _)) => {
+            Some(cm) => {
                 let [outer, inner] = cut(&hem, cm).ok_or(NO_ROOM)?;
                 let (outside, within) = if on_hole {
                     (area(&[&turns, &side, &outer]), area(&[&still, &inner, &low, &dot(c.tip)]))

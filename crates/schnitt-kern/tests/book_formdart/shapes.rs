@@ -22,12 +22,21 @@ pub const TIP: (f64, f64) = (9.8, 27.0);
 pub const WAIST: f64 = 42.0;
 
 fn front_with(waisted: bool, dart: bool) -> Piece {
+    front_of(waisted, dart, 0.24, 28.0, [1.4, 58.0])
+}
+
+/// A front with a small bust dart and a long dart at the waist.
+pub fn soft_front() -> Piece {
+    front_of(true, true, 0.1, 26.0, [1.0, 61.0])
+}
+
+fn front_of(waisted: bool, dart: bool, turn: f64, x: f64, [wide, low]: [f64; 2]) -> Piece {
     let tip = Point::from(TIP);
     let e = Point::new(10.4, 1.1);
-    let turn = if dart { 0.24 } else { 0.0 };
+    let turn = if dart { turn } else { 0.0 };
     let far = Affine::rotate_about(turn, tip) * e;
     let s = far + kurbo::Vec2::from_angle(turn + 0.373) * 9.6;
-    let x = if dart { 28.0 } else { 25.0 };
+    let x = if dart { x } else { 25.0 };
     let mut nodes = vec![node((0.0, 8.4), (0.0, 8.4), (4.6, 8.4)), node((7.6, 0.0), (7.2, 5.2), (7.6, 0.0))];
     if dart {
         nodes.extend([Node::corner(e), Node::corner(tip), Node::corner(far)]);
@@ -45,7 +54,7 @@ fn front_with(waisted: bool, dart: bool) -> Piece {
     let at = if waisted { x - 1.6 } else { x + 1.4 * (WAIST - 23.5) / 46.5 };
     let mut inner = vec![Line::polyline([(0.0, WAIST), (at, WAIST)])];
     if waisted && dart {
-        inner.push(Line::polygon([(9.8, 27.0), (11.2, WAIST), (9.8, 58.0), (8.4, WAIST)]));
+        inner.push(Line::polygon([(9.8, 27.0), (9.8 + wide, WAIST), (9.8, low), (9.8 - wide, WAIST)]));
     }
     piece(nodes, inner)
 }
@@ -163,7 +172,8 @@ pub fn input(pieces: &[Piece], clicks: &[&[Click]], lines: &[(usize, Line)], (by
         taken.resize(taken.len().max(ask + 1), vec![]);
         taken[*ask].push(Taken { piece: 0, seam: 0, at: by * l.nodes[0].p, line: Some(l.turned(by)) });
     }
-    Input { pieces: laid.into_iter().map(|piece| Given { piece, notches: vec![], up: None }).collect(), taken }
+    let up = Some(by * Point::new(0.0, -1.0) - by * Point::ZERO);
+    Input { pieces: laid.into_iter().map(|piece| Given { piece, notches: vec![], up }).collect(), taken }
 }
 
 pub fn work(group: &str, kind: &str, set: &[(&str, f64)], input: &Input) -> Result<Outcome, String> {

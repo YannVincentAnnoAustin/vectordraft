@@ -67,6 +67,21 @@ pub fn kinds() -> Vec<Kind> {
     ]
 }
 
+/// Where a back is cut over the shoulder blades: through its shoulder dart, or 4 cm beside the neck.
+pub(in crate::book) fn blade_cuts(t: &Torso<'_>) -> Res<Cuts> {
+    let (hole, shoulder) = (t.run(Role::Armhole), t.run(Role::Shoulder));
+    let (tip, top) = match t.darts(Role::Shoulder).into_iter().next() {
+        Some(d) => (d.tip, mouth(t, &d)),
+        None => {
+            let p = at(&shoulder, 4.0).filter(|_| long(&shoulder) > 5.0).ok_or("The shoulder is too short for that")?;
+            (Point::new(p.x, 0.5 * (start(&hole).y + end(&hole).y)), [p; 2])
+        }
+    };
+    let cm = far_along(&hole, level(&hole, tip.y).ok_or("The dart ends below the armhole: make it shorter first")?);
+    let p = at(&hole, cm).filter(|_| cm > 1.0 && cm < long(&hole) - 1.0).ok_or("The armhole is too short for that")?;
+    Ok(Cuts { tip, mouth: top, arm: [p; 2] })
+}
+
 fn chosen(w: &Work<'_>, leg: f64) -> Rest {
     match w.count("rest") {
         0 => Rest::Dart(leg, 0.0),
