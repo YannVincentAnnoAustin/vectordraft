@@ -100,7 +100,7 @@ impl View {
         let s = e.whole(i, SIDE);
         let (run, _) = self.run(&e, s).ok_or(NO_ROOM)?;
         let fall = (end(&run) - start(&run)).normalize().dot(self.down);
-        if !(fall.abs() > STEEP) {
+        if fall.is_nan() || fall.abs() <= STEEP {
             return Err("Click seams that run down to the hem, and check which way is up on the piece".into());
         }
         self.leg_from(&e, s, fall > 0.0).ok_or_else(|| NO_ROOM.into())

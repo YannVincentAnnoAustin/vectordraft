@@ -57,7 +57,7 @@ fn hems<'a>(legs: &[New<'a>]) -> Vec<(&'a Hem, Line)> {
         }
         let place = |before: bool| {
             let l = legs.iter().find(|o| o.leg.hem.same(&l.leg.hem) && o.leg.before_hem() == before)?;
-            Some((end(&l.line), Some(arrives(&l.line)).filter(|_| l.square)))
+            Some((end(&l.line), l.square.then(|| arrives(&l.line))))
         };
         out.push((&l.leg.hem, hem_between(&l.leg.hem.line, place(true), place(false))));
     }

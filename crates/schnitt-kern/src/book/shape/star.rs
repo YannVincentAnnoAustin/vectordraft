@@ -187,7 +187,7 @@ fn laid(t: &Torso<'_>, c: &Cuts, how: &How) -> Res<Laid> {
     let hung = how.upper * c.tip;
     let v = end(&arm_up) - c.tip;
     let sine = (lower.y - how.arm - hung.y) / v.hypot();
-    if !(sine.abs() < 0.95) || v.x <= 0.0 {
+    if sine.is_nan() || sine.abs() >= 0.95 || v.x <= 0.0 {
         return Err("The armhole can't be opened so far".into());
     }
     let turn = sine.asin() - v.y.atan2(v.x);
