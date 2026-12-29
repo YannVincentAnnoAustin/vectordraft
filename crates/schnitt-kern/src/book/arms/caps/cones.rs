@@ -22,10 +22,9 @@ pub fn kind() -> Kind {
         asks: vec![Ask::one(Pick::Seam, CAP)],
         fields: vec![
             Field::choice("cone", "Folds", &[("deep", "Meet at the Top, Cut out Inside"), ("wings", "Beside the Cap, up to the Shoulder")]),
-            Field::cm("openDeep", "Open at the Cap, Each by", 35.0, 4.0, 60.0).with("cone", 0),
+            Field::cm("open", "Open at the Cap, Each by", 35.0, 1.0, 60.0).starting("cone", &[35.0, 7.0]),
             Field::cm("besideMiddle", "Folds End at the Hem beside the Middle by", 8.0, 1.0, 25.0).with("cone", 0),
             Field::cm("over", "Folds Lie Closed at the Cap for", 5.0, 1.0, 12.0).with("cone", 0),
-            Field::cm("openWing", "Open at the Cap, Each by", 7.0, 1.0, 25.0).with("cone", 1),
             Field::cm("aboveFront", "Fold above the Front Notch", 3.0, 0.0, 15.0).with("cone", 1),
             Field::cm("aboveBack", "Fold above the Back Notch", 2.5, 0.0, 15.0).with("cone", 1),
             Field::cm("fromSeam", "Folds End at the Hem beside the Seam by", 10.0, 1.0, 25.0).with("cone", 1),
@@ -145,7 +144,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     if at_cap[0] > top || at_cap[1] < top || at_hem[0] - at_hem[1] < 0.5 || at_hem[1] < 0.5 || at_hem[0] > wide - 0.5 {
         return Err("The folds would lie beside the sleeve: set them nearer to its middle or to its seams".into());
     }
-    let open = w.get(if deep { "openDeep" } else { "openWing" });
+    let open = w.get("open");
     let to_back = arm.to_back();
     let half = |i: usize| -> Res<Half> {
         let (under, away) = if i == 0 { (0.0, -to_back) } else { (whole, to_back) };

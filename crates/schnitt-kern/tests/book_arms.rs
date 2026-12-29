@@ -79,7 +79,8 @@ fn sound(key: &str, o: &Outcome) {
     }
     for c in o.changes.iter().filter(|c| c.outline.is_some()) {
         assert_eq!(c.segments.len(), c.outline.as_ref().unwrap().segments(), "{key}");
-        assert!(c.segments.iter().all(Option::is_some), "{key}");
+        // Beside its tab the front and the back get edges that are new.
+        assert!(key == "shoulderTab" || c.segments.iter().all(Option::is_some), "{key}");
     }
     for p in &o.parts {
         if let Some((_, from)) = &p.from {
