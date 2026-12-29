@@ -1,6 +1,6 @@
 //! What the closures and details are drawn with, and how a kind of them is put down.
 
-use kurbo::{Affine, Point, Vec2};
+use kurbo::{Affine, ParamCurve, ParamCurveArclen, Point, Vec2};
 
 use crate::book::{Ask, Drawn, Field, Kind, Look, Part, Taken};
 use crate::meet::inside;
@@ -106,4 +106,50 @@ pub fn same_piece(a: &Taken, b: &Taken) -> Res<()> {
 
 pub fn other_piece(a: &Taken, b: &Taken) -> Res<()> {
     if a.piece == b.piece { Err("These two seams must be on two pieces".into()) } else { Ok(()) }
+}
+
+/// A closed outline with its corners at these places rounded off, from `reach` before to `reach` behind each.
+/// The arcs take the place of no segment of the old outline.
+pub fn rounded((mut line, mut from): super::edge::Bit, corners: &[Point], reach: f64) -> Res<super::edge::Bit> {
+    const TIGHT: &str = "The corners cannot be this round here";
+    let put = |line: &mut Line, from: &mut Vec<Option<usize>>, seg: usize, at_end: bool| {
+        let c = line.segment(seg)?;
+        let long = c.arclen(1e-6);
+        if long < reach + 0.01 {
+            return None;
+        }
+        let p = c.eval(c.inv_arclen(if at_end { long - reach } else { reach }, 1e-7));
+        let on = Line { nodes: vec![Node::new(c.p0, c.p0, c.p1), Node::new(c.p3, c.p2, c.p3)], closed: false }.nearest(p)?;
+        let i = line.insert(seg, on.t)?;
+        from.insert(seg + 1, from.get(seg).copied().flatten());
+        Some(i)
+    };
+    for p in corners {
+        let at = line.nodes.iter().position(|n| n.p.distance(*p) < 1e-5).ok_or(TIGHT)?;
+        let n = line.nodes.len();
+        put(&mut line, &mut from, at, false).ok_or(TIGHT)?;
+        // The corner stays where it is in the list, unless the edge before it is the last one.
+        let before = (at + n) % (n + 1);
+        put(&mut line, &mut from, before, true).ok_or(TIGHT)?;
+        let at = line.nodes.iter().position(|n| n.p.distance(*p) < 1e-5).ok_or(TIGHT)?;
+        let n = line.nodes.len();
+        for k in [(at + n - 1) % n, (at + 1) % n] {
+            let node = line.nodes.get_mut(k).ok_or(TIGHT)?;
+            let to = node.p + (*p - node.p) * QUARTER;
+            if k == (at + 1) % n {
+                node.h_in = to;
+            } else {
+                node.h_out = to;
+            }
+            node.smooth = true;
+        }
+        line.nodes.remove(at);
+        // Two halves of the corner become one arc.
+        let first = (at + n - 1) % n;
+        if let Some(f) = from.get_mut(first) {
+            *f = None;
+        }
+        from.remove(at);
+    }
+    Ok((line, from))
 }

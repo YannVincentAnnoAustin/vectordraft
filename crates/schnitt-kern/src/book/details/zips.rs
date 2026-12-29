@@ -19,13 +19,23 @@ pub fn kinds() -> Vec<Kind> {
             "The front edge is folded in layers, so that the buttonholes lie out of sight.",
             vec![Ask::one(Pick::Seam, "Centre of the front")],
             vec![
-                Field::choice("way", "Number of Layers", &[("four", "Four, the Inner Ones Narrower"), ("three", "Three, All a Little Wider")]),
+                Field::choice(
+                    "way",
+                    "Number of Layers",
+                    &[
+                        ("four", "Four, the Inner Ones Narrower"),
+                        ("three", "Three, All a Little Wider"),
+                        ("two", "Two, Turned In Twice, Holes in Sight"),
+                    ],
+                ),
                 Field::cm("width", "Width of the Placket", 3.0, 1.5, 10.0),
                 Field::cm("less", "Narrower or Wider by", 0.3, 0.0, 1.0),
                 Field::count("buttons", "Buttons", 5.0, 0.0, 20.0),
                 Field::cm("first", "First Button below the Neck", 8.0, 0.5, 40.0),
                 Field::cm("spacing", "Distance from Button to Button", 8.0, 1.0, 30.0),
                 Field::cm("hole", "Length of a Buttonhole", 1.5, 0.5, 6.0),
+                Field::cm("stop", "Stitching Ends above the Hem by", 0.0, 0.0, 60.0),
+                Field::tick("apart", "Placket as a Piece of Its Own", false),
                 other(),
             ],
         ),
@@ -84,18 +94,23 @@ pub fn hidden(w: &Work<'_>) -> Res<Outcome> {
         .ok_or(MOVE)?;
     let mut e = Edge::of(&on.outline, edge, forth)?;
     e.from = e.from.iter().map(|i| i.and_then(|i| on.segments.get(i).copied().flatten())).collect();
-    let widths = if w.count("way") == 0 { vec![wide, wide - less, wide - less, wide] } else { vec![wide + less; 3] };
+    let widths = match w.count("way") {
+        0 => vec![wide, wide - less, wide - less, wide],
+        1 => vec![wide + less; 3],
+        _ => vec![wide, wide - less],
+    };
     let before = first.length;
     let made = e.layers(&widths)?;
-    let mut change = e.change(t.piece);
-    change.lines.extend(made.folds.into_iter().map(|l| drawn(l, FOLD, Look::Fold)));
-    change.lines.push(drawn(on.centre, "Vordere Mitte", Look::Plain));
+    let mut lines: Vec<_> = made.folds.into_iter().map(|l| drawn(l, FOLD, Look::Fold)).collect();
+    lines.push(drawn(on.centre, "Vordere Mitte", Look::Plain));
     let inner = first.beyond(false, down, 0.5 * wide)?;
     let low = first.beyond(true, down, 0.5 * wide)?;
     let end = |b: &Bit| b.0.nodes.last().map(|n| n.p).ok_or(MOVE);
-    change.lines.push(stitch(Line::polyline([end(&inner)?, end(&low)?])));
-    // The holes are in the second layer, on the centre front once it is folded.
-    let onto = made.cut.get(1).copied().unwrap_or_default();
+    let (top, foot) = (end(&inner)?, end(&low)?);
+    let stop = w.get("stop");
+    lines.push(stitch(if stop > SAME { rounded_off(top, b - down * stop, down, out * wide)? } else { Line::polyline([top, foot]) }));
+    // The holes are in the second layer, on the centre front once it is folded; turned in twice they go through all.
+    let onto = made.cut.get(1).copied().filter(|_| w.count("way") != 2).unwrap_or_default();
     let last = w.get("first") + w.get("spacing") * (w.count("buttons").max(1) - 1) as f64;
     if w.count("buttons") > 0 && last > before - 1.0 {
         return Err("There is no room for these buttons".into());
@@ -103,16 +118,49 @@ pub fn hidden(w: &Work<'_>) -> Res<Outcome> {
     for k in 0..w.count("buttons") {
         let p = first.a + down * (w.get("first") + w.get("spacing") * k as f64);
         let v = down * (0.5 * w.get("hole"));
-        change.lines.push(drawn(Line::polyline([onto * (p - v), onto * (p + v)]), HOLE, Look::Plain));
-        change.lines.extend(button(p, down));
+        lines.push(drawn(Line::polyline([onto * (p - v), onto * (p + v)]), HOLE, Look::Plain));
+        lines.extend(button(p, down));
     }
     let mut made = Outcome::default();
-    made.changes.push(change);
+    if w.on("apart") {
+        e.point(top)?;
+        e.point(foot)?;
+        let seam = Line::polyline([top, foot]);
+        let (outline, from) = around(vec![e.run(top, foot)?, reversed(bit(seam.clone(), None))]);
+        let mut p = Part::new("Verdeckte Knopfleiste", outline);
+        (p.from, p.lines) = (Some((t.piece, from)), lines);
+        made.parts.push(cut(p, 1, down));
+        let mut front = first.clone();
+        front.point(top)?;
+        front.point(foot)?;
+        front.replace(bit(seam, front.sides()[1]))?;
+        made.changes.push(super::fronts::changed(w, t, &front)?);
+        made.say("Seam of the placket", top.distance(foot), Unit::Cm);
+    } else {
+        let mut change = e.change(t.piece);
+        change.lines = lines;
+        made.changes.push(change);
+    }
     made.say("Cloth added at the front edge", 0.5 * wide + widths.iter().sum::<f64>(), Unit::Cm);
     made.say("Edge of the front, before", before, Unit::Cm);
     made.say("Edge of the front, after", length(&Line::polyline([a, b])), Unit::Cm);
-    made.notes.push("This is the side with the buttonholes. The other front gets a plain button stand");
+    if w.count("way") == 2 {
+        made.notes.push("Both fronts are turned in like this");
+    } else {
+        made.notes.push("This is the side with the buttonholes. The other front gets a plain button stand");
+    }
     Ok(made)
+}
+
+/// From `top` straight along `down`, and in a quarter circle out to `edge`, which is `out` beside it.
+fn rounded_off(top: Point, edge: Point, down: Vec2, out: Vec2) -> Res<Line> {
+    const REACH: f64 = 0.55;
+    let turn = edge - out - down * out.hypot();
+    if (turn - top).dot(down) < 0.5 {
+        return Err("There is no room for this stitching".into());
+    }
+    let nodes = vec![Node::new(top, top, top), Node::new(turn, turn, turn + down * (REACH * out.hypot())), Node::new(edge, edge - out * REACH, edge)];
+    Ok(Line { nodes, closed: false })
 }
 
 /// The curved edge of a fly: from the waist `wide` beside the seam down, and round to the seam `long` below

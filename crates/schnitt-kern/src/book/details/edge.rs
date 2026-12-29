@@ -109,6 +109,34 @@ impl Edge {
         Ok(Self { line, from, turned: !from_start, seam: own, length: s.length, a: s.start, b: s.end, sign })
     }
 
+    /// The same with the first `long` of its seam straight, to a first end that lies `cm` farther out along the
+    /// neighbouring edge; less than 0 is farther in.
+    pub fn flared(&self, long: f64, cm: f64) -> Res<Self> {
+        let mut e = self.clone();
+        let stop = e.at(long).0;
+        let a = e.a - e.neighbour() * cm;
+        let rest = e.stretch(long, e.length)?;
+        let k = e.point(stop)?;
+        // The outline begins at the seam's first end, so that nothing has to go round.
+        let (i, n) = (e.index(e.a).ok_or(MOVE)?, e.line.nodes.len());
+        let steps = (k + n - i) % n;
+        let turn = |j: usize| (i + j) % n;
+        let mut nodes: Vec<_> = (0..n).filter(|j| *j == 0 || *j >= steps).filter_map(|j| e.line.nodes.get(turn(j)).copied()).collect();
+        let own = e.from.get(i).copied().flatten();
+        e.from = std::iter::once(own).chain((steps..n).map(|j| e.from.get(turn(j)).copied().flatten())).collect();
+        if let Some(first) = nodes.first_mut() {
+            *first = crate::split::moved(*first, a).without_out();
+        }
+        if let Some(second) = nodes.get_mut(1) {
+            *second = second.without_in();
+        }
+        let low = Line::polyline([a, stop]);
+        (e.a, e.seam) = (a, chain(&[low, rest]));
+        e.length = length(&e.seam);
+        e.line = Line { nodes, closed: true };
+        Ok(e)
+    }
+
     /// The seam that was clicked, from the end `end`; from the other one with `other`.
     pub fn clicked((t, given): (&Taken, &Given), end: End, other: bool) -> Res<Self> {
         let s = super::super::clicks::seam_of(t, given).ok_or(super::draw::NO_SEAM)?;

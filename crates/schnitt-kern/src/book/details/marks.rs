@@ -38,6 +38,7 @@ pub fn kinds() -> Vec<Kind> {
                 Field::cm("size", "Width of a Button", 1.3, 0.5, 8.0),
                 Field::cm("thick", "Thickness of a Button", 0.3, 0.0, 3.0),
                 Field::cm("second", "Second Row, Farther in by", 0.0, 0.0, 40.0),
+                Field::cm("centre", "Buttons Mirrored at a Centre Front This Far in", 0.0, 0.0, 30.0),
                 other(),
             ],
         ),
@@ -83,19 +84,26 @@ pub fn buttons(w: &Work<'_>) -> Res<Outcome> {
     let long = w.get("size") + w.get("thick");
     let mut change = Change { piece: t.piece, ..Change::default() };
     let region = given.piece.outline.to_path();
-    let rows = [Some(0.0), Some(w.get("second")).filter(|d| *d > 0.0)];
-    for row in rows.into_iter().flatten() {
+    let (beside, centre) = (w.get("beside"), w.get("centre"));
+    if centre > 0.0 && centre < beside {
+        return Err("The buttons must lie between the edge and the centre front".into());
+    }
+    // How far in each row is, and whether it has buttonholes; the mirrored one shows only the buttons.
+    let second = Some(w.get("second")).filter(|d| *d > 0.0);
+    let own = [Some(beside), second.map(|d| beside + d)].into_iter().flatten();
+    let rows: Vec<(f64, bool)> = own.flat_map(|d| [Some((d, true)), (centre > 0.0).then_some((2.0 * centre - d, false))]).flatten().collect();
+    for (deep, holes) in rows {
         for d in spaced(first, end, count) {
             let (p, along) = e.at(d);
             let out = e.out(along);
-            let p = p - out * (w.get("beside") + row);
+            let p = p - out * deep;
             if !inside(&region, p) {
                 return Err("A button would lie beside the piece".into());
             }
-            if w.count("set") != 1 {
+            if w.count("set") != 1 || !holes {
                 change.lines.extend(button(p, along));
             }
-            if w.count("set") != 2 {
+            if w.count("set") != 2 && holes {
                 change.lines.push(hole(p, if w.count("lie") == 0 { out } else { -along }, long));
             }
         }
@@ -107,6 +115,9 @@ pub fn buttons(w: &Work<'_>) -> Res<Outcome> {
         made.say("From button to button", (end - first) / (count - 1) as f64, Unit::Cm);
     }
     made.say("Length of a buttonhole", long, Unit::Cm);
+    if centre > 0.0 {
+        made.say("Between the two rows", 2.0 * (centre - beside), Unit::Cm);
+    }
     if w.get("beside") < 0.5 * w.get("size") {
         made.notes.push("The buttons reach over the edge. Move them farther in");
     }
