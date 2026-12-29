@@ -17,7 +17,7 @@ use crate::shape::{Line, Node, SAME, backwards, bowed};
 use crate::split::crossings;
 
 const NECK_CROSSED: &str = "The fold does not cross the neck here: begin it lower or make the stand higher";
-pub(super) const TAKES: &str = "Neck that takes the collar, front and back";
+pub const TAKES: &str = "Neck that takes the collar, front and back";
 /// The lapel's edge has to be this long at least (cm).
 const LEAST: f64 = 1.0;
 /// How far beside the neck's end the seam of a collar with a lapel passes (cm).
@@ -99,16 +99,16 @@ pub fn kinds() -> Vec<Kind> {
     ]
 }
 
-pub(super) const fn begin(start: f64) -> Field {
+pub const fn begin(start: f64) -> Field {
     Field::cm("begin", "Begins Below the Neck", start, 1.0, 80.0)
 }
 
-pub(super) const fn overlap(start: f64) -> Field {
+pub const fn overlap(start: f64) -> Field {
     Field::cm("overlap", "Overlap in Front", start, 0.5, 20.0)
 }
 
 /// Where the front folds.
-pub(super) struct Fold {
+pub struct Fold {
     pub z: Point,
     pub over: Point,
     pub up: Vec2,
@@ -137,14 +137,14 @@ impl Fold {
 }
 
 /// The facing of the front as `body` is now, up to the shoulder. `sewn` is the seam that takes the collar.
-pub(super) fn facing(h: &Halves<'_>, body: &Body, there: Point, begins: Point, sewn: &Line) -> Res<collar::Part> {
+pub fn facing(h: &Halves<'_>, body: &Body, there: Point, begins: Point, sewn: &Line) -> Res<collar::Part> {
     let low = body.low_point();
     let edge = inner_edge(body, there, low.y, h.get("facingWidth")).map_err(told)?;
     faced(body, &edge, begins.midpoint(low), sewn).map_err(told)
 }
 
 /// The front as it is now, with its fold and its centre.
-pub(super) fn front_change(h: &Halves<'_>, sewn: &Line, fold: &Line, centre: Line) -> Change {
+pub fn front_change(h: &Halves<'_>, sewn: &Line, fold: &Line, centre: Line) -> Change {
     let mut change = super::super::change(h.front_number(), h.front(sewn));
     let at = h.body.frame;
     change.lines.push(drawn(fold.turned(at), "Kragenbruch", Look::Fold));
@@ -152,7 +152,7 @@ pub(super) fn front_change(h: &Halves<'_>, sewn: &Line, fold: &Line, centre: Lin
     change
 }
 
-pub(super) fn put(out: &mut Outcome, h: &Halves<'_>, change: Change, parts: Vec<Part>) {
+pub fn put(out: &mut Outcome, h: &Halves<'_>, change: Change, parts: Vec<Part>) {
     out.changes.push(change);
     out.changes.extend(h.back_change());
     out.parts = parts;
@@ -280,7 +280,7 @@ fn nearly_straight(a: Point, b: Point, v: Vec2) -> CubicBez {
     CubicBez::new(a, a.lerp(near, 0.5), near, b)
 }
 
-pub(super) fn shawl_facing(h: &Halves<'_>, body: &Body, there: Point, z: Point, behind: &Behind, top: Point, roll: Line) -> Res<Part> {
+pub fn shawl_facing(h: &Halves<'_>, body: &Body, there: Point, z: Point, behind: &Behind, top: Point, roll: Line) -> Res<Part> {
     let mut p = facing(h, body, there, z, &backwards(&behind.seam))?;
     p.centre = Some(between(behind.end(), top));
     p.notches.push((Mark::CentreBack, behind.end()));
@@ -357,7 +357,7 @@ pub fn wide_shawl(w: &Work<'_>) -> Res<Outcome> {
 }
 
 /// `line` with a seam ending at its corner `at`.
-pub(super) fn divided(mut line: Line, at: Point) -> Line {
+pub fn divided(mut line: Line, at: Point) -> Line {
     let there = |n: &&mut Node| n.p.distance(at) < SAME;
     line.nodes.iter_mut().filter(there).for_each(|n| n.divides = true);
     line

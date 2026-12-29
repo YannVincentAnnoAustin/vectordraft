@@ -3,10 +3,10 @@
 use crate::book::{Kind, Outcome, Work};
 
 mod bands;
-mod common;
-mod folded;
+pub(super) mod common;
+pub(super) mod folded;
 mod forms;
-mod fronts;
+pub(super) mod fronts;
 mod hoods;
 mod shirts;
 mod stands;
