@@ -158,21 +158,9 @@ impl<'a> Torso<'a> {
 
     /// The change to this outline when `parts` of the piece moved, each as it was on the common drawing.
     pub fn moved(&self, new: &Line, parts: &[(Line, Affine)]) -> Change {
-        let outline = self.outline(new);
-        let old = &self.base.given.piece.outline;
         let back = self.to.inverse();
         let parts: Vec<(Line, Affine)> = parts.iter().map(|(l, m)| (l.turned(back), back * *m * self.to)).collect();
-        let ways: Vec<Affine> = parts.iter().map(|(_, m)| m.inverse()).collect();
-        let mut segments = crate::book::darts::shared::origins(&outline, old, &|p| ways.iter().map(|m| *m * p).collect());
-        fill(&mut segments, &outline, old, &parts);
-        Change {
-            piece: self.base.index,
-            segments,
-            inner: Some(trimmed(inner(self.base.inner(&self.base.piece.outline), &parts), &outline)),
-            moved: parts.iter().filter(|(_, m)| !still(m)).map(|(l, m)| (l.turned(*m), *m)).collect(),
-            outline: Some(outline),
-            ..Change::default()
-        }
+        moved_parts(&self.base, self.outline(new), &parts)
     }
 
     /// The outline on the common drawing with one part replaced; the new one has the same ends or moves those
@@ -180,6 +168,22 @@ impl<'a> Torso<'a> {
     pub fn with(&self, new: &[(Role, Line)]) -> Line {
         let runs: Vec<Line> = ROLES.iter().map(|r| new.iter().find(|n| n.0 == *r).map_or_else(|| self.run(*r), |n| n.1.clone())).collect();
         crate::lay_on::run::close(&runs.iter().collect::<Vec<_>>())
+    }
+}
+
+/// The change of a piece to `outline` when `parts` of it moved, all of it as on the page.
+pub fn moved_parts(base: &Base<'_>, outline: Line, parts: &[(Line, Affine)]) -> Change {
+    let old = &base.given.piece.outline;
+    let ways: Vec<Affine> = parts.iter().map(|(_, m)| m.inverse()).collect();
+    let mut segments = crate::book::darts::shared::origins(&outline, old, &|p| ways.iter().map(|m| *m * p).collect());
+    fill(&mut segments, &outline, old, parts);
+    Change {
+        piece: base.index,
+        segments,
+        inner: Some(trimmed(inner(base.inner(&base.piece.outline), parts), &outline)),
+        moved: parts.iter().filter(|(_, m)| !still(m)).map(|(l, m)| (l.turned(*m), *m)).collect(),
+        outline: Some(outline),
+        ..Change::default()
     }
 }
 

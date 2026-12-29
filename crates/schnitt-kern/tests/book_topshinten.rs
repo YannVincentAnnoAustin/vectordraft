@@ -225,3 +225,28 @@ fn the_other_dart_at_the_end_of_the_seam_is_closed() {
     let long: f64 = seams(whole).iter().map(|s| s.length).filter(|l| *l < arm + 1e-3).fold(0.0, f64::max);
     assert!(long > 12.0, "{long} {arm}");
 }
+
+/// The round seam is as long on both pieces, no waist gets longer, and the hem wins at least what each cut opens.
+#[test]
+fn a_peplum_keeps_its_waist_and_widens_its_hem() {
+    for c in cases().iter().filter(|c| c.kind == "peplum") {
+        let o = plain(c);
+        if c.set.iter().any(|s| *s == ("form", 1.0)) {
+            for (change, piece) in o.changes.iter().zip(&c.pieces) {
+                let l = change.outline.as_ref().unwrap();
+                // Above the waist nothing moved, and side seam and centre are as long as they were.
+                for i in [0, 1, 2] {
+                    has(l, seams(&piece.outline)[i].length, 1);
+                }
+            }
+            assert!(say(&o, "Hem of the front now") > say(&o, "Hem of the front before") + 4.0);
+            continue;
+        }
+        let long = say(&o, "Round seam, front");
+        near(long, say(&o, "Round seam, back"));
+        has(&part(&o, "Schößchen vorn").outline, long, 1);
+        has(&part(&o, "Schößchen hinten").outline, long, 1);
+        near(say(&o, "Waist of both pieces"), say(&o, "Waist of both pieces before"));
+        assert!(say(&o, "Hem of both pieces") > say(&o, "Hem of both pieces before") + 6.0);
+    }
+}

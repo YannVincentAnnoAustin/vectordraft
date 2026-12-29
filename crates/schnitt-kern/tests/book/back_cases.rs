@@ -76,6 +76,20 @@ fn at(mut c: Case, all: &[(f64, f64)]) -> Case {
     c
 }
 
+/// The part of a top below the waist, its centre on the left, with one dart at the waist.
+pub fn below_waist(wide: f64, dart: f64, deep: f64) -> Piece {
+    let (m, s) = (0.45 * wide, wide + dart);
+    piece(vec![
+        Node::corner((0.0, 0.0)),
+        Node::corner((m, 0.0)),
+        Node::corner((m + 0.5 * dart, deep)),
+        Node::corner((m + dart, 0.0)),
+        node((s, -0.8), (s - 3.0, -0.2), (s + 1.4, 4.0)),
+        node((s + 3.6, 15.4), (s + 3.2, 9.0), (s + 3.6, 15.4)),
+        node((0.0, 16.2), (9.0, 16.2), (0.0, 16.2)),
+    ])
+}
+
 const ARMHOLE: usize = 2;
 const SIDE: usize = 3;
 const NECK: usize = 0;
@@ -90,6 +104,7 @@ fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Pie
 pub fn cases() -> Vec<Case> {
     let lone = || vec![long_back()];
     let both = || vec![long_front(), long_back()];
+    let peplums = || vec![below_waist(18.0, 3.0, 9.0), below_waist(17.0, 2.6, 11.0)];
     vec![
         case("openBack", &[], lone(), &[&[(0, CENTRE, 0.4)]]),
         case("openBack", &[("ends", 0.0), ("hollow", 0.0), ("facing", 0.0)], lone(), &[&[(0, CENTRE, 0.4)], &[(0, SIDE, 0.5)]]),
@@ -101,6 +116,10 @@ pub fn cases() -> Vec<Case> {
         at(case("overlapSeam", &[("below", 1.0), ("swap", 1.0)], vec![darted_front()], &[&[(0, NECK, 0.5)]]), &[(9.5, 26.0), (0.0, 8.0)]),
         at(case("overlapSeam", &[], vec![darted_front()], &[&[(0, NECK, 0.25)]]), &[(9.5, 26.0), (11.8, 1.6)]),
         at(case("overlapSeam", &[("facing", 2.0)], vec![long_front()], &[&[(0, 5, 0.6)]]), &[(12.0, 0.53)]),
+        case("peplum", &[], peplums(), &[&[(0, 5, 0.3)], &[(1, 5, 0.3)]]),
+        case("peplum", &[("fromSide", 5.0), ("rise", 0.0)], peplums(), &[&[(0, 5, 0.3)], &[(1, 5, 0.3)]]),
+        case("peplum", &[("form", 1.0)], both(), &[&[(0, 4, 0.2)], &[(1, 4, 0.2)]]),
+        case("peplum", &[("form", 1.0), ("waistUp", 24.0), ("sideOut", 0.0)], both(), &[&[(0, 4, 0.2)]]),
         case("armholeBand", &[], both(), &[&[(0, ARMHOLE, 0.6)], &[(1, ARMHOLE, 0.6)]]),
         case("armholeBand", &[("bandFold", 0.0)], both(), &[&[(0, ARMHOLE, 0.5)], &[(1, ARMHOLE, 0.7)]]),
     ]
