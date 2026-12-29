@@ -3,7 +3,10 @@
 
 use kurbo::{Affine, Point, Vec2};
 
-use super::common::{Halves, Res, above, between, drawn, facing_fields, flow, lower_back, lower_front, necks_asked, no_room, opened, part, stretch, swelling, told, up_from, way_at, whole, wider};
+use super::common::{
+    Halves, Res, above, between, drawn, facing_fields, flow, lower_back, lower_front, necks_asked, no_room, opened, part, stretch, swelling, told,
+    up_from, way_at, whole, wider,
+};
 use super::folded::{Fold, begin, facing, front_change, overlap, put};
 use crate::book::{Field, Kind, Look, Outcome, Part, Unit, Work};
 use crate::collar::curve::{along, arc, ends, first, joined, last, left, line, long, ring, round, solve, straight};

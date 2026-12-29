@@ -116,16 +116,19 @@ fn clicked(key: &str, way: Way) -> Input {
     }
 }
 
-fn work(key: &str, values: &[(&str, f64)], way: Way) -> Result<Outcome, String> {
+fn made(key: &str, values: &[(&str, f64)], way: Way) -> (Input, Result<Outcome, String>) {
     let k = group().kind(key).unwrap();
     let input = clicked(key, way);
     let made = group().work(k, &set(k, values), &input);
-    if let Ok(made) = &made {
-        let way = ways().iter().position(|w| w.0 == way.0 && w.1 == way.1).unwrap();
-        if way == 0 {
-            let name: String = values.iter().map(|(k, v)| format!("-{k}{v}")).collect();
-            show::show(&format!("{key}{name}"), &input, made);
-        }
+    (input, made)
+}
+
+/// The same, and drawn to look at.
+fn work(key: &str, values: &[(&str, f64)], way: Way) -> Result<Outcome, String> {
+    let (input, made) = made(key, values, way);
+    if let Some(made) = made.as_ref().ok().filter(|_| way.0 == Affine::IDENTITY && !way.1) {
+        let name: String = values.iter().map(|(k, v)| format!("-{k}{v}")).collect();
+        show::show(&format!("{key}{name}"), &input, made);
     }
     made
 }
@@ -172,4 +175,143 @@ fn the_same_comes_out_whole_in_all_ways() {
         }
     }
     assert!(bad.is_empty(), "{bad:#?}");
+}
+
+/// Lengths told that have to be the same.
+const EQUAL: &[(&str, &str)] = &[
+    ("Collar seam", "Neck that takes the collar, front and back"),
+    ("Collar seam with overlap", "Neck with overlap"),
+    ("Collar's seam to the stand", "Upper edge of the stand"),
+    ("Neck seam", "Neck seam of stand and collar together"),
+    ("Hood's neck seam without the dart", "Both necks"),
+    ("Side seam, front", "Side seam, back"),
+    ("Neck of the front with overlap", "Collar at the front neck"),
+    ("Shoulder of the collar, front", "Shoulder of the collar, back"),
+    ("Standing collar's seam behind", "Half the neck, back"),
+    ("Under collar's neck seam", "Neck that takes the collar, front and back"),
+];
+
+#[test]
+fn seams_that_meet_are_equally_long() {
+    let way = ways()[0];
+    let mut met = std::collections::BTreeSet::new();
+    for (key, values) in cases() {
+        let made = work(key, values, way).unwrap();
+        let get = |label: &str| made.says.iter().find(|s| s.label == label).map(|s| s.value);
+        // A stand split off with a stretched seam is meant to differ.
+        let stretched = key == "splitStand" && values.contains(&("end", 1.0));
+        for (a, b) in EQUAL.iter().filter(|(a, _)| !(stretched && *a == "Collar's seam to the stand")) {
+            if let (Some(x), Some(y)) = (get(a), get(b)) {
+                assert!((x - y).abs() < 1e-3, "{key} {values:?}: {a} {x}, {b} {y}");
+                met.insert(*a);
+            }
+        }
+    }
+    assert_eq!(met.len(), EQUAL.len(), "{met:?}");
+}
+
+/// Is a seam of it this long?
+fn has_seam(p: &Part, cm: f64) -> bool {
+    seams(&p.outline).iter().any(|s| (s.length - cm).abs() < 2e-3)
+}
+
+fn named<'a>(made: &'a Outcome, name: &str) -> &'a Part {
+    made.parts.iter().find(|p| p.name == name).unwrap_or_else(|| panic!("{name}"))
+}
+
+/// What is told is measured on the pieces themselves here.
+#[test]
+fn the_pieces_themselves_have_these_seams() {
+    let way = ways()[0];
+    let get = |key: &str, values: Set| work(key, values, way).unwrap();
+    let sides = get("hoodSide", &[]);
+    for name in ["Kapuze vorne", "Kapuze hinten"] {
+        assert!(has_seam(named(&sides, name), said(&sides, "Side seam, front")), "{name}");
+    }
+    let strip = get("hoodDart", &[("fit", 2.0)]);
+    let seam = said(&strip, "Side's seam to the strip");
+    assert!(has_seam(named(&strip, "Kapuze Seite"), seam) || has_seam(named(&strip, "Kapuze Mittelstreifen"), seam));
+    let plastron = get("plastron", &[]);
+    assert!(has_seam(named(&plastron, "Kragen"), 14.0) && has_seam(named(&plastron, "Kragen"), said(&plastron, "Upper edge of the stand")));
+    let yoke = get("yokeCollar", &[]);
+    assert!(has_seam(named(&yoke, "Stehkragen hinten"), said(&yoke, "Half the neck, back")));
+    let flounce = get("flounceCollar", &[]);
+    assert!(has_seam(named(&flounce, "Kragen rechts"), said(&flounce, "Flounce's edge along the front edge")));
+    assert!(has_seam(named(&flounce, "Kragen links"), said(&flounce, "Neck of the front with overlap")));
+}
+
+/// The extra cloth at the points folds back onto the collar.
+#[test]
+fn folded_points_lie_inside_when_folded() {
+    let made = work("foldedPoints", &[], ways()[0]).unwrap();
+    let old = half_collar().outline;
+    let new = made.changes[0].outline.clone().unwrap();
+    let folds: Vec<(Point, Point)> =
+        made.changes[0].lines.iter().filter(|l| l.look == Look::Fold).map(|l| (l.line.nodes[0].p, l.line.nodes[1].p)).collect();
+    assert_eq!(folds.len(), 2);
+    let added: Vec<Point> =
+        new.nodes.iter().map(|n| n.p).filter(|p| old.to_path().winding(*p) == 0 && old.nearest(*p).unwrap().distance > 1.0).collect();
+    assert_eq!(added.len(), 2);
+    for p in added {
+        assert!(folds.iter().any(|(a, b)| old.to_path().winding(Affine::reflect(*a, *b - *a) * p) != 0));
+    }
+}
+
+/// Every new kind is tried, and the first shape of an old one leaves it as it was.
+#[test]
+fn every_kind_is_tried() {
+    let new = [
+        "slipOn",
+        "spade",
+        "wideShawl",
+        "standOnFront",
+        "splitStand",
+        "hoodDart",
+        "hoodSide",
+        "plastron",
+        "flounceCollar",
+        "yokeCollar",
+        "shortStand",
+        "doubleCollar",
+        "tongueStand",
+        "foldedPoints",
+    ];
+    for key in new {
+        assert!(cases().iter().any(|(k, v)| *k == key && v.is_empty()), "{key}");
+    }
+}
+
+/// With a measure as small or as large as can be it comes out whole, or says why not.
+#[test]
+fn extreme_measures_never_make_nonsense() {
+    let way = ways()[0];
+    let (mut fine, mut refused) = (0, 0);
+    let mut kinds: Vec<(&str, Set)> = cases();
+    kinds.dedup_by_key(|(k, _)| *k);
+    for (key, values) in kinds {
+        let k = group().kind(key).unwrap();
+        for f in &k.fields {
+            let all = match f.entry {
+                Entry::Number { least, most, start, .. } => vec![least, most, 0.5 * (least + start), 0.5 * (most + start)],
+                _ => vec![0.0, 1.0],
+            };
+            for v in all {
+                let mut set = values.to_vec();
+                set.retain(|(k, _)| *k != f.key);
+                set.push((f.key, v));
+                let (_, Ok(made)) = made(key, &set, way) else {
+                    refused += 1;
+                    continue;
+                };
+                fine += 1;
+                for l in made.changes.iter().filter_map(|c| c.outline.as_ref()).chain(made.parts.iter().map(|p| &p.outline)) {
+                    assert!(l.closed && !crosses_itself(l) && area(l).is_finite(), "{key} {} {v}", f.key);
+                    assert!((0..l.segments()).all(|i| segment_length(l, i).is_finite()), "{key} {} {v}", f.key);
+                    let b = l.to_path().bounding_box();
+                    assert!(b.width() < 200.0 && b.height() < 200.0, "{key} {} {v}: {b:?}", f.key);
+                }
+            }
+        }
+    }
+    assert!(fine > 2 * refused, "{fine} {refused}");
 }

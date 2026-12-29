@@ -364,7 +364,8 @@ pub fn plastron(w: &Work<'_>) -> Res<Outcome> {
     let (a, mark) = (h.body.shoulder_point(), h.body.on_shoulder(w.get("shoulder")).map_err(told)?);
     let inside = Point::new(w.get("band"), 0.0);
     let at_band = crossings(&neck, &between(inside - Vec2::new(0.0, 30.0), inside + Vec2::new(0.0, 30.0))).into_iter().next();
-    let at_band = if w.get("band") > 0.01 { at_band.ok_or("The seam of the front band does not meet the neck")? } else { first(&neck).ok_or_else(no_room)? };
+    let at_band =
+        if w.get("band") > 0.01 { at_band.ok_or("The seam of the front band does not meet the neck")? } else { first(&neck).ok_or_else(no_room)? };
     let low = at_band + Vec2::new(0.0, w.get("long"));
     if low.y > h.body.low_point().y {
         return Err("The front is too short for points this long".into());

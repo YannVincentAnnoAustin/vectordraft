@@ -21,7 +21,13 @@ fn kind(k: collar::Kind) -> Kind {
     let measure = |e: &collar::Entry| {
         let (least, most) = e.field.range();
         let unit = if e.field == collar::Field::Angle { Unit::Degrees } else { Unit::Cm };
-        let f = Field { key: e.field.key(), label: measure_name(e.field), entry: Entry::Number { unit, start: e.value, least, most }, with: None, starts: None };
+        let f = Field {
+            key: e.field.key(),
+            label: measure_name(e.field),
+            entry: Entry::Number { unit, start: e.value, least, most },
+            with: None,
+            starts: None,
+        };
         match e.part.map(Tick::key).filter(|t| ticks.contains(t)) {
             Some(tick) => f.with(tick, 1),
             None => f,

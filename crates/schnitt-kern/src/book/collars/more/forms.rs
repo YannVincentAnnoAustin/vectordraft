@@ -107,10 +107,7 @@ pub fn with_forms(mut kind: Kind) -> Kind {
                 Field::cm("secondWidth", "Width There", 5.0, 0.5, 60.0).with("second", 1),
                 Field::cm("secondAt", "Measured from the Lower End of the Fold", 7.0, 1.0, 40.0).with("second", 1),
             ]);
-            let ticks = [
-                Field::tick("under", "Under Collar of Its Own", false),
-                Field::tick("second", "A Second Width Farther Down", false),
-            ];
+            let ticks = [Field::tick("under", "Under Collar of Its Own", false), Field::tick("second", "A Second Width Farther Down", false)];
             let at = fields.iter().position(|f| f.key == "begin").unwrap_or(0);
             fields.splice(at..at, ticks);
         }
@@ -172,6 +169,8 @@ pub fn own_back(w: &Work<'_>) -> Res<Outcome> {
         }
     }
     set.set(collar::Field::Round, 0.0);
+    // The back's facing is not used, so it must not be in the way.
+    set.set(collar::Field::BackFacing, 0.5);
     set.tick(Tick::Facing, w.on("facing"));
     // Both are laid upright for this, and the front goes back to where it was.
     let to = h.body.frame;
@@ -216,7 +215,10 @@ pub fn shawl(w: &Work<'_>) -> Res<Outcome> {
         }
         let on = through_way(z, place, wide);
         if w.on("corner") {
-            return Ok(joined(&[&line([arc(z, left(up) + 0.3 * up, place, on), arc(place, on, wide, up)]), &stretch(&plain, far(&plain, wide), long(&plain))?]));
+            return Ok(joined(&[
+                &line([arc(z, left(up) + 0.3 * up, place, on), arc(place, on, wide, up)]),
+                &stretch(&plain, far(&plain, wide), long(&plain))?,
+            ]));
         }
         let next = through_way(place, wide, top);
         Ok(line([arc(z, Vec2::new(0.0, -1.0), place, on), arc(place, on, wide, next), arc(wide, next, top, behind.arrives)]))

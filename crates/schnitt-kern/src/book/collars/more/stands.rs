@@ -2,7 +2,9 @@
 
 use kurbo::{Affine, CubicBez, Point, Vec2};
 
-use super::common::{Halves, Res, above, between, drawn, lower_back, lower_front, necks_asked, no_room, opened, part, stretch, swelling, told, way_at, whole, wider};
+use super::common::{
+    Halves, Res, above, between, drawn, lower_back, lower_front, necks_asked, no_room, opened, part, stretch, swelling, told, way_at, whole, wider,
+};
 use crate::book::{Ask, Field, Kind, Look, Outcome, Part, Pick, Unit, Work};
 use crate::collar::curve::{along, arc, ends, first, joined, last, left, line, long, ring, round, rounded, solve, straight, turned};
 use crate::collar::laid::easy;
@@ -11,8 +13,7 @@ use crate::facing::comes_from;
 use crate::measure::{seam_line, seams};
 use crate::shape::{Line, SAME, backwards};
 
-const STYLES: &[(&str, &str)] =
-    &[("neck", "Follows the Neckline"), ("pointed", "Pointed in Front"), ("shoulder", "Close Past the Shoulder")];
+const STYLES: &[(&str, &str)] = &[("neck", "Follows the Neckline"), ("pointed", "Pointed in Front"), ("shoulder", "Close Past the Shoulder")];
 
 const TO_NECK: &str = "neck";
 const TO_EDGE: &str = "edge";
@@ -212,7 +213,10 @@ pub fn split(w: &Work<'_>) -> Res<Outcome> {
     let outer = rest.last().ok_or_else(no_room)?;
     let neck = long(&sewn);
     let high = w.get("stand") - w.get("below");
-    if high < 0.3 || top.distance(zero) < high + 1.0 {
+    if high < 0.3 {
+        return Err("The stand is too low for a seam this far below the fold".into());
+    }
+    if top.distance(zero) < high + 1.0 {
         return Err("The collar is not high enough at the centre back for this stand".into());
     }
 

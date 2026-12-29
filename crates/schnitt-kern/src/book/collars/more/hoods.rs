@@ -26,7 +26,11 @@ pub fn kinds() -> Vec<Kind> {
         ]
     };
     let necks = || [wider(1.5), lower_front(1.5), lower_back(0.75)];
-    let mut dart = vec![Field::choice("fit", "Shape", &[("loose", "Loose, Away from the Face"), ("close", "Close to the Head"), ("strip", "Close, with a Strip over the Head")])];
+    let mut dart = vec![Field::choice(
+        "fit",
+        "Shape",
+        &[("loose", "Loose, Away from the Face"), ("close", "Close to the Head"), ("strip", "Close, with a Strip over the Head")],
+    )];
     let [height, width, corner, wide] = sizes(33.0, 28.0, 6.0);
     dart.extend([height.starting("fit", &[33.0, 32.0, 32.0]), width.starting("fit", &[28.0, 27.0, 27.0]), corner, wide]);
     dart.extend([
@@ -84,7 +88,8 @@ impl Neck {
             let end = Point::new(from.x - x, deep);
             if loose { line([round(from, Point::new(end.x, from.y), end)]) } else { line([round(from, from.lerp(end, 0.5) + 0.06 * x * UP, end)]) }
         };
-        let x = solve((0.5, front), |x| long(&before(x)) - front).ok_or_else(|| String::from("The hood reaches lower in front than the neck is long"))?;
+        let x =
+            solve((0.5, front), |x| long(&before(x)) - front).ok_or_else(|| String::from("The hood reaches lower in front than the neck is long"))?;
         Ok(Self { behind: back(wide), front: before(x), end: Point::new(from.x - x, deep) })
     }
 }

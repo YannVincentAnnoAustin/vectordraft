@@ -256,7 +256,7 @@ pub fn flow(through: &[(Point, Vec2)]) -> Line {
 pub fn stretch(line: &Line, a: f64, b: f64) -> Res<Line> {
     let whole = long(line);
     let part = if b < whole - 1e-6 { parted(line, b).ok_or_else(no_room)?.into_iter().next().ok_or_else(no_room)? } else { line.clone() };
-    if a < 1e-6 { Ok(part) } else { parted(&part, a).and_then(|[_, rest]| Some(rest)).ok_or_else(no_room) }
+    if a < 1e-6 { Ok(part) } else { parted(&part, a).map(|[_, rest]| rest).ok_or_else(no_room) }
 }
 
 /// How far along `line` the place nearest to `p` is.
@@ -306,7 +306,9 @@ pub fn up_from(on: Vec2) -> Vec2 {
 
 /// The line beside `of` from `from` to `to` along it (cm), as far to its left as `wide` says at each place.
 pub fn swelling(of: &Line, [from, to]: [f64; 2], count: usize, wide: impl Fn(f64) -> f64) -> Res<Line> {
-    let at = |cm: f64| Ok::<Point, String>(crate::collar::curve::along(of, cm).ok_or_else(no_room)? + wide(cm) * crate::collar::curve::left(way_at(of, cm)?));
+    let at = |cm: f64| {
+        Ok::<Point, String>(crate::collar::curve::along(of, cm).ok_or_else(no_room)? + wide(cm) * crate::collar::curve::left(way_at(of, cm)?))
+    };
     let step = 0.02;
     let mut through = vec![];
     for i in 0..=count {

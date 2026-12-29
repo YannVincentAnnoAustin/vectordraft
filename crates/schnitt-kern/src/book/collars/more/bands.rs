@@ -3,7 +3,8 @@
 use kurbo::{Affine, Point, Vec2};
 
 use super::common::{
-    Lengths, QUARTER, Res, between, dipped, drawn, layers, lower_back, lower_front, necks_asked, no_room, opened, part, past, roll, swelling, told, up_from, upper, whole, wider,
+    Lengths, QUARTER, Res, between, dipped, drawn, layers, lower_back, lower_front, necks_asked, no_room, opened, part, past, roll, swelling, told,
+    up_from, upper, whole, wider,
 };
 use crate::book::{Field, Kind, Look, Outcome, Unit, Work};
 use crate::collar::curve::{along, arc, ends, first, joined, last, left, line, long, ring, solve, straight, turned};

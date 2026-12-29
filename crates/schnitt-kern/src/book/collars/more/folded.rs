@@ -3,7 +3,9 @@
 
 use kurbo::{Affine, CubicBez, Point, Vec2};
 
-use super::common::{Halves, Res, between, drawn, facing_fields, far, layers, lower_back, necks_asked, no_room, part, roll, stretch, told, upper, whole, wider};
+use super::common::{
+    Halves, Res, between, drawn, facing_fields, far, layers, lower_back, necks_asked, no_room, part, roll, stretch, told, upper, whole, wider,
+};
 use crate::book::{Change, Field, Kind, Look, Outcome, Part, Unit, Work};
 use crate::collar::curve::{along, arc, ends, first, joined, last, left, line, long, ring, rounded, straight, turned};
 use crate::collar::laid::{Lay, easy, faced, higher, inner_edge, lay, through_way};
@@ -313,7 +315,8 @@ pub fn wide_shawl(w: &Work<'_>) -> Res<Outcome> {
         return Err(no_room());
     }
     let (c, right) = (z + d * up, turned(up, 90.0));
-    let o = crossings(&between(c, c + 60.0 * right), &plain).into_iter().min_by(|p, q| p.distance(c).total_cmp(&q.distance(c))).ok_or_else(no_room)?;
+    let o =
+        crossings(&between(c, c + 60.0 * right), &plain).into_iter().min_by(|p, q| p.distance(c).total_cmp(&q.distance(c))).ok_or_else(no_room)?;
     let beside = d / (0.5 * laid.angle).cos();
     let [n, s] = [&neck, &laid.sewn[0]].map(|l| along(l, beside));
     let (n, s) = (n.ok_or_else(no_room)?, s.ok_or_else(no_room)?);
