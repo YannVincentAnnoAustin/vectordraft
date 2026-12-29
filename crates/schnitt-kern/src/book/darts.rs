@@ -11,7 +11,7 @@ mod pieces;
 mod raise;
 mod reshape;
 mod seam;
-mod shared;
+pub(super) mod shared;
 mod shoulder;
 mod turning;
 mod without;

@@ -1,0 +1,186 @@
+//! Front edges, and what the closures and details can do besides. The pieces are invented.
+
+#![allow(clippy::unwrap_used)]
+
+use kurbo::{Affine, Point};
+use schnitt_kern::book::*;
+use schnitt_kern::measure::{area, length, seams};
+use schnitt_kern::shape::crosses_itself;
+use schnitt_kern::{Line, Node, Piece};
+
+#[allow(dead_code)]
+#[path = "book/bodies.rs"]
+mod bodies;
+#[path = "book/garments.rs"]
+mod garments;
+#[path = "book/show.rs"]
+mod show;
+use bodies::{CENTRE, front};
+use garments::*;
+
+/// The front of a jacket: seams as in [`front`], a hem that drops to the centre, a drawn waist dart and two
+/// level lines.
+fn jacket() -> Piece {
+    Piece {
+        outline: Line {
+            nodes: vec![
+                Node::new((0.0, 9.0), (0.0, 9.0), (5.0, 9.0)),
+                Node::new((8.0, 0.0), (7.5, 5.0), (8.0, 0.0)),
+                Node::new((23.0, 5.0), (23.0, 5.0), (19.0, 14.0)),
+                Node::new((26.0, 25.0), (20.0, 24.0), (25.0, 40.0)),
+                Node::new((26.5, 76.0), (25.0, 55.0), (26.5, 76.0)),
+                Node::corner((0.0, 77.0)),
+            ],
+            closed: true,
+        },
+        inner: vec![
+            Line::polyline([(13.0, 56.0), (12.2, 45.0), (13.4, 29.0), (14.4, 45.0), (14.8, 56.0)]),
+            Line::polyline([(0.0, 45.0), (12.2, 45.0)]),
+            Line::polyline([(0.0, 68.0), (25.8, 68.0)]),
+        ],
+    }
+}
+
+struct Case {
+    group: &'static str,
+    kind: &'static str,
+    set: &'static [(&'static str, f64)],
+    pieces: Vec<Piece>,
+    clicks: Clicks,
+    /// The number of the line of the first piece that is clicked for the ask with this number.
+    line: Option<(usize, usize)>,
+}
+
+fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Piece>, clicks: &[&[(usize, usize, f64)]]) -> Case {
+    let at = |all: &&[(usize, usize, f64)]| all.iter().map(|(p, s, share)| (*p, on(&pieces[*p], *s, *share))).collect();
+    Case { group: "details", kind, set, clicks: clicks.iter().map(at).collect(), pieces, line: None }
+}
+
+fn cases() -> Vec<Case> {
+    let coat = || vec![jacket()];
+    let mid: &[&[(usize, usize, f64)]] = &[&[(0, CENTRE, 0.4)]];
+    vec![
+        case("frontEdge", &[], coat(), mid),
+        case("frontEdge", &[("shape", 1.0), ("over", 0.0)], coat(), mid),
+        case("frontEdge", &[("shape", 2.0), ("over", 1.8)], coat(), mid),
+        case("frontEdge", &[("begin", 8.0), ("over", 2.0), ("step", 4.0), ("runs", 8.0)], coat(), mid),
+        case("frontEdge", &[("begin", 12.0), ("runs", 4.0), ("over", 6.0)], vec![front()], mid),
+        Case { line: Some((1, 0)), ..case("doubleBreasted", &[], coat(), &[mid[0], &[]]) },
+        case("doubleBreasted", &[("low", 6.0), ("fasten", 2.0), ("lean", 2.0)], vec![front()], &[mid[0], &[]]),
+        case("zipEdge", &[], coat(), mid),
+        case("zipEdge", &[("whole", 0.0), ("collar", 7.0), ("slope", 1.0)], coat(), mid),
+        case("zipEdge", &[("teeth", 1.0), ("guard", 0.0)], coat(), mid),
+    ]
+}
+
+fn input(c: &Case, by: Affine, back: bool) -> Input {
+    let mut input = clicked(&c.pieces, &c.clicks, by, back);
+    if let Some((ask, line)) = c.line {
+        let line = input.pieces[0].piece.inner[line].clone();
+        input.taken[ask] = vec![Taken { line: Some(line), ..Taken::default() }];
+    }
+    input
+}
+
+fn tried(c: &Case, by: Affine, back: bool) -> Result<Outcome, String> {
+    let g = Group::of(c.group).unwrap();
+    let k = g.kind(c.kind).unwrap();
+    let mut values = Values::default();
+    c.set.iter().for_each(|(key, v)| values.set(k.field(key).unwrap(), *v));
+    g.work(k, &values, &input(c, by, back))
+}
+
+fn work(c: &Case, by: Affine, back: bool) -> Outcome {
+    tried(c, by, back).map_err(|e| format!("{} {:?}: {e}", c.kind, c.set)).unwrap()
+}
+
+fn plain(c: &Case) -> Outcome {
+    work(c, Affine::IDENTITY, false)
+}
+
+fn part<'a>(o: &'a Outcome, name: &str) -> &'a Part {
+    o.parts.iter().find(|p| p.name == name).ok_or(name).unwrap()
+}
+
+fn say(o: &Outcome, label: &str) -> f64 {
+    o.says.iter().find(|s| s.label == label).ok_or(label).unwrap().value
+}
+
+/// Does the outline have this many seams of this length?
+fn has(l: &Line, long: f64, count: usize) {
+    let all: Vec<f64> = seams(l).iter().map(|s| s.length).collect();
+    assert_eq!(all.iter().filter(|a| (**a - long).abs() < 1e-3).count(), count, "{long}: {all:?}");
+}
+
+fn near(a: f64, b: f64) {
+    assert!((a - b).abs() < 1e-3, "{a} {b}");
+}
+
+/// Areas of the pieces and parts, lengths of what is drawn on them, and what the window tells.
+fn measures(o: &Outcome) -> Vec<f64> {
+    let sum = |lines: &[Drawn]| lines.iter().map(|d| length(&d.line)).sum::<f64>();
+    let changes = o.changes.iter().flat_map(|c| [c.outline.as_ref().map_or(0.0, area), sum(&c.lines), c.notches.len() as f64]);
+    let parts = o.parts.iter().flat_map(|p| [area(&p.outline), length(&p.outline), sum(&p.lines), p.notches.len() as f64]);
+    changes.chain(parts).chain(o.says.iter().map(|s| s.value)).collect()
+}
+
+#[test]
+fn look_at_them() {
+    for (i, c) in cases().iter().enumerate() {
+        show::show(&format!("{i:02}_{}", c.kind), &input(c, Affine::IDENTITY, false), &plain(c));
+    }
+}
+
+/// Whichever way round the piece is drawn, and wherever it lies, the same comes out, whole.
+#[test]
+fn the_same_comes_out_mirrored_turned_and_drawn_backwards() {
+    for c in cases() {
+        let plain = measures(&plain(&c));
+        let mirror = Affine::new([-1.0, 0.0, 0.0, 1.0, 70.0, 3.0]);
+        let turn = Affine::rotate(0.12);
+        for (by, back) in [(Affine::IDENTITY, false), (Affine::IDENTITY, true), (mirror, false), (mirror, true), (turn, false), (turn * mirror, true)]
+        {
+            let made = work(&c, by, back);
+            let outlines = made.changes.iter().filter_map(|c| c.outline.as_ref()).chain(made.parts.iter().map(|p| &p.outline));
+            for l in outlines {
+                assert!(l.closed && !crosses_itself(l) && area(l) > 1.0, "{} {:?}", c.kind, c.set);
+            }
+            for change in made.changes.iter().filter(|c| c.outline.is_some()) {
+                assert_eq!(change.segments.len(), change.outline.as_ref().unwrap().segments(), "{}", c.kind);
+            }
+            for (_, from, p) in made.parts.iter().filter_map(|p| p.from.as_ref().map(|(i, f)| (i, f, p))) {
+                assert_eq!(from.len(), p.outline.segments(), "{} {}", c.kind, p.name);
+            }
+            let now = measures(&made);
+            assert_eq!(now.len(), plain.len());
+            for (i, (a, b)) in now.iter().zip(&plain).enumerate() {
+                assert!((a - b).abs() < 2e-3, "{} {:?} {i}: {a} {b} {by:?} {back}\n{:?}", c.kind, c.set, made.says);
+            }
+        }
+    }
+}
+
+/// Every value at both of its limits: whole pieces, or a sentence.
+#[test]
+fn values_at_their_limits_give_whole_pieces_or_a_sentence() {
+    for c in cases() {
+        let g = Group::of(c.group).unwrap();
+        let k = g.kind(c.kind).unwrap();
+        for f in &k.fields {
+            for v in [-1e9, 1e9] {
+                let mut values = Values::default();
+                c.set.iter().for_each(|(key, v)| values.set(k.field(key).unwrap(), *v));
+                values.set(f, v);
+                match g.work(k, &values, &input(&c, Affine::IDENTITY, false)) {
+                    Ok(made) => {
+                        let outlines = made.changes.iter().filter_map(|c| c.outline.as_ref()).chain(made.parts.iter().map(|p| &p.outline));
+                        for l in outlines {
+                            assert!(l.closed && area(l) > 0.1 && !crosses_itself(l), "{} {:?} {} {v}", c.kind, c.set, f.key);
+                        }
+                    }
+                    Err(e) => assert!(!e.is_empty() && !e.ends_with('.'), "{} {}: {e}", c.kind, f.key),
+                }
+            }
+        }
+    }
+}
