@@ -1,6 +1,6 @@
 //! Sleeves cut in one with the body, from clicks, on invented shapes.
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::panic)]
 
 use kurbo::{Affine, Point};
 use schnitt_kern::book::*;
@@ -69,9 +69,8 @@ fn sound(what: &str, o: &Outcome) {
         assert!(p.from.as_ref().is_none_or(|(_, f)| f.len() == l.segments()), "{what} {}", p.name);
     }
     // What is sewn together is as long, but for the shoulders of front and back.
-    for s in o.says.iter().filter(|s| s.label.contains("longer on") || s.label.contains("difference")) {
-        panic!("{what}: {} {}", s.label, s.value);
-    }
+    let differs = o.says.iter().find(|s| s.label.contains(": ") && !s.label.starts_with("Shoulder seam") && !s.label.contains("upper arm"));
+    assert!(differs.is_none(), "{what}: {differs:?}");
 }
 
 /// The new functions with their choices, and what the older ones can be made for.
@@ -171,16 +170,171 @@ fn every_way_comes_out_whole_however_the_pieces_lie() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
+fn pieces() -> [Marked; 3] {
+    [front_with_dart(), back(), arm()]
+}
+
+fn plain(key: &str, set: &[(&str, f64)]) -> Outcome {
+    made(key, set, &pieces()).unwrap_or_else(|e| panic!("{key} {set:?}: {e}"))
+}
+
+fn areas(o: &Outcome) -> Vec<f64> {
+    o.parts.iter().map(|p| area(&p.outline)).collect()
+}
+
+fn same(a: &[f64], b: &[f64]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(p, q)| (p - q).abs() < 1e-3)
+}
+
+/// The length of the outline at `x`, where the centre of a body runs down.
+fn centre(p: &Part, x: f64) -> f64 {
+    let on = |a: &Point| (a.x - x).abs() < 1e-6;
+    p.outline.iter_segments().filter(|s| on(&s.p0) && on(&s.p3)).map(|s| s.p0.distance(s.p3)).sum()
+}
+
 #[test]
-fn zz_dump() {
-    for (key, set) in CASES {
-        let f = if *key == "princess" { front() } else { front_with_dart() };
-        let o = made(key, set, &[f, back(), arm()]).unwrap();
-        println!("== {key} {set:?}");
-        for p in &o.parts {
-            println!("  part {} x{} area {:.1} lines {:?}", p.name, p.count, area(&p.outline), p.lines.iter().map(|l| (&l.name, l.line.segments())).collect::<Vec<_>>());
+fn what_it_is_made_for_only_decides_where_the_values_start() {
+    for k in &Group::of("arms").unwrap().kinds {
+        let Some(wear) = k.field("wear") else { continue };
+        let Entry::Choice(ways) = wear.entry else { panic!("{}", k.key) };
+        let set = |key: &str| if key == "princess" { [front(), back(), arm()] } else { pieces() };
+        let work = |v: &Values| Group::of("arms").unwrap().work(k, v, &input(k, &set(k.key)));
+        let first = areas(&work(&Values::default()).unwrap());
+        for way in 0..ways.len() {
+            let mut v = Values::default();
+            v.set(wear, way as f64);
+            let own = areas(&work(&v).unwrap());
+            assert_eq!(way == 0, same(&own, &first), "{} {way}", k.key);
+            for f in k.fields.iter().filter(|f| f.key != "wear") {
+                v.set(f, Values::default().get(f));
+            }
+            assert!(same(&areas(&work(&v).unwrap()), &first), "{} {way}", k.key);
         }
-        for s in &o.says { println!("  say {} = {:.3}", s.label, s.value); }
-        for n in &o.notes { println!("  note {n:?}"); }
+    }
+}
+
+#[test]
+fn a_raglan_to_the_centre_takes_the_top_of_the_back_away() {
+    let (to_neck, to_centre) = (plain("raglan", &[]), plain("raglanToCentre", &[]));
+    let long = |o: &Outcome| centre(part(o, "Rückenteil"), 60.0);
+    let lower = kind("raglanToCentre").field("centre").unwrap().start();
+    assert!((long(&to_neck) - long(&to_centre) - lower).abs() < 1e-3);
+    assert!(same(&[area(&part(&to_neck, "Vorderteil").outline)], &[area(&part(&to_centre, "Vorderteil").outline)]));
+    // What the back loses, the sleeve gets.
+    let of = |name: &str| area(&part(&to_centre, name).outline) - area(&part(&to_neck, name).outline);
+    assert!(of("Rückenteil") < -10.0 && (of("Rückenteil") + of("Ärmel hinten")).abs() < 0.05, "{} {}", of("Rückenteil"), of("Ärmel hinten"));
+}
+
+#[test]
+fn more_room_in_a_sleeve_leaves_its_seams_as_they_are() {
+    let seams = ["Sleeve seam, front", "Sleeve seam, back"];
+    for (key, less, more) in [
+        ("pleatRaglan", &[("extend", 0.0), ("open", 0.0)][..], &[("extend", 6.0), ("open", 7.0)][..]),
+        ("looseYokes", &[("form", 2.0), ("folds", 0.0)], &[("form", 2.0), ("folds", 6.0)]),
+    ] {
+        let (less, more) = (plain(key, less), plain(key, more));
+        assert!(seams.iter().all(|s| (say(&less, s) - say(&more, s)).abs() < 1e-3), "{key}");
+        assert!(area(&part(&more, "Ärmel").outline) > area(&part(&less, "Ärmel").outline) + 50.0, "{key}");
+    }
+}
+
+#[test]
+fn the_gusset_of_a_half_kimono_has_the_edges_it_is_sewn_to() {
+    for on in [0.0, 1.0] {
+        let o = plain("halfKimono", &[("on", on)]);
+        let gusset = part(&o, "Keil");
+        let edges: Vec<f64> = (0..gusset.outline.segments()).map(|i| schnitt_kern::measure::segment_length(&gusset.outline, i)).collect();
+        for s in ["Gusset at the front of the sleeve", "Gusset at the front", "Gusset at the back of the sleeve", "Gusset at the back"] {
+            assert!(edges.iter().any(|e| (e - say(&o, s)).abs() < 1e-3), "{s}: {} {edges:?}", say(&o, s));
+        }
+        // The sleeve hangs on the one body and is gone from the other.
+        let (with, without) = if on == 0.0 { ("Vorderteil", "Ärmel hinten") } else { ("Rückenteil", "Ärmel vorne") };
+        assert!(area(&part(&o, with).outline) > area(&part(&o, without).outline) + 500.0);
+        assert!(!o.parts.iter().any(|p| p.name.starts_with("Ärmel") && p.name != without));
+    }
+}
+
+#[test]
+fn a_fuller_bust_makes_only_the_centre_of_the_front_longer() {
+    let few = plain("bustBat", &[("fuller", 1.0)]);
+    let many = plain("bustBat", &[("fuller", 3.0)]);
+    for (o, by) in [(&few, 1.0), (&many, 3.0)] {
+        assert!((say(o, "Centre of the front, longer than the back by") - by).abs() < 1e-3);
+    }
+    for s in ["Seam under the arm", "Side seam", "Seam along the upper arm", "Shoulder seam"] {
+        assert!((say(&few, s) - say(&many, s)).abs() < 1e-3, "{s}");
+    }
+    assert!(area(&part(&many, "Vorderteil").outline) > area(&part(&few, "Vorderteil").outline));
+    assert!(same(&[area(&part(&many, "Rückenteil").outline)], &[area(&part(&few, "Rückenteil").outline)]));
+}
+
+#[test]
+fn a_divided_raglan_and_a_square_seam_keep_what_they_are_cut_from() {
+    let (whole, cut) = (plain("raglan", &[]), plain("raglan", &[("divide", 17.0)]));
+    for (yoke, half) in [("Passe vorne", "Ärmel vorne"), ("Passe hinten", "Ärmel hinten")] {
+        let sum = area(&part(&cut, yoke).outline) + area(&part(&cut, half).outline);
+        assert!((sum - area(&part(&whole, half).outline)).abs() < 0.05, "{half}");
+    }
+    // One piece for the whole sleeve is as large as its two halves.
+    for key in ["floatingYoke", "raglanToCentre"] {
+        let (one, two) = (plain(key, &[("seam", 0.0)]), plain(key, &[("seam", 1.0)]));
+        let halves = area(&part(&two, "Ärmel vorne").outline) + area(&part(&two, "Ärmel hinten").outline);
+        let one = area(&part(&one, "Ärmel").outline);
+        assert!((one - halves).abs() < 0.02 * halves, "{key} {one} {halves}");
+    }
+}
+
+#[test]
+fn the_new_values_change_only_what_they_say() {
+    let of = |o: &Outcome, name: &str| area(&part(o, name).outline);
+    // Opened less at the back, which needs a dart for that, the front stays.
+    let mut darted = pieces();
+    darted[1].piece.outline.nodes.splice(7..7, [(43.0, 60.0), (47.0, 24.0), (51.0, 60.0)].map(schnitt_kern::Node::corner));
+    let loose = |less: f64| made("looseInside", &[("lessBack", less)], &darted).unwrap();
+    let (all, less) = (loose(0.0), loose(1.0));
+    assert!((of(&all, "Vorderteil") - of(&less, "Vorderteil")).abs() < 1e-3);
+    assert!(say(&all, "Sleeve seam, back") > say(&less, "Sleeve seam, back") + 0.1);
+    // A wider hem makes both bodies larger, and their sides still fit.
+    for key in ["looseInside", "looseOutside", "square", "bat", "kite", "raglan"] {
+        let (old, wide) = (plain(key, &[("widenHem", 0.0)]), plain(key, &[("widenHem", 3.0)]));
+        for name in ["Vorderteil", "Rückenteil"] {
+            assert!(of(&wide, name) > of(&old, name) + 10.0, "{key} {name}");
+        }
+    }
+    // Taken in at the waist, the bodies of a princess sleeve get smaller.
+    let straight = |waist: f64| made("princess", &[("waist", waist)], &[front(), back(), arm()]).unwrap();
+    let sum = |o: &Outcome| areas(o).iter().sum::<f64>();
+    assert!(sum(&straight(2.0)) < sum(&straight(0.0)) - 10.0);
+}
+
+#[test]
+fn what_cannot_be_is_said_and_every_value_goes_to_its_ends() {
+    let group = Group::of("arms").unwrap();
+    for key in ["raglanToCentre", "pleatRaglan", "squareKimono", "halfKimono", "looseYokes", "squareBat", "bustBat", "floatingYoke"] {
+        let k = kind(key);
+        let whole = input(k, &pieces());
+        // The front clicked for the back, too; and nothing clicked at all.
+        let mut twice = whole.clone();
+        twice.taken[1] = twice.taken[0].clone();
+        assert!(group.work(k, &Values::default(), &twice).is_err(), "{key}");
+        assert!(group.work(k, &Values::default(), &Input::default()).is_err(), "{key}");
+        let (mut good, mut bad) = (0, vec![]);
+        for f in &k.fields {
+            let ends = match f.entry {
+                Entry::Number { least, most, .. } => vec![least, most],
+                Entry::Tick(_) => vec![0.0, 1.0],
+                Entry::Choice(all) => (0..all.len()).map(|i| i as f64).collect(),
+            };
+            for v in ends {
+                match made(key, &[(f.key, v)], &pieces()) {
+                    Ok(o) => {
+                        good += 1;
+                        sound(&format!("{key} {} {v}", f.key), &o);
+                    }
+                    Err(e) => bad.push(format!("{} {v}: {e}", f.key)),
+                }
+            }
+        }
+        assert!(good > 2 * bad.len(), "{key} {good} {bad:?}");
     }
 }

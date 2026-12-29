@@ -34,11 +34,7 @@ fn below(which: Which, body: &Torso, far: f64, down: f64) -> Option<Below> {
     let [rest, _] = cut(&body.rest, whole - far)?;
     let armhole = chain(&[&upper, &body.low]);
     let outline = close(&[&edge, &armhole, &body.side, &rest]);
-    let seams = vec![
-        (which.of(Joint::FrontYoke, Joint::BackYoke), edge.clone()),
-        (which.armhole(), armhole),
-        (Joint::Side, body.side.clone()),
-    ];
+    let seams = vec![(which.of(Joint::FrontYoke, Joint::BackYoke), edge.clone()), (which.armhole(), armhole), (Joint::Side, body.side.clone())];
     let mut drafts = [Draft::new(which.body(), outline, vec![body.notch()], seams)];
     carried(&body.inner, &[], &mut drafts);
     let [piece] = drafts;

@@ -51,7 +51,10 @@ fn sleeve(front: &Laid, f: &Short, b: &Short, m: &Measures) -> Option<Draft> {
     let ends = hem + out * m.get(Key::Extend);
     // Below the line from the tip to the notch the sleeve is opened there.
     let angle = 2.0 * (m.get(Key::Open) / (2.0 * tip.distance(notch))).clamp(-0.5, 0.5).asin();
-    let lower = [angle, -angle].map(|a| Affine::rotate_about(a, notch)).into_iter().max_by(|p, q| (*p * ends).distance(neck).total_cmp(&(*q * ends).distance(neck)))?;
+    let lower = [angle, -angle]
+        .map(|a| Affine::rotate_about(a, notch))
+        .into_iter()
+        .max_by(|p, q| (*p * ends).distance(neck).total_cmp(&(*q * ends).distance(neck)))?;
     let ends = lower * ends;
     // The folds: from the tip to the neck, and on in the line from the hem up to the raglan seam as it lies
     // folded over the first one.

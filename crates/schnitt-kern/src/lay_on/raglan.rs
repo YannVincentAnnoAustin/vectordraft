@@ -8,11 +8,10 @@ use super::joined::joined;
 use super::kimono::{narrow, waist_of};
 use super::kind::{Key, Kind, Measures};
 use super::made::{Joint, Made, Note, Role};
-use super::pleated::pleated;
 use super::parts::{
-    Draft, From, Laid, Seam, Which, beside_armhole, carry, darts, divided, finished, laid, neck_part, off, on_rest, on_upper,
-    prepared_and_fitted,
+    Draft, From, Laid, Seam, Which, beside_armhole, carry, darts, divided, finished, laid, neck_part, off, on_rest, on_upper, prepared_and_fitted,
 };
+use super::pleated::pleated;
 use super::run::{arrives, bow_to, chain, close, curve, cut, end, long, quarter, right, solve, start, straight};
 use super::side::{Body, Sleeve, Torso, swung};
 use crate::shape::{Line, Node, backwards, bowed};

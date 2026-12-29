@@ -67,14 +67,17 @@ pub(super) const RAGLAN: [Measure; 17] = with_pad(
     ],
     false,
 );
-pub(super) const LOOSE_RAGLAN: [Measure; 12] = with_pad([m(Key::Gap, 1.0, 0.0, 4.0), m(Key::Neck, 3.0, 1.0, 8.0), m(Key::Bow, 1.25, 0.0, 3.0), SEAM], true);
+pub(super) const LOOSE_RAGLAN: [Measure; 12] =
+    with_pad([m(Key::Gap, 1.0, 0.0, 4.0), m(Key::Neck, 3.0, 1.0, 8.0), m(Key::Bow, 1.25, 0.0, 3.0), SEAM], true);
 pub(super) const HALF_RAGLAN: [Measure; 12] = with_pad([GAP, m(Key::Shoulder, 0.5, 0.05, 0.9), m(Key::Bow, 0.75, 0.0, 3.0), SEAM], false);
 pub(super) const YOKE_SLEEVE: [Measure; 14] = with_pad(
     [GAP, m(Key::Line, 0.0, 0.0, 1.0), m(Key::Yoke, 5.0, 2.0, 10.0), INSET, m(Key::YokeBack, 11.0, 4.0, 20.0), m(Key::Behind, 4.0, 0.0, 10.0)],
     false,
 );
-pub(super) const PRINCESS: [Measure; 14] =
-    with_pad([GAP, m(Key::Above, 6.0, 0.0, 12.0), INSET, m(Key::Panel, 13.0, 4.0, 20.0), m(Key::PanelHem, 11.0, 2.0, 20.0), m(Key::Waist, 0.0, 0.0, 5.0)], false);
+pub(super) const PRINCESS: [Measure; 14] = with_pad(
+    [GAP, m(Key::Above, 6.0, 0.0, 12.0), INSET, m(Key::Panel, 13.0, 4.0, 20.0), m(Key::PanelHem, 11.0, 2.0, 20.0), m(Key::Waist, 0.0, 0.0, 5.0)],
+    false,
+);
 pub(super) const CROSS_SEAM: [Measure; 16] = with_pad(
     [
         GAP,
@@ -145,8 +148,19 @@ const fn loose<const N: usize, const M: usize>(own: [Measure; N], short: f64, ap
     joined(own, shared)
 }
 
-pub(super) const LOOSE_YOKE: [Measure; 16] =
-    loose([m(Key::Line, 0.0, 0.0, 1.0), m(Key::Neck, 4.0, 1.0, 8.0), m(Key::BackMore, 0.0, -4.0, 4.0), m(Key::Inset, 0.0, -1.5, 3.0), m(Key::Lower, 0.0, 0.0, 6.0)], 1.0, 1.0, 1.0, 3.0);
+pub(super) const LOOSE_YOKE: [Measure; 16] = loose(
+    [
+        m(Key::Line, 0.0, 0.0, 1.0),
+        m(Key::Neck, 4.0, 1.0, 8.0),
+        m(Key::BackMore, 0.0, -4.0, 4.0),
+        m(Key::Inset, 0.0, -1.5, 3.0),
+        m(Key::Lower, 0.0, 0.0, 6.0),
+    ],
+    1.0,
+    1.0,
+    1.0,
+    3.0,
+);
 pub(super) const LOOSE_INSIDE: [Measure; 14] =
     loose([m(Key::From, 2.0, 0.0, 5.0), m(Key::Inset, 1.5, 0.0, 5.0), m(Key::Lower, 0.0, 0.0, 6.0)], 1.5, 1.5, 2.0, 6.0);
 pub(super) const LOOSE_OUTSIDE: [Measure; 14] =
@@ -253,8 +267,7 @@ pub(super) const FLOATING_YOKE: [Measure; 13] = with_pad(
     false,
 );
 pub(super) const SQUARE_KIMONO: [Measure; 15] = {
-    let mut all =
-        kimono([m(Key::From, 2.0, 0.0, 6.0), m(Key::Reach, 4.0, 0.0, 10.0), m(Key::ReachBack, 6.0, 0.0, 12.0), SEAM]);
+    let mut all = kimono([m(Key::From, 2.0, 0.0, 6.0), m(Key::Reach, 4.0, 0.0, 10.0), m(Key::ReachBack, 6.0, 0.0, 12.0), SEAM]);
     all[8].start = 3.0;
     all[9].start = 0.5;
     all

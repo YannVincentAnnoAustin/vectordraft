@@ -50,7 +50,9 @@ pub(super) fn loose(front: &Body, back: &Body, sleeve: &Sleeve, m: &Measures) ->
     };
     let [seam_f, seam_b] = sides.each_ref().map(|s| seam(s, from(s), m).ok_or(SleeveError::NoRoom));
     let [front, back] = sides;
-    let ended = |s: &Laid, seam: &Path, by: f64| if square { lifted(s, seam, m.get(Key::Lift) + by, m.get(Key::High) > 0.5) } else { bent(s, seam, lower + by) };
+    let ended = |s: &Laid, seam: &Path, by: f64| {
+        if square { lifted(s, seam, m.get(Key::Lift) + by, m.get(Key::High) > 0.5) } else { bent(s, seam, lower + by) }
+    };
     let (seam_f, seam_b) = (seam_f?, seam_b?);
     // Both change by the same, one more and one less, until the halves are as different as they were.
     let both = |by: f64| Some((ended(&front, &seam_f, -by)?, ended(&back, &seam_b, by)?));
@@ -147,7 +149,8 @@ fn seam(laid: &Laid, from: f64, m: &Measures) -> Option<Path> {
         return room.then(|| Path { from, common, body: straight(low, corner), yoke: None });
     }
     let way = arrives(&body.upper);
-    let first_part = if m.kind == Kind::LooseYoke && m.get(Key::Line) > 0.5 { bow_to(begins, beside, way, -RAGLAN) } else { curve(begins, out, beside, way) };
+    let first_part =
+        if m.kind == Kind::LooseYoke && m.get(Key::Line) > 0.5 { bow_to(begins, beside, way, -RAGLAN) } else { curve(begins, out, beside, way) };
     let rest = curve(beside, way, corner, body.out);
     let [first, second] = cut(&rest, m.get(Key::Lower)).filter(|[_, l]| long(l) > 2.0)?;
     Some(Path { from, common: chain(&[&first_part, &first]), body: second, yoke: None })

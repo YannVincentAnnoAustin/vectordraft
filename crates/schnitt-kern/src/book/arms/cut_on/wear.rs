@@ -68,13 +68,7 @@ fn of(kind: Kind) -> Option<(&'static str, Ways, Starts)> {
         Kind::Underarm => (
             FOR,
             &[DRESS, COAT],
-            &[
-                (K::Side, &[10.0, 9.0]),
-                (K::Gap, &[-1.0, -1.5]),
-                (K::LessBack, &[0.0, 0.5]),
-                (K::Deepen, &[2.0, 3.0]),
-                (K::Widen, &[33.0, 50.0]),
-            ],
+            &[(K::Side, &[10.0, 9.0]), (K::Gap, &[-1.0, -1.5]), (K::LessBack, &[0.0, 0.5]), (K::Deepen, &[2.0, 3.0]), (K::Widen, &[33.0, 50.0])],
         ),
         Kind::SidePanel => (
             FOR,
@@ -88,11 +82,9 @@ fn of(kind: Kind) -> Option<(&'static str, Ways, Starts)> {
                 (K::Widen, &[33.0, 50.0]),
             ],
         ),
-        Kind::SeamToCorner => (
-            FOR,
-            &[DRESS, COAT],
-            &[(K::Gap, &[-1.0, -1.5]), (K::LessBack, &[0.0, 0.5]), (K::Deepen, &[2.0, 3.0]), (K::Widen, &[33.0, 50.0])],
-        ),
+        Kind::SeamToCorner => {
+            (FOR, &[DRESS, COAT], &[(K::Gap, &[-1.0, -1.5]), (K::LessBack, &[0.0, 0.5]), (K::Deepen, &[2.0, 3.0]), (K::Widen, &[33.0, 50.0])])
+        }
         Kind::LooseYoke => (
             FOR,
             &[DRESS, ("coat", "Jacket or Coat, Seam like a Raglan Sleeve")],
@@ -127,12 +119,7 @@ fn of(kind: Kind) -> Option<(&'static str, Ways, Starts)> {
         ),
         Kind::LooseOutside => (
             FOR,
-            &[
-                DRESS,
-                WIDE,
-                ("cap", "Jacket or Coat, with a Cap that Is Set In"),
-                ("shoulder", "Coat, Shoulder Longer, Armhole as It Is"),
-            ],
+            &[DRESS, WIDE, ("cap", "Jacket or Coat, with a Cap that Is Set In"), ("shoulder", "Coat, Shoulder Longer, Armhole as It Is")],
             &[
                 (K::From, &[3.5, 3.5, 1.5, 4.0]),
                 (K::Inset, &[-1.25, -2.0, 0.0, 0.0]),

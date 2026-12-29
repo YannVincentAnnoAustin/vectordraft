@@ -42,7 +42,8 @@ pub(super) fn half(bodies: [&Body; 2], sleeve: &Sleeve, m: &Measures) -> Result<
     let other = if at_back { Which::Front } else { Which::Back };
     let set_in = capped(&body_o, arm_o, wanted).ok_or(SleeveError::OutOfReach)?;
     notes.push(Note::Length(EASE, long(&set_in.cap) - long(&body_o.upper)));
-    let [body_o, arm_o] = [plain(other, &body_o, lengths[0]), whole_half(other, &set_in, body_o.back, lengths[1])].map(|d| d.ok_or(SleeveError::NoRoom));
+    let [body_o, arm_o] =
+        [plain(other, &body_o, lengths[0]), whole_half(other, &set_in, body_o.back, lengths[1])].map(|d| d.ok_or(SleeveError::NoRoom));
 
     let piece = piece.checked()?.turned(side.body.back);
     let (body_o, arm_o) = (body_o?.checked()?, arm_o?.checked()?);
@@ -58,7 +59,7 @@ fn capped(body: &Torso, arm: Arm, upper: f64) -> Option<Arm> {
     let [_, rest] = cut(&arm.upper, less.max(0.0))?;
     let cap = curve(arm.notch(), leaves(&arm.cap), start(&rest), arrives(&arm.cap));
     // An armhole that is much longer than the cap can't take it.
-    (less >= 0.0 && long(&cap) > 0.7 * long(&body.upper)).then(|| Arm { upper: rest, cap, ..arm })
+    (less >= 0.0 && long(&cap) > 0.7 * long(&body.upper)).then_some(Arm { upper: rest, cap, ..arm })
 }
 
 /// The seams of the piece that stays, whose uppermost `side` is sewn to the gusset.

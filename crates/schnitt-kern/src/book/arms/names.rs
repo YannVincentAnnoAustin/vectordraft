@@ -11,12 +11,9 @@ pub fn kind(k: Kind) -> (&'static str, &'static str, &'static str, &'static str)
         K::Raglan => ("raglan", "Raglan Sleeve", raglan, "The seam runs from the neck to the notch in the armhole."),
         K::LooseRaglan => ("looseRaglan", "Loose Raglan Sleeve", raglan, "A raglan sleeve with a deeper armhole and room for a shoulder pad."),
         K::HalfRaglan => ("halfRaglan", "Half Raglan Sleeve", raglan, "The seam runs from the shoulder to the notch in the armhole."),
-        K::RaglanToCentre => (
-            "raglanToCentre",
-            "Raglan Sleeve to the Centre Back",
-            raglan,
-            "A raglan sleeve whose seam at the back runs across to the centre.",
-        ),
+        K::RaglanToCentre => {
+            ("raglanToCentre", "Raglan Sleeve to the Centre Back", raglan, "A raglan sleeve whose seam at the back runs across to the centre.")
+        }
         K::PleatRaglan => (
             "pleatRaglan",
             "Short Raglan Sleeve with a Deep Pleat",
