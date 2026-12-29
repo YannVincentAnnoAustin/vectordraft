@@ -62,6 +62,45 @@ fn own(kind: &'static str, set: &'static [(&'static str, f64)], line: &[(f64, f6
     }
 }
 
+/// Half a front without darts, its centre on the left.
+pub fn smooth() -> Piece {
+    Piece {
+        outline: Line {
+            nodes: vec![
+                Node::new((0.0, 8.0), (0.0, 8.0), (4.5, 8.0)),
+                Node::new((7.0, 0.0), (6.6, 5.0), (7.0, 0.0)),
+                Node::new((19.0, 4.0), (19.0, 4.0), (16.0, 11.0)),
+                Node::new((23.0, 21.0), (17.0, 20.0), (23.0, 21.0)),
+                Node::corner((22.5, 47.0)),
+                Node::corner((0.0, 47.0)),
+            ],
+            closed: true,
+        },
+        inner: vec![],
+    }
+}
+
+/// Half a jacket front whose edge lies before the centre, with a lapel and its roll line drawn on it.
+/// Seams: neck 0, shoulder 1, armhole 2, side 3, hem 4, edge 5, lapel 6 and 7.
+pub fn lapelled() -> Piece {
+    Piece {
+        outline: Line {
+            nodes: vec![
+                Node::corner((8.0, 6.0)),
+                Node::corner((13.0, 4.0)),
+                Node::corner((16.0, 0.0)),
+                Node::corner((28.0, 4.5)),
+                Node::new((32.0, 24.0), (25.0, 22.0), (32.0, 24.0)),
+                Node::corner((33.0, 72.0)),
+                Node::corner((0.0, 73.0)),
+                Node::corner((0.0, 40.0)),
+            ],
+            closed: true,
+        },
+        inner: vec![Line::polyline([(0.0, 40.0), (15.0, 1.5)])],
+    }
+}
+
 pub fn cases() -> Vec<Case> {
     vec![
         front("bustGathers", &[]),
@@ -77,6 +116,9 @@ pub fn cases() -> Vec<Case> {
         front("pleatClosure", &[]),
         front("heartInsert", &[]),
         front("drapedFront", &[]),
+        case("drapedFront", &[("cuts", 2.0)], vec![darted()], vec![vec![(0, Point::new(4.0, 25.0))], vec![(0, Point::new(0.0, 32.0))]]),
+        case("passClosure", &[], vec![smooth()], vec![vec![(0, Point::new(0.0, 25.0))], vec![]]),
+        Case { line: Some((1, 0)), ..case("passClosure", &[], vec![lapelled()], vec![vec![(0, Point::new(0.0, 60.0))], vec![]]) },
         own("bustGathers", &[("more", 3.0)], &[(6.0, 43.6), (6.0, 26.0), (14.0, 25.0), (25.8, 27.0)]),
     ]
 }
