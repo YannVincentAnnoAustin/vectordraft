@@ -283,7 +283,8 @@ impl Open<'_> {
 
     /// How the edges at the opening go on when it is closed.
     pub fn closed(&self) -> Join {
-        self.join(self.at)
+        let corner = self.begins.iter().any(|b| (b - self.at).abs() < 1e-5);
+        if corner { Join::On } else { self.join(self.at) }
     }
 
     /// The bits of the edge on the other side of the opening from `from` on: up to it, moved by `one`, and from
