@@ -119,15 +119,15 @@ fn folds(gap: &Gap, raw: &Raw) -> Vec<Vec<Point>> {
     shares(gap.under).iter().enumerate().map(of).collect()
 }
 
-/// Places along the hidden folds, where they lie when the pleat is laid.
-pub(super) fn hidden(gap: &Gap) -> Vec<Point> {
+/// Places along the hidden folds, where they lie when the pleat is laid: as far as the pleat's lines go, or
+/// `trimmed`, as far as the cut edge, which is nearer where that is steep.
+pub(super) fn hidden(gap: &Gap, trimmed: bool) -> Vec<Point> {
     let by = motions(&gap.main, gap.home, gap.under);
-    let ends = [corners(gap, 0), corners(gap, 1)];
-    // Fold number `j` as far as the cut edge: where that is steep the fold ends before the pleat's lines do.
+    let ends = [0, 1].map(|k| corners(gap, k));
     let at = |share: f64, j: usize, layer: usize| {
         let fold = gap.main.crease(share);
-        let cut = |k: usize| ends[k].as_ref().and_then(|c| c.get(j)).copied();
-        let start = cut(0).unwrap_or(gap.main.a[0]);
+        let cut = |k: usize| ends[k].as_ref().filter(|_| trimmed).and_then(|c| c.get(j)).copied();
+        let start = cut(0).unwrap_or_else(|| ends[0].as_ref().map_or(gap.main.a[0], |_| fold.meets(gap.main.a[0], gap.main.b[0])));
         let end = cut(1).unwrap_or_else(|| gap.until.map_or(fold.meets(gap.main.a[1], gap.main.b[1]), |[a, b]| fold.meets(a, b)));
         let by = by.get(layer).copied().unwrap_or(gap.home);
         [0.1, 0.3, 0.5, 0.7, 0.9].map(|t| by * start.lerp(end, t))

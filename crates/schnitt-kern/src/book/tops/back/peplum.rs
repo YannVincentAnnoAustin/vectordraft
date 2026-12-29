@@ -27,7 +27,7 @@ pub fn kind_of() -> Kind {
         "The part below the waist gets more width at the hem: with a round seam in front and no side seam, or cut on to the top without a waist seam.",
         vec![Ask::one(Pick::Seam, "Hem of the front, near the side seam"), Ask::maybe(Pick::Seam, "Hem of the back, near the side seam")],
         vec![
-            Field::choice(FORM, "Form", FORMS),
+            Field::choice(FORM, "Shape", FORMS),
             arched(Field::cm("beside", "Second Cut beside the Dart", 3.0, 1.0, 12.0)),
             arched(Field::cm("openHem", "Each Cut Opens at the Hem by at Least", 3.0, 0.0, 12.0)),
             arched(Field::cm("rise", "Height of the Round Seam's Curve", 1.8, 0.0, 6.0)),
@@ -50,8 +50,8 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         return Err("Front and back must be two pieces".into());
     }
     let labels = [
-        ["Waist of the front", "Hem of the front before", "Hem of the front now"],
-        ["Waist of the back", "Hem of the back before", "Hem of the back now"],
+        ["Waist of the front piece", "Hem of the front before", "Hem of the front now"],
+        ["Waist of the back piece", "Hem of the back before", "Hem of the back now"],
     ];
     for (i, [waist, before, now]) in labels.into_iter().enumerate() {
         if w.taken(i).is_none() {

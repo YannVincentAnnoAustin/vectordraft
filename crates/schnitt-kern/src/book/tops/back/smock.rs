@@ -94,7 +94,7 @@ fn laid(which: usize, wide: f64, high: f64) -> Res<(Pattern, (i32, i32))> {
     };
     let (n, m) = (count(wide, w, x)?, count(high, h, y)?);
     if (n as usize).saturating_mul(m as usize) > MOST {
-        return Err("That are too many points: take larger squares".into());
+        return Err("There are too many points: take larger squares".into());
     }
     let mut out = Pattern::default();
     for (i, k) in (0..m).flat_map(|k| (0..n).map(move |i| (i, k))) {
