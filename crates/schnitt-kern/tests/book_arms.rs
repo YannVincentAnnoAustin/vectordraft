@@ -98,7 +98,9 @@ fn work(k: &Kind, v: &Values, i: &Input) -> Outcome {
 /// Every function with the values it starts with, however the pieces lie, with notches and without.
 #[test]
 fn every_sleeve_comes_out_whole_whichever_way_the_pieces_lie() {
-    for k in &group().kinds {
+    // Functions that ask for other seams are tried where their pieces are.
+    let usual = |k: &&Kind| k.asks.iter().all(|a| a.label.starts_with("Cap of the sleeve") || a.label.starts_with("Armhole of the "));
+    for k in group().kinds.iter().filter(usual) {
         let arms = if k.key == "elbowDart" { arm_with_dart() } else { arm() };
         let mut first: Option<Vec<f64>> = None;
         for [f, b, a] in all_ways(&front()) {

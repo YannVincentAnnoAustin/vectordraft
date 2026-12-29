@@ -4,8 +4,8 @@ use kurbo::{Affine, Point, Vec2};
 
 use super::found::{SleeveAt, whole_cap};
 use super::laid::sewn;
-use super::walk::{Shifted, along, origins};
-use crate::book::{Change, Inner, NO_ROOM, Outcome, Unit};
+use super::walk::{CURVE, Edge, SIDE, Shifted, along, bulge, from_end, origins};
+use crate::book::{Change, Given, Inner, NO_ROOM, Outcome, Unit};
 use crate::cut::Amount;
 use crate::lay_on::run::{at, between, chain, close, cut, end, long, start, straight};
 use crate::lay_on::{Edges, WholeSleeve};
@@ -46,6 +46,8 @@ pub struct Arm {
     pub notches: [Point; 2],
     /// The place at the hem below the top.
     pub middle: Point,
+    /// Up along the sleeve, where the line between the underarms does not tell it.
+    up: Option<Vec2>,
     /// The parts of the edge as they were, and how each moved.
     moved: Vec<(Line, Affine)>,
     /// The piece as [`Arm::whole`] shows it.
@@ -92,10 +94,75 @@ impl Arm {
             top: w.top,
             notches: w.notches,
             middle,
+            up: None,
             moved: vec![],
             drawn: Piece::default(),
         }
         .shown())
+    }
+
+    /// The part under the arm of a sleeve with two seams, from a click on the curve that is sewn into the armhole.
+    pub fn under(number: usize, given: &Given, seam: usize) -> Result<Self, String> {
+        Self::panel(number, given, seam, false).ok_or_else(|| "Click the hollow curve of the under sleeve, which is sewn into the armhole".into())
+    }
+
+    /// The side panel of a jacket is read like an under sleeve: its armhole is the hollow curve.
+    pub fn panel(number: usize, given: &Given, seam: usize, swapped: bool) -> Option<Self> {
+        Self::part(number, given, seam, true, swapped)
+    }
+
+    /// The upper part of such a sleeve, from its cap.
+    pub fn over(number: usize, given: &Given, seam: usize, swapped: bool) -> Result<Self, String> {
+        Self::part(number, given, seam, false, swapped).ok_or_else(|| "Click the cap of the upper sleeve".into())
+    }
+
+    /// One of the two parts, from its curve. Its back seam is the longer one.
+    fn part(number: usize, given: &Given, seam: usize, hollow: bool, swapped: bool) -> Option<Self> {
+        let outline = &given.piece.outline;
+        let e = Edge::of(outline);
+        let curve = (seam < e.at.all.len()).then(|| e.whole(seam, CURVE))?;
+        let round = bulge(&e.run(curve), outline);
+        let fits = if hollow { round < -0.3 } else { round > 1.0 };
+        if e.at.all.len() < 4 || curve.seams().count() + 3 > e.at.all.len() || !fits || !e.darts(curve).is_empty() {
+            return None;
+        }
+        let sides = [e.whole(curve.beside(false), SIDE), e.whole(curve.beside(true), SIDE)];
+        if sides[0] == sides[1] || sides.iter().any(|s| s.has(curve.first)) {
+            return None;
+        }
+        let cap = e.run(curve);
+        let ends = [from_end(e.run(sides[0]), start(&cap)), from_end(e.run(sides[1]), end(&cap))];
+        // They run beside each other, down to the hem.
+        let ways = ends.each_ref().map(|l| (end(l) - start(l)).normalize());
+        if ways[0].dot(ways[1]) < 0.7 {
+            return None;
+        }
+        let up = -(ways[0] + ways[1]).normalize();
+        let (f, b) = if (e.long(sides[0]) > e.long(sides[1])) == swapped { (0, 1) } else { (1, 0) };
+        let corners = [start(&ends[f]), start(&ends[b]), end(&ends[b]), end(&ends[f])];
+        let now = runs(outline, corners)?;
+        let whole = long(&now.cap);
+        let middle = at(&now.hem, 0.5 * long(&now.hem))?;
+        let height = |cm: &f64| at(&now.cap, *cm).map_or(f64::NEG_INFINITY, |p| (p - middle).dot(up));
+        let known: Vec<f64> = given.notches.iter().filter_map(|p| along(&now.cap, *p)).collect();
+        let near = |lo: f64, hi: f64, wish: f64| {
+            let on = known.iter().copied().filter(|cm| (lo * whole..=hi * whole).contains(cm));
+            on.min_by(|p, q| (p - wish).abs().total_cmp(&(q - wish).abs())).unwrap_or(wish)
+        };
+        let (top, marks) = if hollow {
+            (corners[0].midpoint(corners[1]) + up, [near(0.0, 0.4, 0.3 * whole), near(0.6, 1.0, whole)])
+        } else {
+            let highest = (0..=200).map(|k| whole * f64::from(k) / 200.0).max_by(|p, q| height(p).total_cmp(&height(q)))?;
+            let on = known.iter().copied().filter(|cm| (cm - highest).abs() < 3.0);
+            let top = on.min_by(|p, q| (p - highest).abs().total_cmp(&(q - highest).abs())).unwrap_or(highest);
+            (at(&now.cap, top)?, [near(0.03, 0.4, 0.12 * whole), near(0.7, 1.0, whole)])
+        };
+        // The middle of the hem lies straight below the top.
+        let below = crate::lay_on::run::hit(&now.hem, top, -up).and_then(|cm| at(&now.hem, cm)).filter(|_| !hollow);
+        let notches = [at(&now.cap, marks[0])?, at(&now.cap, marks[1])?];
+        let inner = given.piece.inner.iter().enumerate().map(|(from, l)| Inner { line: l.clone(), from, divided: false }).collect();
+        let (was, old, middle) = (outline.clone(), now.clone(), below.unwrap_or(middle));
+        Some(Self { number, was, old, now, inner, top, notches, middle, up: Some(up), moved: vec![], drawn: Piece::default() }.shown())
     }
 
     pub fn piece(&self) -> Piece {
@@ -117,8 +184,23 @@ impl Arm {
         long(&self.now.cap)
     }
 
+    /// Square to [`Self::up`], from the front to the back.
+    pub fn to_back(&self) -> Vec2 {
+        let up = self.up();
+        let v = Vec2::new(-up.y, up.x);
+        if v.dot(end(&self.now.cap) - start(&self.now.cap)) < 0.0 { -v } else { v }
+    }
+
+    /// Is it only the upper or the under part of a sleeve?
+    pub fn is_part(&self) -> bool {
+        self.up.is_some()
+    }
+
     /// Away from the hem, square to the line between the underarms.
     pub fn up(&self) -> Vec2 {
+        if let Some(up) = self.up {
+            return up;
+        }
         let v = (end(&self.now.cap) - start(&self.now.cap)).normalize();
         let up = Vec2::new(-v.y, v.x);
         if up.dot(self.top - start(&self.now.cap)) < 0.0 { -up } else { up }
@@ -157,6 +239,12 @@ impl Arm {
 
     /// From the front underarm to the back one.
     pub fn across(&self) -> Vec2 {
+        if self.is_part() {
+            // The seams of a part hang from corners of unequal height.
+            let way = |a: Point, b: Point| (b - a).normalize();
+            let Runs { back, front, .. } = &self.now;
+            return way(start(back), end(back)) + way(end(front), start(front));
+        }
         end(&self.now.cap) - start(&self.now.cap)
     }
 

@@ -83,6 +83,8 @@ fn cases() -> Vec<Case> {
         case("drill", &[], vec![trousers()], &[&[(0, 3, 0.5)], &[]]),
         case("ease", &[], vec![sleeve()], &[&[(0, 3, 0.5)]]),
         case("ease", &[("what", 2.0)], vec![back()], &[&[(0, SHOULDER, 0.5)]]),
+        case("pressing", &[], vec![sleeve()], &[&[(0, 3, 0.2)], &[(0, 3, 0.7)]]),
+        case("pressing", &[("iron", 1.0)], vec![back()], &[&[(0, SIDE, 0.2)], &[(0, SIDE, 0.8)]]),
     ]
 }
 

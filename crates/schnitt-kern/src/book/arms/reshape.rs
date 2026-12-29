@@ -9,6 +9,7 @@ use crate::lay_on::{Reshape, reshape};
 use crate::shape::Line;
 
 pub const KEY: &str = "armhole";
+pub const CHAPTER: &str = "Armhole and Shoulder";
 
 pub fn kind() -> Kind {
     let mut fields = vec![
@@ -24,7 +25,7 @@ pub fn kind() -> Kind {
     Kind {
         key: KEY,
         label: "Lower or Widen the Armhole",
-        chapter: "Armhole and Shoulder",
+        chapter: CHAPTER,
         about: "Armhole and shoulder of front and back change together, and the sleeve is made to fit.",
         asks: vec![Ask::one(Pick::Seam, FRONT), Ask::one(Pick::Seam, BACK), Ask::maybe(Pick::Seam, CAP)],
         fields,
