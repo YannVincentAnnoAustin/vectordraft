@@ -4,8 +4,8 @@
 use super::{Group, NO_ROOM, Outcome, Work};
 use crate::shape::crosses_itself;
 
-mod draw;
-mod edge;
+pub(super) mod draw;
+pub(super) mod edge;
 mod fronts;
 mod hems;
 mod marks;

@@ -80,7 +80,14 @@ pub(super) fn group() -> Group {
             "Facings",
             "One facing along seams that follow each other, such as neck and front edge.",
             vec![Ask::some(Pick::Seam, "Seams the facing runs along", 1), Ask::maybe(Pick::Seam, "Seam on the fold")],
-            vec![width(5.0)],
+            vec![
+                width(5.0),
+                Field::tick("pocket", "Wider Part for an Inner Pocket", false),
+                Field::choice("shape", "Its Shape", &[("square", "Straight"), ("point", "Pointed"), ("round", "Rounded")]).with("pocket", 1),
+                Field::cm("begin", "Begins from the Upper End of the Longest Seam", 18.0, 0.5, 150.0).with("pocket", 1),
+                Field::cm("high", "Its Height", 9.0, 2.0, 60.0).with("pocket", 1),
+                Field::cm("reach", "Reaches beyond the Facing by", 10.0, 0.5, 40.0).with("pocket", 1),
+            ],
         ),
         kind(
             "allInOne",
@@ -89,8 +96,11 @@ pub(super) fn group() -> Group {
             "One facing for neck, shoulder and armhole, ending in a curve from the centre to the side.",
             vec![Ask::one(Pick::Seam, "Neck"), Ask::one(Pick::Seam, "Armhole")],
             vec![
-                Field::cm("centreDepth", "Depth Below the Neck at the Centre", 9.0, 1.0, 40.0),
-                Field::cm("sideDepth", "Depth Below the Armhole at the Side", 5.0, 1.0, 30.0),
+                Field::cm("centreDepth", "Depth Below the Neck at the Centre", 9.0, 1.0, 40.0).with("form", 0),
+                Field::cm("sideDepth", "Depth Below the Armhole at the Side", 5.0, 1.0, 30.0).with("form", 0),
+                Field::choice("form", "Lower Edge", &[("curve", "A Curve from the Centre to the Side"), ("even", "As Wide All Along")]),
+                Field::cm("even", "Width along Neck and Armhole", 2.5, 1.0, 20.0).with("form", 1),
+                Field::cm("round", "Rounded Where They Meet by", 3.0, 0.0, 15.0).with("form", 1),
             ],
         ),
         kind(

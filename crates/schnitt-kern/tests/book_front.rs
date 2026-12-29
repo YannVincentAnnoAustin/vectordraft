@@ -41,6 +41,24 @@ fn jacket() -> Piece {
     }
 }
 
+/// The front of a bib with a narrow strap.
+fn bib() -> Piece {
+    Piece {
+        outline: Line {
+            nodes: vec![
+                Node::new((0.0, 14.0), (0.0, 14.0), (6.0, 14.0)),
+                Node::new((11.0, 0.0), (9.0, 9.0), (11.0, 0.0)),
+                Node::new((15.0, 1.5), (15.0, 1.5), (14.0, 11.0)),
+                Node::new((23.0, 21.0), (16.0, 20.0), (23.0, 21.0)),
+                Node::corner((21.0, 43.0)),
+                Node::corner((0.0, 43.0)),
+            ],
+            closed: true,
+        },
+        inner: vec![],
+    }
+}
+
 /// The middle of a back between an arched seam and a shaped centre.
 fn shaped() -> Piece {
     Piece {
@@ -77,6 +95,11 @@ fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Pie
 /// One of the pieces that are made from measures.
 fn measured(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Piece>, clicks: &[&[(usize, usize, f64)]]) -> Case {
     Case { group: "parts", ..case(kind, set, pieces, clicks) }
+}
+
+/// A facing along seams of one piece.
+fn lined(kind: &'static str, set: &'static [(&'static str, f64)], piece: Piece, clicks: &[(usize, usize, f64)]) -> Case {
+    Case { group: "lining", ..case(kind, set, vec![piece], &[clicks, &[]]) }
 }
 
 /// A pocket where it is put down on the front of the jacket.
@@ -163,6 +186,10 @@ fn cases() -> Vec<Case> {
         measured("cuff", &[("lap", 1.0), ("width", 9.0), ("corner", 1.5), ("buttons", 2.0)], vec![sleeve()], &[&[(0, 2, 0.5)]]),
         measured("cuffTurned", &[("lap", 1.0), ("width", 6.0), ("back", 7.0), ("links", 1.0)], vec![sleeve()], &[&[(0, 2, 0.5)]]),
         measured("band", &[("width", 4.3), ("lap", 7.0), ("elastic", 1.0), ("over", 18.0)], halves(), &[&[(0, 0, 0.5), (0, 3, 0.5), (1, 3, 0.5), (1, 0, 0.5)]]),
+        lined("facing", &[("pocket", 1.0), ("width", 8.0)], jacket(), &[(0, CENTRE, 0.4)]),
+        lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 1.0)], jacket(), &[(0, CENTRE, 0.4), (0, 0, 0.5)]),
+        lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 2.0), ("reach", 7.0)], jacket(), &[(0, CENTRE, 0.4)]),
+        Case { group: "lining", ..case("allInOne", &[("form", 1.0)], vec![bib()], &[&[(0, 0, 0.5)], &[(0, 2, 0.5)]]) },
         across("pleatPocket", &[
             ("pleats", 1.0),
             ("fold", 2.0),
