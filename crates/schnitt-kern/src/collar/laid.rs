@@ -27,13 +27,13 @@ const CLOSE: f64 = 1e-6;
 const BOW: f64 = 0.7;
 
 /// What the stand is higher at the centre back.
-pub(super) fn higher(stand: f64) -> f64 {
+pub(crate) fn higher(stand: f64) -> f64 {
     HIGHER * stand.min(1.0)
 }
 
 /// A neckline from `z` on the front edge to the neck's end `a`: straight first, then in a curve that runs
 /// `hollow` beside the straight line there. Also how far it is straight.
-pub(super) fn neckline(z: Point, a: Point, shoulder: Vec2, hollow: f64) -> (Line, f64) {
+pub(crate) fn neckline(z: Point, a: Point, shoulder: Vec2, hollow: f64) -> (Line, f64) {
     if hollow <= 0.0 {
         return (line([straight(z, a)]), z.distance(a));
     }
@@ -45,7 +45,7 @@ pub(super) fn neckline(z: Point, a: Point, shoulder: Vec2, hollow: f64) -> (Line
 
 /// How a back is laid on.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Lay {
+pub(crate) struct Lay {
     pub stand: f64,
     pub front_stand: f64,
     /// From the roll line to the outer edge at the shoulder.
@@ -69,7 +69,7 @@ impl Lay {
 }
 
 /// The lines of a collar on the front. Both halves run from the front to the centre back.
-pub(super) struct Laid {
+pub(crate) struct Laid {
     /// The seam from its front end to the shoulder, and on to the centre back.
     pub sewn: [Line; 2],
     pub roll: Option<[Line; 2]>,
@@ -86,7 +86,7 @@ pub(super) struct Laid {
 
 /// Lay `back` on at the front end of the shoulder for a collar along `neck`, which runs from the front to
 /// the neck's end at the shoulder.
-pub(super) fn lay(neck: &Line, shoulder: Vec2, back: &Body, m: &Lay) -> Result<Laid, CollarError> {
+pub(crate) fn lay(neck: &Line, shoulder: Vec2, back: &Body, m: &Lay) -> Result<Laid, CollarError> {
     let ((z, a), (start, _)) = first(neck).zip(last(neck)).zip(ends(neck)).ok_or(CollarError::NoRoom)?;
     let radius = z.distance(a);
     if m.stand > radius || m.wide <= 0.0 {
@@ -180,13 +180,13 @@ impl Laid {
 }
 
 /// The way through `b` from `a` to `c`: nearer to that of the shorter side.
-pub(super) fn through_way(a: Point, b: Point, c: Point) -> Vec2 {
+pub(crate) fn through_way(a: Point, b: Point, c: Point) -> Vec2 {
     let (u, v) = (b - a, c - b);
     (v.hypot() * u.normalize() + u.hypot() * v.normalize()).normalize()
 }
 
 /// The curve from `a` that comes to `b` along `v`, and leaves as it likes.
-pub(super) fn easy(a: Point, b: Point, v: Vec2) -> CubicBez {
+pub(crate) fn easy(a: Point, b: Point, v: Vec2) -> CubicBez {
     let near = b - a.distance(b) / 3.0 * v;
     CubicBez::new(a, a.lerp(near, 0.5), near, b)
 }
@@ -196,7 +196,7 @@ fn is_deep(kind: Kind) -> bool {
     matches!(kind, Kind::LongPoint | Kind::Sailor)
 }
 
-pub(super) fn laid(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
+pub(crate) fn laid(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
     let (mut body, mut behind) = (Body::new(front, set.get(F::Past))?, Body::new(back, 0.0)?);
     let wider = |b: &Body| -> Result<f64, CollarError> {
         Ok(if set.kind == Kind::Roof { b.shoulder_length()? - set.get(F::Keep) } else { set.get(F::Wider) })
@@ -272,20 +272,20 @@ fn part(what: What, laid: &Laid, set: &Settings, z: Point, more: f64) -> Result<
 
 /// The facing of the front as `body` is now: along the front edge, which goes straight down from `begins`,
 /// and up to the place `there` on the shoulder. `sewn` is the front's seam that takes the collar.
-pub(super) fn front_facing(body: &Body, begins: Point, there: Point, set: &Settings, sewn: &Line) -> Result<Part, CollarError> {
+pub(crate) fn front_facing(body: &Body, begins: Point, there: Point, set: &Settings, sewn: &Line) -> Result<Part, CollarError> {
     let edge = inner_edge(body, there, body.low_point().y, set.get(F::FacingWidth))?;
     faced(body, &edge, begins.midpoint(body.low_point()), sewn)
 }
 
 /// The inner edge of a front's facing, from the place `there` on the shoulder down to the hem at `low`.
-pub(super) fn inner_edge(body: &Body, there: Point, low: f64, width: f64) -> Result<Line, CollarError> {
+pub(crate) fn inner_edge(body: &Body, there: Point, low: f64, width: f64) -> Result<Line, CollarError> {
     let down = Vec2::new(0.0, 1.0);
     let edge = facing_edge(&body.outline, (Point::ZERO, down, low), Vec2::new(-1.0, 0.0), width, Some(there));
     edge.filter(|e| e.nodes.iter().any(|n| n.p.distance(there) < 1e-3)).ok_or(CollarError::NoFacing)
 }
 
 /// The part of the front beside `edge` that has the place `on` at its own edge.
-pub(super) fn faced(body: &Body, edge: &Line, on: Point, sewn: &Line) -> Result<Part, CollarError> {
+pub(crate) fn faced(body: &Body, edge: &Line, on: Point, sewn: &Line) -> Result<Part, CollarError> {
     let whole = Piece { outline: body.outline.clone(), inner: vec![] };
     let made = part_with(&whole, edge, on)?;
     let mut part = Part::new(What::FrontFacing, made.piece.outline, sewn.clone());
@@ -294,11 +294,11 @@ pub(super) fn faced(body: &Body, edge: &Line, on: Point, sewn: &Line) -> Result<
 }
 
 /// The way of the roll line between the neck, which leaves along `start`, and the seam it was turned to.
-pub(super) fn roll_way(start: Vec2, angle: f64) -> Vec2 {
+pub(crate) fn roll_way(start: Vec2, angle: f64) -> Vec2 {
     turned(start, -0.5 * angle.to_degrees())
 }
 
 /// The part of a line behind the place `cm` along it.
-pub(super) fn behind(of: &Line, cm: f64) -> Result<Line, CollarError> {
+pub(crate) fn behind(of: &Line, cm: f64) -> Result<Line, CollarError> {
     parted(of, cm).map(|[_, b]| b).ok_or(CollarError::NoRoom)
 }

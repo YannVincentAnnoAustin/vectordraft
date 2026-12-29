@@ -12,10 +12,10 @@ const LEVEL_BACK: f64 = 0.9;
 /// How far a chalice's seam runs straight at both ends (cm).
 const LEVEL_ENDS: f64 = 2.0;
 /// The way to the front.
-pub(super) const FRONT: Vec2 = Vec2::new(-1.0, 0.0);
+pub(crate) const FRONT: Vec2 = Vec2::new(-1.0, 0.0);
 
 /// The seam from the centre back to the centre front, `neck` long: level behind, and raised in front.
-pub(super) fn raised(neck: &Necks, raise: f64) -> Result<Line, CollarError> {
+pub(crate) fn raised(neck: &Necks, raise: f64) -> Result<Line, CollarError> {
     let whole = neck.front + neck.back;
     let level = LEVEL_BACK * neck.back;
     let of = |w: f64| {
@@ -38,13 +38,13 @@ fn falling(whole: f64, raise: f64) -> Result<Line, CollarError> {
 }
 
 /// `sewn` run on straight at its front end.
-pub(super) fn run_on(sewn: &Line, by: f64) -> Result<Line, CollarError> {
+pub(crate) fn run_on(sewn: &Line, by: f64) -> Result<Line, CollarError> {
     let ((_, on), end) = ends(sewn).zip(last(sewn)).ok_or(CollarError::NoRoom)?;
     Ok(if by > 0.0 { joined(&[sewn, &line([straight(end, end + by * on)])]) } else { sewn.clone() })
 }
 
 /// A strip `height` high over the seam `sewn`, which goes on by `overlap`. Its front corner is rounded.
-pub(super) fn strip(what: What, sewn: &Line, neck: &Necks, (height, overlap, reach): (f64, f64, f64)) -> Result<Part, CollarError> {
+pub(crate) fn strip(what: What, sewn: &Line, neck: &Necks, (height, overlap, reach): (f64, f64, f64)) -> Result<Part, CollarError> {
     let whole = run_on(sewn, overlap)?;
     let top = parallel(&backwards(&whole), height).ok_or(CollarError::NoRoom)?;
     let (Some(corner), Some(up)) = (top.nodes.first(), last(&top)) else { return Err(CollarError::NoRoom) };
@@ -56,14 +56,14 @@ pub(super) fn strip(what: What, sewn: &Line, neck: &Necks, (height, overlap, rea
 }
 
 /// Mark on the seam of `part` where shoulder and centre front meet it.
-pub(super) fn marks(part: &mut Part, neck: &Necks) -> Result<(), CollarError> {
+pub(crate) fn marks(part: &mut Part, neck: &Necks) -> Result<(), CollarError> {
     for (mark, far) in [(Mark::Shoulder, neck.back), (Mark::CentreFront, neck.back + neck.front)] {
         part.notches.push((mark, along(&part.sewn, far).ok_or(CollarError::NoRoom)?));
     }
     Ok(())
 }
 
-pub(super) fn stand(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
+pub(crate) fn stand(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
     let neck = necks(front, back, set)?;
     let sewn = if set.kind == Kind::Chalice { falling(neck.front + neck.back, set.get(F::Raise))? } else { raised(&neck, set.get(F::FrontRaise))? };
     let part = strip(What::Collar, &sewn, &neck, (set.get(F::Height), set.get(F::Overlap), set.get(F::Round)))?;

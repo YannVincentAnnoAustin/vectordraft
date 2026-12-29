@@ -21,7 +21,13 @@ fn kind(k: collar::Kind) -> Kind {
     let measure = |e: &collar::Entry| {
         let (least, most) = e.field.range();
         let unit = if e.field == collar::Field::Angle { Unit::Degrees } else { Unit::Cm };
-        let f = Field { key: e.field.key(), label: measure_name(e.field), entry: Entry::Number { unit, start: e.value, least, most }, with: None };
+        let f = Field {
+            key: e.field.key(),
+            label: measure_name(e.field),
+            entry: Entry::Number { unit, start: e.value, least, most },
+            with: None,
+            starts: None,
+        };
         match e.part.map(Tick::key).filter(|t| ticks.contains(t)) {
             Some(tick) => f.with(tick, 1),
             None => f,
@@ -30,7 +36,7 @@ fn kind(k: collar::Kind) -> Kind {
     let tick = |(t, on): &(Tick, bool)| Field::tick(t.key(), tick_name(*t), *on);
     let fields = k.ticks().iter().map(tick).chain(k.fields().iter().map(measure)).collect();
     let asks = vec![Ask::one(Pick::Seam, "Neck of the front"), Ask::one(Pick::Seam, "Neck of the back")];
-    Kind { key: k.key(), label, chapter, about, asks, fields }
+    more::with_forms(Kind { key: k.key(), label, chapter, about, asks, fields })
 }
 
 fn named(k: collar::Kind) -> (&'static str, &'static str, &'static str) {

@@ -28,14 +28,20 @@ pub fn show(name: &str, input: &Input, made: &Outcome) {
         let b = g.piece.outline.to_path().bounding_box();
         let dx = if i == 0 { 0.0 } else { right + 4.0 - b.x0 };
         draw(&g.piece.outline, dx, "fill=\"#eee\" stroke=\"#888\" stroke-width=\"0.1\"");
-        g.piece.inner.iter().for_each(|l| drop(draw(l, dx, "fill=\"none\" stroke=\"#aaa\" stroke-width=\"0.08\"")));
+        g.piece.inner.iter().for_each(|l| {
+            let _ = draw(l, dx, "fill=\"none\" stroke=\"#aaa\" stroke-width=\"0.08\"");
+        });
         let mut wide = b.x1;
         for c in made.changes.iter().filter(|c| c.piece == i) {
             if let Some(l) = &c.outline {
                 wide = wide.max(draw(l, dx, "fill=\"#cfe3ff\" fill-opacity=\"0.5\" stroke=\"#06c\" stroke-width=\"0.18\"").x1 - dx);
             }
-            c.inner.iter().flatten().for_each(|l| drop(draw(&l.line, dx, "fill=\"none\" stroke=\"#06c\" stroke-width=\"0.08\"")));
-            c.lines.iter().for_each(|l| drop(draw(&l.line, dx, style(l.look))));
+            c.inner.iter().flatten().for_each(|l| {
+                let _ = draw(&l.line, dx, "fill=\"none\" stroke=\"#06c\" stroke-width=\"0.08\"");
+            });
+            c.lines.iter().for_each(|l| {
+                let _ = draw(&l.line, dx, style(l.look));
+            });
             c.notches.iter().for_each(|p| texts.push((p.x + dx, p.y, "+".to_owned())));
         }
         right = wide + dx;
@@ -44,7 +50,9 @@ pub fn show(name: &str, input: &Input, made: &Outcome) {
         let b = p.outline.to_path().bounding_box();
         let dx = right + 4.0 - b.x0;
         draw(&p.outline, dx, "fill=\"#ffe3dc\" stroke=\"#c20\" stroke-width=\"0.18\"");
-        p.lines.iter().for_each(|l| drop(draw(&l.line, dx, style(l.look))));
+        p.lines.iter().for_each(|l| {
+            let _ = draw(&l.line, dx, style(l.look));
+        });
         p.notches.iter().for_each(|n| texts.push((n.x + dx, n.y, "+".to_owned())));
         let fold = if p.fold { " im Bruch" } else { "" };
         texts.push((b.x0 + dx, b.y0 - 0.6, format!("{} {}x{fold}", p.name, p.count)));

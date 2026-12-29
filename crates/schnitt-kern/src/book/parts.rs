@@ -24,7 +24,7 @@ fn kind(k: made::Kind) -> Kind {
             made::Unit::Flag => Entry::Tick(m.start > 0.5),
         };
         let with = matches!(m.key, "over" | "shorter").then_some(("elastic", 1));
-        Field { key: m.key, label: m.label, entry, with }
+        Field { key: m.key, label: m.label, entry, with, starts: None }
     };
     let (chapter, about) = said(k);
     Kind { key: k.key(), label: k.label(), chapter, about, asks, fields: k.measures().iter().map(field).collect() }

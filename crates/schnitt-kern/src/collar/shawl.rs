@@ -16,15 +16,15 @@ const ON: f64 = 1e-3;
 
 /// The part behind the neck: its seam from the shoulder to the centre back, the way that arrives there,
 /// and the way along the centre back to the outer edge.
-struct Behind {
-    seam: Line,
-    arrives: Vec2,
-    out: Vec2,
+pub(crate) struct Behind {
+    pub seam: Line,
+    pub arrives: Vec2,
+    pub out: Vec2,
 }
 
 impl Behind {
     /// `neck` long, from `a` on along `up` and swung out by `swing` at its end.
-    fn new(a: Point, up: Vec2, neck: f64, swing: f64) -> Result<Self, CollarError> {
+    pub fn new(a: Point, up: Vec2, neck: f64, swing: f64) -> Result<Self, CollarError> {
         if swing > neck {
             return Err(CollarError::NoRoom);
         }
@@ -36,26 +36,49 @@ impl Behind {
         Ok(Self { seam, arrives: to(1.5), out: left(to(1.5)) })
     }
 
-    fn end(&self) -> Point {
+    pub fn end(&self) -> Point {
         last(&self.seam).unwrap_or_default()
     }
 }
 
 /// The front with the collar whose outer edge runs from the front edge to the centre back.
-fn attach(body: &mut Body, overlap: f64, outer: &Line, behind: &Behind) -> Result<(), CollarError> {
+pub(crate) fn attach(body: &mut Body, overlap: f64, outer: &Line, behind: &Behind) -> Result<(), CollarError> {
     let top = last(outer).ok_or(CollarError::NoRoom)?;
     let whole = joined(&[outer, &line([straight(top, behind.end())]), &backwards(&behind.seam)]);
     body.rebuild(overlap, &whole, outer.segments() + 1)
 }
 
-fn facing(body: &Body, z: Point, there: Point, set: &Settings, (behind, top): (&Behind, Point)) -> Result<Part, CollarError> {
+pub(crate) fn facing(body: &Body, z: Point, there: Point, set: &Settings, (behind, top): (&Behind, Point)) -> Result<Part, CollarError> {
     let mut part = front_facing(body, z, there, set, &backwards(&behind.seam))?;
     part.centre = Some(Line::polyline([behind.end(), top]));
     part.notches.push((Mark::CentreBack, behind.end()));
     Ok(part)
 }
 
-pub(super) fn shawl(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
+/// The outer edge of a shawl collar from `z` on the front edge over its widest place to the centre back. The fold
+/// runs along `up` to `over` and ends at `fold`; `more` makes it larger.
+pub(crate) fn edge(
+    z: Point,
+    (over, up): (Point, Vec2),
+    (fold, behind): (Point, &Behind),
+    [fall, down, width]: [f64; 3],
+    corner: bool,
+    more: f64,
+) -> Line {
+    let top = fold + (fall + more) * behind.out;
+    let wide = over - down * up + (width + more) * left(up);
+    let far = z.distance(wide);
+    if corner {
+        // Out from the edge in a full curve, a corner, and on to the centre back.
+        let leaves = left(up) + 0.3 * up;
+        line([CubicBez::new(z, z + 0.4 * far * leaves, wide - 0.4 * far * up, wide), easy(wide, top, behind.arrives)])
+    } else {
+        let along = through_way(z, wide, top);
+        line([arc(z, Vec2::new(0.0, -1.0), wide, along), arc(wide, along, top, behind.arrives)])
+    }
+}
+
+pub(crate) fn shawl(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
     let mut body = Body::new(front, 0.0)?;
     body.deepen(set.get(F::Wider), 0.0)?;
     let (neck, new_back) = one_neck(back, set.get(F::Wider), set.get(F::LowerBack), 0.0)?;
@@ -71,19 +94,8 @@ pub(super) fn shawl(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<M
     let up = (over - z).normalize();
     let behind = Behind::new(a, up, neck, set.get(F::Spring))?;
     let fold = behind.end() + (stand + higher(stand)) * behind.out;
-    let outer = |more: f64| {
-        let top = fold + (set.get(F::Fall) + more) * behind.out;
-        let wide = over - set.get(F::Down) * up + (set.get(F::Width) + more) * left(up);
-        let far = z.distance(wide);
-        if set.has(Tick::Corner) {
-            // Out from the edge in a full curve, a corner, and on to the centre back.
-            let leaves = left(up) + 0.3 * up;
-            line([CubicBez::new(z, z + 0.4 * far * leaves, wide - 0.4 * far * up, wide), easy(wide, top, behind.arrives)])
-        } else {
-            let along = through_way(z, wide, top);
-            line([arc(z, Vec2::new(0.0, -1.0), wide, along), arc(wide, along, top, behind.arrives)])
-        }
-    };
+    let sizes = [set.get(F::Fall), set.get(F::Down), set.get(F::Width)];
+    let outer = |more: f64| edge(z, (over, up), (fold, &behind), sizes, set.has(Tick::Corner), more);
     let roll = if stand > 0.0 { line([straight(z, over), arc(over, up, fold, behind.arrives)]) } else { line([straight(z, over)]) };
     let (plain, more) = (outer(0.0), if set.has(Tick::Upper) { set.get(F::Roll) } else { 0.0 });
     let mut larger = body.clone();
@@ -101,7 +113,7 @@ pub(super) fn shawl(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<M
     Ok(Made { parts, front: Some(new), back: new_back, necks: [front_neck, neck] })
 }
 
-pub(super) fn standing(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
+pub(crate) fn standing(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
     let mut body = Body::new(front, 0.0)?;
     body.deepen(set.get(F::Wider), 0.0)?;
     let (neck, new_back) = one_neck(back, set.get(F::Wider), set.get(F::LowerBack), 0.0)?;
@@ -128,7 +140,7 @@ pub(super) fn standing(front: Half<'_>, back: Half<'_>, set: &Settings) -> Resul
 /// Open the collar's edge at `at` by `cm` to the nearest dart, which closes by as much. The part with the
 /// place `stays` on its edge stays; the turn of the other one is returned. The gap is filled with cloth.
 /// The darts are those of the piece `of` without its collar, whose corner at the neck would look like one.
-pub(super) fn open(body: &mut Body, of: Half<'_>, at: Point, cm: f64, stays: Point) -> Result<Affine, CollarError> {
+pub(crate) fn open(body: &mut Body, of: Half<'_>, at: Point, cm: f64, stays: Point) -> Result<Affine, CollarError> {
     if cm <= 0.0 {
         return Ok(Affine::IDENTITY);
     }

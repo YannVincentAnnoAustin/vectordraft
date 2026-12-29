@@ -105,11 +105,16 @@ pub struct Field {
     pub entry: Entry,
     /// It only matters while this tick is on, or this choice stands at that number.
     pub with: Option<(&'static str, usize)>,
+    /// What it starts with for each number of this choice; `entry` says what for one that is not among them.
+    pub starts: Option<(&'static str, &'static [f64])>,
 }
 
 impl Field {
+    /// For [`Self::with`]: whatever the choice stands at but its first one.
+    pub const NOT_FIRST: usize = usize::MAX;
+
     pub const fn number(key: &'static str, label: &'static str, unit: Unit, start: f64, least: f64, most: f64) -> Self {
-        Self { key, label, entry: Entry::Number { unit, start, least, most }, with: None }
+        Self { key, label, entry: Entry::Number { unit, start, least, most }, with: None, starts: None }
     }
 
     pub const fn cm(key: &'static str, label: &'static str, start: f64, least: f64, most: f64) -> Self {
@@ -121,17 +126,24 @@ impl Field {
     }
 
     pub const fn tick(key: &'static str, label: &'static str, on: bool) -> Self {
-        Self { key, label, entry: Entry::Tick(on), with: None }
+        Self { key, label, entry: Entry::Tick(on), with: None, starts: None }
     }
 
     pub const fn choice(key: &'static str, label: &'static str, all: &'static [(&'static str, &'static str)]) -> Self {
-        Self { key, label, entry: Entry::Choice(all), with: None }
+        Self { key, label, entry: Entry::Choice(all), with: None, starts: None }
     }
 
     /// Shown only while the tick `key` is on (`at` 1), or the choice `key` stands at `at`.
     #[must_use]
     pub const fn with(mut self, key: &'static str, at: usize) -> Self {
         self.with = Some((key, at));
+        self
+    }
+
+    /// It starts with the number of `all` that the choice `key` stands at, so that a choice can bring its measures.
+    #[must_use]
+    pub const fn starting(mut self, key: &'static str, all: &'static [f64]) -> Self {
+        self.starts = Some((key, all));
         self
     }
 
@@ -175,7 +187,10 @@ impl Kind {
 
     /// Does `field` matter with `values`?
     pub fn shows(&self, field: &Field, values: &Values) -> bool {
-        field.with.is_none_or(|(key, at)| self.field(key).is_some_and(|f| values.get(f).round() == at as f64))
+        field.with.is_none_or(|(key, at)| {
+            let stands = self.field(key).map(|f| values.get(f).round());
+            stands.is_some_and(|v| if at == Field::NOT_FIRST { v != 0.0 } else { v == at as f64 })
+        })
     }
 }
 
@@ -185,7 +200,17 @@ pub struct Values(Vec<(&'static str, f64)>);
 
 impl Values {
     pub fn get(&self, field: &Field) -> f64 {
-        self.0.iter().find(|(k, _)| *k == field.key).map_or_else(|| field.start(), |(_, v)| *v)
+        self.set_to(field.key).unwrap_or_else(|| self.start(field))
+    }
+
+    fn set_to(&self, key: &str) -> Option<f64> {
+        self.0.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
+    }
+
+    /// What `field` starts with where the choice it follows stands.
+    fn start(&self, field: &Field) -> f64 {
+        let own = field.starts.and_then(|(key, all)| all.get(self.set_to(key).unwrap_or(0.0).round().max(0.0) as usize));
+        own.map_or_else(|| field.start(), |v| field.clamped(*v))
     }
 
     pub fn set(&mut self, field: &Field, v: f64) {
