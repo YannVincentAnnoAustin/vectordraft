@@ -145,6 +145,8 @@ fn a_princess_seam_has_equal_sides() {
                 let out = work("princess", &[&p], vec![vec![dart.clone()], vec![edge(&p, by, x, y)], vec![]], &[("beside", beside)]).unwrap();
                 sound(&out);
                 assert_eq!(out.parts.len(), 2);
+                let names: Vec<_> = out.parts.iter().map(|p| p.name.as_str()).collect();
+                assert!(names.contains(&"Teil Mitte") && names.contains(&"Teil Seite"), "{names:?}");
                 alike(&out, "Seam on the first part", "Seam on the second part");
             }
         }

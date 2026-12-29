@@ -316,8 +316,12 @@ impl BookTool {
         asks.get(i).map(|a| (i, *a))
     }
 
-    fn click(&mut self, cx: &ToolContext, p: Point) -> Vec<Action> {
+    /// The click at `p`, with `more` (Shift) for another one of what was clicked last.
+    fn click(&mut self, cx: &ToolContext, p: Point, more: bool) -> Vec<Action> {
         self.refresh(cx);
+        if more {
+            self.go_back(cx);
+        }
         let Some((i, ask)) = self.now(&self.state.borrow()) else { return vec![] };
         let Some(hit) = self.hit(cx, ask.what, p) else {
             let what = match ask.what {
@@ -329,6 +333,7 @@ impl BookTool {
             return vec![Action::Status(what.into())];
         };
         let count = self.kind().map_or(0, |k| k.asks.len());
+        let goes_on = self.goes_on(i);
         let state = self.state.get_mut();
         let Some(all) = state.taken.get_mut(i) else { return vec![] };
         let same = |k: &Kept| match (k.click, hit.click) {
@@ -345,13 +350,32 @@ impl BookTool {
                 all.pop();
             }
             all.push(hit);
-            if all.len() >= ask.most && i + 1 < count {
+            if (all.len() >= ask.most || goes_on) && i + 1 < count {
                 state.now = i + 1;
             }
         }
         state.revision = None;
         self.refresh(cx);
         vec![Action::Status(String::new())]
+    }
+
+    /// Is one click enough for the ask `i`, and the next one is waiting for its first?
+    fn goes_on(&self, i: usize) -> bool {
+        let next = self.kind().and_then(|k| k.asks.get(i + 1)).is_some_and(|a| a.least > 0);
+        next && self.state.borrow().taken.get(i + 1).is_none_or(Vec::is_empty)
+    }
+
+    /// The ask before is the next one again when it takes more and nothing was clicked since.
+    fn go_back(&mut self, cx: &ToolContext) {
+        let Some((i, _)) = self.now(&self.state.borrow()).filter(|(i, _)| *i > 0) else { return };
+        let before = self.kind().and_then(|k| k.asks.get(i - 1)).map_or(0, |a| a.most);
+        let state = self.state.get_mut();
+        let has = |i: usize| state.taken.get(i).map_or(0, Vec::len);
+        if has(i) == 0 && has(i - 1) > 0 && has(i - 1) < before {
+            state.now = i - 1;
+            state.revision = None;
+            self.refresh(cx);
+        }
     }
 
     fn back(&mut self) {
@@ -418,7 +442,7 @@ impl Tool for BookTool {
                 self.hover = Some(ev.pos);
                 vec![]
             }
-            PointerKind::Down => self.click(cx, ev.pos),
+            PointerKind::Down => self.click(cx, ev.pos, ev.mods.shift),
             _ => vec![],
         }
     }

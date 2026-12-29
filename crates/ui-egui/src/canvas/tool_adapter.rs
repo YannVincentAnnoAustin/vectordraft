@@ -1328,11 +1328,12 @@ fn released_with(app: &mut VectorcraftApp) {
     }
 }
 
-/// A press at `pos` in document `index` with tool `tool` (a selection tool) inside an artboard makes it that
+/// A press at `pos` in document `index` with tool `tool` (a selection or pattern-cutting tool) inside an artboard makes it that
 /// document's active one, as the Artboard tool's does: Paste in Place and in Front or Back then paste onto it, Align
 /// to Artboard aligns to it, and All on Active Artboard selects on it.
 fn pressed_with(app: &mut VectorcraftApp, index: Option<usize>, pos: Point, tool: &str) {
-    if !vectorcraft_tools::catalog::is_selection_tool(tool) {
+    let cuts = vectorcraft_tools::schnitt::TOOLS.iter().any(|t| t.id == tool);
+    if !cuts && !vectorcraft_tools::catalog::is_selection_tool(tool) {
         return;
     }
     app.sync_views();

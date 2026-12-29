@@ -186,11 +186,13 @@ fn look_rows() -> Vec<Param> {
 fn values(p: &LineProfile) -> Map<String, Value> {
     let pattern = p.look.dash.as_ref().map(|d| d.pattern.as_slice()).unwrap_or_default();
     let dash = pattern.first().copied().unwrap_or(6.0);
+    // As the command and the rows have them.
+    let id = |v: &Value| v.as_str().unwrap_or_default().to_lowercase();
     let v = json!({
         "color": p.look.color.to_hex(), "width": p.look.width, "dashed": !pattern.is_empty(), "dash": dash,
         // A dash alone is as long as its gap.
         "gap": pattern.get(1).copied().unwrap_or(if pattern.is_empty() { 4.0 } else { dash }),
-        "cap": p.look.cap, "join": p.look.join,
+        "cap": id(&json!(p.look.cap)), "join": id(&json!(p.look.join)),
     });
     v.as_object().cloned().unwrap_or_default()
 }

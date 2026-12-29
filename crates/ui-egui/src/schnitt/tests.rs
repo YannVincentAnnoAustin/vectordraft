@@ -407,9 +407,9 @@ fn a_press_on_a_loose_draft_goes_on_on_a_copy_of_its_pieces() {
     // The next press belongs to the tool, and the draft stayed as it was.
     let doc = app.session.active().unwrap().doc.clone();
     before.walk(|n| assert!(n.path_data().is_none() || doc.node(n.id).unwrap().path_data() == n.path_data()));
-    send(&mut app, PointerKind::Down, at(40.0, 40.0));
+    send(&mut app, PointerKind::Down, at(40.0, 40.0) + by);
     assert_eq!(app.session.active().unwrap().doc.artboards.len(), 2);
-    send(&mut app, PointerKind::Up, at(40.0, 40.0));
+    send(&mut app, PointerKind::Up, at(40.0, 40.0) + by);
 
     // Undone, the view is back at the draft.
     app.run("tool.select", json!({ "tool": "selection" })).unwrap();
@@ -596,4 +596,19 @@ fn a_piece_is_picked_by_its_lines_or_as_a_whole() {
     assert_eq!(panel.app().session.tool_options()["pick"], "whole");
     assert_eq!(panel.app().session.tool_options()["picked"], 0);
     assert!(!panel.shows("Right-click every further line. A right-click on a picked line takes it off again."));
+}
+
+/// The part clicked last is what the export, the layout and the cloth look at.
+#[test]
+fn a_press_on_a_piece_makes_its_artboard_the_active_one() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("file.new", json!({ "width": "50 cm", "height": "50 cm", "units": "Centimeters" })).unwrap();
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("tool.select", json!({ "tool": "schnittCollar" })).unwrap();
+    app.sync_views();
+    let rect = app.session.active().unwrap().doc.artboards[1].rect;
+    app.view_mut().unwrap().artboard = 0;
+    send(&mut app, PointerKind::Down, rect.center());
+    assert_eq!(app.view().unwrap().artboard, 1);
 }

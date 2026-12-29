@@ -419,8 +419,8 @@ Ohne Klick zeichnet das Programm aus den Maßen im Fenster. Klickst du Nähte an
 
 Klicke jede Naht nahe dem Ende an, an dem das Messen beginnen soll (in der Mitte geklickt gilt das obere Ende).
 
-- **Zwei Nähte vergleichen:** Nähte der ersten Seite, dann der zweiten anklicken; du siehst Längen, Unterschied und Knipse. Mit dem Haken werden die Knipse der ersten Seite auf die zweite übertragen.
-- **Knipse gleichmäßig auf zwei Nähte:** Erste Seite, zweite Seite, Anzahl wählen. Gemessen wird wie beim Vergleichen.
+- **Zwei Nähte vergleichen:** Erst die Naht der einen Seite anklicken, dann die der anderen. Besteht eine Seite aus mehreren Nähten, nimmst du die weiteren mit Umschalt+Klick dazu. Du siehst Längen, Unterschied und Knipse. Mit dem Haken werden die Knipse der ersten Seite auf die zweite übertragen.
+- **Knipse gleichmäßig auf zwei Nähte:** Erste Seite, zweite Seite (weitere Nähte mit Umschalt+Klick), Anzahl wählen. Gemessen wird wie beim Vergleichen.
 - **Naht messen und knipsen:** Naht anklicken, dann Abstand oder Anzahl Teile wählen.
 - **Ringsum prüfen:** Alle Nähte von Halsloch, Armloch oder Taille anklicken. Ein Klick nimmt auch den Teil hinter einem Abnäher mit.
 
@@ -449,7 +449,7 @@ Hier machst du aus einem fertigen Modell andere Größen. Fertig heißt: Teilung
 
 ### Andere Größen
 
-Gib die Größe deiner Teile an und wie viele Größen kleiner und größer du willst. Du bekommst alle Teile je Größe neu, einzeln oder als Linien ineinander, und dein Modell bleibt, wie es ist.
+Gib die Größe deiner Teile an und wie viele Größen kleiner und größer du willst. Du bekommst alle Teile je Größe neu, einzeln oder als Linien ineinander, und dein Modell bleibt, wie es ist. Die neuen Teile kommen auf eine eigene Zeichenfläche, jede Größe in einer eigenen Reihe.
 
 ### Auf andere Maße bringen
 

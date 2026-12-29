@@ -356,7 +356,7 @@ fn beside_tip(piece: &Piece, plan: &Plan, line: &Line, (tip, own): (Point, Vec<O
 }
 
 /// The parts of a made seam, with what is to be told about them.
-fn told(base: &Base<'_>, made: Made) -> Res<Outcome> {
+fn told(base: &Base<'_>, made: Made, names: [String; 2]) -> Res<Outcome> {
     let mut out = Outcome::default();
     if made.halves.iter().any(|h| crosses_itself(&h.outline)) {
         return Err(super::super::NO_ROOM.into());
@@ -364,8 +364,7 @@ fn told(base: &Base<'_>, made: Made) -> Res<Outcome> {
     let mut ways = turns(made.tip, &made.darts);
     ways.truncate(24);
     let back = |p: Point| ways.iter().map(|by| *by * p).collect::<Vec<_>>();
-    let outlines = made.halves.each_ref().map(|h| h.outline.clone());
-    for ((h, name), label) in made.halves.iter().zip(names(&outlines)).zip(["Seam on the first part", "Seam on the second part"]) {
+    for ((h, name), label) in made.halves.iter().zip(names).zip(["Seam on the first part", "Seam on the second part"]) {
         let lines = h.inner.iter().flat_map(|l| on_cloth(l, &h.outline)).map(kept).collect();
         out.parts.push(base.part(name, h.outline.clone(), lines, &back));
         // The little dart is sewn first: what it takes up is no part of the seam.
@@ -393,7 +392,24 @@ pub fn hide(w: &Work<'_>) -> Res<Outcome> {
     let base = Base::new(w, t.piece, &drawn)?;
     let line = drawn.into_iter().next().ok_or(super::super::NO_ROOM)?;
     let plan = Plan { line, into: None, near: w.get("near"), round: w.get("round") };
-    told(&base, seam_over(&base.piece, &plan)?)
+    let made = seam_over(&base.piece, &plan)?;
+    let names = by_place(&made);
+    told(&base, made, names)
+}
+
+/// The parts by how they lie.
+fn by_place(made: &Made) -> [String; 2] {
+    names(&made.halves.each_ref().map(|h| h.outline.clone())).try_into().unwrap_or_default()
+}
+
+/// The part with the centre of the piece and the one beside it, else by how they lie.
+fn by_centre(outline: &Line, made: &Made) -> [String; 2] {
+    let Some((p, _)) = centre(outline) else { return by_place(made) };
+    match made.halves.each_ref().map(|h| crate::shape::inside(&h.outline.to_path(), p)) {
+        [true, false] => ["Teil Mitte", "Teil Seite"].map(str::to_owned),
+        [false, true] => ["Teil Seite", "Teil Mitte"].map(str::to_owned),
+        _ => by_place(made),
+    }
 }
 
 /// A seam from a place on the edge over the bust point and on down.
@@ -406,7 +422,9 @@ pub fn princess(w: &Work<'_>) -> Res<Outcome> {
     let piece = &base.piece;
     let dart = dart_near(piece, d.at)?;
     let plan = course(piece, &dart, s.at, w.taken(2).map(|(t, _)| t.at), (0.01 * w.get("curve"), w.get("beside")))?;
-    told(&base, seam_over(piece, &Plan { round: if w.get("beside") > 0.0 { 0.0 } else { w.get("round") }, ..plan })?)
+    let made = seam_over(piece, &Plan { round: if w.get("beside") > 0.0 { 0.0 } else { w.get("round") }, ..plan })?;
+    let names = by_centre(&piece.outline, &made);
+    told(&base, made, names)
 }
 
 /// The first place where a ray from `p` meets the edge.

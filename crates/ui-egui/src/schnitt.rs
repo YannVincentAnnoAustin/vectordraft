@@ -244,6 +244,9 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
             _ => {}
         }
     }
+    if matches!(id, "edit.undo" | "edit.redo") {
+        app.session.forget_tool_said();
+    }
     if id == "edit.undo" {
         draft::undone(app);
     }

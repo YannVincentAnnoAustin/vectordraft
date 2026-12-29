@@ -115,7 +115,13 @@ fn asks(ui: &mut Ui, kind: &Kind, o: &Value) -> Option<Value> {
         }
     }
     let now = o["ask"].as_u64().and_then(|i| usize::try_from(i).ok()).and_then(|i| kind.asks.get(i));
-    if now.is_some_and(|a| a.most > 1) {
+    let at = o["ask"].as_u64().and_then(|i| usize::try_from(i).ok()).unwrap_or_default();
+    let waits = kind.asks.get(at + 1).is_some_and(|a| a.least > 0);
+    if now.is_some_and(|a| a.most > 1) && waits
+        || at > 0 && kind.asks.get(at - 1).is_some_and(|a| a.most > 1) && kind.asks.get(at).is_some_and(|a| a.least > 0)
+    {
+        Text::new(tl!("One click each. With Shift you take several seams for the same side.")).show(ui);
+    } else if now.is_some_and(|a| a.most > 1) {
         Text::new(tl!("Click as many as you need. A click on one of them again lets it go.")).show(ui);
     } else if now.is_some_and(|a| a.what == Pick::Edge) {
         Text::new(tl!("Near a corner the click catches on the corner.")).show(ui);

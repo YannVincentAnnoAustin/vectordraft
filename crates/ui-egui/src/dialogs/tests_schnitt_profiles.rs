@@ -123,6 +123,13 @@ fn the_list_changes_renames_resets_and_deletes_profiles() {
     choose(&mut app, "Manage Line Profiles…");
     // It opens on the profile of the selection.
     assert_eq!((fields(&app)["selected"].clone(), fields(&app)["dashed"].clone()), (json!("Naht"), json!(false)));
+    // The ends and corners are as the rows and the command have them.
+    let known = |v: &Value, all: &[&str]| v.as_str().is_some_and(|v| all.contains(&v));
+    assert!(
+        known(&fields(&app)["cap"], &["butt", "round", "square"]) && known(&fields(&app)["join"], &["miter", "round", "bevel"]),
+        "{}",
+        fields(&app)
+    );
     edit(&mut app, "width", json!(2.5));
     edit(&mut app, "dashed", json!(true));
     edit(&mut app, "name", json!("Saum"));

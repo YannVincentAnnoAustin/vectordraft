@@ -13786,3 +13786,99 @@ file-filter	Applications	Anwendungen
 @msg	Compare the side seam with that of the front, and even out the waist across it	Vergleiche die Seitennaht mit der des Vorderteils und gleiche die Taille darüber aus
 @msg	The dart is deep: close only a part of it to the armhole and take the rest off at the side	Der Abnäher ist tief: Lege nur einen Teil zum Armloch zu und nimm den Rest an der Seite weg
 @msg	there is no pattern piece on this artboard: click a piece, or the artboard they lie on	Auf dieser Zeichenfläche ist kein Schnittteil: Klicke ein Teil an oder die Zeichenfläche, auf der die Teile liegen
+	Save Changes to File Automatically	Änderungen automatisch in der Datei speichern
+	Use Profile Defaults	Standardwerte des Profils verwenden
+	Cut…	Mit Plotter schneiden …
+	Cutting	Schneiden mit Plotter
+	Concept to Vector…	Entwurf in Vektoren …
+	Concept to Vector	Entwurf in Vektoren
+	Show Missing Links	Fehlende Verknüpfungen einblenden
+	Hide Missing Links	Fehlende Verknüpfungen ausblenden
+	Show Curvature Comb	Krümmungskamm einblenden
+	Hide Curvature Comb	Krümmungskamm ausblenden
+	Create Font…	Schriftart erstellen …
+	Production Preflight	Prüfung vor dem Druck
+	Repeater	Wiederholer
+	SVG Source	SVG-Quelltext
+	Swatch Strip	Farbfelderleiste
+	Browse…	Durchsuchen …
+	[Custom]	[Eigene]
+	Add Artboard Guides	Hilfslinien an der Zeichenfläche hinzufügen
+	Add Inscribed Circle	Inkreis hinzufügen
+	Add Registration Marks	Passermarken hinzufügen
+	Centerline…	Mittellinie …
+	Create Font Sheet	Schriftmuster erstellen
+	Create Screen Print Marks	Marken für Siebdruck erstellen
+	Edit Points Only	Nur Punkte bearbeiten
+	Export All Open Documents	Alle geöffneten Dokumente exportieren
+	Flood Fill Artboards	Zeichenflächen ganz füllen
+	Group by Row	Nach Reihen gruppieren
+	Hairline Slivers…	Haarfeine Splitter …
+	Make Numbers Sequence…	Zahlenfolge erstellen …
+	Make…	Erstellen …
+	Mark Bounds of Each	Begrenzung jedes Objekts markieren
+	Match Objects	Objekte angleichen
+	Offset Objects	Objekte versetzen
+	Randomize Fill Colors	Flächenfarben zufällig verteilen
+	Release All Containers…	Alle Behälter zurückwandeln …
+	Smart Connector	Verbindungslinie
+	Step and Repeat…	Versetzt wiederholen …
+	ASCII	ASCII
+	Binary	Binär
+	All Layers	Alle Ebenen
+	Visible Layers	Sichtbare Ebenen
+	Visible & Printable Layers	Sichtbare und druckbare Ebenen
+	Color Bars	Farbkontrollstreifen
+	Complete	Vollständig
+	Composite	Unsepariert
+	Subset	Untergruppe
+	Custom Scale	Eigene Skalierung
+	Do Not Scale	Nicht skalieren
+	Fit to Page	An Seite anpassen
+	Ignore Artboards	Zeichenflächen ignorieren
+	Data Format:	Datenformat:
+	Down (right reading)	Unten (seitenrichtig)
+	Up (right reading)	Oben (seitenrichtig)
+	Landscape (flipped)	Querformat (gespiegelt)
+	Portrait (flipped)	Hochformat (gespiegelt)
+	Language level:	Sprachebene:
+	Negative	Negativ
+	Positive	Positiv
+	Page Information	Seiteninformationen
+	Placement	Platzierung
+	PPD:	PPD:
+	PostScript	PostScript
+	PostScript Printer Descriptions	PostScript-Druckerbeschreibungen
+	Printer's Marks Type:	Art der Druckermarken:
+	Registration Marks	Passermarken
+	Trim Marks	Schnittmarken
+	Trim Mark Weight:	Stärke der Schnittmarken:
+	Separations	Farbauszüge
+	Simulate	Simulieren
+	Tile Imageable Areas	Druckbare Bereiche aufteilen
+	lpi	lpi
+	Checking linked artwork before printing.	Verknüpfte Bilder werden vor dem Drucken geprüft.
+	Could not verify linked artwork. Try Print again.	Verknüpfte Bilder konnten nicht geprüft werden. Bitte noch einmal drucken.
+	Finding printers. PDF File and Done are available.	Drucker werden gesucht. PDF-Datei und Fertig gehen schon.
+	Linked artwork changed. Review the updated preview before printing.	Verknüpfte Bilder haben sich geändert. Bitte die neue Vorschau vor dem Drucken ansehen.
+	Print preview updated after linked artwork changed.	Die Vorschau zeigt jetzt die geänderten Bilder.
+	Printer marks are temporarily unavailable in the preview.	Druckermarken fehlen gerade in der Vorschau.
+	Printers are ready. Selected printer: {printer}.	Drucker sind bereit. Gewählt: {printer}.
+	Return to the original drawing to print it	Zum Drucken zur ursprünglichen Zeichnung zurückkehren
+	Review the updated preview before printing.	Bitte die neue Vorschau vor dem Drucken ansehen.
+	Send PDF directly (bypass driver)	PDF direkt senden (ohne Treiber)
+	The Print Tiling tool placed the pages (uncheck to place them with the placement again)	Das Druckaufteilungs-Werkzeug hat die Seiten gesetzt (ausschalten, um wieder die Platzierung zu nehmen)
+	These apply when the Printer is PostScript File.	Gilt nur, wenn als Drucker die PostScript-Datei gewählt ist.
+	One click each. With Shift you take several seams for the same side.	Je ein Klick. Mit Umschalt+Klick nimmst du mehrere Nähte für dieselbe Seite.
+	anchor	Ankerpunkt
+	center	Mitte
+	path	Pfad
+	align	bündig
+	intersect	Schnittpunkt
+	tangent	Tangente
+	artboard	Zeichenfläche
+	bleed	Anschnitt
+	guide	Hilfslinie
+	glyph	Glyphe
+	last location	letzte Stelle
+	perpendicular	rechtwinklig

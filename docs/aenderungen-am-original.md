@@ -227,6 +227,8 @@ Funktion braucht nur einen Eintrag im Ordner `book/` und ihre deutschen Texte. D
 | `crates/tools/src/catalog.rs`, `option_check.rs` | Beschreibungen und Prüfung der Werte für die elf neuen Werkzeuge. |
 | `crates/engine/src/tooling.rs`, `crates/mcp/src/headless.rs`, `crates/ui-egui/src/canvas/tool_adapter.rs` | Ein Werkzeug kann die Ansicht zu dem führen, was es gezeichnet hat (`UiRequest::Reveal`). |
 | `crates/ui-egui/src/shortcuts.rs` | Cmd+A wählt nicht mehr alles aus, solange ein Maßfeld auf der Zeichenfläche offen ist. |
+| `crates/ui-egui/src/canvas/tool_adapter.rs` | Auch ein Klick mit einem Schnitt-Werkzeug macht die Zeichenfläche unter dem Zeiger zur aktiven. |
+| `crates/engine/src/tooling.rs`, `session/documents.rs` | Eine Meldung des Werkzeugs verschwindet nach Rückgängig und beim Wechsel in ein anderes Dokument. |
 | `crates/ui-egui/src/menus/tests.rs` | Test an das neue Menü angepasst. |
 
 ## Ein Fehler in der Geometrie-Bibliothek

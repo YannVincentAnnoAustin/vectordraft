@@ -289,6 +289,7 @@ impl Session {
             return;
         }
         self.restart_tool();
+        self.tool_said = None;
         let inside = self.draw_inside.take().filter(|_| self.draw_mode == crate::DrawMode::Inside);
         if self.draw_mode == crate::DrawMode::Inside {
             self.draw_mode = crate::DrawMode::Normal;

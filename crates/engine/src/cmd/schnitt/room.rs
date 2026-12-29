@@ -149,10 +149,29 @@ impl Room {
     /// How far to move `skin`: each of `ways` begins at a place and goes on in a direction; the first
     /// free place counts, the nearest one of all ways.
     pub(super) fn place(&self, skin: &Line, ways: &[(Vec2, Vec2)]) -> Vec2 {
+        self.free(skin, ways).or_else(|| ways.first().map(|w| w.0)).unwrap_or_default()
+    }
+
+    /// As [`Self::place`], or nothing when no place is free.
+    fn free(&self, skin: &Line, ways: &[(Vec2, Vec2)]) -> Option<Vec2> {
         let own = Taken::of(skin);
         let free = |by: &Vec2| self.has_ground(own.bounds + *by) && !self.others.iter().any(|o| own.meets(*by, o, CLEAR));
         let steps = (0..FARTHEST).flat_map(|k| ways.iter().map(move |(start, on)| *start + *on * (STEP * k as f64)));
-        steps.into_iter().find(free).or_else(|| ways.first().map(|w| w.0)).unwrap_or_default()
+        steps.into_iter().find(free)
+    }
+
+    /// The next part after a row of new ones in the box `row`: to the right of it as long as the artboard
+    /// is wide enough as it is, else below it, at the left edge of the artboard, as it does with `anew`. Says whether it goes on in the row.
+    pub(super) fn after(&self, skin: &Line, row: Rect, gap: f64, anew: bool) -> Option<(Vec2, bool)> {
+        let board = *self.boards.get(self.own?.0)?;
+        let own = skin.to_path().bounding_box();
+        let to = |x: f64, y: f64| Vec2::new(x - own.x0, y - own.y0);
+        let right = || self.free(skin, &[(to(row.x1 + gap, row.y0), Vec2::new(1.0, 0.0))]);
+        if let Some(by) = (!anew).then(right).flatten().filter(|by| own.x1 + by.x <= board.x1 - CLEAR) {
+            return Some((by, true));
+        }
+        let left = (board.x0 + gap).min(row.x0);
+        self.free(skin, &[(to(left, row.y1 + gap), Vec2::new(0.0, 1.0))]).map(|by| (by, false))
     }
 
     /// How far `skin` has to move sideways to lie over its artboard, where it stands out of it.

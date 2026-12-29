@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use craft_geom::kurbo::Shape;
-use craft_geom::{Affine, PathData, Point, Vec2};
+use craft_geom::{Affine, PathData, Point, Size, Vec2};
 use schnitt_kern::book::{Change, Drawn, Group, Kind, Look, Outcome, Part, Values};
 use schnitt_kern::{InnerPart, Line, measure};
 use serde_json::{Value, json};
@@ -28,6 +28,8 @@ const COMMAND: &str = "schnitt.book";
 const LIST: &str = "schnitt.bookList";
 /// The space between the pieces and what is drawn beside them (cm).
 const GAP: f64 = 3.0;
+/// So many new pieces get an artboard of their own.
+const MANY: usize = 6;
 /// From a new piece's grain line to its label (cm).
 const GAP_AT_GRAIN: f64 = 0.4;
 /// The heights a new piece's label can have, the first one that fits (cm).
@@ -40,7 +42,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Pattern Function",
             [],
             None,
-            "{group, kind: a function as schnitt.bookList names it, clicks: for each of its `asks`, in their order, a list of what is clicked: {piece: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, at?: [x, y] pt}, {piece, at: [x, y] pt} for a place on a piece or its edge or the piece itself, or {line: the id of an open path, at?}; values?: {the function's fields by their keys; those left out are as they start}} changes the pieces clicked and draws the new ones beside them, each with its name, grain and notches. The pieces stay free → {changed: [the outlines changed], pieces: [{id, outline, name}], bounds?: [x0, y0, x1, y1] around both when there are new pieces, says: [{label, value}], notes: [what to look out for], warning?}",
+            "{group, kind: a function as schnitt.bookList names it, clicks: for each of its `asks`, in their order, a list of what is clicked: {piece: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, at?: [x, y] pt}, {piece, at: [x, y] pt} for a place on a piece or its edge or the piece itself, or {line: the id of an open path, at?}; values?: {the function's fields by their keys; those left out are as they start}} changes the pieces clicked and draws the new ones beside them, each with its name, grain and notches. The pieces stay free → {changed: [the outlines changed], pieces: [{id, outline, name}], bounds?: [x0, y0, x1, y1] around both when there are new pieces or one had to move, says: [{label, value}], notes: [what to look out for], warning?}",
             has_doc,
             run
         ),
@@ -171,7 +173,14 @@ fn told(s: &Session, found: &[Found], made: &Outcome, pieces: &[(NodeId, NodeId)
     let doc = s.doc().map(|st| &st.doc);
     let new: Vec<_> = pieces.iter().map(|(_, outline)| *outline).collect();
     let bounds = |id: &NodeId| doc.as_ref().ok()?.node(*id)?.geometric_bounds();
-    if let Some(b) = changed.iter().chain(&new).filter(|_| !new.is_empty()).filter_map(bounds).reduce(|a, b| a.union(b)) {
+    // A piece that grew may have moved off the others, out of what is in view.
+    let begins = |id: NodeId| Some(bridge::piece_of(doc.as_ref().ok()?, id)?.piece.outline.nodes.first()?.p);
+    let moved = |c: &Change| {
+        let meant = c.outline.as_ref().and_then(|l| l.nodes.first()).map(|n| n.p);
+        meant.zip(found.get(c.piece).and_then(|f| begins(f.outline))).is_some_and(|(a, b)| a.distance(b) > 1e-6)
+    };
+    let shows = !new.is_empty() || made.changes.iter().any(moved);
+    if let Some(b) = changed.iter().chain(&new).filter(|_| shows).filter_map(bounds).reduce(|a, b| a.union(b)) {
         out["bounds"] = json!([b.x0, b.y0, b.x1, b.y1]);
     }
     changed.iter().for_each(|id| allowance::warn(s, *id, &mut out));
@@ -309,7 +318,24 @@ fn label(s: &Session, part: &Part) -> Result<Node> {
     out.ok_or_else(|| bad(COMMAND, "the new piece could not be labelled"))
 }
 
-/// Put the new pieces beside those they belong to, each as a group of its own. Returns groups and outlines.
+/// An artboard of its own for new pieces with these outermost lines, right of all others, wide enough to set them in
+/// rows: those of a size together, else about as wide as high. Returns its index.
+fn own_board(d: &mut Document, parts: &[Part], skins: &[Line]) -> usize {
+    let boxes: Vec<craft_geom::Rect> = skins.iter().map(|l| l.to_path().bounding_box()).collect();
+    let high = boxes.iter().map(|b| b.height()).fold(0.0, f64::max);
+    let together = |of: &Part| parts.iter().zip(&boxes).filter(|(p, _)| p.after == of.after).map(|(_, b)| b.width() + GAP).sum::<f64>();
+    let (row, all) = (parts.iter().map(together).fold(0.0, f64::max), boxes.iter().map(|b| b.width() + GAP).sum::<f64>());
+    let widest = boxes.iter().map(|b| b.width() + GAP).fold(0.0, f64::max);
+    let wide = if row < all { row } else { (all * high).sqrt().max(widest) };
+    let size = Size::new((wide + GAP) * PT_PER_CM, (high + 2.0 * GAP) * PT_PER_CM);
+    let top = d.artboards.first().map_or(0.0, |a| a.rect.y0);
+    let rect = craft_geom::Rect::from_origin_size(Point::new(0.0, top), size);
+    let rect = rect + super::beside_artboards(d, rect);
+    let name = super::parts::step_name(d);
+    super::layout::add_artboard(d, name, rect)
+}
+
+/// Put the new pieces beside those they belong to, or many on an artboard of their own, in rows, each as a group of its own. Returns groups and outlines.
 fn beside(
     d: &mut Document,
     found: &[Found],
@@ -317,7 +343,14 @@ fn beside(
     labels: Vec<Node>,
     (parent, board): (Option<NodeId>, usize),
 ) -> Result<Vec<(NodeId, NodeId)>> {
-    let first = found.first().and_then(|f| bridge::piece_of(d, f.outline));
+    let given_of = |part: &Part| {
+        let (i, segments) = part.from.as_ref()?;
+        given_for(found.get(*i)?, &part.outline, segments)
+    };
+    let givens: Vec<_> = made.parts.iter().map(given_of).collect();
+    let skins: Vec<Line> = made.parts.iter().zip(&givens).map(|(part, given)| skin(&part.outline, given.as_deref())).collect();
+    let (many, board) = if skins.len() >= MANY { (true, own_board(d, &made.parts, &skins)) } else { (false, board) };
+    let first = found.first().filter(|_| !many).and_then(|f| bridge::piece_of(d, f.outline));
     let (mut room, mut around, mut fresh) = match &first {
         Some(f) => {
             let own = skin(&f.piece.outline, f.given.as_deref());
@@ -328,23 +361,24 @@ fn beside(
         None => (Room::on_page(d, board), craft_geom::Rect::ZERO, true),
     };
     let mut out = vec![];
-    for (part, mut text) in made.parts.iter().zip(labels) {
-        let owner = part.from.as_ref().and_then(|(i, segments)| Some((found.get(*i)?, segments)));
-        let given = owner.and_then(|(f, segments)| given_for(f, &part.outline, segments));
-        let outer = skin(&part.outline, given.as_deref());
-        let mut sides = Room::sides(&outer, around, GAP).to_vec();
-        if fresh {
-            sides = room.corner(&outer, GAP).into_iter().collect();
-        } else if !out.is_empty() {
-            // The next one goes below the one before, if there is room.
-            sides.swap(0, 1);
-        }
+    let mut row: Option<craft_geom::Rect> = None;
+    let mut size = None;
+    for (((part, mut text), given), outer) in made.parts.iter().zip(labels).zip(givens).zip(skins) {
+        let anew = many && size.replace(&part.after).is_some_and(|before| *before != part.after);
+        let next = row.and_then(|r| room.after(&outer, r, GAP, anew));
+        let by: Vec2 = next.map_or_else(
+            || {
+                let sides = if fresh { room.corner(&outer, GAP) } else { Room::sides(&outer, around, GAP).to_vec() };
+                room.place(&outer, &sides)
+            },
+            |(by, _)| by,
+        );
         fresh = false;
-        let by: Vec2 = room.place(&outer, &sides);
         let to = Affine::translate(by);
         let part = part.clone().turned(to);
         let outer = outer.turned(to);
         around = outer.to_path().bounding_box();
+        row = Some(row.filter(|_| next.is_some_and(|(_, goes_on)| goes_on)).map_or(around, |r| r.union(around)));
         room.add(&outer);
         room.grow(d, &outer);
         let outline = drawn(d, std::slice::from_ref(&part.outline), "Umriss", 1.0);

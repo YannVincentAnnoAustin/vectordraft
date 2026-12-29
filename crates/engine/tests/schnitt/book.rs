@@ -156,3 +156,68 @@ fn the_cloth_counts_every_piece_as_often_as_it_is_cut() {
     }
     assert_eq!(piece_of(&t.doc(), front).unwrap().piece, piece_of(&before, front).unwrap().piece);
 }
+
+/// Every piece of a function with many is beside the others or in a row below, not all in one column.
+#[test]
+fn many_new_pieces_stand_in_rows() {
+    let mut t = sheet();
+    let [front, back] = pieces(&mut t);
+    let click = |id: NodeId| {
+        let p = on_seam(&t, id, 0);
+        json!({ "piece": id.0, "at": [p.x, p.y] })
+    };
+    let clicks = json!([[click(front), click(back)]]);
+    let made = t.run("schnitt.book", json!({ "group": "sizes", "kind": "grade", "clicks": clicks, "values": { "smaller": 2, "larger": 2 } }));
+    let doc = t.doc();
+    let ids: Vec<_> = made["pieces"].as_array().unwrap().iter().map(|p| NodeId(p["outline"].as_u64().unwrap())).collect();
+    let on = |id: NodeId| doc.node(id).unwrap().geometric_bounds().unwrap();
+    let boxes: Vec<_> = ids.iter().map(|id| on(*id)).collect();
+    assert!(boxes.len() >= 6, "{made}");
+    for (i, a) in boxes.iter().enumerate() {
+        assert!(boxes.iter().skip(i + 1).all(|b| a.intersect(*b).area() < 1e-6), "{boxes:?}");
+        assert!(doc.artboards.iter().any(|b| b.rect.contains_rect(*a)), "{a:?}");
+    }
+    let all = boxes.iter().copied().reduce(|a, b| a.union(b)).unwrap();
+    let heights: f64 = boxes.iter().map(|b| b.height()).sum();
+    assert!(all.height() < 0.7 * heights, "{} of {heights}", all.height());
+}
+
+#[test]
+fn one_click_is_a_side_and_shift_takes_another_seam_for_it() {
+    let mut t = sheet();
+    let [front, back] = pieces(&mut t);
+    let long = |t: &Sheet, id: NodeId, i: usize| schnitt_kern::measure::seams(&piece_of(&t.doc(), id).unwrap().piece.outline)[i].length;
+    let sides = |t: &Sheet| {
+        let o = t.s.tool_options();
+        assert_eq!(o["ready"], json!(true), "{o}");
+        [0, 1].map(|i| o["says"][i]["value"].as_f64().unwrap())
+    };
+    t.s.select_tool("schnittCompare", ViewInfo::default()).unwrap();
+    t.option("schnittCompare", "kind", json!("seams"));
+    let (a, b, c) = (on_seam(&t, front, 3), on_seam(&t, back, 3), on_seam(&t, front, 4));
+    t.click(a);
+    t.click(b);
+    let [first, second] = sides(&t);
+    near(first, long(&t, front, 3), 1e-3);
+    near(second, long(&t, back, 3), 1e-3);
+    // Both seams of the front before the back.
+    t.key(ToolKey::Escape);
+    t.click(a);
+    t.drag(&[c, c], Mods { shift: true, ..Mods::default() });
+    t.click(b);
+    let [first, second] = sides(&t);
+    near(first, long(&t, front, 3) + long(&t, front, 4), 1e-3);
+    near(second, long(&t, back, 3), 1e-3);
+}
+
+/// What a tool said about a step is over when the step is undone or another document is in front.
+#[test]
+fn a_remark_goes_with_its_document() {
+    let mut t = sheet();
+    let _ = pieces(&mut t);
+    t.s.select_tool("schnittCollar", ViewInfo::default()).unwrap();
+    t.click(Point::new(2.0, 2.0));
+    assert!(t.s.tool_said().is_some());
+    t.run("file.new", json!({ "width": 400, "height": 300 }));
+    assert_eq!(t.s.tool_said(), None);
+}

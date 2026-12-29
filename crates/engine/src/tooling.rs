@@ -189,6 +189,11 @@ impl Session {
         self.tool_said.as_deref()
     }
 
+    /// What the tool said is about a document that is no longer so: its step was undone.
+    pub fn forget_tool_said(&mut self) {
+        self.tool_said = None;
+    }
+
     pub fn tool_id(&self) -> &'static str {
         self.tool.id()
     }
