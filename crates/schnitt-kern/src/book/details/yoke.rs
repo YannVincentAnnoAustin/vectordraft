@@ -25,6 +25,7 @@ pub fn kinds() -> Vec<Kind> {
             Field::cm("depth", "Depth at the Centre of the Back", 11.0, 0.0, 40.0),
             Field::cm("rise", "Higher at the Armhole by", 0.0, 0.0, 10.0),
             Field::cm("dart", "Taken off the Lower Back at the Armhole", 0.6, 0.0, 3.0),
+            Field::number("over", "That Runs Out from the Armhole over", Unit::Percent, 100.0, 30.0, 100.0),
             Field::cm("neck", "In Front, down the Neck", 4.0, 0.5, 20.0),
             Field::cm("arm", "In Front, down the Armhole", 6.0, 0.5, 25.0),
             Field::tick("joined", "Yoke in One, without a Shoulder Seam", true),
@@ -111,15 +112,29 @@ pub fn yoke(w: &Work<'_>) -> Res<Outcome> {
             bent(p, inward * third, q, (q - p - inward * (1.5 * third)) * (2.0 / 3.0))
         };
         let [yoke, _] = halves(&given.piece, &edge(high), shoulder)?;
-        let [_, lower] = halves(&given.piece, &edge(low), shoulder)?;
+        // What is taken off can run out into the seam of the yoke before the centre.
+        let over = 0.01 * w.get("over");
+        let below = if over < 1.0 - 1e-9 && w.get("dart") > SAME {
+            let (upper, q) = (edge(high), super::edge::walk(&back.armhole, low).0);
+            let [stays, rest] =
+                crate::lay_on::run::cut(&upper, (1.0 - over) * length(&upper)).ok_or("The yoke must end at the armhole. Make it less deep")?;
+            let (m, way) = (crate::lay_on::run::start(&rest), crate::lay_on::run::leaves(&rest));
+            let third = way * (m.distance(q) / 3.0);
+            let turn = bent(m, third, q, (q - m - third * 1.5) * (2.0 / 3.0));
+            crate::lay_on::run::chain(&[&stays, &turn])
+        } else {
+            edge(low)
+        };
+        let [_, lower] = halves(&given.piece, &below, shoulder)?;
         upper = made("Passe hinten", &yoke, (t.piece, old));
+        let long = length(&below);
         let mut below = made("Rückenteil unten", &lower, (t.piece, old));
         if w.on("pleat") {
             pleat(w, &mut below, (p, back.centre.nodes.last().ok_or(MOVE)?.p))?;
         }
         below.fold = true;
         out.say("Seam on the back yoke", length(&edge(high)), Unit::Cm);
-        out.say("Seam on the lower back, pleat laid", length(&edge(low)), Unit::Cm);
+        out.say("Seam on the lower back, pleat laid", long, Unit::Cm);
         out.parts.push(cut(below, 1, down));
     }
     upper.fold = true;

@@ -4,7 +4,7 @@ use kurbo::{Affine, Point};
 
 use super::super::{Change, Outcome, Unit, Work};
 use super::shared::{Res, replaced_segments};
-use super::shoulder::{ends, shoulder};
+use super::shoulder::{Shoulder, ends, shoulder};
 use crate::measure::length;
 use crate::shape::{Line, crosses_itself};
 use crate::split::{crossings, moved};
@@ -19,8 +19,16 @@ pub fn raise(w: &Work<'_>) -> Res<Outcome> {
         if w.all(i).is_empty() {
             continue;
         }
-        let s = shoulder(w, i)?;
+        let mut s = shoulder(w, i)?;
+        let from = 0.01 * w.get("from");
+        let begins = if from > 0.0 { begins(&mut s, from).ok_or(super::super::NO_ROOM)? } else { 0 };
+        let count = s.line.segments();
+        // The shoulder is as it was up to there; along the outline it may run the other way.
+        let ahead = s.outline.nodes.first().map(|n| n.p) == s.line.nodes.first().map(|n| n.p);
+        let stays = |k: usize| from > 0.0 && if ahead { k < begins } else { k > count - begins };
+        let turning = |k: usize| from > 0.0 && k == if ahead { begins } else { count - begins };
         let (neck, arm) = ends(&s.line)?;
+        let neck = s.line.nodes.get(begins).map_or(neck, |n| n.p);
         let v = arm - neck;
         // On a circle about the neck end, away from the piece.
         let half = 0.5 * w.get(key) / v.hypot();
@@ -33,16 +41,21 @@ pub fn raise(w: &Work<'_>) -> Res<Outcome> {
         let far = (v.hypot() + w.get("wide")) / v.hypot();
         let to = Affine::translate(neck.to_vec2()) * Affine::scale(far) * Affine::translate(-neck.to_vec2());
         let on = |p: Point| s.line.nodes.iter().any(|n| n.p.distance(p) < 1e-9);
-        let count = s.line.segments();
         let tips: Vec<Point> = s.closing.iter().flat_map(|c| c.darts().map(|d| c.closed.to_closed(d.tip))).collect();
         let edge = Line::polyline([neck, turn * (to * arm)]);
         // The shoulder's own points, which come first in the closed outline.
         let mut outline = s.outline.clone();
-        for (k, n) in outline.nodes.iter_mut().enumerate().filter(|(k, n)| *k <= count && on(n.p)) {
+        for (k, n) in outline.nodes.iter_mut().enumerate().filter(|(k, n)| *k <= count && on(n.p) && !stays(*k)) {
             let mut place = turn * (to * n.p);
             // Where a dart begins its legs only get longer or shorter.
             if let Some(t) = tips.iter().find(|_| k > 0 && k < count) {
                 place = crossings(&Line::polyline([*t, *t + (n.p - *t) * 2.0]), &edge).first().copied().unwrap_or(place);
+            }
+            if turning(k) {
+                // Only the handle towards the armhole turns.
+                let h = if ahead { &mut n.h_out } else { &mut n.h_in };
+                *h = turn * (to * *h);
+                continue;
             }
             let mut new = moved(*n, place);
             // A straight run stays one.
@@ -77,6 +90,20 @@ pub fn raise(w: &Work<'_>) -> Res<Outcome> {
     }
     out.notes.push("The armhole is longer now: fit the sleeve cap to it");
     Ok(out)
+}
+
+/// A point on the shoulder at that share of its length from the neck, on the line and on the outline.
+fn begins(s: &mut Shoulder<'_>, share: f64) -> Option<usize> {
+    let p = crate::lay_on::run::at(&s.line, share * length(&s.line))?;
+    let on = s.line.nearest(p)?;
+    let count = s.line.segments();
+    let there = s.line.insert(on.seg, on.t)?;
+    let ahead = s.outline.nodes.first()?.p == s.line.nodes.first()?.p;
+    if s.line.segments() > count {
+        let (seg, t) = if ahead { (on.seg, on.t) } else { (count.checked_sub(on.seg + 1)?, 1.0 - on.t) };
+        s.outline.insert(seg, t)?;
+    }
+    Some(there)
 }
 
 /// `outline` without the points on a straight run that `old` doesn't have either, or that a longer leg left over.

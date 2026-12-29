@@ -424,7 +424,27 @@ pub fn princess(w: &Work<'_>) -> Res<Outcome> {
     let plan = course(piece, &dart, s.at, w.taken(2).map(|(t, _)| t.at), (0.01 * w.get("curve"), w.get("beside")))?;
     let made = seam_over(piece, &Plan { round: if w.get("beside") > 0.0 { 0.0 } else { w.get("round") }, ..plan })?;
     let names = by_centre(&piece.outline, &made);
+    let made = if w.get("wide") > 0.0 { wider(piece, made, &dart, w.get("wide"), base.given.up)? } else { made };
     told(&base, made, names)
+}
+
+/// Both edges of the seam straight out to a wider hem, from the waist dart on, or over the last 20 cm.
+fn wider(piece: &Piece, mut made: Made, dart: &OpenDart, by: f64, up: Option<Vec2>) -> Res<Made> {
+    let down = -up.map_or(Vec2::new(0.0, -1.0), Vec2::normalize);
+    // The waist: the corners of the dart that is drawn below the bust.
+    let corners: Vec<Point> = darts(piece)
+        .iter()
+        .filter(|d| d.other.is_some_and(|o| [o, d.tip].iter().any(|t| t.distance(dart.tip) < BELOW)))
+        .flat_map(|d| d.legs.iter().flat_map(|l| l.nodes.iter().skip(1).rev().skip(1).map(|n| n.p)))
+        .collect();
+    for h in &mut made.halves {
+        let low = usize::from((h.ends[1] - h.ends[0]).dot(down) > 0.0);
+        let on = |p: &&Point| h.outline.nearest(**p).is_some_and(|n| n.distance < 0.1);
+        let waist = corners.iter().find(on).copied();
+        let (outline, to) = super::super::shape::legs::wider(&h.outline, down, h.ends[low], waist, by)?;
+        (h.outline, h.ends[low]) = (outline, to);
+    }
+    Ok(made)
 }
 
 /// The first place where a ray from `p` meets the edge.

@@ -123,9 +123,39 @@ fn cases() -> Vec<Case> {
             lines: vec![(1, Line::polyline([(0.2, 12.0), (12.0, 13.5), (20.4, 11.0)]))],
             ..case("darts", ("looseYoke", "drawn"), &[], vec![plain_back()], &[&[ON]])
         },
+        case("darts", ("looseYoke", "pointed"), &[("bow", 0.0), ("deep", 18.0), ("over", 5.0), ("below", 1.0)], vec![plain_back()], &[&[ON]]),
+        case("darts", ("looseYoke", "shared"), &[("lower", 1.0), ("higher", 0.5)], vec![plain_back()], &[&[ON]]),
+        case("darts", ("several", "moved"), &[("make", 2.0)], vec![soft_front()], &[&[DART]]),
+        case("darts", ("several", "moved_along"), &[("make", 2.0), ("aside", -1.0), ("along", 1.0)], vec![back()], &[&[(0, (11.6, 5.0))]]),
+        case("darts", ("several", "outer"), &[("tips", 3.0), ("mouths", 3.0), ("short", 0.0), ("outer", 1.4)], vec![front()], &[&[DART]]),
+        case("darts", ("princess", "wide"), &[("wide", 3.0)], vec![soft_front()], &[&[DART], &[(0, (20.6, 14.5))]]),
+        case("darts", ("princess", "wide_shoulder"), &[("wide", 3.0)], vec![soft_front()], &[&[DART], &[(0, (11.0, 1.4))]]),
+        case(
+            "darts",
+            ("sideSeam", "wedge"),
+            &[("by", 0.0), ("slanted", 1.0)],
+            vec![curved(back()), curved(plain_front())],
+            &[&[SIDE_BACK], &[(1, (23.6, 40.0))]],
+        ),
+        case(
+            "darts",
+            ("sideSeam", "even"),
+            &[("by", 3.0), ("slanted", 1.0), ("low", 2.0), ("even", 22.5)],
+            vec![curved(side()), curved(back())],
+            &[&[(0, (34.8, 60.0))], &[(1, (23.6, 40.0))]],
+        ),
+        case(
+            "darts",
+            ("raise", "outside"),
+            &[("from", 66.7), ("wide", 0.0), ("front", 0.5), ("back", 1.0)],
+            vec![front(), back()],
+            &[&[(0, (18.0, 4.0))], &[(1, (16.0, 2.6))]],
+        ),
+        case("details", ("yoke", "short_run_out"), &[("dart", 1.5), ("over", 67.0)], vec![plain_back()], &[&[(0, (12.0, 1.4))]]),
     ]
 }
 
+const SIDE_BACK: Click = (0, (23.6, 40.0));
 const FLARED: &[Click] = &[(0, (28.8, 58.0)), (1, (26.2, 58.0)), (2, (21.0, 60.0)), (2, (35.0, 60.0))];
 
 /// Areas of the pieces and parts, lengths of what is drawn on them, and what the window tells.
@@ -133,8 +163,10 @@ fn measures(o: &Outcome) -> Vec<f64> {
     let sum = |lines: &[Drawn]| lines.iter().map(|d| length(&d.line)).sum::<f64>();
     let inner = |c: &schnitt_kern::book::Change| c.inner.iter().flatten().map(|i| length(&i.line)).sum::<f64>();
     let changes = o.changes.iter().flat_map(|c| [c.outline.as_ref().map_or(0.0, area), sum(&c.lines), c.notches.len() as f64, inner(c)]);
-    let parts = o.parts.iter().flat_map(|p| [area(&p.outline), length(&p.outline), sum(&p.lines), p.notches.len() as f64]);
-    changes.chain(parts).chain(o.says.iter().map(|s| s.value)).collect()
+    // Some functions name the parts in the order of the outline.
+    let mut parts: Vec<[f64; 4]> = o.parts.iter().map(|p| [area(&p.outline), length(&p.outline), sum(&p.lines), p.notches.len() as f64]).collect();
+    parts.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    changes.chain(parts.into_iter().flatten()).chain(o.says.iter().map(|s| s.value)).collect()
 }
 
 #[test]

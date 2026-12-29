@@ -6,7 +6,8 @@ use super::super::clicks::seam_of;
 use super::super::{Change, Drawn, Look, Outcome, Unit, Work};
 use super::draw::lines;
 use super::help::ways;
-use super::shared::{Base, REACH, Res, kept, replaced_segments, said, stays};
+use super::shared::{Base, REACH, Res, kept, length_on, replaced_segments, said, stays};
+use super::strip::{Slant, evened, slid};
 use crate::closed::{Join, Joined, Side, joined};
 use crate::measure::{Seam, length, place_on, seam_line};
 use crate::shape::{Line, Node, Piece, backwards, crosses_itself, inside};
@@ -122,9 +123,14 @@ pub fn lines_back(w: &Work<'_>) -> Res<Outcome> {
 /// A seam moved: one piece gives the other a strip.
 pub fn side_seam(w: &Work<'_>) -> Res<Outcome> {
     let pair = pair(w)?;
-    let by = w.get("by");
+    let slanted = w.on("slanted");
+    let (top, low) = (w.get("by"), if slanted { w.get("low") } else { w.get("by") });
+    let by = if top.abs() < 1e-6 { low } else { top };
     if by.abs() < 1e-6 {
         return Err("Set how far the seam moves".into());
+    }
+    if top * low < 0.0 {
+        return Err("The seam has to move the same way at both ends".into());
     }
     // More than 0 the first piece gets wider.
     let (gets, gives) = if by > 0.0 { (0, 1) } else { (1, 0) };
@@ -137,7 +143,12 @@ pub fn side_seam(w: &Work<'_>) -> Res<Outcome> {
     let v = (seam.end - seam.start).normalize();
     let n = Vec2::new(-v.y, v.x);
     let n = if inside(&outline.to_path(), place_on(outline, seam, 0.5 * seam.length) + n * 0.1) { n } else { -n };
-    let cut = line.turned(Affine::translate(n * by.abs()));
+    let up = loser.given.up.unwrap_or(Vec2::new(0.0, -1.0));
+    let cut = if slanted {
+        slid(&line, &Slant { n, up, top: top.abs(), low: low.abs(), even: w.get("even") })
+    } else {
+        line.turned(Affine::translate(n * by.abs()))
+    };
     // As far on as it takes to reach the armhole and the hem, but not over the armhole once more.
     let cut = (1..=30).find_map(|k| trimmed(outline, &longer(&cut, f64::from(k)), 1e-3)).ok_or("The seam can't be moved so far")?;
     let halves = split(&Piece { outline: outline.clone(), inner: vec![] }, &cut, 1e-3).map_err(said)?.map(|h| h.piece.outline);
@@ -158,7 +169,7 @@ pub fn side_seam(w: &Work<'_>) -> Res<Outcome> {
     // Shaped seams don't lie on each other: the new one takes the shape of the old seam there, not that of
     // the strip, which bends the other way.
     let own = pair.seams.get(gets).map(|s| seam_line(&winner.piece.outline, s).turned(there));
-    let new = own.and_then(|own| shaped(&own, &edge, &line.turned(laid_by)));
+    let new = own.and_then(|own| shaped(&own, &edge, &line.turned(laid_by), slanted));
     if let Some((new, whole)) = new.and_then(|new| Some((exchanged(&made, &edge, &new)?, new))) {
         (made, edge) = (new, whole);
         out.say("Seam of the first piece", pair.seams[0].length, Unit::Cm);
@@ -166,7 +177,11 @@ pub fn side_seam(w: &Work<'_>) -> Res<Outcome> {
     } else {
         pair.told(&mut out, &laid);
     }
-    let new = [super::shared::length_on(&made, &edge, &stays), super::shared::length_on(&rest, &cut, &stays)];
+    if slanted {
+        let up = winner.given.up.unwrap_or(Vec2::new(0.0, -1.0));
+        evened(&mut made, &mut edge, up, length_on(&rest, &cut, &stays));
+    }
+    let new = [length_on(&made, &edge, &stays), length_on(&rest, &cut, &stays)];
     out.say("New seam of the piece that got wider", new[0], Unit::Cm);
     out.say("New seam of the other piece", new[1], Unit::Cm);
     if (new[0] - new[1]).abs() > FITS {
@@ -185,7 +200,7 @@ pub fn side_seam(w: &Work<'_>) -> Res<Outcome> {
 }
 
 /// The seam `own` moved out to where `edge` is, when it is bent otherwise than the seam `other` that lies on it.
-fn shaped(own: &Line, edge: &Line, other: &Line) -> Option<Line> {
+fn shaped(own: &Line, edge: &Line, other: &Line, slanted: bool) -> Option<Line> {
     let ends = |l: &Line| Some((l.nodes.first()?.p, l.nodes.last()?.p));
     let bent = |p: Point| other.nearest(p).is_some_and(|n| n.distance > FITS);
     if !own.iter_segments().any(|s| bent(s.eval(0.5))) {
@@ -194,6 +209,17 @@ fn shaped(own: &Line, edge: &Line, other: &Line) -> Option<Line> {
     let (a, b) = ends(edge)?;
     let (p, q) = ends(own)?;
     let own = if p.distance(a) + q.distance(b) <= p.distance(b) + q.distance(a) { own.clone() } else { backwards(own) };
+    if slanted {
+        // Every place as far as the ends say.
+        let (whole, from, to) = (length(&own), a - p, b - q);
+        let off = |p: Point| from.lerp(to, crate::lay_on::run::far_along(&own, p) / whole);
+        let mut out = own.clone();
+        for n in &mut out.nodes {
+            let by = off(n.p);
+            *n = moved(*n, n.p + by);
+        }
+        return Some(out);
+    }
     let v = (b - a).normalize();
     let off = a.midpoint(b) - p.midpoint(q);
     let mut out = own.turned(Affine::translate(off - v * off.dot(v)));

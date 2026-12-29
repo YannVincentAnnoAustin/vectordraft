@@ -128,6 +128,14 @@ pub fn side() -> Piece {
     )
 }
 
+/// The same piece with its side seam one curve over the waist.
+pub fn curved(mut piece: Piece) -> Piece {
+    for n in piece.outline.nodes.iter_mut().filter(|n| n.p.y == WAIST && n.p.x > 23.0) {
+        *n = Node::new(n.p, (n.p.x, WAIST - 6.0), (n.p.x, WAIST + 6.0));
+    }
+    piece
+}
+
 /// The middle part of a back with a seam from the shoulder down.
 pub fn middle_back() -> Piece {
     piece(

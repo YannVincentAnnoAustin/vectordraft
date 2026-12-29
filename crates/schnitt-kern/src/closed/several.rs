@@ -77,14 +77,16 @@ impl Fan {
         Some(sign * last.distance(self.ends[1]) - wide)
     }
 
-    fn solve(&self) -> Option<Vec<[Point; 2]>> {
+    /// The darts all equally wide, or the last one as wide as `last`.
+    fn solve(&self, last: Option<f64>) -> Option<Vec<[Point; 2]>> {
+        let off = |w: f64| self.off(w).map(|o| last.map_or(o, |l| o + w - l));
         let most = self.ends[0].distance(self.ends[1]);
-        let tries: Vec<(f64, f64)> = (0..=400).map(|k| 1.5 * most * f64::from(k) / 400.0).filter_map(|w| Some((w, self.off(w)?))).collect();
+        let tries: Vec<(f64, f64)> = (0..=400).map(|k| 1.5 * most * f64::from(k) / 400.0).filter_map(|w| Some((w, off(w)?))).collect();
         let pair = tries.windows(2).find(|w| matches!(w, [a, b] if a.1 >= 0.0 && b.1 <= 0.0))?;
         let (mut lo, mut hi) = (pair.first()?.0, pair.last()?.0);
         for _ in 0..80 {
             let middle = 0.5 * (lo + hi);
-            if self.off(middle)? > 0.0 { lo = middle } else { hi = middle }
+            if off(middle)? > 0.0 { lo = middle } else { hi = middle }
         }
         self.laid(0.5 * (lo + hi))
     }
@@ -108,8 +110,17 @@ fn onto(a: Point, b: Point, c: Point, d: Point) -> Affine {
 
 /// Make `dart` of `piece` several darts as `how` says.
 pub fn several(piece: &Piece, dart: &OpenDart, how: &Several) -> Result<SeveralDarts, ClosedError> {
+    unlike(piece, dart, how, None)
+}
+
+/// The same with two darts of which one, the first in the order of the outline or the last, is as `wide` as said;
+/// the other takes the rest.
+pub fn unlike(piece: &Piece, dart: &OpenDart, how: &Several, wide: Option<(f64, bool)>) -> Result<SeveralDarts, ClosedError> {
     let good = (1..=6).contains(&how.count) && (1.0..=8.0).contains(&how.tips) && (0.0..=5.0).contains(&how.short);
     let fork = how.count == 2 && how.mouths == 0.0;
+    if wide.is_some() && (how.count != 2 || fork) {
+        return Err(ClosedError::Measure);
+    }
     if !good || !(how.count == 1 || fork || (0.5..=8.0).contains(&how.mouths)) {
         return Err(ClosedError::Measure);
     }
@@ -157,7 +168,13 @@ pub fn several(piece: &Piece, dart: &OpenDart, how: &Several) -> Result<SeveralD
         ends: [node(&line, before).p, node(&line, after).p],
         way,
     };
-    let laid = if fork { point_of(&fan, down) } else { fan.solve() }.ok_or(ClosedError::Measure)?;
+    let laid = match wide {
+        Some((wide, false)) => fan.laid(wide).filter(|_| fan.off(wide).is_some_and(|o| o + wide > 0.1)),
+        Some((wide, true)) => fan.solve(Some(wide)),
+        None if fork => point_of(&fan, down),
+        None => fan.solve(None),
+    };
+    let laid = laid.ok_or(ClosedError::Measure)?;
     let mut nodes: Vec<Node> = (after..=before).map(|i| node(&line, i)).collect();
     if let Some(k) = nodes.first_mut() {
         *k = k.without_in();

@@ -3,6 +3,7 @@
 use super::{MOVES, YOKES};
 use crate::book::{Ask, Field, Kind, Outcome, Pick, Unit, Work};
 
+pub(super) mod aside;
 mod blade;
 mod drawn;
 mod flat;
@@ -10,6 +11,7 @@ mod pocket;
 
 const BUST: &[(&str, &str)] = &[("gone", "Goes Away"), ("smaller", "Gets Smaller")];
 const BESIDE: &[(&str, &str)] = &[("third", "A Third of the Width"), ("half", "Half the Width"), ("centre", "The Centre")];
+const BELOW: &[(&str, &str)] = &[("whole", "Stays Whole"), ("cut", "Ends at the Yoke")];
 const BEGINS: &[(&str, &str)] = &[("centre", "At the Centre"), ("neck", "At the Neck")];
 
 pub(super) fn kinds() -> Vec<Kind> {
@@ -64,9 +66,9 @@ pub(super) fn kinds() -> Vec<Kind> {
             ],
         ),
         kind(
-            ("looseYoke", "Loose Yoke over the Piece"),
+            ("looseYoke", "Loose or Pointed Yoke"),
             YOKES,
-            "A yoke as a second layer that is only sewn in above: it is copied from the piece, which stays whole and shows where the yoke ends.",
+            "A yoke straight or bowed to the armhole: as a second layer that is only sewn in above, while the piece stays whole, or cut off.",
             vec![Ask::one(Pick::Piece, "Front or back"), Ask::maybe(Pick::Line, "Lower edge of the yoke, if you have drawn it")],
             vec![
                 Field::choice("begin", "Lower Edge Begins", BEGINS),
@@ -75,7 +77,10 @@ pub(super) fn kinds() -> Vec<Kind> {
                 Field::cm("beside", "At the Neck, beside the Centre by", 6.0, 1.0, 12.0).with("begin", 1),
                 Field::cm("down", "Straight Down by", 12.5, 2.0, 40.0).with("begin", 1),
                 Field::cm("over", "At the Armhole, above the Notch by", 2.0, -6.0, 14.0),
+                Field::cm("lower", "Take Off the Yoke at the End of the Shoulder", 0.0, 0.0, 3.0),
+                Field::cm("higher", "Take Off the Yoke below at the Armhole", 0.0, 0.0, 3.0),
                 Field::tick("fold", "Centre on the Fold", true).with("begin", 0),
+                Field::choice("below", "The Piece below", BELOW),
             ],
         ),
     ]

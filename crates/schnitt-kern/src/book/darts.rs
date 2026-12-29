@@ -13,6 +13,7 @@ mod reshape;
 mod seam;
 pub(super) mod shared;
 mod shoulder;
+mod strip;
 pub(super) mod turning;
 mod without;
 pub(super) mod yoke;
@@ -27,7 +28,7 @@ const YOKES: &str = "Yokes";
 
 const PIECES: &str = "Pieces Laid Together";
 
-const MAKE: &[(&str, &str)] = &[("several", "Several Darts"), ("short", "One Shorter Dart")];
+const MAKE: &[(&str, &str)] = &[("several", "Several Darts"), ("short", "One Shorter Dart"), ("moved", "The Same Dart Farther to the Side")];
 
 const USE: &[(&str, &str)] = &[("cut", "Divide the Piece There"), ("edge", "New Edge of the Piece"), ("draw", "Only Draw It")];
 
@@ -96,6 +97,7 @@ fn kinds() -> Vec<Kind> {
                 Field::number("curve", "Curve above the Bust", Unit::Percent, 80.0, 0.0, 150.0),
                 Field::cm("beside", "Beside the Bust Point by", 0.0, 0.0, 7.0),
                 Field::cm("round", "Round the Seam over the Bust by", 2.0, 0.0, 8.0),
+                Field::cm("wide", "Wider at the Hem at Each Edge by", 0.0, 0.0, 15.0),
             ],
         ),
         kind(
@@ -139,6 +141,9 @@ fn kinds() -> Vec<Kind> {
                 Field::cm("mouths", "Between the Darts at the Edge", 0.0, 0.0, 8.0).with("make", 0),
                 Field::cm("short", "Shorter than the Old One by", 0.5, 0.0, 5.0).with("make", 0),
                 Field::cm("shorter", "Shorter by", 1.5, 0.1, 5.0).with("make", 1),
+                Field::cm("outer", "The Dart at the Side Only This Wide; 0 for Equal Darts", 0.0, 0.0, 8.0).with("make", 0),
+                Field::cm("aside", "Farther to the Side by", 3.0, -12.0, 12.0).with("make", 2),
+                Field::tick("along", "Move It at the Edge Too", false).with("make", 2),
             ],
         ),
         kind(
@@ -207,7 +212,12 @@ fn kinds() -> Vec<Kind> {
             ("Move a Seam", PIECES),
             "One piece gives the other a strip along their seam, for example to move the side seam to the back; both new seams stay equal.",
             two("Seam of the piece that gets wider", "Seam of the other piece"),
-            vec![Field::cm("by", "Move by", 1.0, -8.0, 8.0)],
+            vec![
+                Field::cm("by", "Move by", 1.0, -8.0, 8.0),
+                Field::tick("slanted", "Not as Much at the Lower End", false),
+                Field::cm("low", "At the Lower End by", 6.0, -12.0, 12.0).with("slanted", 1),
+                Field::cm("even", "Even above the Lower End over", 0.0, 0.0, 80.0).with("slanted", 1),
+            ],
         ),
         kind(
             "raise",
@@ -218,6 +228,7 @@ fn kinds() -> Vec<Kind> {
                 Field::cm("front", "Raise the Front by", 0.75, 0.0, 5.0),
                 Field::cm("back", "Raise the Back by", 1.5, 0.0, 5.0),
                 Field::cm("wide", "Widen by", 0.5, 0.0, 6.0),
+                Field::number("from", "Begins on the Shoulder at", Unit::Percent, 0.0, 0.0, 80.0),
             ],
         ),
         kind(

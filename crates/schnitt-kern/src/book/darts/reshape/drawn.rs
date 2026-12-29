@@ -6,7 +6,7 @@ use crate::book::darts::shared::{REACH, Res, stays};
 use crate::book::shape::star::{notch, up_armhole};
 use crate::book::shape::torso::{Role, Torso};
 use crate::book::{Change, Drawn, Look, NO_ROOM, Outcome, Part, Unit, Work};
-use crate::lay_on::run::{close, cut, end, far_along, hit, long, start, straight};
+use crate::lay_on::run::{close, cut, end, far_along, hit, long, pulled, pulled_at_start, start, straight};
 use crate::shape::{Line, Node, backwards, inside};
 use crate::split::{crossings, darts, trimmed};
 
@@ -60,7 +60,8 @@ fn across(legs: &[Line; 2], t: &Torso<'_>, y: f64) -> f64 {
 
 /// The yoke on the common drawing: neck, shoulder and armhole, its lower edge from there on, and the centre up.
 struct Cut {
-    around: Vec<Line>,
+    neck: Line,
+    armhole: Line,
     edge: Line,
     centre: Option<Line>,
 }
@@ -82,40 +83,75 @@ pub fn yoke(w: &Work<'_>) -> Res<Outcome> {
             let from = from.ok_or("The neck is narrower than that: begin the yoke nearer to the centre")?;
             let [_, rest] = cut(&neck, from).ok_or(NO_ROOM)?;
             let low = start(&rest) + Vec2::new(0.0, w.get("down"));
-            Cut { edge: Line::polyline([a, low, start(&rest)]), around: vec![rest, shoulder.clone(), upper], centre: None }
+            Cut { edge: Line::polyline([a, low, start(&rest)]), neck: rest, armhole: upper, centre: None }
         } else {
             let whole = long(&centre);
             let [_, up] =
                 cut(&centre, whole - w.get("deep")).filter(|_| whole > w.get("deep") + 2.0).ok_or("The piece is too short for that yoke")?;
             let p = start(&up);
-            Cut { edge: bowed(a, p, w.get("bow")), around: vec![neck.clone(), shoulder.clone(), upper], centre: Some(up) }
+            Cut { edge: bowed(a, p, w.get("bow")), neck: neck.clone(), armhole: upper, centre: Some(up) }
         }
     };
-    let runs: Vec<&Line> = cut_out.around.iter().chain([&cut_out.edge]).chain(&cut_out.centre).collect();
-    let whole = close(&runs);
     let bad = |l: &Line| crossings(&t.line, l).iter().any(|p| p.distance(start(l)) > 0.05 && p.distance(end(l)) > 0.05);
-    if bad(&cut_out.edge) || crate::shape::crosses_itself(&whole) {
+    if bad(&cut_out.edge) {
         return Err("The lower edge would cross a dart or the edge of the piece: turn the dart first, or make the yoke deeper".into());
     }
-    let page = t.page(&whole);
-    let deep = t.begin(Role::Neck).y - t.begin(Role::Shoulder).y > DEEP;
-    let mut part: Part = t.base.part(if deep { "Passe vorne" } else { "Passe hinten" }, page.clone(), t.base.lines_on(&page), &stays);
-    let back = t.to.inverse();
-    part.grain =
-        Some((crate::shape::roomy(&part.outline, crate::book::clicks::within(&part.outline)), back * Point::new(0.0, 1.0) - back * Point::ZERO));
-    part.fold = drawn.is_none() && !begins_at_neck && w.on("fold");
-    let mut change = Change { piece: c.piece, ..Change::default() };
-    if drawn.is_none() {
-        change.lines.push(Drawn { line: cut_out.edge.turned(back), name: "Hilfslinie", look: Look::Help });
+    // What a dart would take up at the armhole can go away at the shoulder and at the lower edge.
+    let (lower, higher) = (w.get("lower"), w.get("higher"));
+    let (mut top, mut arm, mut edge) = (shoulder.clone(), cut_out.armhole.clone(), cut_out.edge.clone());
+    if lower > 0.0 || higher > 0.0 {
+        let whole = long(&arm);
+        if lower + higher > whole - 2.0 || !t.darts(Role::Shoulder).is_empty() {
+            return Err("The yoke can only get smaller at the armhole when its shoulder has no dart and the armhole is long enough".into());
+        }
+        let bits = cut(&arm, whole - higher).and_then(|[rest, _]| cut(&rest, lower)).ok_or(NO_ROOM)?;
+        arm = bits[1].clone();
+        top = pulled(&top, start(&arm) - end(&top));
+        edge = pulled_at_start(&edge, end(&arm) - start(&edge));
     }
+    let runs: Vec<&Line> = [&cut_out.neck, &top, &arm, &edge].into_iter().chain(&cut_out.centre).collect();
+    let whole = close(&runs);
+    if crate::shape::crosses_itself(&whole) {
+        return Err(NO_ROOM.into());
+    }
+    let page = t.to.inverse();
+    let down = page * Point::new(0.0, 1.0) - page * Point::ZERO;
+    let deep = t.begin(Role::Neck).y - t.begin(Role::Shoulder).y > DEEP;
+    let fold = drawn.is_none() && !begins_at_neck && w.on("fold");
+    let part = |name: &str, line: &Line| -> Part {
+        let line = t.page(line);
+        let lines = t.base.lines_on(&line);
+        let mut part = t.base.part(name, line, lines, &stays);
+        part.grain = Some((crate::shape::roomy(&part.outline, crate::book::clicks::within(&part.outline)), down));
+        part.fold = fold;
+        part
+    };
     let mut out = Outcome::default();
-    out.say("Lower edge of the yoke", long(&cut_out.edge), Unit::Cm);
-    let up = cut_out.around.iter().find(|l| start(l).distance(start(&hole)) < 1e-6);
-    out.say("Armhole of the yoke", up.map_or(0.0, long), Unit::Cm);
-    out.changes.push(change);
-    out.parts.push(part);
-    out.notes.push("The lower edge is loose: line the yoke, or cut it twice and turn it");
-    out.notes.push("Sew neck, shoulder and armhole of the yoke in with those of the piece");
+    out.say("Lower edge of the yoke", long(&edge), Unit::Cm);
+    out.say("Armhole of the yoke", long(&arm), Unit::Cm);
+    out.parts.push(part(if deep { "Passe vorne" } else { "Passe hinten" }, &whole));
+    if w.count("below") == 1 {
+        // The rest of the piece, from the armhole around to where the edge ends.
+        let rest = cut(&hole, long(&cut_out.armhole)).ok_or(NO_ROOM)?[1].clone();
+        let (side, hem) = (t.run(Role::Side), t.run(Role::Hem));
+        let (centre, neck) = match &cut_out.centre {
+            Some(up) => (cut(&centre, long(&centre) - long(up)).ok_or(NO_ROOM)?[0].clone(), None),
+            None => (centre.clone(), cut(&neck, long(&neck) - long(&cut_out.neck)).map(|[n, _]| n)),
+        };
+        let up = backwards(&cut_out.edge);
+        let runs: Vec<&Line> = [&rest, &side, &hem, &centre].into_iter().chain(&neck).chain([&up]).collect();
+        out.parts.push(part(if deep { "Vorderteil unten" } else { "Rückenteil unten" }, &close(&runs)));
+        out.say("Upper edge of the piece below", long(&up), Unit::Cm);
+        out.notes.push("The first piece stays as it is. Take the new ones for the garment");
+    } else {
+        let mut change = Change { piece: c.piece, ..Change::default() };
+        if drawn.is_none() {
+            change.lines.push(Drawn { line: cut_out.edge.turned(page), name: "Hilfslinie", look: Look::Help });
+        }
+        out.changes.push(change);
+        out.notes.push("The lower edge is loose: line the yoke, or cut it twice and turn it");
+        out.notes.push("Sew neck, shoulder and armhole of the yoke in with those of the piece");
+    }
     Ok(out)
 }
 
@@ -146,8 +182,8 @@ fn by_line(t: &Torso<'_>, line: &Line) -> Res<Cut> {
     if on(&centre, b) {
         let [_, up] = cut(&centre, far_along(&centre, b)).ok_or(NO_ROOM)?;
         let edge = fit(start(&up));
-        return Ok(Cut { edge, around: vec![neck, t.run(Role::Shoulder), upper], centre: Some(up) });
+        return Ok(Cut { edge, neck, armhole: upper, centre: Some(up) });
     }
     let [_, rest] = cut(&neck, far_along(&neck, b)).ok_or(NO_ROOM)?;
-    Ok(Cut { edge: fit(start(&rest)), around: vec![rest, t.run(Role::Shoulder), upper], centre: None })
+    Ok(Cut { edge: fit(start(&rest)), neck: rest, armhole: upper, centre: None })
 }

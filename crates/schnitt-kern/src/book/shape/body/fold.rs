@@ -30,11 +30,11 @@ pub fn kinds() -> Vec<Kind> {
 pub fn fold(w: &Work<'_>) -> Res<Outcome> {
     let (t, _) = w.taken(0).ok_or(NO_ROOM)?;
     let hung = Hung::of(w, t.piece)?;
-    let centre = hung.leg(hung.seam(t)?)?;
+    let centre = hung.view.leg(hung.seam(t)?)?;
     let hem_at = centre.before_hem();
-    let sides = hung.beside_hem(hung.first(&centre.hem)?)?;
+    let sides = hung.view.beside_hem(hung.view.first(&centre.hem)?)?;
     let side = sides.iter().find(|l| !l.same(&centre)).ok_or(NO_ROOM)?;
-    let neck = hung.above(&centre)?;
+    let neck = hung.view.above(&centre)?;
     let by = w.get("by");
     let (top, foot) = (start(&centre.line), end(&centre.line));
     let way = (foot + centre.out * by - top).normalize();
@@ -47,7 +47,7 @@ pub fn fold(w: &Work<'_>) -> Res<Outcome> {
         Some((t, _)) if t.piece == hung.base.index => return Err("The second seam has to be on another piece".into()),
         Some((t, _)) => {
             let other = Hung::of(w, t.piece)?;
-            let leg = other.leg(other.seam(t)?)?;
+            let leg = other.view.leg(other.seam(t)?)?;
             Some((other, leg))
         }
     };
@@ -71,7 +71,7 @@ pub fn fold(w: &Work<'_>) -> Res<Outcome> {
             let line = led(&line, long(&side.line) - long(&line))?;
             let shift = start(&line) - start(&side.line);
             if shift.hypot() > 1e-9 {
-                let above = hung.above(side)?;
+                let above = hung.view.above(side)?;
                 let new = if side.before_hem() { pulled(&above.line, shift) } else { pulled_at_start(&above.line, shift) };
                 if above.same(&neck) {
                     return Err(NO_ROOM.into());

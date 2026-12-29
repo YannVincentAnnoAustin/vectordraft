@@ -15,11 +15,16 @@ const FLAT: f64 = 0.09;
 /// The seams of a piece don't run down to the hem when they lie flatter than this (the sine).
 const STEEP: f64 = 0.5;
 
+/// An outline as it hangs.
+pub struct View {
+    line: Line,
+    down: Vec2,
+}
+
 /// A piece with its seams, as it hangs.
 pub struct Hung<'a> {
     pub base: Base<'a>,
-    pub line: Line,
-    pub down: Vec2,
+    pub view: View,
 }
 
 /// A seam from its upper end down to the hem.
@@ -46,19 +51,33 @@ impl<'a> Hung<'a> {
     pub fn of(w: &Work<'a>, piece: usize) -> Res<Self> {
         let base = Base::new(w, piece, &[])?;
         let down = -base.given.up.map_or(Vec2::new(0.0, -1.0), Vec2::normalize);
-        Ok(Self { line: base.piece.outline.clone(), base, down })
-    }
-
-    fn run(&self, e: &Edge<'_>, s: Stretch) -> Option<(Line, [usize; 2])> {
-        let ends = [e.at.all.get(s.first)?.from, e.at.all.get(s.last)?.to];
-        Some((between(&self.line, ends[0], ends[1]), ends))
+        Ok(Self { view: View { line: base.piece.outline.clone(), down }, base })
     }
 
     /// The number of the seam that was clicked, in the outline with its drawn darts cut out.
     pub fn seam(&self, t: &Taken) -> Res<usize> {
         let line = &self.base.given.piece.outline;
         let p = seam_of(t, self.base.given).map_or(t.at, |s| crate::measure::place_on(line, &s, 0.5 * s.length));
-        Edge::of(&self.line).at(p).ok_or_else(|| NO_ROOM.into())
+        Edge::of(&self.view.line).at(p).ok_or_else(|| NO_ROOM.into())
+    }
+
+    /// The change with new legs and hems in place of the old ones.
+    pub fn change(&self, new: &[(&Leg, Line)], hems: &[(&Hem, Line)]) -> Change {
+        let outline = self.view.patched(new, hems);
+        Change {
+            piece: self.base.index,
+            segments: replaced_segments(&outline, &self.base.given.piece.outline),
+            inner: Some(self.base.inner(&outline)),
+            outline: Some(outline),
+            ..Change::default()
+        }
+    }
+}
+
+impl View {
+    fn run(&self, e: &Edge<'_>, s: Stretch) -> Option<(Line, [usize; 2])> {
+        let ends = [e.at.all.get(s.first)?.from, e.at.all.get(s.last)?.to];
+        Some((between(&self.line, ends[0], ends[1]), ends))
     }
 
     /// The number of the first seam of a hem.
@@ -107,8 +126,8 @@ impl<'a> Hung<'a> {
         Ok(Hem { line, ends })
     }
 
-    /// The change with new legs and hems in place of the old ones.
-    pub fn change(&self, new: &[(&Leg, Line)], hems: &[(&Hem, Line)]) -> Change {
+    /// The outline with new legs and hems in place of the old ones.
+    fn patched(&self, new: &[(&Leg, Line)], hems: &[(&Hem, Line)]) -> Line {
         let legs = new.iter().map(|(l, line)| (l.ends, if l.back { backwards(line) } else { line.clone() }));
         let mut edits: Vec<([usize; 2], Line)> = legs.chain(hems.iter().map(|(h, l)| (h.ends, l.clone()))).collect();
         edits.sort_by_key(|e| e.0[0]);
@@ -120,14 +139,7 @@ impl<'a> Hung<'a> {
                 runs.push(between(&self.line, ends[1], next));
             }
         }
-        let outline = close(&runs.iter().collect::<Vec<_>>());
-        Change {
-            piece: self.base.index,
-            segments: replaced_segments(&outline, &self.base.given.piece.outline),
-            inner: Some(self.base.inner(&outline)),
-            outline: Some(outline),
-            ..Change::default()
-        }
+        close(&runs.iter().collect::<Vec<_>>())
     }
 }
 
@@ -234,4 +246,20 @@ pub fn hem_between(old: &Line, first: Option<(Point, Option<Vec2>)>, last: Optio
     }
     let v = (b - a).normalize();
     if v.cross(out).abs() < 0.004 && v.cross(into).abs() < 0.004 { straight(a, b) } else { curve(a, out, b, into) }
+}
+
+/// `outline` with the seam that ends at `foot` on the hem straight out to `by` more there, from the place `waist`
+/// on it or 20 cm above the hem on; and where it ends then. `down` is the way down.
+pub fn wider(outline: &Line, down: Vec2, foot: Point, waist: Option<Point>, by: f64) -> Res<(Line, Point)> {
+    let view = View { line: outline.clone(), down };
+    let e = Edge::of(outline);
+    let legs = e.at.all.iter().enumerate().filter(|(_, s)| s.start.distance(foot) < 1e-4 || s.end.distance(foot) < 1e-4);
+    let leg = legs.filter_map(|(i, _)| view.leg(i).ok()).find(|l| end(&l.line).distance(foot) < 1e-4);
+    let leg = leg.ok_or("The seam doesn't end at the hem: it can't get wider there")?;
+    let cm = waist.map_or(20.0, |p| long(&leg.line) - crate::lay_on::run::far_along(&leg.line, p));
+    let line = leg.leaned(cm.min(long(&leg.line)), by, true)?;
+    let to = end(&line);
+    let at = Some((to, Some(arrives(&line))));
+    let hem = if leg.before_hem() { hem_between(&leg.hem.line, at, None) } else { hem_between(&leg.hem.line, None, at) };
+    Ok((view.patched(&[(&leg, line)], &[(&leg.hem, hem)]), to))
 }

@@ -26,7 +26,7 @@ mod step;
 pub use edge::{cut_out, replaced};
 pub use hidden::{Arm, Hidden, hidden};
 pub use joined::{Join, Joined, Laid, Side, joined};
-pub use several::{Several, SeveralDarts, several};
+pub use several::{Several, SeveralDarts, several, unlike};
 pub use star::{OpenDart, open_darts};
 use step::Step;
 

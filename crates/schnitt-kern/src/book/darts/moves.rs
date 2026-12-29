@@ -8,7 +8,7 @@ use super::draw::lines;
 use super::shared::{Base, ONE_TIP, REACH, Res, dart_near, origins, said, stays};
 use super::turning::{Turning, bare, leg_lengths};
 use super::yoke::evened;
-use crate::closed::{OpenDart, Several, open_darts, several as made_several};
+use crate::closed::{OpenDart, Several, open_darts, several as made_several, unlike};
 use crate::shape::{Line, Node, crosses_itself};
 use crate::split::moved;
 use crate::spread::{Opening, spread};
@@ -21,23 +21,47 @@ pub fn several(w: &Work<'_>) -> Res<Outcome> {
     let (t, _) = w.taken(0).ok_or(super::super::NO_ROOM)?;
     let base = Base::new(w, t.piece, &[])?;
     let dart = dart_near(&base.piece, t.at)?;
+    if w.count("make") == 2 {
+        return super::reshape::aside::moved(w, &base, &dart);
+    }
+    let outer = if w.count("make") == 0 { w.get("outer") } else { 0.0 };
+    if outer > 0.0 && (w.count("count") != 2 || outer > dart.mouth() - 0.2) {
+        return Err("Only one of two darts can get a width of its own, and it has to be narrower than the old dart".into());
+    }
     let how = if w.count("make") == 1 {
         Several { count: 1, tips: 5.0, mouths: 0.0, short: w.get("shorter") }
     } else {
         let count = w.count("count");
         // Only two darts can start at the same point.
-        let mouths = if count > 2 || w.get("mouths") > 0.0 { w.get("mouths").max(0.5) } else { 0.0 };
+        let mouths = if count > 2 || w.get("mouths") > 0.0 || outer > 0.0 { w.get("mouths").max(0.5) } else { 0.0 };
         Several { count, tips: w.get("tips"), mouths, short: w.get("short") }
     };
-    let made = made_several(&base.piece, &dart, &how).map_err(said)?;
+    let made = if outer > 0.0 {
+        // Which of the two lies farther from the centre: along the outline the first end of the dart comes first.
+        let last = super::reshape::aside::far_end(&base.piece.outline, &dart)? == 1;
+        unlike(&base.piece, &dart, &how, Some((outer, last)))
+    } else {
+        made_several(&base.piece, &dart, &how)
+    };
+    let made = made.map_err(said)?;
     let new = made.piece.outline;
     if crosses_itself(&new) {
         return Err(super::super::NO_ROOM.into());
     }
     let mut out = Outcome::default();
     out.say("Width of the old dart", dart.mouth(), Unit::Cm);
-    out.say("Width of each new dart", made.darts.first().map_or(0.0, OpenDart::mouth), Unit::Cm);
-    out.say("Length of each new dart", made.darts.first().map_or(0.0, |d| leg_lengths(&new, d)[0]), Unit::Cm);
+    if outer > 0.0 {
+        let mut darts = made.darts.clone();
+        darts.sort_by(|a, b| (a.mouth() - outer).abs().total_cmp(&(b.mouth() - outer).abs()));
+        let told = [("Width of the dart at the side", "Length of the dart at the side"), ("Width of the other dart", "Length of the other dart")];
+        for (d, (wide, long)) in darts.iter().zip(told) {
+            out.say(wide, d.mouth(), Unit::Cm);
+            out.say(long, leg_lengths(&new, d)[0], Unit::Cm);
+        }
+    } else {
+        out.say("Width of each new dart", made.darts.first().map_or(0.0, OpenDart::mouth), Unit::Cm);
+        out.say("Length of each new dart", made.darts.first().map_or(0.0, |d| leg_lengths(&new, d)[0]), Unit::Cm);
+    }
     told_edge(&mut out, &base.piece.outline, &new, &[]);
     out.changes.push(Change {
         piece: base.index,

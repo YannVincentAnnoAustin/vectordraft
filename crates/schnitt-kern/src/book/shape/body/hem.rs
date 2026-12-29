@@ -71,7 +71,7 @@ pub fn flare(w: &Work<'_>) -> Res<Outcome> {
             pieces.push((Hung::of(w, t.piece)?, vec![]));
         }
         let (hung, legs) = pieces.iter_mut().find(|p| p.0.base.index == t.piece).ok_or(NO_ROOM)?;
-        let leg = hung.leg(hung.seam(t)?)?;
+        let leg = hung.view.leg(hung.seam(t)?)?;
         if !legs.iter().any(|l| l.same(&leg)) {
             legs.push(leg);
         }
@@ -161,7 +161,7 @@ pub fn longer(w: &Work<'_>) -> Res<Outcome> {
     let mut told = [[0.0; 2]; 2];
     for (k, t) in [front].into_iter().chain(w.all(1)).enumerate() {
         let hung = Hung::of(w, t.piece)?;
-        let legs = hung.beside_hem(hung.seam(t)?)?;
+        let legs = hung.view.beside_hem(hung.seam(t)?)?;
         let [a, _] = &legs;
         if done.iter().any(|(p, h)| *p == t.piece && h.same(&a.hem)) {
             return Err("One of the hems was clicked twice".into());
