@@ -4,7 +4,7 @@
 #![allow(clippy::unwrap_used)]
 
 use kurbo::Affine;
-use schnitt_kern::book::{Drawn, Group, Outcome};
+use schnitt_kern::book::{Drawn, Entry, Group, Outcome};
 use schnitt_kern::measure::{area, length};
 use schnitt_kern::shape::crosses_itself;
 use schnitt_kern::{Line, Piece};
@@ -169,13 +169,109 @@ fn measures(o: &Outcome) -> Vec<f64> {
     changes.chain(parts.into_iter().flatten()).chain(o.says.iter().map(|s| s.value)).collect()
 }
 
+/// Every outline is closed and doesn't run over itself.
+fn whole(o: &Outcome) -> bool {
+    let all = || o.changes.iter().filter_map(|c| c.outline.as_ref()).chain(o.parts.iter().map(|p| &p.outline));
+    all().all(|l| l.closed && l.nodes.iter().all(|n| n.p.is_finite()) && !crosses_itself(l) && area(l) > 1.0)
+}
+
+/// What is sewn together, or has to stay as it was.
+const EQUAL: &[(&str, &str)] = &[
+    ("Edge of the middle part", "Edge of the side part"),
+    ("These seams before, all together", "These seams after, all together"),
+    ("Side of the front after", "Side of the back after"),
+    ("Side of the front before", "Side of the front after"),
+    ("Neck before", "Neck after"),
+    ("Seam at the side before", "Seam at the side after"),
+    ("Upper edge of the pocket slit", "Lower edge of the pocket slit"),
+    ("Leg of the dart at the side", "Leg of the dart at the centre"),
+    ("Side before", "Side after, above and below the pocket"),
+    ("Lower edge of the yoke", "Upper edge of the piece below"),
+    ("Seam on the first part", "Seam on the second part"),
+    ("New seam of the piece that got wider", "New seam of the other piece"),
+    ("Shoulder of the first piece before", "Shoulder of the first piece after"),
+];
+
+#[test]
+fn seams_that_belong_together_are_equally_long() {
+    let mut met = std::collections::BTreeSet::new();
+    for c in cases().iter().filter(|c| c.kind != "longer") {
+        let out = made(c, (Affine::IDENTITY, false)).unwrap();
+        let said = |label: &str| out.says.iter().find(|s| s.label == label).map(|s| s.value);
+        for (a, b) in EQUAL {
+            if let (Some(x), Some(y)) = (said(a), said(b)) {
+                assert!((x - y).abs() < 1e-3 && x > 1.0, "{} {}: {a} {x}, {b} {y}", c.kind, c.name);
+                met.insert(a);
+            }
+        }
+    }
+    assert_eq!(met.len(), EQUAL.len());
+}
+
+#[test]
+fn the_ends_of_every_value_give_a_whole_piece_or_say_why_not() {
+    let mut wrong = vec![];
+    for c in cases() {
+        let g = Group::of(c.group).unwrap();
+        let clicks: Vec<&[Click]> = c.clicks.iter().map(Vec::as_slice).collect();
+        let input = input(&c.pieces, &clicks, &c.lines, (Affine::IDENTITY, false));
+        let ends: Vec<(&str, [f64; 2])> = g.kind(c.kind).unwrap().fields.iter().map(|f| (f.key, ends(&f.entry))).collect();
+        let one = ends.iter().flat_map(|(k, e)| e.map(|v| vec![(*k, v)]));
+        let all = [0, 1].map(|i| ends.iter().map(|(k, e)| (*k, e[i])).collect::<Vec<_>>());
+        for set in one.chain(all) {
+            let set: Vec<(&str, f64)> = c.set.iter().copied().chain(set).collect();
+            match work(c.group, c.kind, &set, &input) {
+                Ok(out) if !whole(&out) => wrong.push(format!("{} {} {set:?}", c.kind, c.name)),
+                Err(e) if e.len() < 10 => wrong.push(format!("{} {} {set:?}: {e}", c.kind, c.name)),
+                _ => {}
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+fn ends(entry: &Entry) -> [f64; 2] {
+    match entry {
+        Entry::Number { least, most, .. } => [*least, *most],
+        Entry::Tick(_) => [0.0, 1.0],
+        Entry::Choice(all) => [0.0, (all.len() - 1) as f64],
+    }
+}
+
+#[test]
+fn a_piece_that_is_no_jacket_is_refused() {
+    let plate = Piece { outline: Line::polygon([(0.0, 0.0), (30.0, 0.0), (30.0, 12.0), (0.0, 12.0)]), inner: vec![] };
+    for c in cases().into_iter().filter(|c| NEW.contains(&c.kind) && !["longer", "flareSeams", "diamondDart"].contains(&c.kind)) {
+        let clicks: Vec<&[Click]> = c.clicks.iter().map(Vec::as_slice).collect();
+        let pieces = vec![plate.clone(); c.pieces.len()];
+        let out = work(c.group, c.kind, c.set, &input(&pieces, &clicks, &c.lines, (Affine::IDENTITY, false)));
+        assert!(out.is_err_and(|e| e.len() > 10), "{} {}", c.kind, c.name);
+    }
+}
+
+const NEW: &[&str] = &[
+    "neck",
+    "backLonger",
+    "frontShorter",
+    "centreSlant",
+    "longer",
+    "flareSeams",
+    "noCentreSeam",
+    "backSeam",
+    "noBustDart",
+    "noBladeDart",
+    "pocketDart",
+    "diamondDart",
+    "looseYoke",
+];
+
 #[test]
 fn every_kind_is_tried() {
     let tried: std::collections::BTreeSet<_> = cases().iter().map(|c| c.kind).collect();
     for k in &Group::of("shape").unwrap().kinds {
         assert!(tried.contains(k.key), "{}", k.key);
     }
-    for key in ["noBustDart", "noBladeDart", "pocketDart", "diamondDart", "looseYoke"] {
+    for key in NEW {
         assert!(tried.contains(key), "{key}");
     }
 }
@@ -194,10 +290,8 @@ fn the_same_comes_out_mirrored_turned_and_drawn_backwards() {
                     continue;
                 }
             };
-            for l in out.changes.iter().filter_map(|c| c.outline.as_ref()).chain(out.parts.iter().map(|p| &p.outline)) {
-                if !l.closed || crosses_itself(l) || area(l) < 1.0 {
-                    wrong.push(format!("{id} {way:?}: not whole"));
-                }
+            if !whole(&out) {
+                wrong.push(format!("{id} {way:?}: not whole"));
             }
             for change in &out.changes {
                 if let Some(o) = &change.outline {

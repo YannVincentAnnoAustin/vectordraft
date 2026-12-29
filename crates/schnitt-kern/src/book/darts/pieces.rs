@@ -181,6 +181,9 @@ pub fn side_seam(w: &Work<'_>) -> Res<Outcome> {
         let up = winner.given.up.unwrap_or(Vec2::new(0.0, -1.0));
         evened(&mut made, &mut edge, up, length_on(&rest, &cut, &stays));
     }
+    if crosses_itself(&made) {
+        return Err("The seam can't be moved so far".into());
+    }
     let new = [length_on(&made, &edge, &stays), length_on(&rest, &cut, &stays)];
     out.say("New seam of the piece that got wider", new[0], Unit::Cm);
     out.say("New seam of the other piece", new[1], Unit::Cm);
