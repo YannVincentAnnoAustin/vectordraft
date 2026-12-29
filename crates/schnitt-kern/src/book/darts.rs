@@ -11,11 +11,11 @@ mod pieces;
 mod raise;
 mod reshape;
 mod seam;
-mod shared;
+pub(super) mod shared;
 mod shoulder;
-mod turning;
+pub(super) mod turning;
 mod without;
-mod yoke;
+pub(super) mod yoke;
 
 const DRAW: &str = "Drawing with Closed Darts";
 

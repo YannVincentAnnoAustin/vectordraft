@@ -17,7 +17,7 @@ mod pad;
 mod plain;
 mod reshape;
 mod set_in;
-mod walk;
+pub(super) mod walk;
 
 const FRONT: &str = "Armhole of the front";
 const BACK: &str = "Armhole of the back";

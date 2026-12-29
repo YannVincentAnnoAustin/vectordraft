@@ -4,6 +4,8 @@ use super::{Group, NO_ROOM, Outcome, Work};
 use crate::shape::crosses_itself;
 
 mod body;
+pub(super) mod star;
+pub(super) mod torso;
 
 pub(super) fn group() -> Group {
     let kinds = [body::kinds()];
