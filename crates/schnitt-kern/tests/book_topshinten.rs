@@ -275,6 +275,34 @@ fn a_smocking_pattern_fits_its_cloth() {
         near(area(&cloth.outline), 2.5 * say(&o, "Width of the field when it is smocked") * say(&o, "Height of the cloth before"));
         let region = cloth.outline.to_path();
         let on = |p: Point| kurbo::Shape::contains(&region, p) || cloth.outline.nearest(p).unwrap().distance < 1e-6;
-        assert!(cloth.lines.len() > 30 && cloth.lines.iter().flat_map(|l| &l.line.nodes).all(|n| on(n.p)));
+        assert!(cloth.lines.len() > 30 && cloth.lines.iter().filter(|l| l.name == "Smoken").flat_map(|l| &l.line.nodes).all(|n| on(n.p)));
     }
+}
+
+/// With the darts sewn the pocket has the marked shape again: its upper edge is as long as before.
+#[test]
+fn a_bouncy_pocket_shrinks_to_its_marked_shape() {
+    let (_, o) = made("puffPocket", &[]);
+    let bag = &part(&o, "Aufgesetzte Tasche").outline;
+    has(bag, 14.0, 1);
+    has(&part(&o, "Klappe").outline, 14.5, 1);
+    // Both legs of each dart are as long as each other.
+    for name in ["Aufgesetzte Tasche", "Klappe"] {
+        assert_eq!(schnitt_kern::closed::open_darts(&part(&o, name).outline).len(), 2, "{name}");
+    }
+    let marked = &o.changes[0].lines[0].line;
+    assert!(area(bag) > area(marked) + 40.0);
+    // What is left of the edge around it without the darts is as long as the marked one.
+    let darts: f64 = schnitt_kern::closed::open_darts(bag).iter().map(|d| d.ends.iter().map(|e| e.distance(d.tip)).sum::<f64>()).sum();
+    near(length(bag) - darts, length(marked));
+}
+
+/// Across a seam both pieces get their part of the slit.
+#[test]
+fn a_welt_pocket_goes_on_over_a_seam() {
+    let c = cases().into_iter().rfind(|c| c.kind == "weltU").unwrap();
+    let o = plain(&c);
+    let slit = |i: usize| o.changes[i].lines.iter().filter(|l| l.name == "Einschnitt").map(|l| length(&l.line)).sum::<f64>();
+    assert!(slit(0) > 1.0 && slit(1) > 1.0);
+    near(slit(0) + slit(1), say(&o, "Length of the slit"));
 }

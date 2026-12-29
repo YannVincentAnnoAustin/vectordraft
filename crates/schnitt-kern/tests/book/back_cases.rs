@@ -129,6 +129,14 @@ fn case(kind: &'static str, set: &'static [(&'static str, f64)], pieces: Vec<Pie
     Case { kind, set, clicks: clicks.iter().map(at).collect(), pieces }
 }
 
+/// A slit that lies across the side seams of two panels.
+fn across() -> Case {
+    let panel = |a: f64, b: f64| piece(vec![Node::corner((a, 0.0)), Node::corner((b, 0.0)), Node::corner((b, 50.0)), Node::corner((a, 50.0))]);
+    let pieces = vec![panel(0.0, 14.0), panel(0.0, 13.0)];
+    let on = |i: usize, x: f64| (i, Point::new(x, 25.0));
+    Case { kind: "weltU", set: &[], clicks: vec![vec![on(0, 11.0)], vec![on(0, 14.0)], vec![on(1, 0.0)]], pieces }
+}
+
 pub fn cases() -> Vec<Case> {
     let lone = || vec![long_back()];
     let both = || vec![long_front(), long_back()];
@@ -159,6 +167,10 @@ pub fn cases() -> Vec<Case> {
         at(case("smocking", &[("smock", 1.0), ("cell", 1.5), ("moreHigh", 1.5)], vec![long_front()], &[]), &[(14.0, 26.0)]),
         at(case("smocking", &[("smock", 2.0), ("smockOn", 1.0), ("smockHigh", 5.0), ("smockWide", 18.0)], vec![long_front()], &[]), &[(11.0, 30.0)]),
         at(case("smocking", &[("smock", 3.0), ("cell", 2.0), ("smockOn", 1.0), ("smockArea", 1.0)], vec![long_front()], &[]), &[(11.0, 30.0)]),
+        at(case("puffPocket", &[], vec![long_front()], &[]), &[(11.0, 44.0)]),
+        at(case("puffPocket", &[("puffFlap", 0.0), ("facing", 0.0), ("puffOut", 0.0), ("tilt", 10.0)], vec![long_front()], &[]), &[(11.0, 44.0)]),
+        at(case("weltU", &[], vec![long_front()], &[]), &[(11.0, 52.0)]),
+        across(),
         case("armholeBand", &[], both(), &[&[(0, ARMHOLE, 0.6)], &[(1, ARMHOLE, 0.6)]]),
         case("armholeBand", &[("bandFold", 0.0)], both(), &[&[(0, ARMHOLE, 0.5)], &[(1, ARMHOLE, 0.7)]]),
     ]
