@@ -265,3 +265,16 @@ fn diamond_pleats_meet_at_the_seams() {
         assert!(area(o.changes[i].outline.as_ref().unwrap()) > area(&c.pieces[i].outline) + 100.0);
     }
 }
+
+/// Every pattern lies wholly on its cloth, which is as much larger than the field as was asked for.
+#[test]
+fn a_smocking_pattern_fits_its_cloth() {
+    for smock in 0..4 {
+        let (_, o) = made("smocking", &[("smock", f64::from(smock)), ("moreWide", 2.5)]);
+        let cloth = part(&o, "Stoff zum Smoken");
+        near(area(&cloth.outline), 2.5 * say(&o, "Width of the field when it is smocked") * say(&o, "Height of the cloth before"));
+        let region = cloth.outline.to_path();
+        let on = |p: Point| kurbo::Shape::contains(&region, p) || cloth.outline.nearest(p).unwrap().distance < 1e-6;
+        assert!(cloth.lines.len() > 30 && cloth.lines.iter().flat_map(|l| &l.line.nodes).all(|n| on(n.p)));
+    }
+}

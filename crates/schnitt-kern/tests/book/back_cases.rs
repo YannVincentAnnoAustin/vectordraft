@@ -155,6 +155,10 @@ pub fn cases() -> Vec<Case> {
         case("peplum", &[("form", 1.0), ("waistUp", 24.0), ("sideOut", 0.0)], both(), &[&[(0, 4, 0.2)]]),
         case("diamondPleats", &[], diamonds(), &[&[(0, 1, 0.5)], &[(1, 0, 0.5)], &[(2, 0, 0.5)], &[(3, 1, 0.5)], &[(4, 0, 0.5)], &[(5, 0, 0.5)]]),
         case("diamondPleats", &[("overBody", 3.0), ("pleatDeep", 2.0), ("overArm", 1.0)], diamonds(), &[&[(0, 1, 0.5)], &[(1, 0, 0.5)]]),
+        at(case("smocking", &[], vec![long_front()], &[]), &[(11.0, 26.0)]),
+        at(case("smocking", &[("smock", 1.0), ("cell", 1.5), ("moreHigh", 1.5)], vec![long_front()], &[]), &[(14.0, 26.0)]),
+        at(case("smocking", &[("smock", 2.0), ("smockOn", 1.0), ("smockHigh", 5.0), ("smockWide", 18.0)], vec![long_front()], &[]), &[(11.0, 30.0)]),
+        at(case("smocking", &[("smock", 3.0), ("cell", 2.0), ("smockOn", 1.0), ("smockArea", 1.0)], vec![long_front()], &[]), &[(11.0, 30.0)]),
         case("armholeBand", &[], both(), &[&[(0, ARMHOLE, 0.6)], &[(1, ARMHOLE, 0.6)]]),
         case("armholeBand", &[("bandFold", 0.0)], both(), &[&[(0, ARMHOLE, 0.5)], &[(1, ARMHOLE, 0.7)]]),
     ]
