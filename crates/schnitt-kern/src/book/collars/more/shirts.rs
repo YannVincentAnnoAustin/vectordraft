@@ -108,16 +108,24 @@ pub struct Band {
 impl Band {
     pub fn new(w: &Work<'_>, necks: [f64; 2]) -> Res<Self> {
         let (height, lift, overlap) = (w.get("stand"), w.get("lift"), w.get("overlap"));
+        let has = |key: &str| if w.kind.field(key).is_some() { w.get(key) } else { 0.0 };
         let in_front = if w.kind.field("standFront").is_some() { w.get("standFront") } else { height };
+        let (slant, bow) = (has("slant"), has("bow"));
         let neck = necks[0] + necks[1];
-        let sewn = dipped(neck, overlap, [lift, w.get("frontRaise")], QUARTER)?;
+        let sewn = dipped(neck, overlap, [lift, w.get("frontRaise")], if slant > 0.0 { 0.5 } else { QUARTER })?;
         let (v, on) = (along(&sewn, neck).ok_or_else(no_room)?, way_at(&sewn, neck)?);
         let v = if overlap > 0.0 { v } else { last(&sewn).ok_or_else(no_room)? };
         let low = sewn.nodes.get(1).ok_or_else(no_room)?.p;
-        let (behind, front) = (Point::new(0.0, -lift - height), v + in_front * up_from(on));
+        let up = if slant > 0.0 && overlap <= 0.0 {
+            // The front edge leans back.
+            Vec2::new(slant, -(in_front * in_front - slant * slant).max(0.01).sqrt())
+        } else {
+            in_front * up_from(on)
+        };
+        let (behind, front) = (Point::new(0.0, -lift - height), v + up);
         let top = flow(&[(behind, LEVEL), (low + 0.5 * (height + in_front) * UP, LEVEL), (front, on)]);
         let (end, comes) = (last(&sewn).ok_or_else(no_room)?, ends(&sewn).ok_or_else(no_room)?.1);
-        let corner = end + in_front * up_from(comes);
+        let corner = if overlap > 0.0 { end + in_front * up_from(comes) } else { front };
         let mut around = vec![sewn.clone(), between(end, corner)];
         if overlap > 0.0 {
             around.push(between(corner, front));
@@ -133,7 +141,15 @@ impl Band {
 
         // The collar's seam comes down to the front from its own height and gets its length behind.
         let (whole, high) = (long(&top), behind.y - w.get("raise"));
-        let seam = |x: f64| line([easy(front, Point::new(x, high), Vec2::new(1.0, 0.0))]);
+        let seam = |x: f64| {
+            let end = Point::new(x, high);
+            if bow <= 0.0 {
+                return line([easy(front, end, Vec2::new(1.0, 0.0))]);
+            }
+            let (chord, far) = (end - front, front.distance(end));
+            let out = crate::collar::curve::left(chord / far);
+            line([kurbo::CubicBez::new(front, front + chord / 3.0 + 1.6 * bow * out, end - Vec2::new(0.35 * far, 0.0), end)])
+        };
         let x = solve((0.5 * front.x, 3.0), |x| long(&seam(x)) - whole).ok_or_else(|| told(CollarError::NoLength))?;
         Ok(Self { part, top, seam: backwards(&seam(x)), necks })
     }
@@ -184,6 +200,37 @@ impl Band {
         out.say("Upper edge of the stand", long(&self.top), Unit::Cm);
         out.say("Collar's seam to the stand", long(&self.seam), Unit::Cm);
     }
+}
+
+/// A shirt collar and its stand, in one of the shapes the choice of the kind has.
+pub fn formed(w: &Work<'_>) -> Res<Outcome> {
+    let of = Lengths::of(w)?;
+    let band = Band::new(w, [of.necks.front, of.necks.back])?;
+    let mut stand = part(band.stand()?);
+    // The buttons sit on the centre front, evenly over the stand's height.
+    let (low, high) = (along(&band.part.sewn, of.both()).ok_or_else(no_room)?, last(&band.top).ok_or_else(no_room)?);
+    let count = w.count("buttons");
+    if w.get("overlap") > 0.0 {
+        for i in 1..=count {
+            let at = low.lerp(high, i as f64 / (count + 1) as f64);
+            stand.lines.push(drawn(between(at - Vec2::new(0.3, 0.0), at + Vec2::new(1.2, 0.0)), "Knopfloch", Look::Cut));
+        }
+    }
+    let mut parts = vec![stand];
+    for (what, more) in layers(w) {
+        let edges = band.edges(w, more)?;
+        let mut made = part(band.collar(what, &band.seam, &edges, w.get("round"))?);
+        if w.on("tipButton") {
+            let tip = last(&edges[0]).ok_or_else(no_room)?;
+            let ways = [&backwards(&edges[0]), &edges[1]].map(|l| ends(l).map_or(Vec2::ZERO, |e| e.0));
+            let inward = (ways[0] + ways[1]).normalize();
+            made.lines.push(drawn(between(tip + 1.2 * inward, tip + 2.4 * inward), "Knopfloch", Look::Cut));
+        }
+        parts.push(made);
+    }
+    let mut out = of.made(w, parts);
+    band.say(&mut out);
+    whole(out)
 }
 
 pub fn double(w: &Work<'_>) -> Res<Outcome> {

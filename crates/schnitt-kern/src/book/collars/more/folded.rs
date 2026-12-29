@@ -15,7 +15,7 @@ use crate::shape::{Line, Node, SAME, backwards, bowed};
 use crate::split::crossings;
 
 const NECK_CROSSED: &str = "The fold does not cross the neck here: begin it lower or make the stand higher";
-const TAKES: &str = "Neck that takes the collar, front and back";
+pub(super) const TAKES: &str = "Neck that takes the collar, front and back";
 /// The lapel's edge has to be this long at least (cm).
 const LEAST: f64 = 1.0;
 /// How far beside the neck's end the seam of a collar with a lapel passes (cm).
@@ -278,7 +278,7 @@ fn nearly_straight(a: Point, b: Point, v: Vec2) -> CubicBez {
     CubicBez::new(a, a.lerp(near, 0.5), near, b)
 }
 
-fn shawl_facing(h: &Halves<'_>, body: &Body, there: Point, z: Point, behind: &Behind, top: Point, roll: Line) -> Res<Part> {
+pub(super) fn shawl_facing(h: &Halves<'_>, body: &Body, there: Point, z: Point, behind: &Behind, top: Point, roll: Line) -> Res<Part> {
     let mut p = facing(h, body, there, z, &backwards(&behind.seam))?;
     p.centre = Some(between(behind.end(), top));
     p.notches.push((Mark::CentreBack, behind.end()));
@@ -354,7 +354,7 @@ pub fn wide_shawl(w: &Work<'_>) -> Res<Outcome> {
 }
 
 /// `line` with a seam ending at its corner `at`.
-fn divided(mut line: Line, at: Point) -> Line {
+pub(super) fn divided(mut line: Line, at: Point) -> Line {
     let there = |n: &&mut Node| n.p.distance(at) < SAME;
     line.nodes.iter_mut().filter(there).for_each(|n| n.divides = true);
     line

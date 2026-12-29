@@ -4,7 +4,7 @@
 
 use kurbo::{CubicBez, Point, Vec2};
 
-use super::common::{Lengths, Res, between, drawn, far, flow, lower_back, lower_front, necks_asked, no_room, part, told, whole, wider};
+use super::common::{Lengths, Res, between, drawn, far, flow, lower_back, lower_front, necks_asked, no_room, part, swelling, told, whole, wider};
 use crate::book::{Field, Kind, Look, Outcome, Part, Unit, Work};
 use crate::collar::curve::{along, arc, ends, first, joined, last, left, line, long, ring, round, solve};
 use crate::collar::{self, CollarError, Mark, What};
@@ -26,15 +26,18 @@ pub fn kinds() -> Vec<Kind> {
         ]
     };
     let necks = || [wider(1.5), lower_front(1.5), lower_back(0.75)];
-    let mut dart = vec![Field::choice("fit", "Shape", &[("loose", "Loose, Away from the Face"), ("close", "Close to the Head")])];
+    let mut dart = vec![Field::choice("fit", "Shape", &[("loose", "Loose, Away from the Face"), ("close", "Close to the Head"), ("strip", "Close, with a Strip over the Head")])];
     let [height, width, corner, wide] = sizes(33.0, 28.0, 6.0);
-    dart.extend([height.starting("fit", &[33.0, 32.0]), width.starting("fit", &[28.0, 27.0]), corner, wide]);
+    dart.extend([height.starting("fit", &[33.0, 32.0, 32.0]), width.starting("fit", &[28.0, 27.0, 27.0]), corner, wide]);
     dart.extend([
         Field::cm("dartLength", "Length of the Dart", 14.0, 4.0, 25.0),
         Field::cm("deeper", "Lower in Front by", 4.5, 0.0, 15.0).with("fit", 0),
         Field::cm("forward", "Front Edge Curved Forward by", 6.0, 0.0, 12.0).with("fit", 0),
-        Field::cm("overlap", "Overlap in Front", 0.0, 0.0, 12.0).with("fit", 1),
-        Field::cm("overlapHigh", "Height of the Overlap", 8.5, 2.0, 20.0).with("fit", 1),
+        Field::cm("overlap", "Overlap in Front", 0.0, 0.0, 12.0).starting("fit", &[0.0, 0.0, 4.0]).with("fit", Field::NOT_FIRST),
+        Field::cm("overlapHigh", "Height of the Overlap", 8.5, 2.0, 20.0).with("fit", Field::NOT_FIRST),
+        Field::cm("strip", "Half the Width of the Strip", 4.5, 1.0, 10.0).with("fit", 2),
+        Field::cm("stripFront", "Half the Width of the Strip in Front", 5.0, 1.0, 12.0).with("fit", 2),
+        Field::cm("casing", "Line for a Cord Beside the Front Edge", 0.0, 0.0, 8.0),
     ]);
     dart.extend(necks());
     let mut side = vec![Field::tick("fold", "Upper Edge on the Fold", true)];
@@ -115,14 +118,19 @@ pub fn with_dart(w: &Work<'_>) -> Res<Outcome> {
     let (of, deep) = measures(w)?;
     let loose = w.count("fit") == 0;
     let deep = if loose { deep + w.get("deeper") } else { deep };
-    let (height, width, dart) = (w.get("height"), w.get("girth"), w.get("dart"));
+    // A strip takes its half width off the side behind and above, and off the neck.
+    let strip = if w.count("fit") == 2 { w.get("strip") } else { 0.0 };
+    let (height, width, dart) = (w.get("height") - strip, w.get("girth") - strip, w.get("dart"));
+    if of.necks.back < strip + 2.0 {
+        return Err("The strip is too wide for the neck behind".into());
+    }
     let start = Point::new(if loose { 0.0 } else { -IN }, 0.0);
     let (corner, middle) = (Point::new(-width, -height), Point::new(-0.5 * width, -height));
     let below = start - Point::new(0.0, -0.5 * height);
     // The neck begins square to the seam behind.
     let on = -left(below.normalize());
     let on = if on.x > 0.0 { -on } else { on };
-    let necks = [of.necks.back, of.necks.front];
+    let necks = [of.necks.back - strip, of.necks.front];
     let neck = Neck::new(start, on, necks, (dart, deep), loose)?;
     let end = neck.end;
     if end.x < corner.x + 1.0 && loose || end.x < corner.x - 8.0 {
@@ -174,12 +182,48 @@ pub fn with_dart(w: &Work<'_>) -> Res<Outcome> {
     p.notches = notches;
     let mut made = part(p);
     made.count = 2;
+    let casing = w.get("casing");
+    if casing > 0.0 {
+        let beside = swelling(&edge, [0.05 * long(&edge), long(&edge)], 6, |_| -casing)?;
+        made.lines.push(drawn(beside, "Tunnel", Look::Plain));
+    }
     let both = of.both() + over;
-    let mut out = of.made(w, vec![made]);
+    if strip > 0.0 {
+        made.name = "Kapuze Seite".into();
+    }
+    let mut parts = vec![made];
+    if strip > 0.0 {
+        let wider = w.get("stripFront");
+        parts.push(over_the_head([strip, wider], [long(&crown), top.distance(middle)])?);
+        seam += strip;
+    }
+    let mut out = of.made(w, parts);
     said(&mut out, both, seam);
+    if strip > 0.0 {
+        out.say("Side's seam to the strip", long(&crown), Unit::Cm);
+    }
     out.say("Front edge", long(&edge), Unit::Cm);
     out.notes.push("The dart meets the shoulder seam; it can be a pleat instead");
     whole(out)
+}
+
+/// Half of the strip over the head from the neck behind up to the face: `wide` there and there, its seam `whole`
+/// long, of which the last `front` runs out to the other width.
+fn over_the_head([wide, wide_front]: [f64; 2], [whole, front]: [f64; 2]) -> Res<Part> {
+    let out = wide_front - wide;
+    if out.abs() > 0.5 * front {
+        return Err(no_room());
+    }
+    let (a, b) = (Point::new(-wide, 0.0), Point::new(-wide, front - whole));
+    let end = |high: f64| Point::new(-wide_front, b.y - high);
+    let run = |high: f64| joined(&[&between(a, b), &line([arc(b, UP, end(high), end(high) - b.lerp(end(high), 0.3))])]);
+    let high = solve((0.1, front + 0.1), |high| long(&run(high)) - whole).ok_or_else(|| told(CollarError::NoLength))?;
+    let (seam, end) = (run(high), end(high));
+    let (low, top) = (Point::ZERO, Point::new(0.0, end.y));
+    let outline = ring(&[&between(low, a), &seam, &between(end, top)]);
+    let mut p = collar::Part::new(What::HoodStrip, outline, between(low, a)).centred(low, top);
+    p.notches.push((Mark::Match, b));
+    Ok(part(p))
 }
 
 pub fn with_side_seam(w: &Work<'_>) -> Res<Outcome> {

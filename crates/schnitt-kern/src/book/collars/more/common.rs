@@ -56,19 +56,20 @@ pub const fn facing_fields() -> [Field; 2] {
     ]
 }
 
-/// Does the neck `s` of `given` run from the shoulder to the centre? The centre is much the longer of the two
-/// seams beside it, or else the end farther down along the grain, or down the page.
+/// A seam beside the neck that is this long is the centre and no shoulder (cm).
+const NO_SHOULDER: f64 = 25.0;
+
+/// Does the neck `s` of `given` run from the shoulder to the centre? The centre is the end farther down along the
+/// grain. Without a grain it is beside a seam much too long for a shoulder, or else farther down the page.
 fn from_shoulder(given: &Given, s: &Seam) -> bool {
     let all = seams(&given.piece.outline);
     let before = all.iter().find(|x| x.to == s.from).map_or(0.0, |x| x.length);
     let after = all.iter().find(|x| x.from == s.to).map_or(0.0, |x| x.length);
-    let up = given.up.map_or(Vec2::new(0.0, -1.0), Vec2::normalize);
-    if after > 2.0 * before {
-        true
-    } else if before > 2.0 * after {
-        false
-    } else {
-        (s.start - s.end).dot(up) > 0.0
+    match given.up {
+        Some(up) if up.hypot() > 0.0 => (s.start - s.end).dot(up) > 0.0,
+        _ if after > NO_SHOULDER.max(2.0 * before) => true,
+        _ if before > NO_SHOULDER.max(2.0 * after) => false,
+        _ => s.start.y < s.end.y,
     }
 }
 

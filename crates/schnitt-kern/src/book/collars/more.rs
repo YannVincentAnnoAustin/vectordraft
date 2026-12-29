@@ -5,10 +5,13 @@ use crate::book::{Kind, Outcome, Work};
 mod bands;
 mod common;
 mod folded;
+mod forms;
 mod fronts;
 mod hoods;
 mod shirts;
 mod stands;
+
+pub(super) use forms::with_forms;
 
 pub(super) fn kinds() -> Vec<Kind> {
     [folded::kinds(), shirts::kinds(), stands::kinds(), hoods::kinds(), fronts::kinds(), bands::kinds()].into_iter().flatten().collect()
@@ -31,6 +34,10 @@ pub(super) fn run(w: &Work<'_>) -> Option<Result<Outcome, String>> {
         "yokeCollar" => fronts::yoke(w),
         "shortStand" => bands::short_stand(w),
         "tongueStand" => bands::tongue(w),
+        "shirtStand" if w.count("form") > 0 => shirts::formed(w),
+        "standStraight" if w.count("form") > 0 => forms::dipped_stand(w),
+        "cutOnFront" if w.count("behind") == 1 => forms::own_back(w),
+        "shawl" if w.on("under") || w.on("second") => forms::shawl(w),
         _ => return None,
     })
 }

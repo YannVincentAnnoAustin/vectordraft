@@ -3,7 +3,7 @@
 
 use kurbo::{Affine, Point, Vec2};
 
-use super::common::{Halves, Res, above, between, drawn, facing_fields, flow, lower_back, lower_front, necks_asked, no_room, part, stretch, swelling, told, up_from, way_at, whole, wider};
+use super::common::{Halves, Res, above, between, drawn, facing_fields, flow, lower_back, lower_front, necks_asked, no_room, opened, part, stretch, swelling, told, up_from, way_at, whole, wider};
 use super::folded::{Fold, begin, facing, front_change, overlap, put};
 use crate::book::{Field, Kind, Look, Outcome, Part, Unit, Work};
 use crate::collar::curve::{along, arc, ends, first, joined, last, left, line, long, ring, round, solve, straight};
@@ -177,15 +177,19 @@ pub fn flounce(w: &Work<'_>) -> Res<Outcome> {
 
 /// A standing collar for the back alone: `sewn` is as long as its neck, `high` is its height at the centre back and
 /// at the shoulder, where it is raised by `rise`.
-pub fn behind_only(neck: f64, high: [f64; 2], rise: f64) -> Res<(Part, Line)> {
+/// Its upper edge is opened by `open` in the middle.
+pub fn behind_only(neck: f64, high: [f64; 2], rise: f64, open: f64) -> Res<(Part, Line)> {
     let seam = |x: f64| line([round(Point::ZERO, Point::new(-0.5 * x, 0.0), Point::new(-x, -rise))]);
     let x = solve((0.5 * neck, neck + 0.01), |x| long(&seam(x)) - neck).ok_or_else(|| told(CollarError::NoLength))?;
     let sewn = seam(x);
     let (end, on) = last(&sewn).zip(ends(&sewn)).map(|(p, e)| (p, e.1)).ok_or_else(no_room)?;
     let (top, corner) = (Point::new(0.0, -high[0]), end + high[1] * up_from(on));
     let upper = line([arc(corner, -on, top, Vec2::new(1.0, 0.0))]);
+    let [turned, upper] = opened([&backwards(&sewn), &upper], &[0.5 * long(&upper)], open, long(&sewn))?;
+    let sewn = backwards(&turned);
+    let (low, top) = first(&sewn).zip(last(&upper)).ok_or_else(no_room)?;
     let outline = ring(&[&sewn, &between(end, corner), &upper]);
-    let mut made = part(collar::Part::new(What::Collar, outline, sewn.clone()).centred(Point::ZERO, top));
+    let mut made = part(collar::Part::new(What::Collar, outline, sewn.clone()).centred(low, top));
     made.name = "Stehkragen hinten".into();
     Ok((made, sewn))
 }
@@ -235,7 +239,7 @@ pub fn yoke(w: &Work<'_>) -> Res<Outcome> {
         parts.push(part(facing(&h, &h.body, there, z, &rest)?.turned(h.body.frame)));
     }
     let end = fold.over.distance(a);
-    let (stand, sewn) = behind_only(back, [w.get("height"), end], w.get("rise"))?;
+    let (stand, sewn) = behind_only(back, [w.get("height"), end], w.get("rise"), 0.0)?;
     parts.extend(above(w, vec![stand]));
     out.say("Standing collar's seam behind", long(&sewn), Unit::Cm);
     out.say("Shoulder that goes on beside the neck, and end of the standing collar", end, Unit::Cm);

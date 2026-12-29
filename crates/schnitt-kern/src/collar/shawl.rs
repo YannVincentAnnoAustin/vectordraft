@@ -55,6 +55,29 @@ pub(crate) fn facing(body: &Body, z: Point, there: Point, set: &Settings, (behin
     Ok(part)
 }
 
+/// The outer edge of a shawl collar from `z` on the front edge over its widest place to the centre back. The fold
+/// runs along `up` to `over` and ends at `fold`; `more` makes it larger.
+pub(crate) fn edge(
+    z: Point,
+    (over, up): (Point, Vec2),
+    (fold, behind): (Point, &Behind),
+    [fall, down, width]: [f64; 3],
+    corner: bool,
+    more: f64,
+) -> Line {
+    let top = fold + (fall + more) * behind.out;
+    let wide = over - down * up + (width + more) * left(up);
+    let far = z.distance(wide);
+    if corner {
+        // Out from the edge in a full curve, a corner, and on to the centre back.
+        let leaves = left(up) + 0.3 * up;
+        line([CubicBez::new(z, z + 0.4 * far * leaves, wide - 0.4 * far * up, wide), easy(wide, top, behind.arrives)])
+    } else {
+        let along = through_way(z, wide, top);
+        line([arc(z, Vec2::new(0.0, -1.0), wide, along), arc(wide, along, top, behind.arrives)])
+    }
+}
+
 pub(crate) fn shawl(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
     let mut body = Body::new(front, 0.0)?;
     body.deepen(set.get(F::Wider), 0.0)?;
@@ -71,19 +94,8 @@ pub(crate) fn shawl(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<M
     let up = (over - z).normalize();
     let behind = Behind::new(a, up, neck, set.get(F::Spring))?;
     let fold = behind.end() + (stand + higher(stand)) * behind.out;
-    let outer = |more: f64| {
-        let top = fold + (set.get(F::Fall) + more) * behind.out;
-        let wide = over - set.get(F::Down) * up + (set.get(F::Width) + more) * left(up);
-        let far = z.distance(wide);
-        if set.has(Tick::Corner) {
-            // Out from the edge in a full curve, a corner, and on to the centre back.
-            let leaves = left(up) + 0.3 * up;
-            line([CubicBez::new(z, z + 0.4 * far * leaves, wide - 0.4 * far * up, wide), easy(wide, top, behind.arrives)])
-        } else {
-            let along = through_way(z, wide, top);
-            line([arc(z, Vec2::new(0.0, -1.0), wide, along), arc(wide, along, top, behind.arrives)])
-        }
-    };
+    let sizes = [set.get(F::Fall), set.get(F::Down), set.get(F::Width)];
+    let outer = |more: f64| edge(z, (over, up), (fold, &behind), sizes, set.has(Tick::Corner), more);
     let roll = if stand > 0.0 { line([straight(z, over), arc(over, up, fold, behind.arrives)]) } else { line([straight(z, over)]) };
     let (plain, more) = (outer(0.0), if set.has(Tick::Upper) { set.get(F::Roll) } else { 0.0 });
     let mut larger = body.clone();
