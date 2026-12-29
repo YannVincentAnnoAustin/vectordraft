@@ -7,7 +7,7 @@ use super::common::{
     Halves, Lengths, QUARTER, Res, above, between, dipped, drawn, far, flow, layers, lower_back, lower_front, necks_asked, no_room, part, past, roll,
     say_necks, stretch, told, up_from, upper, way_at, whole, wider,
 };
-use crate::book::{Ask, Change, Drawn, Field, Inner, Kind, Look, Outcome, Part, Pick, Unit, Work};
+use crate::book::{Ask, Change, Drawn, Field, Inner, Kind, Look, Outcome, Pick, Unit, Work};
 use crate::collar::curve::{along, ends, first, last, line, long, ring, rounded, solve, straight};
 use crate::collar::laid::easy;
 use crate::collar::{self, CollarError, Mark, What};
@@ -18,10 +18,6 @@ use crate::split::crossings;
 
 const LEVEL: Vec2 = Vec2::new(-1.0, 0.0);
 const UP: Vec2 = Vec2::new(0.0, -1.0);
-
-pub const fn count_of_buttons(start: f64) -> Field {
-    Field::count("buttons", "Buttons on the Stand", start, 0.0, 3.0)
-}
 
 /// The measures of the stand and the collar on it, as their fields begin.
 fn on_stand(fall: f64, front: f64) -> Vec<Field> {

@@ -2,13 +2,16 @@
 
 use crate::book::{Kind, Outcome, Work};
 
+mod bands;
 mod common;
 mod folded;
+mod fronts;
+mod hoods;
 mod shirts;
 mod stands;
 
 pub(super) fn kinds() -> Vec<Kind> {
-    [folded::kinds(), shirts::kinds(), stands::kinds()].into_iter().flatten().collect()
+    [folded::kinds(), shirts::kinds(), stands::kinds(), hoods::kinds(), fronts::kinds(), bands::kinds()].into_iter().flatten().collect()
 }
 
 /// What a function of this file makes; none for one that is not here.
@@ -22,6 +25,12 @@ pub(super) fn run(w: &Work<'_>) -> Option<Result<Outcome, String>> {
         "plastron" => shirts::plastron(w),
         "standOnFront" => stands::on_front(w),
         "splitStand" => stands::split(w),
+        "hoodDart" => hoods::with_dart(w),
+        "hoodSide" => hoods::with_side_seam(w),
+        "flounceCollar" => fronts::flounce(w),
+        "yokeCollar" => fronts::yoke(w),
+        "shortStand" => bands::short_stand(w),
+        "tongueStand" => bands::tongue(w),
         _ => return None,
     })
 }

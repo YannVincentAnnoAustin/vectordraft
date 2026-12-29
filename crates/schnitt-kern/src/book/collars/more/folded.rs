@@ -97,23 +97,23 @@ pub fn kinds() -> Vec<Kind> {
     ]
 }
 
-const fn begin(start: f64) -> Field {
+pub(super) const fn begin(start: f64) -> Field {
     Field::cm("begin", "Begins Below the Neck", start, 1.0, 80.0)
 }
 
-const fn overlap(start: f64) -> Field {
+pub(super) const fn overlap(start: f64) -> Field {
     Field::cm("overlap", "Overlap in Front", start, 0.5, 20.0)
 }
 
 /// Where the front folds.
-struct Fold {
-    z: Point,
-    over: Point,
-    up: Vec2,
+pub(super) struct Fold {
+    pub z: Point,
+    pub over: Point,
+    pub up: Vec2,
 }
 
 impl Fold {
-    fn of(h: &Halves<'_>) -> Res<Self> {
+    pub fn of(h: &Halves<'_>) -> Res<Self> {
         let z = Point::new(-h.get("overlap"), h.get("begin"));
         if z.y > h.body.low_point().y - 1.0 {
             return Err("The front is too short to begin the fold so low".into());
@@ -123,26 +123,26 @@ impl Fold {
     }
 
     /// Where it crosses the centre front.
-    fn at_centre(&self) -> Point {
+    pub fn at_centre(&self) -> Point {
         self.z - self.z.x / self.up.x.max(0.01) * self.up
     }
 
     /// Where it crosses the front's neck.
-    fn at_neck(&self, neck: &Line) -> Res<Point> {
+    pub fn at_neck(&self, neck: &Line) -> Res<Point> {
         let long = between(self.z, self.over + 3.0 * self.up);
         crossings(&long, neck).into_iter().max_by(|a, b| a.y.total_cmp(&b.y)).ok_or_else(|| NECK_CROSSED.into())
     }
 }
 
 /// The facing of the front as `body` is now, up to the shoulder. `sewn` is the seam that takes the collar.
-fn facing(h: &Halves<'_>, body: &Body, there: Point, begins: Point, sewn: &Line) -> Res<collar::Part> {
+pub(super) fn facing(h: &Halves<'_>, body: &Body, there: Point, begins: Point, sewn: &Line) -> Res<collar::Part> {
     let low = body.low_point();
     let edge = inner_edge(body, there, low.y, h.get("facingWidth")).map_err(told)?;
     faced(body, &edge, begins.midpoint(low), sewn).map_err(told)
 }
 
 /// The front as it is now, with its fold and its centre.
-fn front_change(h: &Halves<'_>, sewn: &Line, fold: &Line, centre: Line) -> Change {
+pub(super) fn front_change(h: &Halves<'_>, sewn: &Line, fold: &Line, centre: Line) -> Change {
     let mut change = super::super::change(h.front_number(), h.front(sewn));
     let at = h.body.frame;
     change.lines.push(drawn(fold.turned(at), "Kragenbruch", Look::Fold));
@@ -150,7 +150,7 @@ fn front_change(h: &Halves<'_>, sewn: &Line, fold: &Line, centre: Line) -> Chang
     change
 }
 
-fn put(out: &mut Outcome, h: &Halves<'_>, change: Change, parts: Vec<Part>) {
+pub(super) fn put(out: &mut Outcome, h: &Halves<'_>, change: Change, parts: Vec<Part>) {
     out.changes.push(change);
     out.changes.extend(h.back_change());
     out.parts = parts;
