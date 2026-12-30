@@ -19,6 +19,9 @@ use pieces::*;
 
 fn cases() -> Vec<Case> {
     let [f, b] = legs();
+    let front = overall_front();
+    let back = overall_back();
+    let deep = after(&case("vFront", &[], &[&front], &[&[NECK]]));
     let both: &[&[Click]] = &[&INNER[..1], &INNER[1..]];
     vec![
         case("zipOff", &[], &[&f, &b], both),
@@ -29,6 +32,10 @@ fn cases() -> Vec<Case> {
         case("bentKnee", &[("kneeForm", 1.0)], &[&f, &b], both),
         case("tabCuff", &[], &[&f, &b], both),
         case("tabCuff", &[("shorter", 0.0), ("studs", 2.0)], &[&f, &b], both),
+        case("vFront", &[], &[&front], &[&[NECK]]),
+        case("vFront", &[("sideLow", -6.0), ("strapFrom", 3.0)], &[&front], &[&[NECK]]),
+        case("sidePanel", &[], &[&front, &back], &[&SIDES[..1], &SIDES[1..]]),
+        case("sidePanel", &[], &[&deep], &[&[(0, (23.0, 60.0))]]),
     ]
 }
 
