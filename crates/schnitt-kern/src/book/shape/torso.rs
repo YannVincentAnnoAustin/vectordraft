@@ -88,6 +88,23 @@ impl<'a> Torso<'a> {
         Ok(Self { base, line, ends, to, turned })
     }
 
+    /// The same from parts that were found in another way.
+    pub fn found(base: Base<'a>, (line, ends, to, turned): Read) -> Self {
+        Self { base, line, ends, to, turned }
+    }
+
+    /// The same piece with these parts for its outline.
+    #[must_use]
+    pub fn remade(mut self, runs: &[Line; 6]) -> Self {
+        self.line = crate::lay_on::run::close(&runs.iter().collect::<Vec<_>>());
+        let mut at = 0;
+        for (e, run) in self.ends.iter_mut().zip(runs) {
+            *e = at;
+            at += run.nodes.len().saturating_sub(1);
+        }
+        self
+    }
+
     fn index(role: Role) -> usize {
         ROLES.iter().position(|r| *r == role).unwrap_or(0)
     }
@@ -307,7 +324,9 @@ pub fn waist_of(side: &Line) -> Option<Point> {
     if level.x < a.x.min(b.x) - WAISTED { Some(level) } else { Some(inmost).filter(|p| deep(*p) > WAISTED) }
 }
 
-type Read = (Line, [usize; 6], Affine, bool);
+/// The outline on the common drawing, where each part begins, the way there from the page, and whether it was turned
+/// round.
+pub type Read = (Line, [usize; 6], Affine, bool);
 
 /// The parts of `outline`. Neck and armhole, centre and side are told apart by the click and by the slope of the shoulder.
 fn read(outline: &Line, up: Option<Vec2>, hint: Option<(Role, Point)>) -> Res<Read> {
