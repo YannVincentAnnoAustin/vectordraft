@@ -91,7 +91,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let (arm, side) = (part(&lies.hole, long(&lies.hole) - up, long(&lies.hole)).ok_or(NO_ROOM)?, part(&lies.side, 0.0, down).ok_or(NO_ROOM)?);
     let (a, b) = (start(&arm), end(&side));
     if b.x - a.x < 1.5 || b.y - a.y < 3.0 {
-        return Err("The panel gets too narrow: let it go farther up the armhole".into());
+        return Err("The panel gets too narrow: draw the overall with a V-front first, or let the panel go farther up the armhole".into());
     }
     // Beside a hollow armhole straight down would leave the piece.
     let clear = |l: &Line| !crossings(l, &side).into_iter().chain(crossings(l, &arm)).any(|p| p.distance(a) > 0.05 && p.distance(b) > 0.05);

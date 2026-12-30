@@ -155,6 +155,7 @@ fn whole(w: &Work<'_>) -> Result<Outcome, TrouserError> {
     out.say("From neck to crotch, back", two.centre, Unit::Cm);
     out.say("Leg at the hem", legs.hem_width(), Unit::Cm);
     let both = made.iter().all(|m| m.darts.iter().any(|d| d.closed));
+    let left = made.iter().any(|m| m.darts.iter().any(|d| !d.closed));
     for (i, (m, name)) in made.into_iter().zip(["Overall vorne", "Overall hinten"]).enumerate() {
         let leg = if i == 0 { &legs.front } else { &legs.back };
         let Whole { outline, darts, waist, .. } = m;
@@ -175,6 +176,8 @@ fn whole(w: &Work<'_>) -> Result<Outcome, TrouserError> {
     }
     if joined && !both {
         out.notes.push("No pair of darts to join: bodice and trousers both need one at the waist");
+    } else if joined && left {
+        out.notes.push("A dart without a partner ends open at the waist: take its width off at the side, or turn it elsewhere first");
     }
     Ok(out)
 }

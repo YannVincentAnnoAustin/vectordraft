@@ -12211,6 +12211,9 @@ file-filter	Applications	Anwendungen
 @msg	These two seams must be on two pieces	Die zwei Nähte müssen auf zwei Teilen liegen
 @msg	The seam bends too much for this width	Die Naht ist für diese Breite zu stark gebogen
 @msg	This seam must be straight here	Diese Naht muss hier gerade sein
+@msg	The centre front of this piece bends, and cloth is only folded along a straight edge: take the attached front band, or a front with a straight centre such as a shirt's	Die vordere Mitte dieses Teils ist geknickt, und Stoff lässt sich nur an einer geraden Kante umbrechen. Nimm die angesetzte Knopfleiste, oder ein Vorderteil mit gerader Mitte wie beim Hemd
+@msg	This edge is curved: take a facing of the same shape, or draw the front edge straight first	Diese Kante ist rund. Nimm einen Beleg in derselben Form, oder zeichne die Vorderkante zuerst gerade
+@msg	The centre front bends, and cloth cannot be folded there: the band is cut in two layers with a seam at its free edge	Die vordere Mitte ist geknickt, dort lässt sich Stoff nicht umbrechen. Die Leiste wird deshalb in zwei Lagen mit einer Naht an der freien Kante zugeschnitten
 @msg	The piece is not wide enough for this	Das Teil ist dafür nicht breit genug
 @msg	The layers reach over the edge. Make them narrower	Die Lagen ragen über die Kante. Mach sie schmaler
 @msg	The edge turns back here. Make it narrower	Die Kante läuft hier zurück. Mach es schmaler
@@ -15651,15 +15654,15 @@ file-filter	Applications	Anwendungen
 @msg	Armhole all around	Armloch rundum
 @msg	The armhole is finished with a facing or the lining	Das Armloch wird mit einem Beleg oder dem Futter verarbeitet
 @msg	Waist and hem get slimmer by the same: check them on the body	Taille und Saum werden um dasselbe schmaler: Prüfe sie am Körper
-@msg	Click the armhole of half a front or back	Klicke das Armloch eines halben Vorder- oder Rückenteils an
+@msg	Click the armhole of half a front or back; if its yoke is a piece of its own, lay the two together first	Klicke das Armloch eines halben Vorder- oder Rückenteils an. Ist seine Passe ein eigenes Teil, lege beide vorher zusammen (Zwei Teile zusammenlegen)
 @msg	Click the neck of half a front or back	Klicke das Halsloch eines halben Vorder- oder Rückenteils an
-@msg	Click the shoulder of half a front or back	Klicke die Schulter eines halben Vorder- oder Rückenteils an
+@msg	Click the shoulder of half a front or back; if its yoke is a piece of its own, lay the two together first	Klicke die Schulter eines halben Vorder- oder Rückenteils an. Ist seine Passe ein eigenes Teil, lege beide vorher zusammen (Zwei Teile zusammenlegen)
 @msg	Click the centre of half a front or back	Klicke die Mitte eines halben Vorder- oder Rückenteils an
 @msg	Click the side seam of half a front or back	Klicke die Seitennaht eines halben Vorder- oder Rückenteils an
 @msg	Click the hem of half a front or back	Klicke den Saum eines halben Vorder- oder Rückenteils an
 	Do Away with the Side Piece	Seitenteil auflösen
 	Shares the side piece of a jacket out between the front and the back, so that it has one plain side seam.	Verteilt das Seitenteil einer Jacke auf Vorder- und Rückenteil, sodass es nur eine einfache Seitennaht gibt.
-	Waist at the side of the front	Taille an der Seite des Vorderteils
+	Waist at the side of the front	Taille seitlich am Vorderteil
 	Side Seam Before the Middle by	Seitennaht vor der Mitte um
 	Taken In at the Waist, Each Side	In der Taille eingestellt, je Seite
 	Armhole Deeper at the Side by	Armloch an der Seite tiefer um
@@ -15717,7 +15720,7 @@ file-filter	Applications	Anwendungen
 @msg	Between the dart and the armhole there is no room to make the piece narrower	Zwischen Abnäher und Armloch ist kein Platz, um das Teil schmaler zu machen
 @msg	The side seam is too short for an armhole this deep	Die Seitennaht ist zu kurz für ein so tiefes Armloch
 @msg	The armhole has a dart: turn it to another place first	Das Armloch hat einen Abnäher: Verlege ihn zuerst
-	Close the Dart Between Two Fixed Points	Abnäher über zwei Drehpunkte schließen
+	Close the Dart Between Two Fixed Points	Abnäher um zwei Punkte drehen
 	Turns what lies on both sides of a dart about one point on the front edge and one at the side until the dart is closed.	Dreht beide Seiten eines Abnähers um einen Punkt an der Vorderkante und einen an der Seite, bis der Abnäher zu ist.
 	Dart that is open at the lower edge	Abnäher, der an der Unterkante offen ist
 	Fixed point on the front edge	Drehpunkt an der Vorderkante
@@ -15725,7 +15728,7 @@ file-filter	Applications	Anwendungen
 	Even Out the Edges	Kanten ausgleichen
 	Band with Pleats Along It	Bund mit Querfalten
 	Makes a high band for the lower edge of a waistcoat or a jacket, with pleats that run around the body.	Macht einen hohen Bund für die Unterkante einer Weste oder Jacke, mit Falten, die rund um den Körper laufen.
-	Lower edges, from the centre of the front to the centre of the back	Unterkanten, von der vorderen bis zur hinteren Mitte
+	Lower edges, from the centre of the front to the centre of the back	Unterkanten, von Mitte vorn bis Mitte hinten
 	Height When Finished	Höhe fertig
 	How Many Pleats	Anzahl der Falten
 	Depth of a Pleat	Tiefe einer Falte
@@ -15750,7 +15753,7 @@ file-filter	Applications	Anwendungen
 @msg	The dart is wider at the waist than its straight sides: cut the piece at the waist first to close all of it	Der Abnäher ist in der Taille breiter als mit geraden Seiten: Teile das Teil zuerst in der Taille, um ihn ganz zu schließen
 @msg	The dart is gone, and with it a little of the shape over the chest: this is for a small dart only	Der Abnäher ist weg und damit etwas Form über der Brust: Das ist nur für kleine Abnäher
 @msg	Click the dart at the waist of a jacket front, or the slit of the pocket at its lower end	Klicke den Taillenabnäher eines Jackenvorderteils an oder den Tascheneinschnitt an seinem unteren Ende
-	Turn the Waist Dart Square to the Hem	Taillenabnäher senkrecht zum Saum
+	Turn the Waist Dart Square to the Hem	Abnäher senkrecht zum Saum
 	Draws the hem square to the centre and turns the dart of the front until it stands upright on it.	Zeichnet den Saum rechtwinklig zur Mitte und dreht den Abnäher des Vorderteils, bis er senkrecht darauf steht.
 	Dart at the waist of the front	Taillenabnäher im Vorderteil
 	Draw the Grain Along the Dart	Fadenlauf am Abnäher einzeichnen
@@ -15792,7 +15795,7 @@ file-filter	Applications	Anwendungen
 @msg	The front you clicked stays: delete it when you no longer need it	Das angeklickte Vorderteil bleibt: Lösche es, wenn du es nicht mehr brauchst
 @msg	The centre of this piece has to be straight, as if it were on the fold	Die Mitte dieses Teils muss gerade sein, als läge sie im Bruch
 @msg	The shoulder has a dart: turn it elsewhere first	Die Schulter hat einen Abnäher: Verlege ihn zuerst
-	Loose Front Yoke with a Zip	Lose Vorderpasse mit Reißverschluss
+	Loose Front Yoke with a Zip	Lose Passe mit Reißverschluss
 	Shirts	Hemden
 	Draws a loose yoke from the other side seam across the whole chest to a slanted zip in this front, which is divided there.	Zeichnet eine lose Passe von der anderen Seitennaht über die ganze Brust bis zu einem schrägen Reißverschluss in diesem Vorderteil, das dort geteilt wird.
 	Centre of the front with the zip	Mitte des Vorderteils mit dem Reißverschluss
@@ -15803,7 +15806,7 @@ file-filter	Applications	Anwendungen
 	Bow of the Lower Edge	Bogen der Unterkante
 	Loose Back Yokes That Cross	Lose Rückenpassen, überkreuzt
 	Draws a loose yoke for the back that reaches over the centre to the other shoulder; two of them lie over each other.	Zeichnet eine lose Rückenpasse, die über die Mitte bis zur anderen Schulter reicht; zwei davon liegen übereinander.
-	Lower edge of the yoke, if the back has one	Unterkante der Passe, falls der Rücken eine hat
+	Lower edge of the yoke, if the back has one	Unterkante der Rückenpasse
 	On the Armhole, up from the Side	Am Armloch, von der Seite nach oben
 	On the Other Shoulder from the Neck	An der anderen Schulter ab Hals
 	With a Yoke: Length of the Dart in the Back	Mit Passe: Länge des Abnähers im Rücken
@@ -16255,13 +16258,13 @@ file-filter	Applications	Anwendungen
 	Thumb Hole above the Lower Edge by	Daumenloch über der Unterkante um
 	Length of the Thumb Hole	Länge des Daumenlochs
 	Seam of the Cuff beside the Sleeve Seam by	Bündchennaht neben der Ärmelnaht um
-	Short Zip with a Chin Guard	Kurzer Reißverschluss mit Kinnschutz
+	Short Zip with a Chin Guard	Reißverschluss mit Kinnschutz
 	A slit for a short zip in the centre of the front, and a strip behind it that folds over the slider at the chin.	Ein Schlitz für einen kurzen Reißverschluss in der vorderen Mitte. Dazu ein Untertritt, der oben am Kinn über den Schieber klappt.
 	Length of the Zip with the Collar	Länge des Reißverschlusses mit Kragen
 	Height of the Chin Guard	Höhe des Kinnschutzes
 	Chin Guard Turned Out by	Kinnschutz ausgestellt um
 	Outdoor Trousers	Outdoor-Hosen
-	Leg Cuff with Elastic and Tab	Beinabschluss mit Gummi und Riegel
+	Leg Cuff with Elastic and Tab	Bündchen mit Gummi und Riegel
 	A narrow cuff as long as the hem, with elastic at the inner leg, and a tab with press studs to close it tighter.	Ein schmales Bündchen, so lang wie der Saum, innen mit Gummiband. Ein Riegel mit Druckknöpfen macht es enger.
 	Shorten the Legs by It	Hose um die Höhe kürzen
 	Elastic Reaches onto the Back by	Gummiband reicht nach hinten um
@@ -16419,7 +16422,7 @@ file-filter	Applications	Anwendungen
 @msg	The zip must be one that comes apart, as long as the edge of the lower leg	Der Reißverschluss muss teilbar sein und so lang wie die Kante am Unterbein
 @msg	Click the side seam of an overall that ends in an armhole	Klicke die Seitennaht eines Overalls an, die am Armloch endet
 @msg	The panel does not fit on the armhole and the side seam	Das Seitenteil passt nicht an Armloch und Seitennaht
-@msg	The panel gets too narrow: let it go farther up the armhole	Das Seitenteil wird zu schmal. Lass es am Armloch weiter hinaufgehen
+@msg	The panel gets too narrow: draw the overall with a V-front first, or let the panel go farther up the armhole	Das Seitenteil wird zu schmal. Zeichne zuerst den Overall mit V-Vorderteil, oder lass es am Armloch weiter hinaufgehen
 @msg	The seam of the panel would leave the front: take other measures	Die Naht vom Seitenteil liefe aus dem Vorderteil hinaus. Nimm andere Werte
 @msg	The dart at the side ends within the panel: close it first	Der Abnäher an der Seite endet im Seitenteil. Lege ihn zuerst zu
 @msg	The buttons do not fit on the panel: take fewer, or set them closer	Die Knöpfe passen nicht aufs Seitenteil. Nimm weniger oder setze sie enger
@@ -16471,6 +16474,7 @@ file-filter	Applications	Anwendungen
 @msg	No dart is drawn at the waist, so only the one at the bust was closed	An der Taille ist kein Abnäher gezeichnet. Darum wurde nur der Brustabnäher zugelegt
 @msg	Cut the waistband double; its lower edge goes on the trousers, its upper one on the bib	Schneide den Bund doppelt zu. Seine Unterkante kommt an die Hose, seine Oberkante an den Latz
 @msg	No pair of darts to join: bodice and trousers both need one at the waist	Es gibt kein Abnäherpaar zum Verbinden. Oberteil und Hose brauchen beide einen an der Taille
+@msg	A dart without a partner ends open at the waist: take its width off at the side, or turn it elsewhere first	Ein Abnäher ohne Gegenstück endet offen an der Taille. Nimm seine Weite an der Seite weg, oder verlege ihn vorher
 	Armhole and side seam move to the front or to the back, so that one gets as much narrower as the other gets wider.	Armloch und Seitennaht wandern nach vorne oder nach hinten: Ein Teil wird so viel schmaler, wie das andere breiter wird.
 	Armhole of the back below the yoke	Armloch vom Rücken unter der Passe
 	Armhole of the back, below the yoke if there is one	Armloch hinten, mit Passe das vom Rücken darunter
