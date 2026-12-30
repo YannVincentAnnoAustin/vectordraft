@@ -284,6 +284,7 @@ fn build(mut plot: Plot, keep: Keep, cap: bool) -> Imported {
             video_ruler_pixel_aspect_ratio: 1.0,
             color: None,
             guide_label: None,
+            role: Default::default(),
         });
         x = rect.x1 + ARTBOARD_GAP;
     }
@@ -305,6 +306,7 @@ fn build(mut plot: Plot, keep: Keep, cap: bool) -> Imported {
             video_ruler_pixel_aspect_ratio: 1.0,
             color: None,
             guide_label: None,
+            role: Default::default(),
         });
     }
     let mut layer = Node::layer(doc.alloc_id(), "Layer 1", LayerColor::Preset(0));

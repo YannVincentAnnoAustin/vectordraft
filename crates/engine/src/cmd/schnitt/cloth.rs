@@ -275,6 +275,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
                 layout::add_artboard(d, name, Rect::from_origin_size(at, size))
             }
         };
+        layout::sheet_of_paper(d, index);
         let Some(board) = d.artboards.get_mut(index) else { return Ok(index) };
         board.rect = Rect::from_origin_size(board.rect.origin(), size);
         let to = Affine::translate(board.rect.origin().to_vec2());

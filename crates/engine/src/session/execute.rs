@@ -193,9 +193,12 @@ impl Session {
         let restoration = self.replaying && params[cmd::fileio::RESTORED_SELECTION] == true && cmd::fileio::restores_selection(id);
         let was_restoring = self.restoring_selection;
         self.restoring_selection |= restoration;
+        let pattern = self.before_pattern();
         let r = self.revealing(|s| {
             let saved = s.replaying;
-            cmd::reading_saved_step(saved, || s.execute_unwatched(id, params, run_spec, preview))
+            let r = cmd::reading_saved_step(saved, || s.execute_unwatched(id, params, run_spec, preview))?;
+            let step = pattern.and_then(|before| s.pattern_changed(&before, id, params));
+            Ok(super::pattern_steps::told(r, step))
         });
         self.restoring_selection = was_restoring;
         if let Some((uid, selections, summary)) = before

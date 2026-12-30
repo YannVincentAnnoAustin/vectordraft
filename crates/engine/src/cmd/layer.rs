@@ -1250,6 +1250,7 @@ pub(crate) fn artboard_new(s: &mut Session, p: &Value) -> Result<Value> {
             video_ruler_pixel_aspect_ratio,
             color,
             guide_label,
+            role: Default::default(),
         });
         Ok(d.artboards.len() - 1)
     })?;

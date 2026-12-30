@@ -83,6 +83,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let (set, at, down) = params::read(&s.doc()?.doc, &found, p)?;
     let made = pocket(&found.piece, at, &set, down).map_err(|e| bad(COMMAND, e.to_string()))?;
     let parent = s.doc()?.target_parent()?;
+    let stays = s.makes_steps();
     let (ids, pieces, moved) = s.edit("Pocket", |d, sel| {
         let gone = made.rest.as_ref().map(|rest| corner::take_off(d, &found, rest)).transpose()?.unwrap_or_default();
         let mut ids = vec![];
@@ -94,7 +95,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
         for at in &made.notches {
             marks::add_notch(d, found.outline, &found.piece.outline, cutting.as_ref(), *at)?;
         }
-        let moved = made.rest.is_some() && settle(d, found.outline, &skin(&found.piece.outline, found.given.as_deref()))?;
+        let moved = made.rest.is_some() && settle(d, found.outline, &skin(&found.piece.outline, found.given.as_deref()), stays)?;
         let pieces = if set.has(Tick::Pieces) { beside(d, &found, &made, &gone, parent)? } else { vec![] };
         ids.extend(pieces.iter().map(|(group, ..)| *group));
         sel.clear();

@@ -52,6 +52,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let made = made.map_err(|e| bad(UNFOLD, e.to_string()))?;
     let area = measure::area(&made.piece.outline);
+    let stays = s.makes_steps();
     let moved = s.edit("Unfold Piece", |d, sel| {
         let before = room::skin(&found.piece.outline, found.given.as_deref());
         for id in write(d, &found, &made)? {
@@ -60,7 +61,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
             }
         }
         centre_line(d, &found, &made)?;
-        room::settle(d, found.outline, &before)
+        room::settle(d, found.outline, &before, stays)
     })?;
     let fold = [made.fold.0, made.fold.1].map(|p| [p.x * PT_PER_CM, p.y * PT_PER_CM]);
     let mut out = json!({ "id": found.outline.0, "area": area, "fold": fold, "overlap": null });

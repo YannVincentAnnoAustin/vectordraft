@@ -560,6 +560,7 @@ fn read_opened(
             video_ruler_pixel_aspect_ratio: 1.0,
             color: None,
             guide_label: None,
+            role: Default::default(),
         });
         let page_layer = |b: &mut Builder<'_>, art: Vec<Arc<Node>>, shown: bool| {
             let name = if shown { format!("Page {}", number + 1) } else { format!("Page {} (unsorted)", number + 1) };

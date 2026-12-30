@@ -90,6 +90,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let wide = back(&behind.piece, neck, m.wider).map_err(|e| bad(COMMAND, e.to_string()))?;
     let made = lapel(&front.piece, edge, at, wide.neck, &m).map_err(|e| bad(COMMAND, e.to_string()))?;
     let parent = s.doc()?.target_parent()?;
+    let stays = s.makes_steps();
     let parts = s.edit("Lapel Collar", |d, sel| {
         if m.wider > 0.0 {
             reshape(d, &behind, &wide.outline, &wide.segments)?;
@@ -113,7 +114,7 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
                 sel.select_path_whole(id);
             }
         }
-        settle(d, front.outline, &skin(&front.piece.outline, front.given.as_deref()))?;
+        settle(d, front.outline, &skin(&front.piece.outline, front.given.as_deref()), stays)?;
         let mut parts = vec![];
         for (name, collar) in [("Unterkragen", &made.under), ("Oberkragen", &made.upper)] {
             parts.push(collar_beside(d, &front, collar, name, parent)?);

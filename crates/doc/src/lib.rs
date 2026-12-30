@@ -134,6 +134,7 @@ pub use links::{LinkInfo, PlacementOptions};
 pub use live::{BlendEase, BlendEaseType, BlendOrientation, BlendSpacing, BlendSpec, EnvelopeKind, GradientMesh, MeshPoint};
 pub use live_paint::{GapOptions, GapSize};
 pub use metadata::{CopyrightStatus, DocMetadata};
+pub use node::FORMER_SHAPE;
 pub use node::Knockout;
 pub use node::Scaling;
 pub use node::changed_nodes;
@@ -185,7 +186,9 @@ mod units;
 #[cfg(any(test, feature = "locked-artboard-count"))]
 #[doc(hidden)]
 pub use artboard::locked_artboard_measures;
-pub use artboard::{ARTBOARD_GAP, Artboard, ArtboardSide, LockedArtboards, RetiredArtboardId, VIDEO_PIXEL_ASPECT_RANGE, VIDEO_SAFE_INSETS};
+pub use artboard::{
+    ARTBOARD_GAP, Artboard, ArtboardSide, BoardRole, LockedArtboards, RetiredArtboardId, Step, VIDEO_PIXEL_ASPECT_RANGE, VIDEO_SAFE_INSETS,
+};
 pub use canvas_range::BeyondCanvas;
 #[cfg(test)]
 use document_ext::free_id;

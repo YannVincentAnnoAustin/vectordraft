@@ -971,6 +971,7 @@ pub(crate) fn with_single_artboard(mut d: Document, rect: Rect, name: &str) -> D
         video_ruler_pixel_aspect_ratio: 1.0,
         color: None,
         guide_label: None,
+        role: Default::default(),
     }];
     d
 }

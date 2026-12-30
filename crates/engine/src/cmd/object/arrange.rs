@@ -436,8 +436,8 @@ pub(super) fn hide(s: &mut Session, _: &Value) -> Result<Value> {
 }
 
 pub(super) fn show_all(s: &mut Session, p: &Value) -> Result<Value> {
-    // The pieces that a pattern draft was given are kept in it, not hidden by anyone.
-    let kept = |n: &Node| bridge::data(n, bridge::WHOLE).is_some();
+    // The pieces that a pattern draft was given, and the shape a piece had before, are kept in it, not hidden by anyone.
+    let kept = |n: &Node| bridge::data(n, bridge::WHOLE).is_some() || n.is_former_shape();
     let ids = collect_flag_in_scope(s, "object.showAll", p, |n| !n.visible && !kept(n))?;
     // With nothing hidden, the document, the selection and the undo history stay as they are.
     if ids.is_empty() {

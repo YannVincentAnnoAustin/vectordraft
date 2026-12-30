@@ -70,6 +70,10 @@ mod curves;
 #[path = "schnitt/book.rs"]
 mod book;
 
+/// The steps that changes make.
+#[path = "schnitt/steps.rs"]
+mod steps;
+
 /// 0.1 mm.
 const TENTH: f64 = 0.01;
 

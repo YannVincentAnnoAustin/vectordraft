@@ -95,8 +95,16 @@ pub(super) fn add_artboard(d: &mut Document, name: String, rect: Rect) -> usize 
         video_ruler_pixel_aspect_ratio: 1.0,
         color: None,
         guide_label: None,
+        role: Default::default(),
     });
     d.artboards.len() - 1
+}
+
+/// Let the artboard `index` be a sheet of paper, not a step of the pattern.
+pub(super) fn sheet_of_paper(d: &mut Document, index: usize) {
+    if let Some(board) = d.artboards.get_mut(index) {
+        board.role = vectorcraft_doc::BoardRole::Sheet;
+    }
 }
 
 /// What earlier layouts put on their sheets.
@@ -365,6 +373,7 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
             remove_artboards(d, sel, &before.boards)?;
         }
         let boards = add_boards(d, &sheet, &laid, &size);
+        boards.iter().for_each(|i| sheet_of_paper(d, *i));
         let ids: Vec<u32> = boards.iter().filter_map(|i| d.artboards.get(*i)).map(|a| a.id).collect();
         if !first {
             remove_artboards(d, sel, &before.boards)?;

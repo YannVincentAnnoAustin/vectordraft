@@ -239,8 +239,11 @@ fn taken(d: &Document, id: NodeId) -> Option<Taken> {
 }
 
 /// The part with outline `id` has grown from `before`: move it off the parts it lies on now, and let the
-/// artboard grow with it. Says whether it moved.
-pub(super) fn settle(d: &mut Document, id: NodeId, before: &Line) -> Result<bool> {
+/// artboard grow with it. Says whether it moved. With `stays` it goes on in a step of its own, where nothing is in its way.
+pub(super) fn settle(d: &mut Document, id: NodeId, before: &Line, stays: bool) -> Result<bool> {
+    if stays {
+        return Ok(false);
+    }
     let line = |d: &Document, id: NodeId| bridge::first_line(d.node(id)?);
     let Some(found) = bridge::piece_of(d, id) else { return Ok(false) };
     let Some(now) = found.cutting.and_then(|c| line(d, c)).or_else(|| line(d, id)) else { return Ok(false) };

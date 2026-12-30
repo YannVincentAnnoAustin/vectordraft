@@ -137,6 +137,7 @@ fn one_page_per_artboard_with_sizes() {
         video_ruler_pixel_aspect_ratio: 1.0,
         color: None,
         guide_label: None,
+        role: Default::default(),
     });
     d.artboards.push(Artboard {
         id: 3,
@@ -149,6 +150,7 @@ fn one_page_per_artboard_with_sizes() {
         video_ruler_pixel_aspect_ratio: 1.0,
         color: None,
         guide_label: None,
+        role: Default::default(),
     });
     let bytes = export(&d, &PdfOptions::default()).unwrap();
     let pdf = craft::pdf::syntax::Pdf::new(bytes).unwrap();
@@ -170,6 +172,7 @@ fn artboard_range_and_bad_index() {
         video_ruler_pixel_aspect_ratio: 1.0,
         color: None,
         guide_label: None,
+        role: Default::default(),
     });
     let bytes = export(&d, &PdfOptions { artboards: Some(vec![1]), ..Default::default() }).unwrap();
     let pdf = craft::pdf::syntax::Pdf::new(bytes).unwrap();
@@ -1221,6 +1224,7 @@ fn import_max_pages_and_multi_page() {
         video_ruler_pixel_aspect_ratio: 1.0,
         color: None,
         guide_label: None,
+        role: Default::default(),
     });
     add(&mut d, rect_node(Rect::new(10.0, 10.0, 50.0, 50.0), Color::BLACK));
     add(&mut d, rect_node(Rect::new(310.0, 10.0, 350.0, 50.0), Color::BLACK));

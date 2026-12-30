@@ -10,6 +10,7 @@ use vectorcraft_doc::{Document, NodeId, NodeKind};
 use super::bridge::{self, PT_PER_CM, to_cm};
 use super::copy::draft_lines;
 use super::profile::{Role, profile_of, role_of};
+use super::steps::board_of_part;
 
 /// How near a line must run to one of the draft to take its look along (cm).
 const ALONG: f64 = 0.05;
@@ -104,7 +105,7 @@ impl Draft {
 
 /// The number of the artboard at `p`.
 pub fn board_at(doc: &Document, p: Point) -> Option<usize> {
-    doc.artboards.iter().rposition(|a| a.rect.contains(p))
+    super::steps::board_at(doc, p)
 }
 
 /// Is there a piece to work on at `at` (pt), or within `reach` (pt) of it?
@@ -193,11 +194,10 @@ pub fn constructions(doc: &Document, lines: &[(NodeId, Line)]) -> Vec<Constructi
 
 /// The pieces that the draft on artboard `board` was given, as long as all of them still fit its lines.
 fn known(doc: &Document, board: Option<usize>, lines: &[Construction]) -> Vec<DraftPiece> {
-    let board = board.and_then(|i| doc.artboards.get(i)).map(|a| a.rect);
     let mut groups = vec![];
     doc.walk(|n| {
-        let there = board.is_none_or(|b| n.geometric_bounds().is_some_and(|r| b.contains(r.center())));
-        if matches!(n.kind, NodeKind::Group { .. }) && there && bridge::data(n, bridge::WHOLE).is_some() {
+        let there = || board.is_none() || board_of_part(doc, n.id) == board;
+        if matches!(n.kind, NodeKind::Group { .. }) && bridge::data(n, bridge::WHOLE).is_some() && there() {
             groups.push(n.id);
         }
     });
@@ -224,7 +224,7 @@ fn drawn_piece(doc: &Document, found: bridge::Found, name: Option<String>) -> Dr
 /// [`draft_at`] with the finished pieces of the artboard, too: what can be copied from it.
 pub fn copyable_at(doc: &Document, isolation: Option<NodeId>, at: Point) -> Draft {
     let mut draft = draft_at(doc, isolation, at);
-    let here = |id: &NodeId| doc.node(*id).and_then(|n| n.geometric_bounds()).is_some_and(|b| board_at(doc, b.center()) == draft.board);
+    let here = |id: &NodeId| board_of_part(doc, *id) == draft.board;
     let finished = bridge::outlines(doc, isolation).into_iter().filter(here).filter_map(|id| bridge::piece_of(doc, id));
     let finished: Vec<DraftPiece> = finished
         .map(|f| {

@@ -264,7 +264,10 @@ fn has(outline: &SubPath, p: Point) -> bool {
 /// that a draft was given are no part of what is drawn in it.
 fn members(doc: &Document, id: NodeId) -> Vec<&Node> {
     let group = doc.parent_of(id).and_then(|p| doc.node(p)).filter(|p| matches!(p.kind, NodeKind::Group { clip: false, .. }));
-    group.and_then(|g| g.children()).map(|c| c.iter().map(|n| &**n).filter(|n| data(n, WHOLE).is_none()).collect()).unwrap_or_default()
+    group
+        .and_then(|g| g.children())
+        .map(|c| c.iter().map(|n| &**n).filter(|n| data(n, WHOLE).is_none() && !n.is_former_shape()).collect())
+        .unwrap_or_default()
 }
 
 /// The group that is the piece with outline `id`: it holds no other piece.

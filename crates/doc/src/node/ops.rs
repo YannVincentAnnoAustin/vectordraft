@@ -6,6 +6,9 @@ use super::opacity::Knockout;
 use super::{Affine, Appearance, Arc, BlendMode, EnvelopeKind, FillRule, Node, PathData, Point, Rect, RepeatSpec, SYMBOL_SQUARE, Shape, SymbolBoxes};
 use craft_geom::Vec2;
 
+/// The object data that marks a path as a [former shape](Node::is_former_shape).
+pub const FORMER_SHAPE: &str = "schnitt-vorher";
+
 impl Node {
     pub fn new(id: NodeId, kind: NodeKind) -> Self {
         Self {
@@ -426,8 +429,14 @@ impl Node {
     pub fn editing_children(&self) -> &[Arc<Node>] {
         let children = self.children().map(Vec::as_slice).unwrap_or_default();
         let trace_source = !self.trace_view().shows_source() && self.trace_source().is_some_and(|n| !n.visible);
-        let skip = usize::from(self.extras().shaper.is_some() || trace_source);
+        let skip = usize::from(self.extras().shaper.is_some() || trace_source || children.first().is_some_and(|c| c.is_former_shape()));
         children.get(skip..).unwrap_or_default()
+    }
+
+    /// Is this the shape that a pattern piece had before its last change? It is the hidden first path
+    /// of the piece's group, moves along with it and counts for no bounds.
+    pub fn is_former_shape(&self) -> bool {
+        !self.visible && self.extras().attrs.as_ref().is_some_and(|a| a.data.iter().any(|(k, _)| k == FORMER_SHAPE))
     }
 
     /// The children a selection highlight outlines: [`Node::editing_children`] without the hidden

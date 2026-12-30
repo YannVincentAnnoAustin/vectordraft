@@ -500,6 +500,7 @@ fn new_glyph_artboard(id: u32, ch: char, rect: Rect) -> vectorcraft_doc::Artboar
         video_ruler_pixel_aspect_ratio: 1.0,
         color: None,
         guide_label: None,
+        role: Default::default(),
     }
 }
 

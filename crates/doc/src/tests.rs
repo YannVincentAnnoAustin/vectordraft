@@ -497,6 +497,7 @@ fn art_with_artboard_takes_artwork_larger_than_artboard_or_with_bleed() {
         video_ruler_pixel_aspect_ratio: 1.0,
         color: None,
         guide_label: None,
+        role: Default::default(),
     });
     // Shape spanning (190..300) x (50..150): 10pt on Artboard 0, 100pt on Artboard 1.
     let neighbor_art = d.alloc_id();
@@ -577,6 +578,7 @@ fn artboard_for_bounds_edge_cases_and_tie_breaks() {
         video_ruler_pixel_aspect_ratio: 1.0,
         color: None,
         guide_label: None,
+        role: Default::default(),
     });
 
     // 1. Artwork whose center is outside all boards, but overlaps Artboard 0 most:
@@ -653,6 +655,7 @@ fn art_on_a_locked_artboard_cannot_be_selected_or_edited() {
         video_ruler_pixel_aspect_ratio: 1.0,
         color: None,
         guide_label: None,
+        role: Default::default(),
     });
     let rect = |d: &mut Document, r: Rect, appearance: Appearance| {
         let id = d.alloc_id();

@@ -46,6 +46,41 @@ pub struct Artboard {
     /// file's preset outside [`super::LAYER_COLORS`] reads as no label.
     #[serde(default, deserialize_with = "label_within_palette", skip_serializing_if = "Option::is_none")]
     pub guide_label: Option<LayerColor>,
+    /// What the artboard is for in pattern cutting. Written only when it is no plain page.
+    #[serde(default, skip_serializing_if = "skip::is_default")]
+    pub role: BoardRole,
+}
+
+/// What an artboard is for in pattern cutting: a page, one step of the pattern, or a sheet of paper that
+/// pieces were laid out on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BoardRole {
+    #[default]
+    Page,
+    /// The artboard is never drawn: it goes around the pieces of the step, wherever they lie.
+    Step(Step),
+    Sheet,
+}
+
+/// How a step of the pattern shows, and how it came about.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Step {
+    /// Its colour, as a number in the palette of the steps.
+    pub color: u8,
+    /// It was made by a change by hand: further ones go into it.
+    #[serde(default, skip_serializing_if = "skip::is_default")]
+    pub by_hand: bool,
+    #[serde(default, skip_serializing_if = "skip::is_default")]
+    pub hidden: bool,
+}
+
+impl BoardRole {
+    pub fn step(&self) -> Option<Step> {
+        match self {
+            Self::Step(step) => Some(*step),
+            _ => None,
+        }
+    }
 }
 
 /// A file's guide label: a preset index outside [`super::LAYER_COLORS`] reads as no label.

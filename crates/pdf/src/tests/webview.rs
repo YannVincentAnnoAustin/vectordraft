@@ -32,6 +32,7 @@ fn doc(n: usize, image: bool, on_first: bool) -> Document {
             video_ruler_pixel_aspect_ratio: 1.0,
             color: None,
             guide_label: None,
+            role: Default::default(),
         });
     }
     let mut png = vec![];

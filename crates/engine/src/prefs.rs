@@ -505,6 +505,10 @@ pub struct Prefs {
     /// `schnitt.profile…` edit it. What cannot be read of it is left out.
     #[serde(deserialize_with = "cmd::LineProfiles::stored", skip_serializing_if = "cmd::LineProfiles::is_default")]
     pub line_profiles: cmd::LineProfiles,
+    /// Pattern Cutting → Every Change Makes a New Step (`schnitt.autoStep`); none is as the frontend has it.
+    /// Not a Preferences dialog field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pattern_steps: Option<bool>,
     /// General → Use Japanese Crop Marks: the style of Create Trim Marks and Effect → Crop Marks.
     pub japanese_crop_marks: bool,
     /// Appearance panel → New Art Has Basic Appearance (on): new art takes one fill and stroke;
@@ -937,6 +941,7 @@ impl Default for Prefs {
             flattener_presets: vec![],
             trace_presets: vec![],
             line_profiles: Default::default(),
+            pattern_steps: None,
             gradient_presets: vec![],
             width_profiles: vec![],
             width_profile_order: vec![],

@@ -41,6 +41,7 @@ mod round;
 mod sleeve;
 mod smooth;
 mod spread;
+pub(crate) mod steps;
 mod take;
 mod unfold;
 
@@ -88,6 +89,7 @@ pub fn specs() -> Vec<CommandSpec> {
     specs.extend(cloth::specs());
     specs.extend(marks::specs());
     specs.extend(spread::specs());
+    specs.extend(steps::specs());
     specs.extend(take::specs());
     specs.extend(formulas::specs());
     specs.extend(unfold::specs());

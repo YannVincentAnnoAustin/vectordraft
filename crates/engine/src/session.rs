@@ -13,6 +13,7 @@ use super::{
 mod documents;
 mod edit;
 mod execute;
+mod pattern_steps;
 mod undo;
 
 pub(crate) use edit::EditValidation;

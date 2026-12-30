@@ -149,10 +149,11 @@ fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let labels = made.parts.iter().map(|part| label(s, part)).collect::<Result<Vec<_>>>()?;
     let parent = s.doc()?.target_parent()?;
     let board = super::parts::active_artboard(s.doc()?);
+    let stays = s.makes_steps();
     let pieces = s.edit(kind.label, |d, sel| {
         for c in &made.changes {
             let Some(f) = found.get(c.piece) else { continue };
-            for id in change(d, f, c)? {
+            for id in change(d, f, c, stays)? {
                 if sel.contains(id) {
                     sel.select_path_whole(id);
                 }
@@ -207,7 +208,7 @@ fn line_node(d: &mut Document, l: &Drawn) -> Node {
 }
 
 /// Write what becomes of the piece `found`. Returns the paths that changed.
-fn change(d: &mut Document, found: &Found, c: &Change) -> Result<Vec<NodeId>> {
+fn change(d: &mut Document, found: &Found, c: &Change, stays: bool) -> Result<Vec<NodeId>> {
     let mut ids = vec![found.outline];
     let outline = c.outline.as_ref().unwrap_or(&found.piece.outline);
     if let Some(new) = &c.outline {
@@ -257,7 +258,7 @@ fn change(d: &mut Document, found: &Found, c: &Change) -> Result<Vec<NodeId>> {
     let cut = cutting.and_then(|id| marks::line_of(d, id));
     marks::add_notches(d, found.outline, outline, cut.as_ref(), &c.notches)?;
     if c.outline.is_some() {
-        settle(d, found.outline, &skin(&found.piece.outline, found.given.as_deref()))?;
+        settle(d, found.outline, &skin(&found.piece.outline, found.given.as_deref()), stays)?;
     }
     Ok(ids)
 }

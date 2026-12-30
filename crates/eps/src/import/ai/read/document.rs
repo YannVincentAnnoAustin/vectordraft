@@ -1502,6 +1502,7 @@ impl<'a> Reader<'a> {
                 video_ruler_pixel_aspect_ratio: b.par,
                 color: None,
                 guide_label: None,
+                role: Default::default(),
             })
             .collect();
         if doc.artboards.is_empty() {
@@ -1517,6 +1518,7 @@ impl<'a> Reader<'a> {
                 video_ruler_pixel_aspect_ratio: 1.0,
                 color: None,
                 guide_label: None,
+                role: Default::default(),
             }];
         }
         doc.opened_artboard = active.and_then(|i| doc.artboards.get(i)).map(|a| a.id);

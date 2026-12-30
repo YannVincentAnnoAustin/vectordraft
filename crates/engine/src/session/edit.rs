@@ -1848,7 +1848,14 @@ impl Session {
         let before = (self.depth == 0).then(|| self.active().and_then(|st| st.interaction.as_ref().map(|it| st.layers_view_before(it)))).flatten();
         // Plug-in events wait for an open interaction only: a commit with none open ends nothing.
         let open = self.in_interaction() || self.holds_interaction();
+        let pattern = self.before_interaction();
+        let last = self.journal.len();
         let r = self.commit_interaction_unwatched();
+        if let Some(pattern) = pattern.filter(|_| r.is_ok())
+            && let Some((id, params)) = self.journal.get(last).cloned()
+        {
+            self.pattern_changed(&pattern, &id, &params);
+        }
         if let Some(before) = before {
             self.reveal_since(&before);
         }

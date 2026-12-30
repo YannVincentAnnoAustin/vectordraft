@@ -53,6 +53,7 @@ pub use cmd::params::{check_keys, check_params};
 pub use cmd::pathops::{
     HAIRLINE_SLIVER_WIDTH, HAIRLINE_SLIVER_WIDTH_RANGE, LOBE_FALLBACK_WARNING, TRIM_PARAM_COMMANDS, auto_simplify_level, can_outline_stroke,
 };
+pub use cmd::pattern_steps::{NewStep, Words as PatternWords};
 pub use cmd::rasterfx::{export_pdf, flatten_raster_effects};
 pub use cmd::select::{path_fingerprint, storable_selection, stored_path_params, stored_path_step};
 pub use cmd::textwrap::TEXT_WRAP_OFFSET_RANGE;
@@ -372,6 +373,12 @@ pub struct Session {
     /// `None` without one (headless), where an explicit `interfaceLanguage` preference counts.
     /// Japanese gives new type the Japanese defaults ([`Session::japanese_interface`]).
     pub ui_language: Option<String>,
+    /// Every change to a pattern piece makes a new step, unless [`Prefs::pattern_steps`] says otherwise.
+    pub steps_by_default: bool,
+    /// How the names of the steps are written.
+    pub words: PatternWords,
+    /// The step that the last edit of the pattern made or went into, until the frontend takes it.
+    pub(crate) new_step: Option<(u64, NewStep)>,
     /// Parameters the running top-level command resolved from the preferences or the clock, added
     /// to its journal entry so a replay does the same ([`Session::note_journal`]).
     journal_note: serde_json::Map<String, Value>,

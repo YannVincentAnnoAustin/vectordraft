@@ -20,6 +20,7 @@ use vectorcraft_doc::{Document, NodeId, NodeKind};
 
 use super::bridge::{self, PT_PER_CM, to_cm};
 use super::draft::{Draft, DraftPiece, board_at, copyable_at};
+use super::steps;
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};
 
 pub const ID: &str = "schnittCopy";
@@ -33,13 +34,25 @@ pub const NO_AREA: &str = "The lines do not enclose an area here";
 /// centimetres, each with the path it is of. Cutting lines, marks and guides
 /// are no lines of a draft.
 pub fn draft_lines(doc: &Document, isolation: Option<NodeId>, at: Option<Point>) -> Vec<(NodeId, Line)> {
-    let board = at.and_then(|p| doc.artboards.iter().rev().find(|a| a.rect.contains(p))).map(|a| a.rect);
+    let index = at.and_then(|p| board_at(doc, p));
+    let board = index.and_then(|i| doc.artboards.get(i)).map(|a| a.rect);
+    // What has noted its step is only on that one, wherever it lies.
+    let elsewhere: Vec<NodeId> =
+        steps::objects(doc).into_iter().filter(|n| steps::noted(doc, n).is_some_and(|i| at.is_some() && Some(i) != index)).map(|n| n.id).collect();
+    let there = |id: NodeId| elsewhere.is_empty() || steps::object_of(doc, id).is_none_or(|n| !elsewhere.contains(&n.id));
     let root = crate::ordinary_isolation(doc, isolation);
     let mut out = vec![];
     doc.walk(|n| {
         let NodeKind::Path { path, guide: false, clipping: false, .. } = &n.kind else { return };
         let on_board = board.is_none_or(|b| path.control_bounds().is_some_and(|r| b.x0 <= r.x1 && r.x0 <= b.x1 && b.y0 <= r.y1 && r.y0 <= b.y1));
-        if on_board && !bridge::is_cutting_line(n) && !bridge::is_mark(n) && doc.is_visible(n.id) && crate::in_isolation(doc, root, n.id) {
+        if on_board
+            && there(n.id)
+            && !n.is_former_shape()
+            && !bridge::is_cutting_line(n)
+            && !bridge::is_mark(n)
+            && doc.is_visible(n.id)
+            && crate::in_isolation(doc, root, n.id)
+        {
             out.extend(path.subpaths.iter().map(|sp| (n.id, bridge::line_in(n, sp))));
         }
     });

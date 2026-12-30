@@ -141,6 +141,7 @@ fn stand(s: &mut Session, p: &Value) -> Result<Value> {
     };
     let made = placket(&found.piece, seam, &m).map_err(|e| bad(PLACKET, e.to_string()))?;
     let parent = s.doc()?.target_parent()?;
+    let stays = s.makes_steps();
     let (moved, facing) = s.edit("Button Stand", |d, sel| {
         set_geometry(d, found.outline, PathData::single(subpath_of(&made.outline)))?;
         let mut lines = vec![(vec![made.centre.clone()], "Vordere Mitte")];
@@ -162,7 +163,7 @@ fn stand(s: &mut Session, p: &Value) -> Result<Value> {
         if sel.contains(found.outline) {
             sel.select_path_whole(found.outline);
         }
-        let moved = settle(d, found.outline, &skin(&found.piece.outline, found.given.as_deref()))?;
+        let moved = settle(d, found.outline, &skin(&found.piece.outline, found.given.as_deref()), stays)?;
         Ok((moved, made.facing.as_ref().map(|f| beside(d, &found, f, parent)).transpose()?))
     })?;
     let mut out = json!({ "id": found.outline.0, "buttons": made.crosses.len() / 2 });

@@ -435,6 +435,15 @@ pub(super) fn active_artboard(st: &crate::DocState) -> usize {
 
 fn step(s: &mut Session, _p: &Value) -> Result<Value> {
     let index = active_artboard(s.doc()?);
+    if s.doc()?.doc.artboards.get(index).is_some_and(|a| a.role.step().is_some()) {
+        let made = s.edit("New Step", |d, sel| {
+            sel.clear();
+            super::steps::copy_step(d, index)
+        })?;
+        let (new, name, id) = made.ok_or_else(|| EngineError::Other("there is nothing in this step yet".into()))?;
+        s.doc_mut()?.active_artboard = Some(id);
+        return Ok(json!({ "index": new, "name": name }));
+    }
     let art = artboards_art(s, &[index], true, true, false)?.into_iter().flat_map(|(_, art)| art).collect::<Vec<_>>();
     let (new, name, id) = s.edit("New Step", |d, sel| {
         // The step before gets its name, too, unless it was given one.

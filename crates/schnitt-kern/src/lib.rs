@@ -11,6 +11,7 @@ pub mod areas;
 pub mod block;
 pub mod book;
 pub mod bridge;
+pub mod change;
 pub mod closed;
 pub mod collar;
 pub mod compare;
