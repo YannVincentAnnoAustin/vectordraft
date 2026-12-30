@@ -144,6 +144,14 @@ fn cases() -> Vec<Case> {
             vec![curved(side()), curved(back())],
             &[&[(0, (34.8, 60.0))], &[(1, (23.6, 40.0))]],
         ),
+        case("darts", ("bowedSeam", "start"), &[], vec![short_back(), side()], &[&[(0, (17.4, WAIST))], &[(1, (22.0, 50.0))]]),
+        case(
+            "darts",
+            ("bowedSeam", "small"),
+            &[("inward", 1.0), ("atHem", 2.0), ("bow", 0.5), ("flare", 0.0)],
+            vec![short_back(), curved(side())],
+            &[&[(0, (17.4, WAIST))], &[(1, (22.0, 50.0))]],
+        ),
         case(
             "darts",
             ("raise", "outside"),

@@ -1,10 +1,11 @@
 //! Darts taken out of a piece or led on to a pocket, and yokes that lie loose on it.
 
-use super::{MOVES, YOKES};
+use super::{MOVES, PIECES, YOKES};
 use crate::book::{Ask, Field, Kind, Outcome, Pick, Unit, Work};
 
 pub(super) mod aside;
 mod blade;
+mod bowed;
 mod drawn;
 mod flat;
 mod pocket;
@@ -66,6 +67,19 @@ pub(super) fn kinds() -> Vec<Kind> {
             ],
         ),
         kind(
+            ("bowedSeam", "Bow the Seam of the Back"),
+            PIECES,
+            "The seam between back and side piece runs in a bow over the back; the side piece gets the rest and is turned until both seams are equally long.",
+            vec![Ask::one(Pick::Seam, "Seam of the back, at the waist"), Ask::one(Pick::Seam, "Seam of the side piece")],
+            vec![
+                Field::cm("inward", "Farther In at the Waist by", 3.5, 0.5, 15.0),
+                Field::cm("atHem", "Farther In at the Hem by", 3.5, 0.5, 15.0),
+                Field::cm("bow", "Bow above the Waist", 2.5, 0.0, 6.0),
+                Field::cm("bowUp", "Deepest above the Middle by", 2.0, 0.0, 8.0),
+                Field::cm("flare", "Side Piece Wider at the Hem by", 0.8, 0.0, 5.0),
+            ],
+        ),
+        kind(
             ("looseYoke", "Loose or Pointed Yoke"),
             YOKES,
             "A yoke straight or bowed to the armhole: as a second layer that is only sewn in above, while the piece stays whole, or cut off.",
@@ -94,6 +108,7 @@ pub(super) fn run(w: &Work<'_>) -> Option<Result<Outcome, String>> {
         "pocketDart" => pocket::down(w),
         "diamondDart" => drawn::diamond(w),
         "looseYoke" => drawn::yoke(w),
+        "bowedSeam" => bowed::seam(w),
         _ => return None,
     })
 }

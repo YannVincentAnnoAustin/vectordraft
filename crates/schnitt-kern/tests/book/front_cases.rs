@@ -215,6 +215,7 @@ pub fn cases() -> Vec<Case> {
         ),
         case("tab", &[("length", 4.0), ("width", 2.4), ("closing", 2.0), ("move", 6.0)], coat(), mid),
         case("loops", &[("width", 2.5), ("length", 9.0), ("centre", 0.0)], halves(), &[&[(0, 0, 0.3)], &[(1, 0, 0.3)]]),
+        case("loops", &[("width", 1.5), ("centreForm", 1.0), ("eye", 3.0)], halves(), &[&[(0, 0, 0.3)], &[(1, 0, 0.3)]]),
         case("drill", &[("before", 3.0), ("within", 0.5)], vec![skirt()], &[&[(0, 4, 0.5)], &[]]),
         across(
             "pleatPocket",
