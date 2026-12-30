@@ -119,15 +119,20 @@ impl Arm {
 
     /// One of the two parts, from its curve. Its back seam is the longer one.
     fn part(number: usize, given: &Given, seam: usize, hollow: bool, swapped: bool) -> Option<Self> {
+        // The corner between the cap and the front seam can be a flat one.
+        [CURVE, 18.0].into_iter().find_map(|most| Self::part_at(number, given, (seam, most), hollow, swapped))
+    }
+
+    fn part_at(number: usize, given: &Given, (seam, most): (usize, f64), hollow: bool, swapped: bool) -> Option<Self> {
         let outline = &given.piece.outline;
         let e = Edge::of(outline);
-        let curve = (seam < e.at.all.len()).then(|| e.whole(seam, CURVE))?;
+        let curve = (seam < e.at.all.len()).then(|| e.whole(seam, most))?;
         let round = bulge(&e.run(curve), outline);
         let fits = if hollow { round < -0.3 } else { round > 1.0 };
         if e.at.all.len() < 4 || curve.seams().count() + 3 > e.at.all.len() || !fits || !e.darts(curve).is_empty() {
             return None;
         }
-        let sides = [e.whole(curve.beside(false), SIDE), e.whole(curve.beside(true), SIDE)];
+        let sides = [false, true].map(|after| e.towards(curve.beside(after), SIDE, &[after]));
         if sides[0] == sides[1] || sides.iter().any(|s| s.has(curve.first)) {
             return None;
         }
@@ -190,6 +195,11 @@ impl Arm {
         let up = self.up();
         let v = Vec2::new(-up.y, up.x);
         if v.dot(end(&self.now.cap) - start(&self.now.cap)) < 0.0 { -v } else { v }
+    }
+
+    /// The sleeve, when it is not only a part of one with two seams.
+    pub fn in_one(self) -> Result<Self, String> {
+        if self.is_part() { Err("Use a sleeve in one piece for this".into()) } else { Ok(self) }
     }
 
     /// Is it only the upper or the under part of a sleeve?

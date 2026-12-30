@@ -239,6 +239,9 @@ fn change(d: &mut Document, found: &Found, c: &Change) -> Result<Vec<NodeId>> {
             n.transform(Affine::scale(PT_PER_CM) * by * Affine::scale(1.0 / PT_PER_CM), Scaling::default());
             ids.push(*id);
         }
+        if let Some(new) = &c.outline {
+            marks::keep_on(d, *id, (&found.piece.outline, new), &c.segments, by.unwrap_or(Affine::IDENTITY))?;
+        }
     }
     for l in c.lines.iter().rev() {
         let n = line_node(d, l);
@@ -246,9 +249,6 @@ fn change(d: &mut Document, found: &Found, c: &Change) -> Result<Vec<NodeId>> {
     }
     let mut cutting = found.cutting;
     if c.outline.is_some() {
-        if c.moved.is_empty() {
-            marks::follow(d, found, outline, &c.segments)?;
-        }
         match given_for(found, outline, &c.segments) {
             Some(given) => cutting = allowance::renew(d, found.outline, found.cutting, outline, &given)?.map(|(id, _)| id),
             None => marks::renew(d, found.outline, outline, None)?,
@@ -343,6 +343,14 @@ fn own_board(d: &mut Document, parts: &[Part], skins: &[Line]) -> usize {
     super::layout::add_artboard(d, name, rect)
 }
 
+/// Is there an artboard, as it is or grown, for all new pieces with these outermost lines beside the piece `near`?
+fn has_room(d: &Document, near: &Found, skins: &[Line]) -> bool {
+    let own = skin(&near.piece.outline, near.given.as_deref());
+    let mut room = Room::beside(d, near.outline, &own);
+    room.add(&own);
+    skins.iter().all(|s| room.fits(s, &Room::sides(s, own.to_path().bounding_box(), GAP)))
+}
+
 /// Put the new pieces beside those they belong to, or many on an artboard of their own, in rows, each as a group of its own. Returns groups and outlines.
 fn beside(
     d: &mut Document,
@@ -357,7 +365,10 @@ fn beside(
     };
     let givens: Vec<_> = made.parts.iter().map(given_of).collect();
     let skins: Vec<Line> = made.parts.iter().zip(&givens).map(|(part, given)| skin(&part.outline, given.as_deref())).collect();
-    let (many, board) = if skins.len() >= MANY { (true, own_board(d, &made.parts, &skins)) } else { (false, board) };
+    let near = found.first().and_then(|f| bridge::piece_of(d, f.outline));
+    // Pieces wider than the artboard have no room beside those they belong to when another artboard is next to it.
+    let many = skins.len() >= MANY || near.is_some_and(|f| !has_room(d, &f, &skins));
+    let (many, board) = if many { (true, own_board(d, &made.parts, &skins)) } else { (false, board) };
     let first = found.first().filter(|_| !many).and_then(|f| bridge::piece_of(d, f.outline));
     let (mut room, mut around, mut fresh) = match &first {
         Some(f) => {

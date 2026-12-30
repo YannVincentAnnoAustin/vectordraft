@@ -24,6 +24,7 @@ const AT_CENTRE: &str = "The back of the sleeve reaches the centre back: cut it 
 const ARMHOLE: &str = "The sleeve ends at the notches: face the armhole below them";
 const FACINGS: &str = "The yoke lies loose on the body: face its free edges and the armhole below it";
 
+const THROUGH: &str = "The seam of the yoke runs through a dart: make the yoke higher, in front or behind, until the whole dart lies in it";
 const PUSHED: &str = "Sleeve and piece overlapped at the gusset, so the sleeve was pushed in at the shoulder until they were clear. With a part of the bust dart in the armhole there is more room";
 const FLAT: &str = "The parts would cross each other: use a sleeve without an elbow dart, or smaller values";
 /// By how much it is pushed in at a time (cm).
@@ -137,7 +138,8 @@ fn laid(w: &Work<'_>, kind: Kind, turn: usize) -> Result<Outcome, String> {
         out.say("Pushed in at the shoulder by", -m.get(Key::Gap), Unit::Cm);
         out.notes.push(PUSHED);
     }
-    let made = made.map_err(|e| e.to_string())?;
+    let through = kind.measures().iter().any(|of| of.key == Key::Yoke) && at.iter().any(|b| !b.shifts.is_empty());
+    let made = made.map_err(|e| if e == SleeveError::Overlaps && through { THROUGH.to_string() } else { e.to_string() })?;
     if let Some(arm) = &arm {
         eased(&at, arm.cap(), &mut out);
         noted(w, &at, &mut out);

@@ -11675,7 +11675,7 @@ file-filter	Applications	Anwendungen
 	Round neckline instead of a square one	Runder statt eckiger Ausschnitt
 	Dirndl peplum	Dirndl-Schößchen
 	The pleated strip at the waist of a dirndl bodice.	Der Faltenstreifen an der Taille des Dirndls.
-	The waist from the centre front to the side, and on to the centre back	Taille von der vorderen Mitte zur Seite und bis zur hinteren Mitte
+	The waist from the centre front to the side, and on to the centre back	Taille, vordere bis hintere Mitte
 	Half the waist	Halbe Taille
 	Radius of the ring	Radius des Rings
 	Width at the centre front	Breite an der vorderen Mitte
@@ -12103,6 +12103,7 @@ file-filter	Applications	Anwendungen
 @msg	Click the cap of the sleeve: the curve that is sewn into the armhole	Klicke die Armkugel an: den Bogen, der ins Armloch genäht wird
 @msg	The sleeve needs a cap, a hem and a seam on either side of them	Der Ärmel braucht eine Kugel, einen Saum und an beiden Seiten eine Naht
 @msg	Use half of this piece, from the centre to the side seam	Nimm das halbe Teil, von der Mitte bis zur Seitennaht
+@msg	A dart lies in the armhole: move it to the waist or to the side first	Im Armloch liegt ein Abnäher: Verlege ihn zuerst in die Taille oder in die Seite
 @msg	A dart lies in the armhole or in the shoulder: move it to the waist or to the side first	Im Armloch oder in der Schulter liegt ein Abnäher: Verlege ihn zuerst in die Taille oder in die Seite
 @msg	Click the caps of both halves of the sleeve	Klicke die Kugeln beider Ärmelhälften an
 @msg	The armhole and the cap of the sleeve do not go together	Armloch und Armkugel passen nicht zusammen
@@ -14840,7 +14841,7 @@ file-filter	Applications	Anwendungen
 	Armholes Longer Together by	Beide Armlöcher zusammen länger um
 	Around the Wrist	Handgelenkumfang
 	Around the Wrist When It Is Closed	Geschlossen um das Handgelenk
-	Back Tab Begins above the Notch or the Seam by	Hinterer Streifen beginnt über dem Passzeichen oder der Naht um
+	Back Tab Begins above the Notch or the Seam by	Hinterer Streifen über dem Knips um
 	Below the elbow the sleeve becomes a wide cuff that laps over in front with a high point and is buttoned there.	Unter dem Ellenbogen wird der Ärmel zu einer weiten Stulpe. Sie tritt vorne mit einer hohen Spitze über und wird dort geknöpft.
 	Beside the Cap, up to the Shoulder	Neben der Kugel, bis zur Schulter
 	Both seams under the arm get the same slant and the same length; the hem stays as wide as it is.	Beide Unterarmnähte werden gleich schräg und gleich lang. Der Saum bleibt so weit, wie er ist.
@@ -14864,14 +14865,14 @@ file-filter	Applications	Anwendungen
 	Cuts Lie Apart by	Abstand der Schnitte
 	Deepen the Armhole by	Armloch vertiefen um
 	Deeper Armhole with a Side Panel	Armloch vertiefen mit Zweinahtärmel
-	Ease Moved from under the Arm to the Front	Einhalten von unter dem Arm nach vorne verlegt
+	Ease Moved from under the Arm to the Front	Einhalten von unten nach vorne verlegt
 	Ease That Stays in the Cap	Einhalteweite, die in der Kugel bleibt
 	Ease in the Lower Half of the Way Up, Back	Einhalten in der unteren Hälfte, hinten
 	Ease in the Lower Half of the Way Up, Front	Einhalten in der unteren Hälfte, vorne
 	Ease, Part of the Armhole	Einhalteweite, Anteil vom Armloch
 	Edge Hangs Down in the Middle by	Kante hängt in der Mitte durch um
 	Edge Is Hollow by	Kante ist hohl um
-	Edge of the cuff that is sewn to the sleeve	Kante der Manschette, die an den Ärmel genäht wird
+	Edge of the cuff that is sewn to the sleeve	Obere Kante der Manschette
 	Ends of the Ties Slanted by	Bandenden schräg um
 	Even Out the Sleeve Seams	Unterarmnaht ausmitteln
 	Facing beside the Slit	Beleg neben dem Schlitz
@@ -14884,7 +14885,7 @@ file-filter	Applications	Anwendungen
 	Folds End at the Hem beside the Seam by	Falten enden am Saum neben der Naht um
 	Folds Lie Closed at the Cap for	Falten liegen an der Kugel geschlossen auf
 	From Loop to Loop	Von Schlaufe zu Schlaufe
-	Front Tab Begins above the Notch by	Vorderer Streifen beginnt über dem Passzeichen um
+	Front Tab Begins above the Notch by	Vorderer Streifen über dem Knips um
 	Front and Back of the Side Panel Swapped	Vorne und hinten am Seitenteil vertauschen
 	Full Sleeve with Darts at the Hem	Ärmel mit Saumabnähern
 	Gathers at the Cap	Reihweite an der Kugel
@@ -14894,20 +14895,20 @@ file-filter	Applications	Anwendungen
 	Height under the Arm	Höhe unter dem Arm
 	Hem Below the Underarm	Saum unter dem Achselpunkt
 	Hem Left Free for the Fold	Freier Saum für die Falte
-	Hem of the sleeve on the back, near the upper arm	Ärmelsaum am Rückenteil, nahe am Oberarm
+	Hem of the sleeve on the back, near the upper arm	Ärmelsaum am Rückenteil
 	Hem of the sleeve on the front, near the upper arm	Ärmelsaum am Vorderteil, nahe am Oberarm
 	Hems and Cuffs of Sleeves	Ärmelsäume und Manschetten
 	How Much Is Taken Out	Wie viel wegfällt
 	In Again at the Hem, Each Seam	Am Saum wieder enger, je Naht
 	In Front and Behind	Vorne und hinten
 	Into the Back Seam	In die hintere Naht
-	Into the Hem, and Each Seam Out by Half of It	In den Saum, dazu jede Naht um die Hälfte nach außen
+	Into the Hem, and Each Seam Out by Half of It	In den Saum, halb auch in die Nähte
 	Into the Hem, with Straight Seams	In den Saum, mit geraden Nähten
 	Laps over behind the Front Seam by	Übertritt hinter der vorderen Naht um
 	Length of a Dart	Länge eines Abnähers
 	Length of the Buttonhole	Länge des Knopflochs
 	Length of the Cuff	Länge der Manschette
-	Length of the Cuff, if You Don't Click It	Länge der Manschette, wenn du sie nicht anklickst
+	Length of the Cuff, if You Don't Click It	Länge der Manschette, ohne Klick
 	Length of the Open Edge	Länge der offenen Kante
 	Length of the Pleat Lines	Länge der Faltenlinien
 	Length of the Slit in the Sleeve	Länge des Schlitzes im Ärmel
@@ -14966,7 +14967,7 @@ file-filter	Applications	Anwendungen
 	Square Cap	Eckige Kugel (Box-Ärmel)
 	Tab Ends before the Neck by	Riegel endet vor dem Halsloch um
 	Tab Folded Back over the Cuff	Umgelegter Riegel über der Stulpe
-	Take off at the Hem of the Front Seam, on Each Part	Am Saum der vorderen Naht wegnehmen, je Teil
+	Take off at the Hem of the Front Seam, on Each Part	Vordere Naht am Saum enger um, je Teil
 	Take the Width out by	Weite wegnehmen durch
 	The Dart Goes	Der Abnäher kommt
 	The Sleeve Seams	Die Ärmelnähte
@@ -14999,7 +15000,15 @@ file-filter	Applications	Anwendungen
 	Width of the Tab on Each Side of the Shoulder	Breite des Riegels je Seite der Schulter
 	Width of the Ties	Breite der Bänder
 	With This Much Ease	Mit so viel Einhalteweite
-@msg	A dart lies in the armhole, the shoulder or the neck of the front: move it first	Am Vorderteil liegt ein Abnäher in Armloch, Schulter oder Halsloch. Verlege ihn zuerst
+@msg	A pocket is cut into this seam of the front: leave out what is taken off at the hem	In diese Naht vom Vorderteil ist eine Tasche eingeschnitten. Lass das Wegnehmen am Saum auf 0
+@msg	Seam of the front down to the pocket	Naht vom Vorderteil bis zur Tasche
+@msg	An open dart is in the way of the pleats: use a loose front and back without darts, or close the dart first	Ein offener Abnäher ist den Falten im Weg. Nimm ein lockeres Vorderteil und Rückenteil ohne Abnäher, oder schließe den Abnäher zuerst
+@msg	Both seams were even already: only the hem is new, square to them	Beide Nähte waren schon gleich. Neu ist nur der Saum: Er steht jetzt rechtwinklig auf ihnen
+@msg	The seam of the yoke runs through a dart: make the yoke higher, in front or behind, until the whole dart lies in it	Die Passennaht läuft durch einen Abnäher. Mach die Passe vorne oder hinten höher, bis der ganze Abnäher in ihr liegt
+@msg	A pleat runs along the armhole: put the first pleat farther from the armhole, or lay less cloth in each pleat	Eine Falte läuft am Armloch entlang. Leg die erste Falte weiter weg vom Armloch oder nimm weniger Stoff je Falte
+@msg	Some pleats end in the armhole, because it reaches far down below the yoke	Manche Falten enden im Armloch, weil es weit unter die Passe reicht
+@msg	A dart lies in the armhole of the front: move it to the shoulder or to the side first	Am Vorderteil liegt ein Abnäher im Armloch. Verlege ihn zuerst in die Schulter oder die Seite
+@msg	This is the upper part of a sleeve with two seams: use a sleeve in one piece, for example from a blouse	Das ist der Oberärmel eines Zweinahtärmels. Nimm einen Ärmel aus einem Stück, zum Beispiel von einer Bluse
 @msg	A dart lies in the hem: close it or move it first	Im Saum liegt ein Abnäher. Schließe oder verlege ihn zuerst
 @msg	A tie is loose for	Ein Band ist lose auf
 @msg	Armhole from the back notch to the mark	Armloch vom hinteren Passzeichen bis zur Marke
@@ -15178,9 +15187,9 @@ file-filter	Applications	Anwendungen
 	At the Side above the Hem by	An der Seite über dem Saum um
 	Back Seam above the Armhole Notch	Naht im Rücken über dem Einsatzzeichen
 	Back Seam below the Band	Naht im Rücken unter dem Steg
-	Back, half, with an open dart in the shoulder	Rückenteil, halb, mit offenem Abnäher in der Schulter
+	Back, half, with an open dart in the shoulder	Rückenteil mit Schulterabnäher
 	Band Width at the Centre Back	Breite des Stegs an der hinteren Mitte
-	Closing at the front edge, if not halfway up the side	Verschluss an der vorderen Kante, wenn nicht auf halber Höhe der Seite
+	Closing at the front edge, if not halfway up the side	Verschluss an der Vorderkante
 	Closure under a Centre Pleat	Verschluss unter einer Falte an der Mitte
 	Corner above the Hem by	Ecke über dem Saum um
 	Corner below the Shoulder by	Ecke unter der Schulter um
@@ -15216,13 +15225,13 @@ file-filter	Applications	Anwendungen
 	Front, half, with open darts	Vorderteil, halb, mit offenen Abnähern
 	Fullness between Two Seams	Weite zwischen zwei Nähten
 	Gathers Begin after the Corner by	Reihweite beginnt nach der Ecke um
-	Gathers Begin after the End of the Slash by	Reihweite beginnt nach dem Ende des Einschnitts um
+	Gathers Begin after the End of the Slash by	Reihweite beginnt nach dem Einschnitt um
 	Gathers End before the Side by	Reihweite endet vor der Seite um
-	Gathers Go into	Reihweite kommt in
+	Gathers Go into	Reihweite in
 	Gathers and Pleats at the Bust	Reihweite und Falten an der Brust
 	Gathers on Either Side of the Bust	Reihweite links und rechts der Brust
 	Heart-Shaped Insert with Pleats	Herzförmiger Einsatz mit Falten
-	Insert above the Armhole Notch by	Einsatz über dem Einsatzzeichen am Armloch um
+	Insert above the Armhole Notch by	Einsatz über dem Knips im Armloch um
 	Its Length without a Roll Line	Seine Länge ohne Bruchlinie
 	Lays both darts in one pleat at the centre, and closes the edge below it with buttons and loops over a facing.	Legt beide Abnäher in eine Falte an der Mitte. Darunter schließt die Kante mit Knöpfen und Schlingen über einem Beleg.
 	Lays the darts in small stitched tucks under a slash from the armhole, or in two pleats at the top of a slanted waist dart.	Legt die Abnäher in kleine gesteppte Biesen unter einem Einschnitt vom Armloch oder in zwei Falten oben an einem schrägen Taillenabnäher.
@@ -15259,15 +15268,15 @@ file-filter	Applications	Anwendungen
 	The darts close, and their width is gathered into a seam, into a slash that ends in the piece, or into one side of the waist dart.	Die Abnäher gehen zu. Ihre Weite wird in eine Naht, in einen Einschnitt mitten im Teil oder an einer Seite des Taillenabnähers eingereiht.
 	Top of the Dart Left Open by	Abnäher oben offen lassen um
 	Tuck Length	Länge der Biesen
-	Tucks under a Slash from the Armhole	Biesen unter einem Einschnitt vom Armloch
-	Two Pleats above a Slanted Waist Dart	Zwei Falten über einem schrägen Taillenabnäher
+	Tucks under a Slash from the Armhole	Biesen unter einem Einschnitt
+	Two Pleats above a Slanted Waist Dart	Zwei Falten am Taillenabnäher
 	Upper Slit above the Hem by	Oberer Schlitz über dem Saum um
-	Whole Front with Pleats from One Side	Ganzes Vorderteil mit Falten von einer Seite
+	Whole Front with Pleats from One Side	Ganz, mit Falten von einer Seite
 	Width of the Long Slit	Breite des langen Schlitzes
 	Wrapped Front	Gewickeltes Vorderteil
 	Wrapped Front with Gathers	Wickelvorderteil mit Reihweite
 	Yoke Depth at the Centre	Tiefe der Passe an der Mitte
-	Your own seam or slash, if you have drawn it	Deine eigene Naht oder dein Einschnitt, wenn du ihn gezeichnet hast
+	Your own seam or slash, if you have drawn it	Eigene Naht oder Einschnitt
 @msg	A dart begins at a corner of this front. Turn it to another place first	Ein Abnäher beginnt an einer Ecke des Vorderteils. Dreh ihn erst an eine andere Stelle
 @msg	Both seams have to be on the same piece	Beide Nähte müssen am selben Teil liegen
 @msg	Click the line you have drawn as well	Klicke auch die Linie an, die du gezeichnet hast
@@ -15385,7 +15394,8 @@ file-filter	Applications	Anwendungen
 @msg	This back does not allow the width that you asked for: the pleat got the nearest one	Dieses Rückenteil lässt die gewünschte Breite nicht zu: Die Falte bekam die nächstmögliche
 @msg	This front has darts that end far apart. Turn them to one point first	Die Abnäher dieses Vorderteils enden weit auseinander. Dreh sie erst zu einem Punkt
 @msg	This front has no open dart. A dart that is only drawn inside the piece has to be turned to an edge first	Dieses Vorderteil hat keinen offenen Abnäher. Einen Abnäher, der nur im Teil gezeichnet ist, musst du erst an eine Kante drehen
-@msg	This needs a front with a dart in the waist and another one at the bust	Dafür braucht es ein Vorderteil mit einem Abnäher in der Taille und einem an der Brust
+@msg	This needs two open darts, one in the hem at the waist and one at the bust: move a part of the bust dart into the hem first	Dafür braucht es zwei offene Abnäher: einen im Saum an der Taille und einen an der Brust. Verlege zuerst einen Teil vom Brustabnäher in den Saum
+@msg	The pleats run off the piece at the waist: set the seam at the side above the waist, or cut the front at the waist first	Die Falten laufen an der Taille über das Teil hinaus. Setz die Naht an der Seite über die Taille oder schneide das Vorderteil zuerst an der Taille durch
 @msg	Try on paper if the free edge goes through the slits before you cut them	Probier an Papier aus, ob die freie Kante durch die Schlitze geht, bevor du sie einschneidest
 @msg	Upper edge of the insert	Obere Kante des Einsatzes
 @msg	Upper edge of the slash	Obere Kante des Einschnitts
@@ -15416,12 +15426,12 @@ file-filter	Applications	Anwendungen
 	Draw the Pattern	Muster zeichnen
 	Each Corner Opens by	Jede Ecke öffnet sich um
 	Each Corner of the Flap Opens by	Jede Ecke der Klappe öffnet sich um
-	Each Cut Opens at the Hem by at Least	Jeder Schnitt öffnet sich am Saum um mindestens
-	Edge of the back sleeve half over the arm	Kante der hinteren Ärmelhälfte über dem Arm
-	Edge of the back yoke over shoulder and arm	Kante der hinteren Passe über Schulter und Arm
-	Edge of the front sleeve half over the arm	Kante der vorderen Ärmelhälfte über dem Arm
-	Edge of the front yoke over shoulder and arm	Kante der vorderen Passe über Schulter und Arm
-	Edge up to which the lower part goes on, for example on the shoulder	Kante, bis zu der der untere Teil weitergeht, zum Beispiel an der Schulter
+	Each Cut Opens at the Hem by at Least	Jeder Schnitt öffnet am Saum mindestens
+	Edge of the back sleeve half over the arm	Hinterer Ärmel: Oberarmkante
+	Edge of the back yoke over shoulder and arm	Hintere Passe: Schulter-Arm-Kante
+	Edge of the front sleeve half over the arm	Vorderer Ärmel: Oberarmkante
+	Edge of the front yoke over shoulder and arm	Vordere Passe: Schulter-Arm-Kante
+	Edge up to which the lower part goes on, for example on the shoulder	Kante, an der sie weiterläuft
 	End of the band on the back armhole	Ende der Blende am hinteren Armloch
 	End of the band on the front armhole	Ende der Blende am vorderen Armloch
 	First Pleat beside the Back Armhole by	Erste Falte neben dem hinteren Armloch um
@@ -15435,7 +15445,7 @@ file-filter	Applications	Anwendungen
 	Height of the Flap	Höhe der Klappe
 	Height of the Round Seam's Curve	Höhe der Wölbung der Bogennaht
 	Hem at the Pleat Lower than at the Side by	Saum an der Falte tiefer als an der Seite um
-	Hem of the back, near the side seam	Saum des Rückenteils, nahe der Seitennaht
+	Hem of the back, near the side seam	Saum des Rückenteils
 	Hem of the front, near the side seam	Saum des Vorderteils, nahe der Seitennaht
 	Laid Over and Pleated	Übereinander gelegt und in Falten
 	Leaves	Blätter
@@ -15447,8 +15457,8 @@ file-filter	Applications	Anwendungen
 	Middle of the field that is smocked	Mitte des Felds, das gesmokt wird
 	Middle of the lower line of the pocket	Mitte der unteren Linie des Eingriffs
 	More Pleats down the Sleeve	Weitere Falten den Ärmel hinunter
-	On a Cloth of Its Own, with the Width It Takes	Auf einen eigenen Stoff mit der nötigen Mehrweite
-	On the Piece, Which Has That Width Already	Auf das Teil, das die Mehrweite schon hat
+	On a Cloth of Its Own, with the Width It Takes	Auf eigenem Stoff
+	On the Piece, Which Has That Width Already	Auf dem weiten Teil
 	Open Back	Offener Rücken
 	Open Backs	Offene Rücken
 	Peplum with a Wide Hem	Schößchen mit weitem Saum
@@ -15461,13 +15471,13 @@ file-filter	Applications	Anwendungen
 	Pockets on Tops and Coats	Taschen auf Oberteilen und Mänteln
 	Points on a grid that are pulled together by hand: as a cloth with enough width for a field of the piece, or drawn on the piece.	Punkte auf einem Raster, die von Hand zusammengezogen werden: als Stoffstück mit genug Mehrweite für ein Feld des Teils oder auf das Teil gezeichnet.
 	Rosettes	Rosetten
-	Round Seam Begins beside the Side Seam, 0 at the Dart	Bogennaht beginnt neben der Seitennaht, 0 am Abnäher
+	Round Seam Begins beside the Side Seam, 0 at the Dart	Bogen ab Seitennaht, 0 am Abnäher
 	Round Seam from the Waist to the Hem	Bogennaht von der Taille zum Saum
 	Runs along the Other Shoulder by	Läuft an der anderen Schulter entlang um
 	Seam Sewn On into the Pleat by	Naht in der Falte weiter zugenäht um
 	Seam That Lies Over	Übereinanderliegende Naht
 	Seam beside the Centre by	Naht neben der Mitte um
-	Seam that the pocket lies across, if there is one	Naht, über der die Tasche liegt, falls es eine gibt
+	Seam that the pocket lies across, if there is one	Naht unter der Tasche
 	Second Cut beside the Dart	Zweiter Schnitt neben dem Abnäher
 	Side Seam Wider at the Hem by	Seitennaht am Saum weiter um
 	Side Seam without Pleats above the Hem	Seitennaht ohne Falten über dem Saum
@@ -15485,12 +15495,12 @@ file-filter	Applications	Anwendungen
 	The Whole Piece	Das ganze Teil
 	The back shows an opening: a slit below the neck, two halves that end in an arc, or two halves that cross each other.	Der Rücken bekommt eine Öffnung: einen Schlitz unter dem Hals, zwei Hälften, die im Bogen enden, oder zwei Hälften, die sich kreuzen.
 	The part below the waist gets more width at the hem: with a round seam in front and no side seam, or cut on to the top without a waist seam.	Der Teil unter der Taille bekommt mehr Weite am Saum: vorn mit einer Bogennaht und ohne Seitennaht, oder ohne Taillennaht an das Oberteil angeschnitten.
-	Upper edge of the back, below the yoke	Obere Kante des Rückenteils unter der Passe
+	Upper edge of the back, below the yoke	Obere Kante vom Rückenteil
 	Upper edge of the front, below the yoke	Obere Kante des Vorderteils unter der Passe
-	Waist above the Hem, 0 Where the Piece Is Narrowest	Taille über dem Saum, 0 an der schmalsten Stelle
+	Waist above the Hem, 0 Where the Piece Is Narrowest	Taille über Saum, 0 an engster Stelle
 	Waves	Wellen
 	Welt Pocket with Raised Ends	Paspeltasche in U-Form
-	Where it ends: on the edge or at the point of a dart	Wo sie endet: an der Kante oder an einer Abnäherspitze
+	Where it ends: on the edge or at the point of a dart	Ende: Kante oder Abnäherspitze
 	Where the seam begins on the edge	Wo die Naht an der Kante beginnt
 	Where	Wo
 	Whole Back below It	Ganzes Rückenteil darunter

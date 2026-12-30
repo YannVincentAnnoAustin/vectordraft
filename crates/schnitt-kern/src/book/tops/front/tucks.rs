@@ -118,7 +118,9 @@ fn pleated(w: &Work<'_>, b: &Bust<'_>) -> Res<Outcome> {
     let angle = o.flat.angle;
     let share = waist / angle;
     if !(0.02..0.98).contains(&share) {
-        return Err("This needs a front with a dart in the waist and another one at the bust".into());
+        return Err(
+            "This needs two open darts, one in the hem at the waist and one at the bust: move a part of the bust dart into the hem first".into()
+        );
     }
     let [h0, c0] = b.role(Role::Hem);
     let h = c0 - w.get("beside");

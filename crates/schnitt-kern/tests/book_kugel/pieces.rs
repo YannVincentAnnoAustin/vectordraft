@@ -192,3 +192,61 @@ pub fn on_shoulder() -> Point {
     let m = front();
     m.at[0].midpoint(m.at[1])
 }
+
+fn node(p: (f64, f64), i: (f64, f64), o: (f64, f64)) -> schnitt_kern::Node {
+    schnitt_kern::Node::new(p, i, o)
+}
+
+fn drawn(nodes: Vec<schnitt_kern::Node>, notches: Vec<Point>) -> Bit {
+    Bit { piece: Piece { outline: Line { nodes, closed: true }, inner: vec![] }, notches }
+}
+
+fn corner(x: f64, y: f64) -> schnitt_kern::Node {
+    schnitt_kern::Node::corner((x, y))
+}
+
+/// The two parts of a jacket sleeve as somebody draws them by hand: a flat corner between the cap and its longer seam, a
+/// short end of the cap and of the hem as seams of their own, and a front seam that comes in below the armhole.
+pub fn by_hand() -> [Bit; 2] {
+    let upper = vec![
+        corner(0.0, 24.0),
+        node((2.6, 21.0), (1.8, 22.9), (2.6, 21.0)),
+        node((13.0, 5.0), (7.0, 5.0), (17.5, 5.0)),
+        node((24.5, 13.5), (22.7, 9.4), (24.4, 24.0)),
+        node((22.0, 43.0), (23.8, 33.0), (20.4, 51.0)),
+        corner(16.4, 66.0),
+        corner(2.6, 64.0),
+        corner(0.0, 64.1),
+        corner(1.3, 42.0),
+    ];
+    let under = vec![
+        corner(40.0, 24.0),
+        node((42.2, 24.4), (41.4, 24.5), (47.5, 23.8)),
+        node((53.2, 15.6), (51.0, 19.2), (53.8, 24.6)),
+        node((54.8, 43.0), (55.6, 33.6), (54.0, 50.0)),
+        corner(50.8, 66.0),
+        corner(40.0, 64.1),
+        corner(41.3, 42.0),
+    ];
+    [drawn(upper, vec![Point::new(13.0, 5.0)]), drawn(under, vec![])]
+}
+
+/// The front of [`body`] with its bust dart open in the shoulder.
+pub fn in_shoulder() -> Bit {
+    let mut made = body(0);
+    let tip = Point::new(13.0, 20.0);
+    let open = Affine::rotate_about(0.14, tip);
+    let nodes = &mut made.piece.outline.nodes;
+    let mouth = nodes[1].p.lerp(nodes[2].p, 0.4);
+    nodes[2] = schnitt_kern::Node::new(open * nodes[2].p, open * nodes[2].p, open * nodes[2].h_out);
+    let there = open * mouth;
+    nodes.splice(2..2, [corner(mouth.x, mouth.y), corner(tip.x, tip.y), corner(there.x, there.y)]);
+    made
+}
+
+/// The front of [`panelled`] as tailors cut it, with a pocket whose edges are not equally long in the seam to the side panel.
+pub fn with_pocket() -> Bit {
+    let [mut made, _] = panelled();
+    made.piece.outline.nodes.splice(5..5, [corner(18.6, 44.0), corner(9.0, 45.4), corner(17.4, 45.0)]);
+    made
+}

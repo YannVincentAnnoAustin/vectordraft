@@ -64,11 +64,13 @@ pub fn run(w: &Work<'_>, arm: &mut Arm, armholes: Option<f64>) -> Result<Outcome
     let before = (arm.cap_length(), sewn(&arm.now.hem));
     let mut open = cap;
     let mut turned = false;
-    let top = if w.kind.field("gather").is_some() && w.count("gather") == 1 {
-        Some(Top::of(arm, w.count("cutsTop").max(2), w.get("apart"), [cap, hem])?)
-    } else {
-        None
-    };
+    let at_top = w.kind.field("gather").is_some() && w.count("gather") == 1;
+    let filled = dart_in(&arm.now.hem).is_some() && (hem > 0.0 || drop > 0.0 || at_top);
+    // The cuts at the top go down to the hem as it is without its dart.
+    if filled && at_top {
+        Arm::fill(&mut arm.now.hem);
+    }
+    let top = if at_top { Some(Top::of(arm, w.count("cutsTop").max(2), w.get("apart"), [cap, hem])?) } else { None };
     if let Some(tip) = arm.dart().filter(|_| cap > 0.0 && top.is_none()) {
         let was = arm.across();
         let wide = arm.turn_dart(tip, arm.top, Amount::Cm(cap))?;
@@ -78,7 +80,7 @@ pub fn run(w: &Work<'_>, arm: &mut Arm, armholes: Option<f64>) -> Result<Outcome
         turned = true;
         out.notes.push(if arm.dart().is_some() { PART } else { CLOSED });
     }
-    if dart_in(&arm.now.hem).is_some() && (hem > 0.0 || drop > 0.0 || top.is_some()) {
+    if filled {
         Arm::fill(&mut arm.now.hem);
         out.notes.push(LEFT_OUT);
     }

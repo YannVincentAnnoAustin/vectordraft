@@ -2,6 +2,8 @@
 
 use kurbo::{ParamCurve, ParamCurveDeriv, Point, Vec2};
 
+use crate::lay_on::run::far_along;
+use crate::measure::{Seam, place_on, seam_line, seams};
 use crate::meet::hits;
 use crate::shape::{Line, SAME, inside};
 
@@ -15,11 +17,47 @@ const LEVEL: f64 = 0.087;
 const FARTHEST: f64 = 200.0;
 /// How near a corner counts as at it (cm).
 const AT_CORNER: f64 = 0.02;
+/// The end of a seam that moved less than this stayed (cm).
+const STAYED: f64 = 0.02;
 /// The shortest grain line (cm).
 const SHORTEST: f64 = 1.5;
 /// How much of the piece the grain line runs over at most, and its greatest length (cm).
 const SHARE: f64 = 0.7;
 const LONGEST: f64 = 40.0;
+
+/// Where a notch at `at` on the seam line of `old` goes when the outline becomes `new`, whose segments take the
+/// place of those of `old` that `segments` names: as far along its seam from the end that stayed, or else at the same
+/// part of the seam. None when that part of the seam is gone.
+pub fn follow(old: &Line, new: &Line, segments: &[Option<usize>], at: Point) -> Option<Point> {
+    let seg = old.nearest(at)?.seg;
+    let of = |line: &Line, s: &Seam| {
+        let n = line.nodes.len().max(1);
+        let count = if s.to > s.from { s.to - s.from } else { s.to + n - s.from };
+        let from = s.from;
+        (0..count).map(move |k| (from + k) % n).collect::<Vec<_>>()
+    };
+    let was = seams(old).into_iter().find(|s| of(old, s).contains(&seg))?;
+    let own = of(old, &was);
+    let far = far_along(&seam_line(old, &was), at);
+    let meant = |s: &&Seam| of(new, s).iter().any(|i| segments.get(*i).copied().flatten().is_some_and(|i| own.contains(&i)));
+    let all = seams(new);
+    let now: Vec<&Seam> = all.iter().filter(meant).collect();
+    let stays = |p: Point, q: Point| p.distance(q) < STAYED;
+    // From the start of the seam as it is now.
+    let measured = |s: &Seam| match () {
+        () if stays(s.start, was.start) => Some(far),
+        () if stays(s.end, was.end) => Some(s.length - (was.length - far)),
+        () if stays(s.start, was.end) => Some(was.length - far),
+        () if stays(s.end, was.start) => Some(s.length - far),
+        () => None,
+    };
+    let (seam, cm) = match (now.iter().find_map(|s| Some((*s, measured(s)?))), now.as_slice()) {
+        (Some(found), _) => found,
+        (None, [only]) => (*only, far / was.length.max(SAME) * only.length),
+        _ => return None,
+    };
+    (-SAME..=seam.length + SAME).contains(&cm).then(|| place_on(new, seam, cm))
+}
 
 /// A notch across the allowance of the seam nearest to `at`: from the seam line, square to it, to
 /// the cutting line. Without one it points into the piece. At a corner between two seams it goes to

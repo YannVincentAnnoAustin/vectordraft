@@ -1,14 +1,12 @@
 //! Notches and grain lines in the document. A notch is a path in the piece's group whose first point
 //! is on the seam line; it is drawn anew when the allowance changes.
 
-use craft_geom::{PathData, Point, Vec2};
+use craft_geom::{Affine, PathData, Point, Vec2};
 use schnitt_kern::marks::Arrow;
-use schnitt_kern::measure::seams;
-use schnitt_kern::shape::inside;
-use schnitt_kern::{Line, Node, marks};
+use schnitt_kern::{Line, marks};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Document, NodeId};
-use vectorcraft_tools::schnitt::bridge::{self, Found, MARK, subpath_of, to_cm};
+use vectorcraft_doc::{Document, NodeId, Scaling};
+use vectorcraft_tools::schnitt::bridge::{self, MARK, PT_PER_CM, subpath_of, to_cm};
 
 use super::super::{CommandSpec, bad, cmd, has_doc, id_param, str_param};
 use super::{add_line, piece, point, set_geometry};
@@ -17,8 +15,6 @@ use crate::{Result, Session};
 const COMMAND: &str = "schnitt.mark";
 /// Two notches nearer to each other than this are the same one (cm).
 const SAME_NOTCH: f64 = 0.1;
-/// How far from square a notch may move to a seam that took the place of its own (the cosine).
-const SQUARE: f64 = 0.35;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![cmd!(
@@ -130,32 +126,42 @@ pub(super) fn line_of(d: &Document, id: NodeId) -> Option<Line> {
     bridge::first_line(d.node(id)?)
 }
 
-/// Notches of the piece `found` on a seam that moved into the piece: they go along to the seam that took its
-/// place, square to it, so that [`renew`] finds them. `from` names for each segment of the outline `new` the one it
-/// comes from. One of a stretch that was cut off stays where it is.
-pub(super) fn follow(d: &mut Document, found: &Found, new: &Line, from: &[Option<usize>]) -> Result<()> {
-    let old = &found.piece.outline;
-    let all = seams(old);
-    let count = old.nodes.len().max(1);
-    let of = |seg: usize| all.iter().position(|s| (seg + count - s.from) % count < (s.to + count - s.from - 1) % count + 1);
-    let region = new.to_path();
-    let marks: Vec<NodeId> = found.others.iter().map(|(id, _)| *id).filter(|id| d.node(*id).is_some_and(bridge::is_notch)).collect();
-    for id in marks {
-        let Some(at) = line_of(d, id).and_then(|l| l.nodes.first().map(|n| n.p)) else { continue };
-        let Some(own) = old.nearest(at) else { continue };
-        if inside(&region, at) || new.nearest(at).is_none_or(|n| n.distance < SAME_NOTCH) {
-            continue;
+/// The mark `id` of a piece whose outline becomes `new`, after it moved by `by`: a notch that its seam left behind
+/// goes along with the seam, or away when that part of the seam is gone; a grain line that reaches out of the piece
+/// is drawn anew within it.
+pub(super) fn keep_on(d: &mut Document, id: NodeId, (old, new): (&Line, &Line), segments: &[Option<usize>], by: Affine) -> Result<()> {
+    const ON: f64 = 0.05;
+    let Some((line, n)) = line_of(d, id).zip(d.node(id)) else { return Ok(()) };
+    let (notch, grain) = (bridge::is_notch(n), bridge::is_grain(n));
+    if notch && let Some(at) = line.nodes.first().map(|n| n.p) {
+        if new.nearest(at).is_some_and(|n| n.distance < ON) {
+            return Ok(());
         }
-        let seam = of(own.seg);
-        let on = |i: usize| {
-            let c = new.segment(i).filter(|_| from.get(i).copied().flatten().is_some_and(|s| of(s) == seam))?;
-            let near = Line { nodes: vec![Node::new(c.p0, c.p0, c.p1), Node::new(c.p3, c.p2, c.p3)], closed: false }.nearest(at)?;
-            let along = (c.p3 - c.p0).normalize();
-            let away = near.p - at;
-            (away.dot(along).abs() < SQUARE * away.hypot()).then_some(near)
+        match marks::follow(old, new, segments, by.inverse() * at) {
+            Some(to) => {
+                if let Some(n) = d.node_mut(id) {
+                    n.transform(Affine::translate((to - at) * PT_PER_CM), Scaling::default());
+                }
+            }
+            None => {
+                d.remove(id)?;
+            }
+        }
+    } else if grain && let Some((a, b)) = line.nodes.get(1).zip(line.nodes.get(4)).map(|(a, b)| (a.p, b.p)) {
+        let path = new.to_path();
+        let on = |p: Point| schnitt_kern::shape::inside(&path, p) || new.nearest(p).is_some_and(|n| n.distance < ON);
+        if on(a) && on(b) {
+            return Ok(());
+        }
+        let ends = [on(a), on(b)];
+        let within = if ends[0] == ends[1] {
+            a.midpoint(b)
+        } else if ends[0] {
+            a.lerp(b, 0.1)
+        } else {
+            b.lerp(a, 0.1)
         };
-        let near = (0..new.segments()).filter_map(on).min_by(|a, b| a.distance.total_cmp(&b.distance));
-        if let Some(line) = near.and_then(|n| marks::notch(new, None, n.p)) {
+        if let Some(line) = marks::grain(new, schnitt_kern::shape::roomy(new, within), b - a) {
             set_geometry(d, id, PathData::single(subpath_of(&line)))?;
         }
     }

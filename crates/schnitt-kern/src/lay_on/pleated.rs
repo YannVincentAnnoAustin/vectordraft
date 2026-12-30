@@ -1,7 +1,7 @@
 //! The short raglan sleeve with a deep pleat over the shoulder: both halves in one, without a seam along the
 //! upper arm. The pleat is a cone: two folds run from its tip to the neck and to the raglan seam.
 
-use kurbo::{Affine, Point};
+use kurbo::{Affine, Point, Vec2};
 
 use super::kind::{Key, Measures};
 use super::made::{Joint, Note, Role};
@@ -60,7 +60,7 @@ fn sleeve(front: &Laid, f: &Short, b: &Short, m: &Measures) -> Option<Draft> {
     // folded over the first one.
     let first = Affine::reflect(tip, neck - tip);
     let (neckline, seam) = (backwards(&f.neckline).turned(first), backwards(&f.seam).turned(first));
-    let far = hit(&seam, tip, up).filter(|s| *s > 0.2 && *s < long(&seam) - 0.5)?;
+    let far = hit(&seam, tip, up).filter(|s| *s > 0.2 && *s < long(&seam) - 0.5).or_else(|| nearest(&seam, tip, up))?;
     let [under, _] = cut(&seam, far)?;
     let turns = end(&under);
     let second = Affine::reflect(tip, turns - tip);
@@ -88,6 +88,16 @@ fn sleeve(front: &Laid, f: &Short, b: &Short, m: &Measures) -> Option<Draft> {
     draft.folds = vec![straight(neck, tip), straight(tip, turns)];
     draft.way = Some(-up);
     Some(draft)
+}
+
+/// How far along `seam` the fold from `tip` ends when the line on from the hem passes the neck: as near to that
+/// line as it can.
+fn nearest(seam: &Line, tip: Point, up: Vec2) -> Option<f64> {
+    const LEAST: f64 = 3.0;
+    let half = 0.5 * long(seam);
+    let off = |s: f64| at(seam, s).map(|p| (p - tip).normalize().dot(up));
+    let steps = (0..=20).map(|k| LEAST + (half - LEAST) * f64::from(k) / 20.0);
+    steps.filter_map(|s| Some((s, off(s)?))).filter(|(_, c)| *c > 0.5).max_by(|a, b| a.1.total_cmp(&b.1)).map(|(s, _)| s)
 }
 
 /// The motion that turns a piece over and brings two of its places onto two others.

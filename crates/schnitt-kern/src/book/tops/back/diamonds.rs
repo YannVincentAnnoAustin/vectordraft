@@ -6,7 +6,8 @@ use super::cloth::no_room;
 use crate::book::darts::shared::{Res, said};
 use crate::book::details::draw::kind;
 use crate::book::pleats::common::{change, laid_length, say_cloth};
-use crate::book::{Ask, Field, Given, Kind, Outcome, Pick, Taken, Unit, Work};
+use crate::book::{Ask, Field, Given, Kind, NO_ROOM, Outcome, Pick, Taken, Unit, Work};
+use crate::cut::dart_tips;
 use crate::lay_on::run::{at, between, end, long, start};
 use crate::measure::{Seam, seams};
 use crate::pleats::{Hand, Kind as How, Pleat, Pleated, lay};
@@ -16,8 +17,9 @@ use crate::split::crossings;
 const YOKE: &str = "A yoke needs a shoulder edge, a neck, a centre and a lower edge";
 const BODY: &str = "The piece below the yoke needs an upper edge, a centre, a side seam and a hem";
 const SLEEVE: &str = "The half of a sleeve needs the edge over the arm, a hem, an underarm seam and an upper edge";
-/// Longer than this what follows on the upper edge is the side seam, not the rest of an armhole (cm).
-const ARMHOLE: f64 = 16.0;
+const EARLY: &str = "Some pleats end in the armhole, because it reaches far down below the yoke";
+const ALONG: &str = "A pleat runs along the armhole: put the first pleat farther from the armhole, or lay less cloth in each pleat";
+const DARTED: &str = "An open dart is in the way of the pleats: use a loose front and back without darts, or close the dart first";
 
 pub fn kind_of() -> Kind {
     kind(
@@ -128,23 +130,40 @@ fn yoke(w: &Walk<'_>, p: &Plan, top: f64, past: f64) -> Res<(Lines, Point, Line)
 /// The upper edge of a body from the armhole to the centre, and its side seam from the top down.
 fn body(w: &Walk<'_>) -> Res<(Line, Line)> {
     let on = long(&w.run(true, 1)) < long(&w.run(false, 1));
-    let first = w.run(on, 1);
-    let side = if long(&first) < ARMHOLE { w.run(on, 2) } else { first };
     let top = backwards(&w.run(on, 0));
     let down = |l: &Line| (end(l) - start(l)).normalize();
     let centre = w.run(!on, 1);
-    if long(&side) < 5.0 || down(&side).dot(down(&centre)) < 0.7 { Err(BODY.into()) } else { Ok((top, side)) }
+    // Between the upper edge and the side seam can lie the rest of the armhole; after the side seam comes the hem.
+    let second = w.run(on, 2);
+    let side = if long(&second) > 5.0 && down(&second).dot(down(&centre)) > 0.7 { second } else { w.run(on, 1) };
+    if long(&side) < 5.0 || down(&side).dot(down(&centre)) < 0.7 {
+        return Err(if dart_tips(w.outline).is_empty() { BODY } else { DARTED }.into());
+    }
+    Ok((top, side))
 }
 
-fn body_lines((top, side): &(Line, Line), p: &Plan, past: f64) -> Res<Lines> {
+/// The pleats of a body, and whether one ends in the armhole because a hollow armhole lies between it and the side seam.
+fn body_lines(w: &Walk<'_>, (top, side): &(Line, Line), p: &Plan, past: f64) -> Res<(Lines, bool)> {
     let edge = beside(long(top), past, p.body);
-    edge.iter().zip(&p.side).map(|(a, b)| Ok([place(top, *a)?, place(side, *b)?])).collect()
+    let mut early = false;
+    let mut line = |a: f64, b: f64| {
+        let (from, to) = (place(top, a)?, place(side, b)?);
+        let out = w.across(from, to - from).filter(|q| q.distance(to) > 0.5 && q.distance(from) < to.distance(from));
+        early |= out.is_some();
+        Ok([from, out.unwrap_or(to)])
+    };
+    let lines = edge.iter().zip(&p.side).map(|(a, b)| line(*a, *b)).collect::<Res<Lines>>()?;
+    Ok((lines, early))
 }
 
-/// The pleats of half a sleeve, and the upper end of its edge over the arm.
-fn sleeve(w: &Walk<'_>, p: &Plan, more: usize) -> Res<(Lines, Point, f64)> {
-    // Behind the upper edge comes the rest of the armhole, behind the hem the long underarm seam.
-    let on = long(&w.run(true, 2)) < long(&w.run(false, 2));
+/// The pleats of half a sleeve, and the upper end of its edge over the arm. `mark` is how much of the yoke its upper edge is
+/// sewn to.
+fn sleeve(w: &Walk<'_>, p: &Plan, more: usize, mark: Option<f64>) -> Res<(Lines, Point, f64)> {
+    let on = match mark {
+        Some(cm) => (long(&w.run(true, 1)) - cm).abs() < (long(&w.run(false, 1)) - cm).abs(),
+        // Behind the upper edge comes the rest of the armhole, behind the hem the long underarm seam.
+        None => long(&w.run(true, 2)) < long(&w.run(false, 2)),
+    };
     let (over, top) = (backwards(&w.run(on, 0)), w.run(on, 1));
     let taken = p.step * p.arm as f64;
     let rest = (long(&over) - taken) / (more + 1) as f64;
@@ -213,6 +232,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         let i = 3 * half;
         let (upper, below) = (walk(i, YOKE)?, walk(i + 1, BODY)?);
         let edges = below.as_ref().map(body).transpose()?;
+        let mut mark = None;
         let mut tops = edges.as_ref().map(|e| long(&e.0));
         if let Some(yoke_walk) = &upper {
             let top = tops.ok_or("Click the upper edge of the back too: it says where the armhole meets the yoke")?;
@@ -222,17 +242,27 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
                 let ends = [s.start, s.end];
                 ends.iter().any(|p| p.distance(start(&lower)) < 1e-9) && ends.iter().any(|p| p.distance(end(&lower)) < 1e-9)
             });
+            mark = Some(long(&lower) - top);
             out.say(says[0], long(&lower), Unit::Cm);
             if let Some(s) = seam {
                 out.say(says[1], laid_length(yoke_walk.outline, &s, &made.outline, &made.from, &made.pleats), Unit::Cm);
             }
             first.get_or_insert(made);
         }
-        if let Some(edges) = &edges {
-            add(&mut out, i + 1, &body_lines(edges, &plan, past)?, start(&edges.0))?;
+        if let Some((walk, edges)) = below.as_ref().zip(edges.as_ref()) {
+            let (lines, early) = body_lines(walk, edges, &plan, past)?;
+            let darted = !dart_tips(walk.outline).is_empty();
+            add(&mut out, i + 1, &lines, start(&edges.0)).map_err(|e| match (darted, early) {
+                (true, _) => DARTED.into(),
+                (_, true) if e == NO_ROOM => ALONG.into(),
+                _ => e,
+            })?;
+            if early && !out.notes.contains(&EARLY) {
+                out.notes.push(EARLY);
+            }
         }
         if let Some(arm) = walk(i + 2, SLEEVE)? {
-            let (lines, to, top) = sleeve(&arm, &plan, w.count("downArm"))?;
+            let (lines, to, top) = sleeve(&arm, &plan, w.count("downArm"), mark)?;
             add(&mut out, i + 2, &lines, to)?;
             if let Some(all) = &mut tops {
                 *all += top;
