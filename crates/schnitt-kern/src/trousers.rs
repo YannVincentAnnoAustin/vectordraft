@@ -20,9 +20,11 @@ pub mod legs;
 pub mod opened;
 pub mod overall;
 pub(crate) mod run;
+pub mod seat;
 pub mod side;
 pub mod special;
 pub(crate) mod strip;
+mod turned;
 pub mod waist;
 pub mod yoke;
 
@@ -71,6 +73,8 @@ pub enum TrouserError {
     NoWaist,
     #[error("The dart is too small for this much")]
     DartGone,
+    #[error("The cut must run below the point of the dart")]
+    CutHigh,
 }
 
 /// A line on the piece, and the one it comes from.

@@ -1,7 +1,10 @@
 //! The shape and the length of the legs, their hem, the crotch and where the seams lie.
 
+use kurbo::Point;
+
 use super::super::{Drawn, Field, Kind, Look, Outcome, Unit, Work};
 use super::{BACK, FRONT, Made, both, change, drawn, kind, pair, tell};
+use crate::shape::Line;
 use crate::trousers::legs::Pair;
 use crate::trousers::{Leg, TrouserError, hem};
 
@@ -54,6 +57,7 @@ pub(super) fn kinds() -> Vec<Kind> {
                 Field::cm("takenIn", "Take In at the Knee by", 1.5, 0.0, 5.0),
                 Field::cm("out", "Flare at Each Seam by", 3.5, 0.5, 20.0),
                 Field::cm("above", "Begin Above the Knee by", 0.0, -10.0, 15.0),
+                Field::tick("even", "Seams Stay as Long as They Were", false),
             ],
         ),
         of(
@@ -86,7 +90,11 @@ pub(super) fn kinds() -> Vec<Kind> {
             "legTurnUp",
             "Turn-Up at the Hem",
             "A turn-up is cut on below the hem; the seams run square to it there, so that it lies flat.",
-            vec![Field::cm("high", "Height of the Turn-Up", 4.0, 1.0, 12.0), Field::cm("hem", "Hem Turned In", 2.5, 0.0, 6.0)],
+            vec![
+                Field::cm("high", "Height of the Turn-Up", 4.0, 1.0, 12.0),
+                Field::cm("hem", "Hem Turned In", 2.5, 0.0, 6.0),
+                Field::tick("own", "As a Piece of Its Own", false),
+            ],
         ),
         of(
             LENGTH,
@@ -111,7 +119,13 @@ pub(super) fn kinds() -> Vec<Kind> {
             "moveSeams",
             "Move Side and Inner Seam",
             "What the front loses at a seam the back gets, so that the leg stays as wide.",
-            vec![Field::cm("side", "Side Seam to the Front by", 1.0, -5.0, 5.0), Field::cm("inner", "Inner Seam to the Front by", 0.0, -3.0, 3.0)],
+            vec![
+                Field::choice("how", "New Seams", &[("even", "Beside the Old Ones"), ("slant", "Side Seam Slanted Across the Front")]),
+                Field::cm("side", "Side Seam to the Front by", 1.0, -5.0, 5.0).with("how", 0),
+                Field::cm("inner", "Inner Seam to the Front by", 0.0, -3.0, 3.0).with("how", 0),
+                Field::cm("waist", "Beside the Side Seam at the Waist", 9.0, 1.0, 14.0).with("how", 1),
+                Field::cm("low", "Ends Below the Crotch by", 7.0, 0.0, 30.0).with("how", 1),
+            ],
         ),
     ]
 }
@@ -121,12 +135,13 @@ pub(super) fn run(w: &Work<'_>) -> Made {
         "legWidth" => shaped(w, |p| p.with_widths(Some(w.get("knee")), w.get("hem"), w.get("square"))),
         "cigarette" => shaped(w, |p| p.with_widths(Some(w.get("knee")), w.get("knee"), 0.0)),
         "straight" => shaped(w, |p| p.straight(w.get("wider"))),
-        "flared" => shaped(w, |p| p.flared(w.get("takenIn"), w.get("out"), w.get("above"))),
+        "flared" => shaped(w, |p| p.flared(w.get("takenIn"), w.get("out"), w.get("above"), w.on("even"))),
         "wide" => shaped(w, |p| p.with_widths(None, w.get("hem"), 0.0)),
         "legLength" => length(w),
         "legTurnUp" => turn_up(w),
         "slantedHem" => slanted(w),
         "crotch" => crotch(w),
+        "moveSeams" if w.count("how") == 1 => slanted_side(w),
         "moveSeams" => shaped(w, |p| p.seams_moved(w.get("side"), w.get("inner"))),
         _ => return None,
     };
@@ -141,6 +156,17 @@ fn shaped(w: &Work<'_>, f: impl Fn(Pair) -> Result<Pair, TrouserError>) -> Resul
     let mut out = both(w, pieces, &before, now);
     out.say("Leg at the hem before", hem, Unit::Cm);
     out.say("Thigh of the leg", thigh, Unit::Cm);
+    Ok(out)
+}
+
+fn slanted_side(w: &Work<'_>) -> Result<Outcome, TrouserError> {
+    let (pieces, before) = pair(w)?;
+    let now = before.clone().side_slanted(w.get("waist"), w.get("low"))?;
+    let [old, new] = [&before, &now].map(|p| p.front.waist_width() + p.back.waist_width());
+    let mut out = both(w, pieces, &before, now);
+    out.say("Waist before, front and back", old, Unit::Cm);
+    out.say("Waist now, front and back", new, Unit::Cm);
+    out.notes.push("Smooth the corner where the new seam leaves the old one, or put a seam across the leg there");
     Ok(out)
 }
 
@@ -172,6 +198,9 @@ fn turn_up(w: &Work<'_>) -> Result<Outcome, TrouserError> {
     let (pieces, before) = pair(w)?;
     let mut now = before.clone();
     let (high, turn) = (w.get("high"), w.get("hem"));
+    if w.on("own") {
+        return Ok(own_turn_up(pieces, &before, high, turn));
+    }
     let hems = before.hem_width();
     let front = hem::turned_up(&mut now.front, high, turn)?;
     let back = hem::turned_up(&mut now.back, high, turn)?;
@@ -184,6 +213,26 @@ fn turn_up(w: &Work<'_>) -> Result<Outcome, TrouserError> {
     out.changes = vec![change(w, pieces[0], &before.front, now.front), change(w, pieces[1], &before.back, now.back)];
     out.changes.iter_mut().zip(lines).for_each(|(c, l)| c.lines = l);
     Ok(out)
+}
+
+/// Strips to sew to the hem in place of a turn-up that is cut on, as wide as the leg is there.
+fn own_turn_up(pieces: [usize; 2], before: &Pair, high: f64, turn: f64) -> Outcome {
+    let mut out = Outcome::default();
+    let whole = 2.0 * high + turn;
+    let both = [("Aufschlag vorne", "Hem, front", "Turn-up, front"), ("Aufschlag hinten", "Hem, back", "Turn-up, back")];
+    for ((piece, leg), (name, hem, strip)) in pieces.into_iter().zip([&before.front, &before.back]).zip(both) {
+        let wide = leg.hem_width();
+        let mut p = super::part(name, crate::book::details::draw::rect(wide, whole), Point::new(0.5 * wide, high));
+        let folds = [high, 2.0 * high].into_iter().filter(|y| *y < whole - 0.05);
+        p.lines = folds.map(|y| Drawn { line: Line::polyline([(0.0, y), (wide, y)]), name: "Umbruch", look: Look::Fold }).collect();
+        // Its first edge is sewn to the hem.
+        p.from = Some((piece, (0..p.outline.segments()).map(|i| leg.hem.first().filter(|_| i == 0)).collect()));
+        out.say(hem, wide, Unit::Cm);
+        out.say(strip, crate::measure::segment_length(&p.outline, 0), Unit::Cm);
+        out.parts.push(p);
+    }
+    out.notes.push("Make it before you open a pleat at the hem: the strip is as wide as the hem with the pleat laid");
+    out
 }
 
 fn slanted(w: &Work<'_>) -> Result<Outcome, TrouserError> {

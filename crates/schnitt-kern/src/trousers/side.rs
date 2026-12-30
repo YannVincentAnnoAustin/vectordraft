@@ -43,32 +43,53 @@ impl Pair {
         let more = if to_back { before[0][0] - before[1][0] } else { before[1][0] - before[0][0] };
         let (gives, gets) = if to_back { (&mut self.back, &mut self.front) } else { (&mut self.front, &mut self.back) };
         let way = if to_back { 1.0 } else { -1.0 };
-        gets.cut_darts();
         // One keeps its waistline as far as it goes.
         let mut waist = gives.parts_of_waist();
         shorten(&mut waist, far)?;
         let to = waist.seams.first().map(Run::start).ok_or(bad)? - gives.side.end();
         gives.side = by.side(gives, way, to);
         gives.waist = waist.edge(gives.dart_legs());
-        // The waistline of the other one goes on over its end, a little higher or lower, so that the side seams fit.
         let want = gives.side.length() + more;
-        let (end, out) = (gets.side.end(), -gets.waist.out());
-        let made = |a: f64| by.side(gets, -way, far * (Affine::rotate(a) * out.to_point()).to_vec2());
-        if far > 1e-9 {
-            let turn = solved(-0.5, 0.5, |a| made(a).length() - want).unwrap_or(0.0);
-            let side = made(turn);
-            let long = gets.waist.length() + far;
-            let mut on = Run::straight([side.end(), end], gets.waist.first()).then(gets.waist.clone());
-            evened(&mut on, end);
-            gets.waist = on.back().with_length(long).ok_or(bad)?.back();
-            gets.side = side;
-            let top = gets.waist.start();
-            if let Some(n) = gets.side.line.nodes.last_mut() {
-                *n = crate::split::moved(*n, top);
-            }
-        } else {
-            gets.side = made(0.0);
-        }
+        given(gets, far, want, |leg, top| by.side(leg, -way, top))?;
+        self.sewn(before)
+    }
+
+    /// What lies in front between the side seam and a straight line, from `waist` cm beside it at the waist to the seam `low` cm
+    /// below the crotch, goes to the back. Both together are as wide as before at every height.
+    pub fn side_slanted(mut self, waist: f64, low: f64) -> Result<Self, TrouserError> {
+        let bad = TrouserError::NoRoom;
+        let before = [lengths(&self.front), lengths(&self.back)];
+        let (front, back) = (&mut self.front, &mut self.back);
+        let foot = front.crotch().y + low;
+        let at = front.side.at_height(foot).ok_or(TrouserError::TooShort)?;
+        let mut parts = front.parts_of_waist();
+        shorten(&mut parts, waist)?;
+        let top = parts.seams.first().map(Run::start).ok_or(bad)?;
+        let (below, above) = front.side.split(&at);
+        let line = Run::straight([at.p, top], front.side.last());
+        let wide = |y: f64| {
+            let y = y.clamp(top.y.max(above.end().y), at.p.y);
+            let x = at.p.x + (at.p.y - y) / (at.p.y - top.y) * (top.x - at.p.x);
+            above.at_height(y).map_or(0.0, |p| (x - p.p.x).max(0.0))
+        };
+        front.side = below.then(line);
+        front.waist = parts.edge(front.dart_legs());
+        let want = front.side.length() + before[1][0] - before[0][0];
+        let foot = back.side.at_height(foot).ok_or(bad)?;
+        given(back, waist, want, |leg, top| {
+            let (below, above) = leg.side.split(&foot);
+            let (low, high) = (foot.p.y, leg.side.end().y);
+            let more = top + Vec2::new(wide(high), 0.0);
+            below.then(above.bent_by(|p| {
+                let up = ((low - p.y) / (low - high)).clamp(0.0, 1.0);
+                Vec2::new(-wide(p.y), 0.0) + up * up * more
+            }))
+        })?;
+        self.sewn(before)
+    }
+
+    fn sewn(mut self, before: [[f64; 2]; 2]) -> Result<Self, TrouserError> {
+        let bad = TrouserError::NoRoom;
         for leg in [&mut self.front, &mut self.back] {
             let (side, inseam) = (leg.side.clone(), leg.inseam.clone());
             set_hem(leg, side, inseam);
@@ -82,6 +103,31 @@ impl Pair {
         }
         Ok(self)
     }
+}
+
+/// The waistline of `leg` goes on over its end by `far`, a little higher or lower, so that the side seam gets as long as
+/// `want`. `side` draws that seam for how far its upper end goes.
+fn given(leg: &mut Leg, far: f64, want: f64, side: impl Fn(&Leg, Vec2) -> Run) -> Result<(), TrouserError> {
+    let bad = TrouserError::NoRoom;
+    if far < 1e-9 {
+        leg.side = side(leg, Vec2::ZERO);
+        return Ok(());
+    }
+    leg.cut_darts();
+    let (end, out) = (leg.side.end(), -leg.waist.out());
+    let made = |a: f64| side(leg, far * (Affine::rotate(a) * out.to_point()).to_vec2());
+    let turn = solved(-0.5, 0.5, |a| made(a).length() - want).unwrap_or(0.0);
+    let side = made(turn);
+    let long = leg.waist.length() + far;
+    let mut on = Run::straight([side.end(), end], leg.waist.first()).then(leg.waist.clone());
+    evened(&mut on, end);
+    leg.waist = on.back().with_length(long).ok_or(bad)?.back();
+    leg.side = side;
+    let top = leg.waist.start();
+    if let Some(n) = leg.side.line.nodes.last_mut() {
+        *n = crate::split::moved(*n, top);
+    }
+    Ok(())
 }
 
 /// Take `by` cm off `waist` at the side. Darts that are in the way slide on towards the centre.

@@ -275,3 +275,127 @@ fn a_draped_front_fits_its_yoke_and_the_back() {
     let before = seam(&back_trousers(), (-12.0, -0.5), (-12.0, 104.0)) - seam(&front_trousers(), (-11.0, 0.0), (-10.5, 104.0));
     near(said(&o, "Side seam, back") - said(&o, "Side seam, front"), before);
 }
+
+/// The lengths of the seams front and back have in common.
+fn seams_of(o: &Outcome) -> [f64; 4] {
+    ["Side seam, front", "Side seam, back", "Inner seam, front", "Inner seam, back"].map(|l| said(o, l))
+}
+
+fn legs(o: &Outcome) -> [schnitt_kern::trousers::Leg; 2] {
+    [0, 1].map(|i| leg_of(o, i))
+}
+
+/// The leg that a change leaves, read by the only seam that can be its inner one.
+fn leg_of(o: &Outcome, i: usize) -> schnitt_kern::trousers::Leg {
+    let c = &o.changes[i];
+    let p = Piece { outline: c.outline.clone().unwrap(), inner: c.inner.iter().flatten().map(|i| i.line.clone()).collect() };
+    (0..seams(&p.outline).len()).find_map(|s| schnitt_kern::trousers::Leg::read(&p, s).ok()).unwrap()
+}
+
+#[test]
+fn a_leg_that_flares_on_a_circle_keeps_its_seams() {
+    let before = everywhere("flared", &[("takenIn", 0.0), ("out", 0.5), ("even", 1.0)], &both());
+    let o = everywhere("flared", &[("takenIn", 1.5), ("out", 4.0), ("even", 1.0)], &both());
+    seams_of(&before).iter().zip(seams_of(&o)).for_each(|(a, b)| near(*a, b));
+    assert!(said(&o, "Leg at the hem") > said(&o, "Leg at the hem before") + 14.0);
+}
+
+#[test]
+fn a_slanted_side_seam_leaves_the_leg_as_wide() {
+    let even = everywhere("moveSeams", &[("side", 0.0)], &both());
+    let o = everywhere("moveSeams", &[("how", 1.0)], &both());
+    near(said(&o, "Waist before, front and back"), said(&o, "Waist now, front and back"));
+    let [f, b, ..] = seams_of(&o);
+    let [f0, b0, ..] = seams_of(&even);
+    near(b - f, b0 - f0);
+    let (old, new) = (legs(&even), legs(&o));
+    for y in [15.0, 22.0, 30.0, 60.0] {
+        let wide = |l: &[schnitt_kern::trousers::Leg; 2]| l[0].wide(y) + l[1].wide(y);
+        assert!((wide(&old) - wide(&new)).abs() < 0.15, "{y}: {} {}", wide(&old), wide(&new));
+    }
+}
+
+#[test]
+fn a_dart_goes_into_the_long_seams() {
+    let even = everywhere("moveSeams", &[("side", 0.0)], &both());
+    let o = everywhere("noDart", &[("how", 1.0)], &both());
+    let sum = |what: &str| said(&o, &format!("{what}, front")) + said(&o, &format!("{what}, back"));
+    near(sum("Waist before"), sum("Upper edge"));
+    seams_of(&even).iter().zip(seams_of(&o)).for_each(|(a, b)| near(*a, b));
+    assert!(legs(&o)[0].darts().is_empty() && said(&o, "Hip, front and back") < said(&o, "Hip before, front and back"));
+}
+
+#[test]
+fn a_pleat_beside_the_crease_leaves_the_dart_behind() {
+    let set = [("count", 1.0), ("dart", 0.0), ("hem", 1.0), ("deep", 4.0), ("beside", 4.0), ("stitched", 35.0)];
+    let o = everywhere("pleats", &set, &backs());
+    near(said(&o, "Leg at the hem, front") - 24.0, 4.0);
+    let stitched = o.changes[0].lines.iter().filter(|d| d.name == "Steppnaht").map(|d| length(&d.line));
+    stitched.for_each(|l| assert!((l - 35.0).abs() < 0.5, "{l}"));
+}
+
+#[test]
+fn a_turn_up_can_be_a_strip_of_its_own() {
+    let o = everywhere("legTurnUp", &[("own", 1.0)], &both());
+    for side in ["front", "back"] {
+        near(said(&o, &format!("Hem, {side}")), said(&o, &format!("Turn-up, {side}")));
+    }
+    assert!(o.changes.is_empty() && o.parts.len() == 2);
+}
+
+#[test]
+fn a_curved_yoke_takes_its_dart_off_at_both_seams() {
+    let set = [("side", 9.0), ("centre", 3.0), ("bow", 1.5), ("share", 50.0)];
+    let o = everywhere("yoke", &set, &backs());
+    near(said(&o, "Lower edge of the yoke"), said(&o, "Edge of the back it is sewn to"));
+    assert!((said(&o, "Waist before, back") - said(&o, "Upper edge of the yoke")).abs() < 0.1);
+    near(said(&o, "Side seam before"), said(&o, "Side seam of back and yoke"));
+    near(said(&o, "Taken off at the side"), said(&o, "Taken off at the centre"));
+}
+
+#[test]
+fn a_seat_gets_longer_or_shorter_below_the_dart() {
+    let dart = |o: &Outcome| said(o, "Darts") - said(o, "Darts before");
+    let full = everywhere("fullSeat", &[("cut", 1.0)], &backs());
+    let flat = everywhere("flatSeat", &[("cut", 1.0)], &backs());
+    for o in [&full, &flat] {
+        near(said(o, "Side seam before"), said(o, "Side seam"));
+        near(said(o, "Waist before"), said(o, "Waist"));
+    }
+    assert!(dart(&full) > 0.0 && dart(&flat) < -0.5, "{} {}", dart(&full), dart(&flat));
+    near(said(&full, "Centre seam") - said(&full, "Centre seam before"), 1.0);
+    let less = said(&flat, "Centre seam before") - said(&flat, "Centre seam");
+    assert!(less > 0.2 && less < 1.0, "{less}");
+}
+
+#[test]
+fn a_yoke_all_around_fits_what_is_under_it() {
+    let around = [("before", 5.0), ("behind", 5.0)];
+    for set in [&around[..], &[("before", 0.0), ("behind", 0.0)], &[("before", 0.0)], &[("behind", 0.0)]] {
+        let o = everywhere("yokeAround", set, &both());
+        for side in ["front", "back"] {
+            near(said(&o, &format!("Lower edge of the yoke, {side}")), said(&o, &format!("Trousers under it, {side}")));
+        }
+        assert!(legs(&o).iter().all(|l| l.darts().is_empty()));
+        assert_eq!(o.parts.len(), if set[0].1 + set.get(1).map_or(5.0, |s| s.1) > 0.0 { 3 } else { 2 });
+        if o.parts.len() == 3 {
+            let wide: f64 = set.iter().map(|s| s.1).sum::<f64>() + if set.len() == 1 { 5.0 } else { 0.0 };
+            near(said(&o, "Lower edge of the side piece"), wide);
+        }
+    }
+}
+
+#[test]
+fn leggings_get_room_for_a_belly() {
+    let made = |set: &[(&str, f64)]| everywhere("leggings", set, &[]);
+    let body = [("hip", 122.0), ("calf", 42.5), ("ankle", 28.5), ("rise", 28.5), ("stretch", 15.0)];
+    let plain = made(&body);
+    let under = made(&[("figure", 2.0)]);
+    let wide = [100.0, 124.0, 134.0].map(|w| made(&[("figure", 1.0), ("waist", w)]));
+    let edge = |o: &Outcome| said(o, "Upper edge of one leg");
+    assert!(edge(&under) < edge(&wide[0]) && edge(&wide[0]) < edge(&wide[1]) && edge(&wide[1]) < edge(&wide[2]));
+    assert!(said(&wide[1], "Centre seam, front") > said(&under, "Centre seam, front") + 2.0);
+    for o in wide.iter().chain([&plain, &under]) {
+        near(said(o, "Inner seam, front"), said(o, "Inner seam, back"));
+    }
+}

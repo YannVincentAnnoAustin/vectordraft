@@ -21,6 +21,41 @@ pub struct Leggings {
     pub shorter: f64,
     /// Cut on above the waist to take the elastic.
     pub elastic: f64,
+    pub figure: Figure,
+}
+
+/// Where the waist sits.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Figure {
+    Regular,
+    /// Over a belly, with this waist (cm).
+    Belly(f64),
+    /// Under the belly.
+    Under,
+}
+
+/// How the upper edge lies: from the straight lines up from the seat, inwards and up, at the centre front, in the middle of
+/// the side and at the centre back, and how far the front goes out at the seat (cm).
+struct Top {
+    front: [f64; 2],
+    seat: f64,
+    side: f64,
+    back: [f64; 2],
+}
+
+impl Leggings {
+    fn top(&self) -> Top {
+        let back = [2.0, 5.0];
+        match self.figure {
+            Figure::Regular => Top { front: [1.0, 0.0], seat: 0.0, side: 1.75, back: [3.0, 4.5] },
+            Figure::Belly(waist) => {
+                // What the waist is wider than one that goes with this hip.
+                let more = 0.2 * (waist - (0.9 * self.hip + 1.5)).max(0.0);
+                Top { front: [-more, more], seat: 0.7, side: 2.5, back }
+            }
+            Figure::Under => Top { front: [1.0, -1.0], seat: 0.5, side: 1.3, back },
+        }
+    }
 }
 
 /// Leggings, the crease and the middle of the side at x 0 and the waist at y 0; the back is on the left.
@@ -59,7 +94,10 @@ fn inseam(tip: Point, knee: f64, calf: Point, hem: Point) -> Run {
 
 pub fn leggings(m: &Leggings) -> Result<Drawn, TrouserError> {
     let less = |v: f64| v * (1.0 - m.stretch);
-    let (hip, calf, ankle, rise) = (less(m.hip), less(m.calf), less(m.ankle), less(m.rise));
+    let (hip, calf, ankle) = (less(m.hip), less(m.calf), less(m.ankle));
+    // For a belly the cloth is pulled less along the body than around it.
+    let rise = if m.figure == Figure::Regular { less(m.rise) } else { m.rise * (1.0 - m.stretch / 3.0) };
+    let shape = m.top();
     let inner = m.side - m.rise;
     let knee = 0.4 * inner;
     let low = rise + inner - m.shorter;
@@ -88,9 +126,9 @@ pub fn leggings(m: &Leggings) -> Result<Drawn, TrouserError> {
     let two = leg(behind, -1.0);
 
     let (f, b) = (0.25 * hip, -0.25 * hip);
-    let (top_f, side, top_b) = (pt(f - 1.0, 0.0), pt(0.0, -1.75), pt(b + 3.0, 0.0));
+    let (top_f, side, top_b) = (pt(f - shape.front[0], -shape.front[1]), pt(0.0, -shape.side), pt(b + shape.back[0], 0.0));
     let half = pt(f, rise - 0.5 * (front.x - f));
-    let on = pt(f, seat);
+    let on = pt(f + shape.seat, seat);
     let centre = |top: Point| Run::curve(top, top.lerp(on, 2.0 / 3.0), on - unit(on - top) * 1.0, on, None);
     let bow = |a: Point, down: Vec2, b: Point, into: Vec2| {
         Run::curve(a, a + 0.62 * (b.y - a.y).abs().max(2.0) * unit(down), b - 0.6 * (b.x - a.x).abs() * unit(into), b, None)
@@ -99,7 +137,7 @@ pub fn leggings(m: &Leggings) -> Result<Drawn, TrouserError> {
     let front_centre = centre(top_f).then(bow(on, down, front, front - half));
     let on_b = pt(b, seat);
     let lean = on_b - top_b;
-    let back_top = top_b - 4.5 * unit(lean);
+    let back_top = top_b - shape.back[1] * unit(lean);
     let crotch = behind;
     let back_centre = Run::straight([back_top, on_b], None).then(bow(on_b, lean, crotch, Vec2::new(-1.0, 0.03)));
     let waist = Run::bent(back_top, Vec2::new(-lean.y, lean.x) * -1.0, side, Vec2::new(1.0, 0.0), None).then(Run::bent(

@@ -11,6 +11,7 @@ use crate::trousers::run::{Run, unit};
 use crate::trousers::waist::{Dart, Waist};
 use crate::trousers::{Leg, TrouserError};
 
+mod around;
 mod bands;
 mod darts;
 mod diagonal;
@@ -38,6 +39,7 @@ pub(super) fn kinds() -> Vec<Kind> {
         darts::kinds(),
         pockets::kinds(),
         bands::kinds(),
+        around::kinds(),
         inset::kinds(),
         front::kinds(),
         straps::kinds(),
@@ -56,6 +58,7 @@ pub(super) fn run(w: &Work<'_>) -> Option<Result<Outcome, String>> {
         "foldPocket" => pockets::in_fold(w),
         "levelPocket" => pockets::level(w),
         "doubleBand" => bands::double(w),
+        "yokeAround" => around::yoke(w),
         "sideElastic" => bands::elastic(w),
         "sideInset" => inset::inset(w),
         "trimStrip" => inset::strip(w),

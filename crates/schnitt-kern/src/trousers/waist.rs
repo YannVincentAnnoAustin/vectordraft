@@ -180,7 +180,7 @@ impl Leg {
     }
 
     /// One waistline in place of all of it, square to the centre and to the side.
-    fn smooth_waist(&mut self) {
+    pub(super) fn smooth_waist(&mut self) {
         let (a, b) = (self.side.end(), self.centre.start());
         let level = unit(b - a);
         let (side, centre) = (self.side.into_end(), self.centre.out());
