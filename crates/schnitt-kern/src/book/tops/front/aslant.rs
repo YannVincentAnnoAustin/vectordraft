@@ -18,7 +18,7 @@ use crate::shape::backwards;
 /// The pleats end at the other side this far above the hem, or this far up the armhole (cm).
 const ENDS: [f64; 2] = [11.0, 2.0];
 
-const OFF: &str = "The pleats run off the piece at the waist: set the seam at the side higher, or cut the front at the waist first";
+const OFF: &str = "The pleats run off the piece at the waist: set the seam at the side above the waist, or cut the front at the waist first";
 
 pub fn run(w: &Work<'_>, b: &Bust<'_>) -> Res<Outcome> {
     let o = worn(b)?;
