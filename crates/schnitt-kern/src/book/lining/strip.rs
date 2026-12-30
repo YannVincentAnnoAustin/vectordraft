@@ -18,7 +18,20 @@ pub(super) fn interfacing(w: &Work<'_>) -> Result<Outcome, String> {
     let mut out = Outcome::default();
     out.say("Outline of the piece", length(&given.piece.outline), Unit::Cm);
     out.say("Outline of the interfacing", length(&made.outline), Unit::Cm);
-    out.parts.push(part("Einlage", made, (piece, segments)));
+    let mut made = part("Einlage", made, (piece, segments));
+    if let Some((t, _)) = w.taken(2) {
+        if t.piece != piece {
+            return Err("Click the collar's point on the same piece".into());
+        }
+        // With a slanted grain it can't be cut on the fold: its halves meet in a seam there.
+        made.grain = made.grain.map(|(p, _)| (p, (t.at - p).normalize()));
+        if made.fold {
+            (made.fold, made.count) = (false, 2);
+            made.lines.retain(|l| l.look != Look::Fold);
+            out.notes.push("The grain leads to the collar's point, so both halves meet in a seam at the centre back");
+        }
+    }
+    out.parts.push(made);
     Ok(out)
 }
 

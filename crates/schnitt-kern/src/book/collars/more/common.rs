@@ -61,7 +61,7 @@ const NO_SHOULDER: f64 = 25.0;
 
 /// Does the neck `s` of `given` run from the shoulder to the centre? The centre is the end farther down along the
 /// grain. Without a grain it is beside a seam much too long for a shoulder, or else farther down the page.
-fn from_shoulder(given: &Given, s: &Seam) -> bool {
+pub fn from_shoulder(given: &Given, s: &Seam) -> bool {
     let all = seams(&given.piece.outline);
     let before = all.iter().find(|x| x.to == s.from).map_or(0.0, |x| x.length);
     let after = all.iter().find(|x| x.from == s.to).map_or(0.0, |x| x.length);

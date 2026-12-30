@@ -8,13 +8,15 @@ use super::curve::{line, long, rounded};
 use super::{Changed, CollarError, Field as F, Half, Settings};
 use crate::facing::comes_from;
 use crate::lapel::{straight, turned_back};
-use crate::measure::{directions, place_on, seams};
+use crate::measure::{Seam, directions, place_on, seams};
 use crate::shape::{Line, Node, Piece, SAME, STRAIGHT, bend, crosses_itself};
 
 /// The neck's ends count as equally high below this: it is a whole neck, not half of one (cm).
 const LEVEL: f64 = 0.3;
 /// How much of the shoulder has to stay (cm).
 const LEAST: f64 = 1.0;
+/// A seam beside the neck that is this long is the centre and no shoulder (cm).
+const NO_SHOULDER: f64 = 25.0;
 /// A neck lower than this is moved without stretching it upwards (cm).
 const LOW: f64 = 0.5;
 
@@ -44,11 +46,21 @@ pub(crate) struct Body {
 
 impl Body {
     pub fn new(half: Half<'_>, past: f64) -> Result<Self, CollarError> {
-        let s = *seams(&half.piece.outline).get(half.neck).ok_or(CollarError::NoOutline)?;
-        if (s.start.y - s.end.y).abs() < LEVEL {
+        let all = seams(&half.piece.outline);
+        let s = *all.get(half.neck).ok_or(CollarError::NoOutline)?;
+        let beside = |of: Option<&Seam>| of.map_or(0.0, |x| x.length);
+        let (before, after) = (beside(all.iter().find(|x| x.to == s.from)), beside(all.iter().find(|x| x.from == s.to)));
+        // A seam much too long for a shoulder is the centre, however the piece lies.
+        let against = if after > NO_SHOULDER.max(2.0 * before) {
+            true
+        } else if before > NO_SHOULDER.max(2.0 * after) {
+            false
+        } else if (s.start.y - s.end.y).abs() < LEVEL {
             return Err(CollarError::WholePiece);
-        }
-        Self::with_shoulder(half, past, s.start.y < s.end.y)
+        } else {
+            s.start.y < s.end.y
+        };
+        Self::with_shoulder(half, past, against)
     }
 
     /// The same however the piece lies on the page: `against` when its neck starts at the shoulder.
@@ -85,7 +97,7 @@ impl Body {
         self.outline.nodes.get(self.low).map_or(Point::ZERO, |n| n.p)
     }
 
-    fn shoulder_seam(&self) -> Result<crate::measure::Seam, CollarError> {
+    fn shoulder_seam(&self) -> Result<Seam, CollarError> {
         seams(&self.outline).into_iter().find(|s| s.from == self.top).ok_or(CollarError::NoOutline)
     }
 

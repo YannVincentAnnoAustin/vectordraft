@@ -63,7 +63,11 @@ pub(super) fn group() -> Group {
             "Interfacing of a Piece",
             "Interfacing",
             "Interfacing for a whole piece, a little smaller all round, except at the fold.",
-            vec![Ask::one(Pick::Piece, "Piece to interface"), Ask::maybe(Pick::Seam, "Seam on the fold")],
+            vec![
+                Ask::one(Pick::Piece, "Piece to interface"),
+                Ask::maybe(Pick::Seam, "Seam on the fold"),
+                Ask::maybe(Pick::Edge, "Collar's point that the grain leads to"),
+            ],
             vec![Field::cm("inset", "Smaller All Round by", 0.3, 0.0, 5.0)],
         ),
         kind(

@@ -147,6 +147,7 @@ impl Field {
             F::Stand => (0.0, 8.0),
             F::Point | F::Drop | F::Down => (-20.0, 40.0),
             F::Lap | F::Gap => (-5.0, 5.0),
+            F::Spring => (-5.0, 20.0),
             F::Overlap | F::Past => (0.0, 20.0),
             F::Begin | F::Shorter | F::HemRound | F::Across => (0.0, 60.0),
             F::Wider | F::LowerFront | F::LowerBack | F::Hollow | F::Bow | F::BackBow | F::Chamfer | F::Higher => (0.0, 20.0),
@@ -155,7 +156,7 @@ impl Field {
             F::Roll => (0.0, 2.0),
             F::FrontStand | F::Open | F::StripIn => (0.0, 4.0),
             F::Keep => (0.5, 20.0),
-            F::Round | F::StandRound | F::Notch | F::Spring | F::Top | F::Up | F::Corner | F::FacingShoulder => (0.0, 20.0),
+            F::Round | F::StandRound | F::Notch | F::Top | F::Up | F::Corner | F::FacingShoulder => (0.0, 20.0),
         }
     }
 }

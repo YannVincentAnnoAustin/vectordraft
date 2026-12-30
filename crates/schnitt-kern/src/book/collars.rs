@@ -36,7 +36,7 @@ fn kind(k: collar::Kind) -> Kind {
     let tick = |(t, on): &(Tick, bool)| Field::tick(t.key(), tick_name(*t), *on);
     let fields = k.ticks().iter().map(tick).chain(k.fields().iter().map(measure)).collect();
     let asks = vec![Ask::one(Pick::Seam, "Neck of the front"), Ask::one(Pick::Seam, "Neck of the back")];
-    more::with_forms(Kind { key: k.key(), label, chapter, about, asks, fields })
+    lapels::with_cuts(more::with_forms(Kind { key: k.key(), label, chapter, about, asks, fields }))
 }
 
 fn named(k: collar::Kind) -> (&'static str, &'static str, &'static str) {
