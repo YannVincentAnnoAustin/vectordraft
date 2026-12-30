@@ -4,9 +4,11 @@
 use kurbo::{Point, Vec2};
 
 use super::{BACK, Drawn, FOLDS, FRONT, Field, Kind, Leg, Look, NARROW, Outcome, Part, Res, Run, Work};
-use super::{at_crease, change, clipped, cm, cut_from, drawn, kind, leg, on_leg, said};
-use crate::pleats::{Hand, Kind as Laying, Pleat, lay};
+use super::{at_crease, change, clipped, cm, cut_from, drawn, kind, on_leg, said};
+use crate::cut::CutError;
+use crate::pleats::{Hand, Kind as Laying, Pleat, PleatError, lay};
 use crate::shape::{Line, Piece};
+use crate::spread::SpreadError;
 use crate::trousers::legs::Pair;
 use crate::trousers::side::Moves;
 use crate::trousers::strip::closing;
@@ -65,7 +67,7 @@ type Fanned = (crate::book::Change, [f64; 2], Option<Part>);
 
 fn fanned(w: &Work<'_>, piece: usize, before: &Leg, mut front: Leg) -> Res<Fanned> {
     let high = w.get("yoke");
-    let ([left, right], dart) = at_crease(&mut front, 6.0)?;
+    let ([left, right], dart) = at_crease(&mut front, 9.0)?;
     let (a, b) = (left.end(), right.start());
     let corner = match dart {
         Some(d) => {
@@ -115,7 +117,10 @@ fn fanned(w: &Work<'_>, piece: usize, before: &Leg, mut front: Leg) -> Res<Fanne
     let ring = Run::ring([front.waist.clone(), front.centre.clone(), front.inseam.clone(), front.hem.clone(), front.side.clone()]);
     let page = Piece { outline: ring.line.clone(), inner: front.inner.iter().map(|i| i.line.clone()).collect() };
     let hold = Point::new(front.centre.start().x - 1.0, front.seat());
-    let made = lay(&page, &pleats, Some(hold), REACH).map_err(|e| e.to_string())?;
+    let made = lay(&page, &pleats, Some(hold), REACH).map_err(|e| match e {
+        PleatError::Spread(SpreadError::Line(CutError::Crosses)) => "A fold runs over the side seam: begin the folds farther from the ends".to_owned(),
+        e => e.to_string(),
+    })?;
     let from: Vec<Option<usize>> = made.from.iter().map(|s| ring.from.get(*s).copied().flatten()).collect();
     let laid = Run { line: made.outline, from };
     // The yoke closes the dart and hangs on the centre from the corner of the cut.
@@ -139,6 +144,9 @@ fn fanned(w: &Work<'_>, piece: usize, before: &Leg, mut front: Leg) -> Res<Fanne
         None
     } else {
         now.waist = laid.from_to(top, front.centre.start());
+        if crate::shape::crosses_itself(&own.line) {
+            return Err("The yoke must be higher than the darts are long".into());
+        }
         Some(cut_from(piece, before, "Passe vorne", own, 2))
     };
     if crate::shape::crosses_itself(&now.outline()) {

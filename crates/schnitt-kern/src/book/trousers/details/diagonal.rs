@@ -44,8 +44,9 @@ fn over(w: &Work<'_>, piece: usize, front: &Leg) -> Res<Outcome> {
     let c = front.centre.start();
     // The waist goes on over the centre as if the front were mirrored there.
     let axis = front.centre.out();
-    let mirrored = front.waist.back().turned(Affine::reflect(c, axis));
-    if mirrored.length() < beyond + 1.0 || mirrored.line.nodes.get(1).is_some_and(|n| n.p.distance(c) < beyond) {
+    let beside = front.clone().parts_of_waist().seams.pop().ok_or(NARROW)?;
+    let mirrored = beside.back().turned(Affine::reflect(c, axis));
+    if mirrored.length() < beyond + 0.5 {
         return Err("The front is too narrow between the centre and the dart for this".into());
     }
     let on = mirrored.split_along(beyond).0;
@@ -179,7 +180,9 @@ fn to_side(w: &Work<'_>, piece: usize, was: &Leg, mut front: Leg) -> Res<Outcome
     out.parts = parts;
     cm(&mut out, "Waist before, front", long);
     cm(&mut out, "Waist with the fold laid", top_long + right.length());
-    cm(&mut out, "Width of the dart in the fold", mouth);
+    if mouth > 0.0 {
+        cm(&mut out, "Width of the dart in the fold", mouth);
+    }
     cm(&mut out, "Side seam before", was.side.length());
     cm(&mut out, "Side seam up to the waist", side.length());
     if band > 0.05 {

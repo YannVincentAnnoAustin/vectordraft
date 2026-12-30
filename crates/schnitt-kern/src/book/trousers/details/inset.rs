@@ -10,8 +10,9 @@ use crate::lay_on::run::{pulled, pulled_at_start};
 use crate::shape::{Line, Node};
 
 const DOWN: Vec2 = Vec2::new(0.0, 1.0);
-/// How steeply the curve runs into the corner of the waist and the side, against the waist (degrees).
-const LEAN: f64 = 25.0;
+/// How steeply the curve may run into the corner of the waist and the side, against the waist (degrees). It is the first
+/// that keeps it clear of the darts.
+const LEAN: [f64; 7] = [25.0, 35.0, 45.0, 55.0, 65.0, 75.0, 85.0];
 
 pub(super) fn kinds() -> Vec<Kind> {
     vec![
@@ -62,13 +63,15 @@ fn side(before: &Leg, beside: f64) -> Res<Side> {
     let (inner, outer) = leg.hem.split(&at_hem);
     let k = Point::new(at_hem.p.x, knee);
     let top = leg.side.end();
-    let into = (Affine::rotate(LEAN.to_radians()) * (-leg.waist.out()).to_point()).to_vec2();
-    // It never comes nearer to the centre than it is at the knee.
-    let reach = (k.x - top.x) / -into.x;
-    if reach < 1.0 {
-        return Err(NARROW.into());
-    }
-    let bow = Run::curve(k, k - 0.55 * (k.y - top.y) * DOWN, top - reach * into, top, None);
+    let bow = |lean: f64| {
+        let into = (Affine::rotate(lean.to_radians()) * (-leg.waist.out()).to_point()).to_vec2();
+        // It never comes nearer to the centre than it is at the knee.
+        let reach = ((k.x - top.x) / (-into.x).max(1e-6)).min(0.4 * (k.y - top.y));
+        (reach > 1.0).then(|| Run::curve(k, k - 0.55 * (k.y - top.y) * DOWN, top - reach * into, top, None))
+    };
+    let clear = |bow: &Run| !crate::shape::crosses_itself(&Run::ring([bow.clone(), leg.waist.clone(), leg.centre.clone(), leg.inseam.clone()]).line);
+    let bow = LEAN.into_iter().filter_map(bow).find(clear);
+    let bow = bow.ok_or("The curve runs into the dart: cut off a yoke first or choose another place at the hem")?;
     let curve = Run::straight([at_hem.p, k], None).then(bow);
     let s = leg.side.at_height(knee).ok_or(NARROW)?;
     let (low, high) = leg.side.split(&s);
@@ -85,7 +88,7 @@ fn side(before: &Leg, beside: f64) -> Res<Side> {
     leg.side = curve.clone();
     clipped(&mut leg);
     if crate::shape::crosses_itself(&leg.outline()) {
-        return Err("The curve runs into the dart: cut off a yoke first or choose another place at the hem".into());
+        return Err(NARROW.into());
     }
     Ok(Side {
         leg,

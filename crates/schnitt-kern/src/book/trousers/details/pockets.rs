@@ -4,7 +4,6 @@ use kurbo::{Affine, Point, Vec2};
 
 use super::{FRONT, Field, Kind, Leg, Look, NARROW, Outcome, POCKETS, Part, Res, Run, Work};
 use super::{across, at_crease, change, clipped, closed, cm, cut_from, drawn, fold, kind, leg, line, on_leg, said};
-use crate::book::details::draw::rounded;
 use crate::bridge::bridged;
 use crate::lay_on::run::quarter;
 use crate::shape::{Line, Node};
@@ -47,9 +46,19 @@ pub(super) fn kinds() -> Vec<Kind> {
     ]
 }
 
-fn with_round(piece: usize, leg: &Leg, name: &str, ring: Run, corners: &[Point], reach: f64) -> Res<Part> {
-    let (line, from) = rounded((ring.line, ring.from), corners, reach)?;
-    Ok(cut_from(piece, leg, name, Run { line, from }, 2))
+/// A piece whose outline is `runs`, with the corners after its second and its third run rounded.
+fn with_round(piece: usize, leg: &Leg, name: &str, runs: [Run; 4], reach: f64) -> Res<Part> {
+    let [top, down, level, up] = runs;
+    if down.length() < reach + 0.1 || up.length() < reach + 0.1 || level.length() < 2.0 * reach + 0.1 {
+        return Err("The corners of the bag cannot be this round here".into());
+    }
+    let arc = |a: &Run, b: &Run| Run::of(quarter(a.end(), a.into_end(), b.start(), b.out()), None);
+    let down = down.split_along(down.length() - reach).0;
+    let level = level.split_along(reach).1;
+    let level = level.split_along(level.length() - reach).0;
+    let up = up.split_along(reach).1;
+    let (one, two) = (arc(&down, &level), arc(&level, &up));
+    Ok(cut_from(piece, leg, name, Run::ring([top, down, one, level, two, up]), 2))
 }
 
 pub(super) fn in_fold(w: &Work<'_>) -> Res<Outcome> {
@@ -90,14 +99,13 @@ pub(super) fn in_fold(w: &Work<'_>) -> Res<Outcome> {
     let up = front.side.split(&out_low).1;
     let level = Run::straight([foot, out_low.p], None);
     let opening = Run::straight([q, p], None);
-    let hip = Run::ring([left.clone(), down(a), level.clone(), up.clone()]);
-    let corners = [foot, out_low.p];
-    let mut hip = with_round(piece, &front, "Hüftteil mit Taschenbeutel", hip, &corners, w.get("round"))?;
+    let hip = [left.clone(), down(a), level.clone(), up.clone()];
+    let mut hip = with_round(piece, &front, "Hüftteil mit Taschenbeutel", hip, w.get("round"))?;
     let seam = line([q, p]);
     hip.lines = on_leg(&front, [drawn(seam, "Tascheneingriff", Look::Plain)]);
     let to_q = up.part(0.0, up.far(q));
-    let over = Run::ring([opening.clone(), down(p), level, to_q]);
-    let mut over = with_round(piece, &front, "Taschenbeutel oben", over, &corners, w.get("round"))?;
+    let over = [opening.clone(), down(p), level, to_q];
+    let mut over = with_round(piece, &front, "Taschenbeutel oben", over, w.get("round"))?;
     over.lines = on_leg(&front, [drawn(line([at_q.p, at_p.p]), "Ansatz Leiste", Look::Help)]);
     let between = front.side.part(front.side.far(at_q.p), side_long - deep_out);
     let strip = Run::ring([opening.clone(), far.part(deep_in, far.far(at_p.p)), Run::straight([at_p.p, at_q.p], None), between]);

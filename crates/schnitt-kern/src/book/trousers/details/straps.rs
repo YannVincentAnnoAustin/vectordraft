@@ -3,7 +3,7 @@
 use kurbo::{Affine, Point, Vec2};
 
 use super::{Ask, BACK, BIBS, Drawn, Field, Kind, Look, NARROW, Outcome, Part, Pick, Res, Run, Work};
-use super::{across, cm, drawn, fold, kind, leg, line, on_leg, said};
+use super::{cm, drawn, fold, kind, leg, line, on_leg, said};
 use crate::book::clicks::within;
 use crate::book::details::draw::{button, frame, on_piece};
 use crate::book::{Change, Given, Taken};
@@ -88,7 +88,7 @@ fn bodice(t: &Taken, given: &Given) -> Res<Bodice> {
             let (a, b) = (step(i), step(step(i)));
             let (one, two, next) = (all.get(a)?, all.get(b)?, all.get(step(b))?);
             let mouth = if forward { at(one.from).distance(at(two.to)) } else { at(one.to).distance(at(two.from)) };
-            if (one.length - two.length).abs() > 0.3 || mouth > 0.4 * one.length || mouth > 5.0 {
+            if (one.length - two.length).abs() > 0.3 || mouth > 0.4 * one.length || mouth > 9.0 {
                 break;
             }
             long += next.length;
@@ -230,7 +230,7 @@ fn bridge(w: &Work<'_>, back: &Bodice, front: &Bodice, [back_piece, _]: [usize; 
     // What the front has between the strap and the armhole, the back has too.
     let rest = front.long - from_neck - wide;
     if rest < 0.0 || back.long < rest + wide + 0.2 {
-        return Err("The strap is too wide for this shoulder".into());
+        return Err("The strap is too wide for this shoulder: move it nearer to the neck".into());
     }
     let c = back.low;
     let level = if back.level.x > 0.5 { back.level } else { Vec2::new(1.0, 0.0) };

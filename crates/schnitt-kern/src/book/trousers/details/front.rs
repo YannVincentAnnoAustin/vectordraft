@@ -3,7 +3,7 @@
 use kurbo::{Point, Vec2};
 
 use super::{FIGURE, FRONT, Field, Kind, Look, NARROW, Outcome, Part, Res, Run, SEAMS, Work};
-use super::{at_crease, change, clipped, closed, cm, drawn, fold, kind, leg, line, on_leg, said, strip, whole_leg};
+use super::{at_crease, change, clipped, closed, cm, drawn, fold, kind, leg, on_leg, said, strip, whole_leg};
 use crate::book::Change;
 use crate::book::details::draw::{button, spaced};
 use crate::lay_on::run::pulled;

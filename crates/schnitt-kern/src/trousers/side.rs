@@ -43,6 +43,7 @@ impl Pair {
         let more = if to_back { before[0][0] - before[1][0] } else { before[1][0] - before[0][0] };
         let (gives, gets) = if to_back { (&mut self.back, &mut self.front) } else { (&mut self.front, &mut self.back) };
         let way = if to_back { 1.0 } else { -1.0 };
+        gets.cut_darts();
         // One keeps its waistline as far as it goes.
         let mut waist = gives.parts_of_waist();
         shorten(&mut waist, far)?;
