@@ -10,6 +10,7 @@ pub mod allowance;
 pub mod areas;
 pub mod block;
 pub mod book;
+pub mod booklet;
 pub mod bridge;
 pub mod change;
 pub mod closed;
