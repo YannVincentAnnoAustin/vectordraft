@@ -2,7 +2,7 @@
 
 use kurbo::Vec2;
 
-use super::form::{FRONT, Form, NECK, curve};
+use super::form::{FRONT, Form, NECK, curve, over};
 use crate::book::arms::walk::Edge;
 use crate::book::clicks::seam_of;
 use crate::book::darts::shared::Res;
@@ -45,7 +45,8 @@ fn caps(w: &Work<'_>, i: usize) -> f64 {
         let e = Edge::of(&given.piece.outline);
         let s = seam_of(t, given)?;
         let place = crate::measure::place_on(&given.piece.outline, &s, 0.5 * s.length);
-        let down = -given.up.map_or(Vec2::new(0.0, -1.0), Vec2::normalize);
+        let up = given.up.map_or(Vec2::new(0.0, -1.0), Vec2::normalize);
+        let down = if over(t, given) { up } else { -up };
         Some(e.long(curve(&e, e.at(place)?, down)))
     };
     w.all(i).iter().filter_map(one).sum()

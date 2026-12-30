@@ -500,6 +500,20 @@ fn lines_of_the_draft_at_the_armhole_are_no_dart() {
     assert_eq!(new(&work(&c), 0), new(&without, 0));
 }
 
+/// The two ends of a grain line are alike, so a piece that lies upside down says that up is where its hem is.
+#[test]
+fn a_piece_that_lies_upside_down_is_found_out() {
+    for kind in ["posture", "roundBack", "shoulderHeight", "balance", "turnSleeve"] {
+        for (c, o) in of(kind) {
+            let (g, values) = values(&c);
+            let mut over = input(&c, Affine::rotate(std::f64::consts::PI), false);
+            over.pieces.iter_mut().for_each(|g| g.up = None);
+            let now = g.work(g.kind(kind).unwrap(), &values, &over).unwrap_or_else(|e| panic!("{kind} {:?}: {e}", c.set));
+            o.says.iter().zip(&now.says).for_each(|(a, b)| near(a.value, b.value));
+        }
+    }
+}
+
 /// Beside a dart in the shoulder only the stretch next to the armhole or the neck is drawn anew: the dart stays closed
 /// as it was, and the shoulder as long.
 #[test]
