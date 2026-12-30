@@ -10,7 +10,9 @@ use crate::book::shape::torso::{Role, Torso, trimmed};
 use crate::book::{Change, Inner, NO_ROOM};
 use crate::bridge::stretched;
 use crate::closed::open_darts;
-use crate::lay_on::run::{arrives, at, chain, curve, cut, end, far_along, leaves, long, part, pulled, pulled_at_start, right, solve, start, straight};
+use crate::lay_on::run::{
+    arrives, at, chain, curve, cut, end, far_along, leaves, long, part, pulled, pulled_at_start, right, solve, start, straight,
+};
 use crate::shape::{Line, SAME, backwards};
 use crate::split::crossings;
 
@@ -87,7 +89,18 @@ impl<'a> New<'a> {
         let x = if how.narrower > 0.0 { cut_at(&t)? } else { 0.0 };
         let run = |r: Role| shifted(&t.run(r), x, how.narrower);
         let before = [t.bare(Role::Shoulder), long(&t.run(Role::Armhole)), side_length(&t)];
-        let mut new = Self { shoulder: run(Role::Shoulder), hole: run(Role::Armhole), was: run(Role::Armhole), side: run(Role::Side), hem: run(Role::Hem), centre: None, at: x, how, before, t };
+        let mut new = Self {
+            shoulder: run(Role::Shoulder),
+            hole: run(Role::Armhole),
+            was: run(Role::Armhole),
+            side: run(Role::Side),
+            hem: run(Role::Hem),
+            centre: None,
+            at: x,
+            how,
+            before,
+            t,
+        };
         if !new.t.darts(Role::Armhole).is_empty() {
             return Err("The armhole has a dart: turn it to another place first".into());
         }
@@ -236,7 +249,8 @@ impl<'a> New<'a> {
         // A line that runs over the cut stays one line and gets shorter.
         let back = self.t.to.inverse();
         let base = &self.t.base;
-        let inner = base.inner(&base.piece.outline).into_iter().map(|l| Inner { line: shifted(&l.line.turned(self.t.to), self.at, by).turned(back), ..l });
+        let inner =
+            base.inner(&base.piece.outline).into_iter().map(|l| Inner { line: shifted(&l.line.turned(self.t.to), self.at, by).turned(back), ..l });
         change.inner = change.outline.as_ref().map(|o| trimmed(inner.collect(), o));
         change
     }

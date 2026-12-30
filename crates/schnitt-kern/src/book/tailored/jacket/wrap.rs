@@ -62,7 +62,8 @@ fn seam(hem: &Line, tip: Point, high: f64, [q, q_side]: [Point; 2], into: Vec2) 
         let nodes = vec![Node::new(a, a, a + low), Node::new(q_side, q_side - into * (0.35 * chord.hypot()) - Vec2::new(s, 0.0), q_side)];
         Line { nodes, closed: false }
     };
-    let s = solve(|s| Some(long(&bent(s)) - want), 0.5, 0.25, [-4.0, 12.0]).ok_or("The two edges of the new seam cannot be made equally long here")?;
+    let s =
+        solve(|s| Some(long(&bent(s)) - want), 0.5, 0.25, [-4.0, 12.0]).ok_or("The two edges of the new seam cannot be made equally long here")?;
     Ok(Seam { middle, side: chain(&[&low_side, &bent(s)]) })
 }
 
@@ -96,7 +97,9 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     }
     let hem = backwards(&t.run(Role::Hem));
     let free = crate::measure::seams(&hem).first().map_or(0.0, |s| s.length);
-    let foot = at(&hem, w.get("tipIn")).filter(|_| w.get("tipIn") < free - 1.0).ok_or("The point lies too far from the centre: it would run into the dart")?;
+    let foot = at(&hem, w.get("tipIn"))
+        .filter(|_| w.get("tipIn") < free - 1.0)
+        .ok_or("The point lies too far from the centre: it would run into the dart")?;
     let hem = hem_to(&t, foot, 0.5)?;
     // Half the waist of the other front, whose dart is closed.
     let gap = crossings(&hem, &Line::polyline([(-1e3, high.y), (1e3, high.y)]));
@@ -121,9 +124,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         let ends = Line::polyline([start(&above)].into_iter().chain(ends.iter().rev().copied()).chain([end(&below)]));
         chain(&[&straight(foot, part_at), &below, &backwards(&ends), &above])
     };
-    let front = |ends: &[Point]| {
-        close(&[&top, &t.run(Role::Shoulder), &upper, &backwards(&seam.middle), &inner, &edge(ends)])
-    };
+    let front = |ends: &[Point]| close(&[&top, &t.run(Role::Shoulder), &upper, &backwards(&seam.middle), &inner, &edge(ends)]);
     let beyond = side + w.get("bandLong");
     let left = front(&[place(beyond, half), place(beyond, -half)]);
     let round = front(&[place(side, half), place(side + half, 0.0), place(side, -half)]);

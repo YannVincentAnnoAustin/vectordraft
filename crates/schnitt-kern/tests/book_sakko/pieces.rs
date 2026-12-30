@@ -42,7 +42,7 @@ pub fn jacket() -> Piece {
         node((23.0, 80.0), (22.8, 65.0), (23.0, 80.0)),
         c(0.0, 80.5),
     ];
-    piece(nodes, vec![Line::polygon([(12.4, 32.0), (11.8, 47.0), (12.2, 54.5), (13.5, 54.5), (13.5, 47.0)])])
+    piece(nodes, vec![Line::polygon([(12.4, 32.0), (11.8, 47.0), (21.8 - 92.25f64.sqrt(), 54.5), (13.5, 54.5), (13.5, 47.0)])])
 }
 
 /// The same for a big belly: the side seam is stepped where the pocket is, and the hem has a dart.
@@ -194,12 +194,6 @@ pub fn below_yoke() -> Piece {
 
 /// Half the yoke that belongs to it.
 pub fn yoke() -> Piece {
-    let nodes = vec![
-        node((0.0, 2.2), (0.0, 2.2), (5.0, 2.2)),
-        node((8.0, 0.0), (7.2, 1.7), (8.0, 0.0)),
-        c(24.0, 5.0),
-        c(22.8, 10.0),
-        c(0.0, 10.0),
-    ];
+    let nodes = vec![node((0.0, 2.2), (0.0, 2.2), (5.0, 2.2)), node((8.0, 0.0), (7.2, 1.7), (8.0, 0.0)), c(24.0, 5.0), c(22.8, 10.0), c(0.0, 10.0)];
     piece(nodes, vec![])
 }

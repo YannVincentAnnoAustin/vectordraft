@@ -46,6 +46,8 @@ fn made_with(c: &Case, set: &[(&str, f64)], way: (Affine, bool)) -> Result<Outco
 
 const CENTRE: &[&[Click]] = &[&[(0, (0.5, 40.0))]];
 
+const NECKS: &[&[Click]] = &[&[(0, (5.0, 10.0))], &[(1, (5.0, 1.7))]];
+
 fn cases() -> Vec<Case> {
     let suit = || vec![jacket(), back(), panel_of(&jacket())];
     let holes: &[&[Click]] = &[&[(0, (20.5, 21.0))], &[(1, (22.3, 16.0))], &[(2, (35.0, 26.8))]];
@@ -58,7 +60,13 @@ fn cases() -> Vec<Case> {
         case("sleeveless", "no_panel", &[], vec![vest(), vest_back()], vests),
         case("sleeveless", "no_panel_wide", &[("form", 1.0)], vec![shirt(), shirt_back()], &[&[(0, (21.5, 22.0))], &[(1, (23.6, 22.0))]]),
         case("noSidePanel", "start", &[], suit(), holes),
-        case("noSidePanel", "plain", &[("holeDeeper", 0.0), ("holeFront", 0.0), ("holeBack", 0.0), ("backLength", 0.0), ("bladeDart", 0.0)], suit(), holes),
+        case(
+            "noSidePanel",
+            "plain",
+            &[("holeDeeper", 0.0), ("holeFront", 0.0), ("holeBack", 0.0), ("backLength", 0.0), ("bladeDart", 0.0)],
+            suit(),
+            holes,
+        ),
         case("noSidePanel", "belly", &[], vec![belly(), back(), panel_of(&belly())], holes),
         case("dartSquare", "start", &[], vec![jacket()], &[&[(0, (12.6, 45.0))]]),
         case("slitLower", "start", &[], vec![jacket()], &[&[(0, (17.0, 54.1))]]),
@@ -73,6 +81,14 @@ fn cases() -> Vec<Case> {
         case("dartByTwoPoints", "start", &[], vec![vest()], &[&[(0, (12.9, 50.0))]]),
         case("dartByTwoPoints", "points", &[], vec![vest()], &[&[(0, (12.9, 50.0))], &[(0, (0.4, 40.0))], &[(0, (23.5, 38.0))]]),
         case("pleatedBand", "start", &[], vec![vest(), vest_back()], &[&[(0, (6.0, 67.0)), (0, (19.0, 63.4)), (1, (15.0, 60.3))]]),
+        case("cornerYoke", "start", &[], vec![shirt(), shirt_back()], &[&[(0, (15.0, 5.3)), (1, (16.0, 2.5))]]),
+        case("cornerYoke", "one", &[("inside", 0.0), ("corner", 0.0)], vec![shirt()], &[&[(0, (15.0, 5.3))]]),
+        case("zipYoke", "start", &[], vec![shirt()], CENTRE),
+        case("crossedYoke", "start", &[], vec![shirt_back()], &[&[(0, (23.5, 22.0))]]),
+        case("crossedYoke", "with_yoke", &[], vec![below_yoke(), yoke()], &[&[(0, (23.5, 22.0))], &[(1, (12.0, 10.0))]]),
+        case("pleatPlacket", "start", &[], vec![shirt()], CENTRE),
+        case("slipShirt", "start", &[], vec![shirt(), shirt_back()], NECKS),
+        case("slipShirt", "yoke", &[], vec![shirt(), yoke()], NECKS),
         case("noPad", "start", &[], suit(), shoulders),
         case("noPad", "dropped", &[("padForm", 1.0)], suit(), shoulders),
         case("noPad", "vest", &[], vec![vest_side_dart(), vest_back()], &[&[(0, (18.0, 5.0))], &[(1, (13.0, 1.8))]]),
@@ -111,6 +127,11 @@ const EQUAL: &[(&str, &str)] = &[
     ("Front edge before", "Front edge after"),
     ("Side seam before", "Side seam after"),
     ("Lower edges with their darts closed, half", "Band when finished, half"),
+    ("Shoulder before", "Shoulder with the pleat laid"),
+    ("Hem before", "Hem with the pleat laid"),
+    ("Collar from the step to the centre of the back", "Neck from the step to the centre of the back"),
+    ("Armhole of the back above the lower edge of the yoke", "Armhole of the loose yoke"),
+    ("Whole shoulder of the front", "Whole shoulder of the back"),
     ("New side seam of the front", "New side seam of the back without the slit's extra length"),
 ];
 

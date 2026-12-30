@@ -75,7 +75,11 @@ pub fn run_band(w: &Work<'_>) -> Res<Outcome> {
     let line = |y: f64, name, look| drawn(straight(Point::new(0.0, y), Point::new(whole, y)), name, look);
     for k in 0..count {
         let y = each * (k + 1) as f64 + 2.0 * deep * k as f64;
-        p.lines.extend([line(y, "Faltenbruch", Look::Fold), line(y + deep, "Faltenbruch innen", Look::Help), line(y + 2.0 * deep, "Faltenlinie", Look::Plain)]);
+        p.lines.extend([
+            line(y, "Faltenbruch", Look::Fold),
+            line(y + deep, "Faltenbruch innen", Look::Help),
+            line(y + 2.0 * deep, "Faltenlinie", Look::Plain),
+        ]);
         let x = 0.25 * whole;
         p.lines.push(drawn(straight(Point::new(x, y + 2.0 * deep), Point::new(x, y)), "Faltenrichtung", Look::Arrow));
     }
@@ -142,7 +146,8 @@ pub fn run_two(w: &Work<'_>) -> Res<Outcome> {
         Some(way.cross(m * d.tip - n * d.tip))
     };
     let half = whole.abs();
-    let x = solve(off, -0.5 * whole, 0.1 * half, [-1.5 * half, 1.5 * half]).ok_or("The dart cannot be closed about these two points: choose others")?;
+    let x =
+        solve(off, -0.5 * whole, 0.1 * half, [-1.5 * half, 1.5 * half]).ok_or("The dart cannot be closed about these two points: choose others")?;
     let [m, n] = ways(x);
     let cm = |p: Point| far_along(&hem, p);
     let outer = cut(&hem, cm(mouth[0])).ok_or(NO_ROOM)?[0].clone();

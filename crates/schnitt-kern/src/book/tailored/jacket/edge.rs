@@ -7,7 +7,7 @@ use crate::book::darts::shared::{Res, on_cloth};
 use crate::book::details::draw::{button, drawn, hole, spaced};
 use crate::book::shape::torso::{Role, Torso, level};
 use crate::book::{Ask, Drawn, Field, Kind, Look, NO_ROOM, Outcome, Pick, Unit, Work};
-use crate::lay_on::run::{arrives, at, chain, cut, curve, end, far_along, leaves, long, part, right, start, straight};
+use crate::lay_on::run::{arrives, at, chain, curve, cut, end, far_along, leaves, long, part, right, start, straight};
 use crate::shape::{Line, Node, SAME, backwards};
 
 pub const CENTRE: &str = "Vordere Mitte";
@@ -73,7 +73,13 @@ fn beside(line: &Line, by: f64) -> Line {
     for (i, n) in out.nodes.iter_mut().enumerate() {
         let (into, on) = crate::measure::directions(line, i);
         let (a, b) = (right(into.or(on).unwrap_or(Vec2::ZERO)), right(on.or(into).unwrap_or(Vec2::ZERO)));
-        let middle = if i == 0 { b } else if i == last { a } else { (a + b).normalize() };
+        let middle = if i == 0 {
+            b
+        } else if i == last {
+            a
+        } else {
+            (a + b).normalize()
+        };
         *n = n.turned(Affine::translate(middle * (by / middle.dot(b).max(0.5))));
     }
     out
@@ -221,7 +227,9 @@ pub fn run_step(w: &Work<'_>) -> Res<Outcome> {
     // The last one lies on the centre.
     let along = straight(first, first + down * 200.0);
     let last = crate::split::crossings(&along, &centre).into_iter().next().or_else(|| lines_meet(first, down, start(&centre), leaves(&centre)));
-    let last = last.filter(|p| (*p - first).dot(down) > 3.0 && p.y < start(&centre).y - 0.5).ok_or("The buttons do not meet the centre with these measures")?;
+    let last = last
+        .filter(|p| (*p - first).dot(down) > 3.0 && p.y < start(&centre).y - 0.5)
+        .ok_or("The buttons do not meet the centre with these measures")?;
     let count = w.count("buttons");
     let places: Vec<(Point, Vec2)> = spaced(0.0, first.distance(last), count).into_iter().map(|cm| (first + down * cm, out_way)).collect();
     change.lines.extend(centre_line(&t, &new));

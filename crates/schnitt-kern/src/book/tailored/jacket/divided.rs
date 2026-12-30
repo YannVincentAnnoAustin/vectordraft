@@ -9,8 +9,8 @@ use crate::book::details::draw::{drawn, on_piece};
 use crate::book::shape::star::notch;
 use crate::book::shape::torso::{Role, Torso, level};
 use crate::book::{Ask, Drawn, Field, Kind, Look, NO_ROOM, Outcome, Pick, Unit, Work};
-use crate::lay_on::run::{arrives, at, chain, curve, cut, end, far_along, leaves, long, quarter, right, start, straight};
 use crate::closed::open_darts;
+use crate::lay_on::run::{arrives, at, chain, curve, cut, end, far_along, leaves, long, quarter, right, start, straight};
 use crate::shape::{Line, Node, backwards};
 use crate::split::crossings;
 

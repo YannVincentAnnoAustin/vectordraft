@@ -269,4 +269,3 @@ pub fn run_square(w: &Work<'_>) -> Res<Outcome> {
     out.notes.push("Lay the grain of the front along the middle of the dart");
     Ok(out)
 }
-

@@ -3,7 +3,7 @@
 mod arms;
 pub(super) mod body;
 mod divided;
-mod edge;
+pub(super) mod edge;
 mod hole;
 mod shut;
 mod slit;
@@ -12,7 +12,18 @@ mod wrap;
 use crate::book::{Kind, Outcome, Work};
 
 pub(super) fn kinds() -> Vec<Kind> {
-    vec![arms::sleeveless(), arms::no_pad(), divided::no_side_panel(), slit::dart_square(), slit::slit_lower(), edge::point_edge(), edge::slanted_step(), wrap::kind(), shut::two_points(), shut::pleated_band()]
+    vec![
+        arms::sleeveless(),
+        arms::no_pad(),
+        divided::no_side_panel(),
+        slit::dart_square(),
+        slit::slit_lower(),
+        edge::point_edge(),
+        edge::slanted_step(),
+        wrap::kind(),
+        shut::two_points(),
+        shut::pleated_band(),
+    ]
 }
 
 /// What a function of this file makes; none for one that is not here.
