@@ -42,6 +42,12 @@ pub fn kinds() -> Vec<Kind> {
         Field::cm("strip", "Half the Width of the Strip", 4.5, 1.0, 10.0).with("fit", 2),
         Field::cm("stripFront", "Half the Width of the Strip in Front", 5.0, 1.0, 12.0).with("fit", 2),
         Field::cm("casing", "Line for a Cord Beside the Front Edge", 0.0, 0.0, 8.0),
+        Field::tick("lined", "Line of the Facing Beside the Front Edge", false),
+        Field::cm("linedWide", "Width of the Facing", 4.0, 1.0, 12.0).with("lined", 1),
+        Field::cm("linedLow", "Its Width at the Neck", 8.0, 1.0, 20.0).with("lined", 1),
+        Field::tick("detach", "Can Be Taken Off, with a Zip Behind", false),
+        Field::cm("zip", "Zip from the Centre Back", 10.0, 3.0, 20.0).with("detach", 1),
+        Field::cm("over", "Neck Longer by, to Lie over the Collar", 1.0, 0.0, 4.0).with("detach", 1),
     ]);
     dart.extend(necks());
     let mut side = vec![Field::tick("fold", "Upper Edge on the Fold", true)];
@@ -135,7 +141,8 @@ pub fn with_dart(w: &Work<'_>) -> Res<Outcome> {
     // The neck begins square to the seam behind.
     let on = -left(below.normalize());
     let on = if on.x > 0.0 { -on } else { on };
-    let necks = [of.necks.back - strip, of.necks.front];
+    let more = if w.on("detach") { w.get("over") } else { 0.0 };
+    let necks = [of.necks.back - strip, of.necks.front + more];
     let neck = Neck::new(start, on, necks, (dart, deep), loose)?;
     let end = neck.end;
     if end.x < corner.x + 1.0 && loose || end.x < corner.x - 8.0 {
@@ -192,14 +199,39 @@ pub fn with_dart(w: &Work<'_>) -> Res<Outcome> {
         let beside = swelling(&edge, [0.05 * long(&edge), long(&edge)], 6, |_| -casing)?;
         made.lines.push(drawn(beside, "Tunnel", Look::Plain));
     }
-    let both = of.both() + over;
+    let facing = if w.on("lined") { w.get("linedWide") } else { 0.0 };
+    if facing > 0.0 {
+        made.lines.push(drawn(facing_line(&edge, &neck.front, facing, w.get("linedLow"))?, "Belegkante", Look::Plain));
+    }
+    if w.on("detach") {
+        // From the centre back, without what is on the strip, and on beyond the dart.
+        let mut on = w.get("zip") - strip;
+        for piece in [&neck.behind, &neck.front] {
+            let here = on.min(long(piece));
+            if here > 0.05 {
+                made.lines.push(drawn(super::common::stretch(piece, 0.0, here)?, "Reißverschluss", Look::Plain));
+                if on < long(piece) {
+                    made.notches.push(along(piece, here).ok_or_else(no_room)?);
+                }
+            }
+            on -= long(piece);
+        }
+        if on > -1.0 {
+            return Err("The zip is longer than the hood's neck. Make it shorter".into());
+        }
+    }
+    let both = of.both() + over + more;
     if strip > 0.0 {
         made.name = "Kapuze Seite".into();
     }
     let mut parts = vec![made];
     if strip > 0.0 {
         let wider = w.get("stripFront");
-        parts.push(over_the_head([strip, wider], [long(&crown), top.distance(middle)])?);
+        let mut on = over_the_head([strip, wider], [long(&crown), top.distance(middle)], [(casing, "Tunnel"), (facing, "Belegkante")])?;
+        if w.on("detach") {
+            on.lines.push(drawn(between(Point::ZERO, Point::new(-strip, 0.0)), "Reißverschluss", Look::Plain));
+        }
+        parts.push(on);
         seam += strip;
     }
     let mut out = of.made(w, parts);
@@ -208,13 +240,35 @@ pub fn with_dart(w: &Work<'_>) -> Res<Outcome> {
         out.say("Side's seam to the strip", long(&crown), Unit::Cm);
     }
     out.say("Front edge", long(&edge), Unit::Cm);
+    if more > 0.0 {
+        out.say("Hood longer at the neck by", more, Unit::Cm);
+    }
     out.notes.push("The dart meets the shoulder seam; it can be a pleat instead");
+    if w.on("detach") {
+        out.notes.push("The zip that comes apart holds the hood at the collar behind; in front it closes with a touch fastener");
+    }
     whole(out)
 }
 
+/// The inner edge of the facing: `wide` beside the face, and at the neck `low` from its end in front.
+fn facing_line(edge: &Line, neck: &Line, wide: f64, low: f64) -> Res<Line> {
+    const FROM: f64 = 0.35;
+    let on = long(neck) - low;
+    if on < 0.5 {
+        return Err("The facing is wider at the neck than the hood is in front of the dart".into());
+    }
+    let foot = along(neck, on).ok_or_else(no_room)?;
+    let up = left(super::common::way_at(neck, on)?);
+    let up = if up.y > 0.0 { -up } else { up };
+    let whole = long(edge);
+    let beside = swelling(edge, [FROM * whole, whole], 6, |_| -wide)?;
+    let from = first(&beside).ok_or_else(no_room)?;
+    Ok(joined(&[&line([arc(foot, up, from, super::common::way_at(&beside, 0.0)?)]), &beside]))
+}
+
 /// Half of the strip over the head from the neck behind up to the face: `wide` there and there, its seam `whole`
-/// long, of which the last `front` runs out to the other width.
-fn over_the_head([wide, wide_front]: [f64; 2], [whole, front]: [f64; 2]) -> Res<Part> {
+/// long, of which the last `front` runs out to the other width. `beside` are the lines beside the face, and how far.
+fn over_the_head([wide, wide_front]: [f64; 2], [whole, front]: [f64; 2], beside: [(f64, &'static str); 2]) -> Res<Part> {
     let out = wide_front - wide;
     if out.abs() > 0.5 * front {
         return Err(no_room());
@@ -228,7 +282,13 @@ fn over_the_head([wide, wide_front]: [f64; 2], [whole, front]: [f64; 2]) -> Res<
     let outline = ring(&[&between(low, a), &seam, &between(end, top)]);
     let mut p = collar::Part::new(What::HoodStrip, outline, between(low, a)).centred(low, top);
     p.notches.push((Mark::Match, b));
-    Ok(part(p))
+    let mut made = part(p);
+    for (cm, name) in beside.into_iter().filter(|(cm, _)| *cm > 0.0) {
+        let level = between(Point::new(-60.0, end.y + cm), Point::new(0.0, end.y + cm));
+        let at = crate::split::crossings(&level, &seam).into_iter().next().ok_or_else(no_room)?;
+        made.lines.push(drawn(between(at, Point::new(0.0, at.y)), name, Look::Plain));
+    }
+    Ok(made)
 }
 
 pub fn with_side_seam(w: &Work<'_>) -> Res<Outcome> {

@@ -111,7 +111,12 @@ pub struct Field {
 
 impl Field {
     /// For [`Self::with`]: whatever the choice stands at but its first one.
-    pub const NOT_FIRST: usize = usize::MAX;
+    pub const NOT_FIRST: usize = Self::but(0);
+
+    /// For [`Self::with`]: whatever the choice stands at but `at`.
+    pub const fn but(at: usize) -> usize {
+        usize::MAX - at
+    }
 
     pub const fn number(key: &'static str, label: &'static str, unit: Unit, start: f64, least: f64, most: f64) -> Self {
         Self { key, label, entry: Entry::Number { unit, start, least, most }, with: None, starts: None }
@@ -185,11 +190,14 @@ impl Kind {
         self.fields.iter().find(|f| f.key == key)
     }
 
-    /// Does `field` matter with `values`?
+    /// Does `field` matter with `values`? Not when what it depends on doesn't.
     pub fn shows(&self, field: &Field, values: &Values) -> bool {
         field.with.is_none_or(|(key, at)| {
-            let stands = self.field(key).map(|f| values.get(f).round());
-            stands.is_some_and(|v| if at == Field::NOT_FIRST { v != 0.0 } else { v == at as f64 })
+            let other = usize::MAX - at;
+            self.field(key).filter(|f| f.key != field.key && self.shows(f, values)).is_some_and(|f| {
+                let v = values.get(f).round();
+                if other < at { v != other as f64 } else { v == at as f64 }
+            })
         })
     }
 }

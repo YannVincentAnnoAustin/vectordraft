@@ -13,6 +13,7 @@ mod legs;
 mod more;
 mod outdoor;
 mod overalls;
+mod tube;
 mod waist;
 mod whole;
 

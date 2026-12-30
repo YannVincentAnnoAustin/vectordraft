@@ -7,7 +7,7 @@ use crate::lay_on::{self, Key};
 mod caps;
 mod cut_on;
 mod elbow;
-mod fitting;
+pub(super) mod fitting;
 mod found;
 mod fuller;
 mod hems;
@@ -17,7 +17,7 @@ mod origin;
 mod pad;
 mod plain;
 mod reshape;
-mod set_in;
+pub(super) mod set_in;
 mod top;
 pub(super) mod walk;
 

@@ -128,6 +128,24 @@ pub fn side() -> Piece {
     )
 }
 
+/// The back that goes with [`side`]: its seam begins halfway down the armhole and is one curve over the waist.
+pub fn short_back() -> Piece {
+    piece(
+        vec![
+            node((0.0, 2.4), (0.0, 2.4), (4.6, 2.4)),
+            node((8.0, 0.0), (7.2, 1.9), (8.0, 0.0)),
+            node((20.4, 4.4), (20.4, 4.4), (19.4, 8.0)),
+            node((19.8, 14.0), (19.2, 11.0), (19.8, 24.0)),
+            node((17.4, WAIST), (17.4, 34.0), (17.4, 50.0)),
+            node((18.8, 64.0), (18.6, 57.0), (18.8, 64.0)),
+            Node::corner((1.8, 64.0)),
+            Node::corner((1.8, WAIST)),
+            node((0.4, 22.0), (0.8, 30.0), (0.1, 16.0)),
+        ],
+        vec![Line::polyline([(1.8, WAIST), (17.4, WAIST)])],
+    )
+}
+
 /// The same piece with its side seam one curve over the waist.
 pub fn curved(mut piece: Piece) -> Piece {
     for n in piece.outline.nodes.iter_mut().filter(|n| n.p.y == WAIST && n.p.x > 23.0) {

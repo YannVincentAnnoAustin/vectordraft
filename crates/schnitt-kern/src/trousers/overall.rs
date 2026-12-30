@@ -20,6 +20,8 @@ pub struct Bodice {
     centre: Run,
     /// The legs of the darts at the waist.
     darts: Vec<Line>,
+    /// Darts that are only drawn there.
+    drawn: Vec<Line>,
 }
 
 impl Bodice {
@@ -71,7 +73,18 @@ impl Bodice {
             let turned = |r: Run| Run { line: backwards(&r.line), ..r };
             (turned(stretch(before, before)), turned(rest), turned(stretch(after, after)))
         };
-        Ok(Self { side: trim(side), rest: trim(rest), centre: trim(centre), darts })
+        // A dart that is only drawn has its mouth on the waist, too.
+        let on = |p: Point| {
+            (0..count).any(|i| (i + count - first) % count <= (last + count - first) % count && all.all.get(i).is_some_and(|s| near(line, s, p)))
+        };
+        let wedges = crate::split::darts(piece);
+        let drawn = wedges.iter().filter(|d| d.other.is_none()).filter_map(|d| {
+            let [a, b] = d.legs.each_ref().map(|l| l.nodes.last().map(|n| n.p));
+            let (a, b) = (a?, b?);
+            (on(a) && on(b)).then(|| Line::polyline([a, d.tip, b]))
+        });
+        let drawn = drawn.collect();
+        Ok(Self { side: trim(side), rest: trim(rest), centre: trim(centre), darts, drawn })
     }
 
     fn turned(&self, by: Affine) -> Self {
@@ -81,8 +94,13 @@ impl Bodice {
             rest: turned(&self.rest),
             centre: turned(&self.centre),
             darts: self.darts.iter().map(|l| l.turned(by)).collect(),
+            drawn: self.drawn.iter().map(|l| l.turned(by)).collect(),
         }
     }
+}
+
+fn near(outline: &Line, seam: &crate::measure::Seam, p: Point) -> bool {
+    crate::measure::seam_line(outline, seam).nearest(p).is_some_and(|n| n.distance < 0.05)
 }
 
 /// How the bodice is set on.
@@ -92,6 +110,10 @@ pub struct Set {
     pub longer: [f64; 2],
     /// The side is taken in at the waist by so much.
     pub taken: f64,
+    /// Behind, still more length at the centre than at the side.
+    pub centre: f64,
+    /// A dart of the bodice and one of the trousers become one with two tips.
+    pub joined: bool,
 }
 
 /// A part of an overall, in the frame of its leg.
@@ -107,8 +129,9 @@ pub struct Whole {
     pub centre: f64,
 }
 
-/// The motion that lays the waist of `b` over the one of `leg`, the centres on each other.
-fn laid(b: &Bodice, leg: &Leg, longer: f64, front: bool) -> Affine {
+/// The motion that lays the waist of `b` over the one of `leg`, the centres on each other. Behind the centre lies `centre`
+/// farther up than the side.
+fn laid(b: &Bodice, leg: &Leg, longer: f64, centre_up: f64, front: bool) -> Affine {
     let (s, c) = (b.side.start(), b.centre.end());
     let (top, side) = (leg.centre.start(), leg.side.end());
     // From the page's side of the bodice to the leg's: the side on the left and the neck above.
@@ -125,7 +148,8 @@ fn laid(b: &Bodice, leg: &Leg, longer: f64, front: bool) -> Affine {
         (Affine::rotate(-centre.x.atan2(-centre.y)), pt(x, top.y - longer))
     } else {
         let waist = unit(top - side);
-        (Affine::rotate(waist.y.atan2(waist.x)), top + longer * Vec2::new(waist.y, -waist.x))
+        let tilt = (centre_up / s.distance(c).max(1.0)).clamp(-0.5, 0.5).asin();
+        (Affine::rotate(waist.y.atan2(waist.x) - tilt), top + (longer + centre_up) * Vec2::new(waist.y, -waist.x))
     };
     Affine::translate(to.to_vec2()) * turn * level
 }
@@ -134,6 +158,64 @@ fn laid(b: &Bodice, leg: &Leg, longer: f64, front: bool) -> Affine {
 struct Placed {
     bodice: Bodice,
     waist: Point,
+    /// Whether to join its darts to those of the trousers, and whether it is the front.
+    join: Option<bool>,
+}
+
+/// The dart of the bodice and the one of the trousers as one with two tips. In front the one of the trousers goes under
+/// that of the bodice and gives the width; behind the one of the bodice goes over that of the trousers.
+fn joined(bodice: &Line, legs: &Line, front: bool) -> Option<Line> {
+    let of = |l: &Line| match l.nodes.as_slice() {
+        [a, t, b] if a.p.x <= b.p.x => Some((a.p, t.p, b.p)),
+        [a, t, b] => Some((b.p, t.p, a.p)),
+        _ => None,
+    };
+    let ((a, up, b), (c, low, d)) = (of(bodice)?, of(legs)?);
+    let (above, below) = (a.midpoint(b), c.midpoint(d));
+    let (over, under, wide) = if front {
+        (Vec2::ZERO, Vec2::new(above.x - below.x, 0.0), d - c)
+    } else {
+        // On along the middle of the lower dart, at the height of the upper waist.
+        let (axis, along) = (below - low, b - a);
+        let across = along.cross(axis);
+        if across.abs() < 1e-6 {
+            return None;
+        }
+        (along * ((below - above).cross(axis) / across), Vec2::ZERO, b - a)
+    };
+    let half = 0.5 * wide.hypot();
+    let (u, v) = (unit(b - a) * half, unit(d - c) * half);
+    let (above, below) = (above + over, below + under);
+    let points = if above.distance(below) < 0.3 {
+        let mid = above.midpoint(below);
+        vec![up + over, mid - v, low + under, mid + v]
+    } else {
+        vec![up + over, above - u, below - v, low + under, below + v, above + u]
+    };
+    let mut line = Line::polyline(points);
+    line.closed = true;
+    (!crate::shape::crosses_itself(&line)).then_some(line)
+}
+
+/// The darts at the waist, a pair of them joined.
+fn darts(b: &Bodice, legs: Vec<Line>, front: bool) -> Vec<Line> {
+    let mut above: Vec<Line> = b.darts.iter().chain(&b.drawn).cloned().collect();
+    let mut below = legs;
+    let wide = |l: &Line| l.nodes.first().zip(l.nodes.last()).map_or(0.0, |(a, b)| a.p.distance(b.p));
+    let middle = |l: &Line| l.nodes.first().zip(l.nodes.last()).map_or(0.0, |(a, b)| 0.5 * (a.p.x + b.p.x));
+    let widest = (0..above.len()).max_by(|i, k| above.get(*i).map_or(0.0, wide).total_cmp(&above.get(*k).map_or(0.0, wide)));
+    let Some(i) = widest else { return below };
+    let x = above.get(i).map_or(0.0, middle);
+    let far = |k: &usize| below.get(*k).map_or(f64::INFINITY, |l| (middle(l) - x).abs());
+    let nearest = (0..below.len()).min_by(|p, q| far(p).total_cmp(&far(q)));
+    let one = nearest.and_then(|k| Some((k, joined(above.get(i)?, below.get(k)?, front)?)));
+    if let Some((k, line)) = one {
+        above.remove(i);
+        below.remove(k);
+        below.insert(0, line);
+    }
+    below.extend(above);
+    below
 }
 
 fn whole(leg: &Leg, p: &Placed, out: f64) -> Result<Whole, TrouserError> {
@@ -157,7 +239,11 @@ fn whole(leg: &Leg, p: &Placed, out: f64) -> Result<Whole, TrouserError> {
     }
     outline.line.closed = true;
     let mut darts: Vec<Line> = leg.darts().iter().map(|d| Line::polyline([d.a, d.tip, d.b])).collect();
-    darts.extend(b.darts.iter().cloned());
+    if let Some(front) = p.join {
+        darts = self::darts(b, darts, front);
+    } else {
+        darts.extend(b.darts.iter().cloned());
+    }
     if crate::shape::crosses_itself(&outline.line) {
         return Err(TrouserError::NoRoom);
     }
@@ -168,10 +254,10 @@ fn whole(leg: &Leg, p: &Placed, out: f64) -> Result<Whole, TrouserError> {
 /// seat line, equally long in front and behind, but for what they differed by before.
 pub fn overall(pair: &Pair, bodice: [&Bodice; 2], how: &Set) -> Result<[Whole; 2], TrouserError> {
     let place = |leg: &Leg, b: &Bodice, longer: f64, front: bool| {
-        let bodice = b.turned(laid(b, leg, longer, front));
+        let bodice = b.turned(laid(b, leg, longer, if front { 0.0 } else { how.centre }, front));
         let (s, t) = (leg.side.end(), bodice.side.start());
         let waist = pt(s.x.min(t.x) + how.taken, 0.5 * (s.y + t.y));
-        Placed { bodice, waist }
+        Placed { bodice, waist, join: how.joined.then_some(front) }
     };
     let [f, b] = bodice;
     let front = whole(&pair.front, &place(&pair.front, f, how.longer[0], true), 0.0)?;

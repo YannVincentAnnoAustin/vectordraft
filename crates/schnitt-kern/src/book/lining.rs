@@ -87,10 +87,24 @@ pub(super) fn group() -> Group {
             vec![
                 width(5.0),
                 Field::tick("pocket", "Wider Part for an Inner Pocket", false),
-                Field::choice("shape", "Its Shape", &[("square", "Straight"), ("point", "Pointed"), ("round", "Rounded")]).with("pocket", 1),
+                Field::choice(
+                    "shape",
+                    "Its Shape",
+                    &[
+                        ("square", "Straight"),
+                        ("point", "Pointed"),
+                        ("round", "Rounded"),
+                        ("across", "Up to the Armhole or the Side"),
+                        ("stepped", "Straight, with a Step"),
+                    ],
+                )
+                .with("pocket", 1),
                 Field::cm("begin", "Begins from the Upper End of the Longest Seam", 18.0, 0.5, 150.0).with("pocket", 1),
                 Field::cm("high", "Its Height", 9.0, 2.0, 60.0).with("pocket", 1),
-                Field::cm("reach", "Reaches beyond the Facing by", 10.0, 0.5, 40.0).with("pocket", 1),
+                Field::cm("reach", "Reaches beyond the Facing by", 10.0, 0.5, 40.0).with("shape", Field::but(3)),
+                Field::cm("curve", "Curve below It", 5.0, 0.0, 20.0).with("shape", 3),
+                Field::cm("stepHigh", "Height of the Step", 5.0, 1.0, 30.0).with("shape", 4),
+                Field::cm("stepReach", "The Step Reaches by", 5.0, 0.5, 40.0).with("shape", 4),
             ],
         ),
         kind(

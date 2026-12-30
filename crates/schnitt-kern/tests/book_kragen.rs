@@ -46,6 +46,8 @@ fn cases() -> Vec<(&'static str, Set)> {
         ("hoodDart", &[("fit", 1.0)]),
         ("hoodDart", &[("fit", 1.0), ("overlap", 4.0)]),
         ("hoodDart", &[("fit", 2.0), ("casing", 3.0)]),
+        ("hoodDart", &[("fit", 2.0), ("overlap", 3.0), ("casing", 3.0), ("lined", 1.0), ("detach", 1.0)]),
+        ("hoodDart", &[("lined", 1.0), ("detach", 1.0), ("over", 0.0)]),
         ("hoodSide", &[]),
         ("hoodSide", &[("fold", 0.0), ("shift", 0.0)]),
         ("flounceCollar", &[]),
@@ -257,6 +259,18 @@ fn folded_points_lie_inside_when_folded() {
     for p in added {
         assert!(folds.iter().any(|(a, b)| old.to_path().winding(Affine::reflect(*a, *b - *a) * p) != 0));
     }
+}
+
+/// A hood that comes off is longer at the neck than the garment, and only the strip and the side share the zip.
+#[test]
+fn a_hood_that_comes_off_is_longer_at_the_neck() {
+    let of = |values: Set| work("hoodDart", values, ways()[0]).unwrap();
+    let (fixed, loose) = (of(&[("fit", 2.0)]), of(&[("fit", 2.0), ("detach", 1.0), ("over", 1.5)]));
+    let neck = |o: &Outcome| said(o, "Hood's neck seam without the dart");
+    assert!((neck(&loose) - neck(&fixed) - 1.5).abs() < 1e-3);
+    let zip = named(&loose, "Kapuze Seite").lines.iter().filter(|l| l.name == "Reißverschluss");
+    let long: f64 = zip.map(|l| schnitt_kern::measure::length(&l.line)).sum();
+    assert!((long + 4.5 - 10.0).abs() < 1e-3, "{long}");
 }
 
 /// Every new kind is tried, and the first shape of an old one leaves it as it was.

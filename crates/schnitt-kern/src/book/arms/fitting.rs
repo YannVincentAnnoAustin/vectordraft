@@ -6,7 +6,7 @@ mod cuffed;
 mod ease;
 mod level;
 mod longer;
-pub(super) mod read;
+pub mod read;
 mod share;
 mod side;
 

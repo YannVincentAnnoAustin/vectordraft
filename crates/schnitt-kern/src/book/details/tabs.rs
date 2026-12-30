@@ -78,6 +78,10 @@ pub fn kinds() -> Vec<Kind> {
                 Field::cm("front", "In Front, from the Centre", 8.0, 0.5, 40.0),
                 Field::cm("back", "Behind, from the Side", 4.5, 0.5, 40.0),
                 Field::tick("centre", "One on the Centre of the Back", true),
+                Field::choice("centreForm", "Loop on the Centre", &[("strip", "Like the Others"), ("tapered", "Wider at the Top")]).with("centre", 1),
+                Field::cm("centreTop", "Half Its Upper Edge", 2.5, 0.5, 8.0).with("centreForm", 1),
+                Field::cm("centreLow", "Half Its Lower Edge", 1.5, 0.3, 8.0).with("centreForm", 1),
+                Field::cm("eye", "Loops in Front Longer by, as an Eye for a Hook", 0.0, 0.0, 10.0),
             ],
         ),
     ]
@@ -299,9 +303,12 @@ fn waist((t, given): (&Taken, &Given)) -> Res<(f64, impl Fn(f64) -> (Point, Vec2
 }
 
 pub fn loops(w: &Work<'_>) -> Res<Outcome> {
-    let (wide, long) = (w.get("width"), w.get("length"));
+    let (wide, long, eye) = (w.get("width"), w.get("length"), w.get("eye"));
+    let tapered = (w.count("centreForm") == 1).then(|| (w.get("centreTop"), w.get("centreLow")));
     let mut out = Outcome::default();
-    let mut count = 0;
+    // How long each of them is cut from the strip.
+    let mut cuts: Vec<f64> = vec![];
+    let mut middle = None;
     for k in 0..2 {
         let Some((t, given)) = w.taken(k) else { continue };
         let (whole, at) = waist((t, given))?;
@@ -310,32 +317,54 @@ pub fn loops(w: &Work<'_>) -> Res<Outcome> {
             return Err("A belt loop would lie beside the waist".into());
         }
         let mut change = Change { piece: t.piece, ..Change::default() };
+        // Sewn on with about 1 cm at either end.
+        let own = if k == 0 { long + eye } else { long };
+        let low = |down: Vec2, own: f64| down * (own - 2.0).max(1.0);
         let mut one = |cm: f64| {
             let (p, down) = at(cm);
-            let side = Vec2::new(-down.y, down.x) * (0.5 * wide);
-            // Sewn on with about 1 cm at either end.
-            let low = down * (long - 2.0).max(1.0);
+            let (side, low) = (Vec2::new(-down.y, down.x) * (0.5 * wide), low(down, own));
             let shape = Line::polyline([p + side, p + side + low, p - side + low, p - side]);
             change.lines.push(drawn(shape, "Gürtelschlaufe", Look::Plain));
         };
         one(place);
-        count += 2;
+        cuts.extend([own; 2]);
         if k == 1 && w.on("centre") {
             let (p, down) = at(0.0);
-            change.lines.push(drawn(Line::polyline([p, p + down * (long - 2.0).max(1.0)]), "Gürtelschlaufe", Look::Plain));
-            count += 1;
+            let low = low(down, long);
+            let line = if let Some((top, foot)) = tapered {
+                if top > whole {
+                    return Err("A belt loop would lie beside the waist".into());
+                }
+                let in_from = Vec2::new(-down.y, down.x);
+                let side = if in_from.dot(at(1.0).0 - p) > 0.0 { in_from } else { -in_from };
+                middle = Some(Line::polygon([(-top, 0.0), (top, 0.0), (foot, long), (-foot, long)]));
+                Line::polyline([p + side * top, p + side * foot + low, p + low])
+            } else {
+                cuts.push(long);
+                Line::polyline([p, p + low])
+            };
+            change.lines.push(drawn(line, "Gürtelschlaufe", Look::Plain));
         }
         out.say(if k == 0 { "Waist of the front, darts closed" } else { "Waist of the back, darts closed" }, whole, Unit::Cm);
         out.changes.push(change);
     }
-    let all = long * f64::from(count);
+    let all: f64 = cuts.iter().sum();
     let mut strip = Part::new("Gürtelschlaufen", rect(2.0 * wide, all));
     strip.lines.push(fold(Point::new(wide, 0.0), Point::new(wide, all)));
-    for k in 1..count {
-        let y = long * f64::from(k);
+    let mut y = 0.0;
+    for one in cuts.iter().take(cuts.len().saturating_sub(1)) {
+        y += one;
         strip.lines.push(drawn(Line::polyline([(0.0, y), (2.0 * wide, y)]), "Schnittlinie", Look::Cut));
     }
-    out.parts.push(cut(strip, 1, Vec2::new(0.0, 1.0)));
-    out.say("Belt loops", f64::from(count), Unit::Count);
+    let down = Vec2::new(0.0, 1.0);
+    out.parts.push(cut(strip, 1, down));
+    let count = cuts.len() + usize::from(middle.is_some());
+    if let Some(line) = middle {
+        out.parts.push(cut(Part::new("Schlaufe hintere Mitte", line), 2, down));
+    }
+    if eye > 0.0 {
+        out.notes.push("The loops in front hang down below the waistband, so that a hook goes in there");
+    }
+    out.say("Belt loops", count as f64, Unit::Count);
     Ok(out)
 }

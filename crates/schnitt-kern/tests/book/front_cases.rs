@@ -200,6 +200,8 @@ pub fn cases() -> Vec<Case> {
         lined("facing", &[("pocket", 1.0), ("width", 8.0)], jacket(), &[(0, CENTRE, 0.4)]),
         lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 1.0)], jacket(), &[(0, CENTRE, 0.4), (0, 0, 0.5)]),
         lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 2.0), ("reach", 7.0)], jacket(), &[(0, CENTRE, 0.4)]),
+        lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 3.0)], jacket(), &[(0, CENTRE, 0.4)]),
+        lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 4.0)], jacket(), &[(0, CENTRE, 0.4)]),
         Case { group: "lining", ..case("allInOne", &[("form", 1.0)], vec![bib()], &[&[(0, 0, 0.5)], &[(0, 2, 0.5)]]) },
         case("ribbing", &[("shorten", 1.0), ("corner", 5.0)], vec![front(), back()], &[&[(0, 4, 0.8), (1, 4, 0.8)]]),
         case("ribbing", &[("share", 88.0), ("height", 1.5), ("ends", 1.0)], vec![vee_neck(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]),
@@ -213,6 +215,7 @@ pub fn cases() -> Vec<Case> {
         ),
         case("tab", &[("length", 4.0), ("width", 2.4), ("closing", 2.0), ("move", 6.0)], coat(), mid),
         case("loops", &[("width", 2.5), ("length", 9.0), ("centre", 0.0)], halves(), &[&[(0, 0, 0.3)], &[(1, 0, 0.3)]]),
+        case("loops", &[("width", 1.5), ("centreForm", 1.0), ("eye", 3.0)], halves(), &[&[(0, 0, 0.3)], &[(1, 0, 0.3)]]),
         case("drill", &[("before", 3.0), ("within", 0.5)], vec![skirt()], &[&[(0, 4, 0.5)], &[]]),
         across(
             "pleatPocket",

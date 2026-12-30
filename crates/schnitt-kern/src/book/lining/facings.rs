@@ -28,6 +28,8 @@ fn run_of(of: &[usize], n: usize) -> Result<Vec<usize>, String> {
     if run.iter().all(|i| of.contains(i)) { Ok(run) } else { Err(apart.into()) }
 }
 
+const REACHES: &str = "The part for the pocket does not fit on the facing here";
+
 /// One facing `width` wide along the seams `of`, which follow each other.
 pub(super) fn strip_of(piece: &Piece, of: &[usize], width: f64) -> Result<Facing, String> {
     let outline = &piece.outline;
@@ -126,7 +128,6 @@ pub(super) fn along(w: &Work<'_>) -> Result<Outcome, String> {
 
 /// The facing `made` with a part of its inner edge moved farther in, to carry an inner pocket.
 fn with_pocket(w: &Work<'_>, piece: &Piece, of: &[usize], made: Facing) -> Result<Facing, String> {
-    const REACHES: &str = "The part for the pocket does not fit on the facing here";
     let outline = &piece.outline;
     let all = seams(outline);
     let long = of.iter().filter_map(|i| all.get(*i)).max_by(|a, b| a.length.total_cmp(&b.length)).ok_or(NO_ROOM)?;
@@ -142,7 +143,23 @@ fn with_pocket(w: &Work<'_>, piece: &Piece, of: &[usize], made: Facing) -> Resul
     let ((a, by), (b, by_b)) = (inner(begin), inner(begin + high));
     let (c, d) = (a + by, b + by_b);
     let region = outline.to_path();
+    if w.count("shape") == 3 {
+        return across(w, piece, made, inner, (begin, begin + high));
+    }
+    let mut b = b;
     let way = match w.count("shape") {
+        4 => {
+            // Below it, half as deep or so, a step.
+            let low = begin + high + w.get("stepHigh");
+            if low > e.length || w.get("stepReach") > w.get("reach") - 0.2 {
+                return Err(REACHES.into());
+            }
+            let share = w.get("stepReach") / w.get("reach");
+            let (foot, by_foot) = inner(low);
+            let on = b + by_b * share;
+            b = foot;
+            Line::polyline([a, c, d, on, foot + by_foot * share, foot])
+        }
         1 => Line::polyline([a, c.midpoint(d), b]),
         0 => Line::polyline([a, c, d, b]),
         _ => {
@@ -171,6 +188,55 @@ fn with_pocket(w: &Work<'_>, piece: &Piece, of: &[usize], made: Facing) -> Resul
     let (forth, back) = (f.run(a, b)?.0, f.run(b, a)?.0);
     let way = bit(way, None);
     f.replace(if length(&forth) < length(&back) { way } else { reversed(way) })?;
+    Ok(Facing { segments: f.from, piece: Piece { outline: f.line, inner: made.piece.inner }, from: made.from })
+}
+
+/// The facing with a part for the pocket that reaches as far as the piece itself, from `begin` to `end` along the
+/// front. `inner` is the inner edge there and the way into the piece; below, the part runs out in a curve.
+fn across(w: &Work<'_>, piece: &Piece, made: Facing, inner: impl Fn(f64) -> (Point, Vec2), (begin, end): (f64, f64)) -> Result<Facing, String> {
+    const ARC: f64 = 0.55;
+    let outline = &piece.outline;
+    let bow = w.get("curve").max(0.01);
+    let small = (0.3 * bow).min(begin);
+    // From the inner edge, `off` farther along the front, into the way across to the edge of the piece.
+    let side = |cm: f64, off: f64| -> Option<(Line, Point)> {
+        let ((p, by), (from, _)) = (inner(cm), inner(cm + off));
+        let to = by.normalize();
+        let ray = Line::polyline([p, p + to * 300.0]);
+        let hit = crossings(&ray, outline).into_iter().filter(|q| q.distance(p) > 0.5).min_by(|x, y| x.distance(p).total_cmp(&y.distance(p)))?;
+        let turn = p + to * off.abs();
+        if hit.distance(p) < off.abs() + 0.3 {
+            return None;
+        }
+        let nodes = vec![
+            Node::new(from, from, from.lerp(p, ARC)),
+            Node { smooth: true, ..Node::new(turn, turn.lerp(p, ARC), turn) },
+            Node::corner((hit.x, hit.y)),
+        ];
+        Some((Line { nodes, closed: false }, hit))
+    };
+    let ((up, p), (low, q)) = side(begin, -small).zip(side(end, bow)).ok_or(REACHES)?;
+    let first = seams(outline).into_iter().next().ok_or(NO_ROOM)?;
+    let mut old = Edge::of(outline, &first, true)?;
+    old.point(p).and_then(|_| old.point(q)).map_err(|_| REACHES)?;
+    let (forth, back) = (old.run(p, q)?, old.run(q, p)?);
+    let edge = if length(&forth.0) < length(&back.0) { forth } else { reversed(back) };
+    if has_leg(outline, &edge.1) {
+        return Err(DART.into());
+    }
+    let ends = [&up, &low].map(|l| l.nodes.first().map_or(p, |n| n.p));
+    let new = crate::book::details::edge::way(vec![bit(up, None), edge, reversed(bit(low, None))]);
+    let fresh = &made.piece.outline;
+    let first = seams(fresh).into_iter().next().ok_or(NO_ROOM)?;
+    let mut f = Edge::of(fresh, &first, true)?;
+    f.from = made.segments.clone();
+    let [a, b] = ends;
+    f.point(a).and_then(|_| f.point(b)).map_err(|_| REACHES)?;
+    let (forth, back) = (f.run(a, b)?.0, f.run(b, a)?.0);
+    f.replace(if length(&forth) < length(&back) { new } else { reversed(new) })?;
+    if crosses_itself(&f.line) {
+        return Err(REACHES.into());
+    }
     Ok(Facing { segments: f.from, piece: Piece { outline: f.line, inner: made.piece.inner }, from: made.from })
 }
 
