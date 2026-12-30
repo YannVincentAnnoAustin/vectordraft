@@ -89,8 +89,16 @@ pub(super) struct Room {
 }
 
 impl Room {
-    /// The room beside the part with outline `own`, whose outermost line is `skin`. Parts that lie on it
+    /// The room for the part with outline `own` itself, whose outermost line is `skin`. Parts that lie on it
     /// already, as a draft lies under it, are not in the way.
+    pub(super) fn of(d: &Document, own: NodeId, skin: &Line) -> Self {
+        let here = Taken::of(skin);
+        let mut room = Self::beside(d, own, skin);
+        room.others.retain(|t| !here.meets(Vec2::ZERO, t, 0.0));
+        room
+    }
+
+    /// The room for new parts beside that part: a front may be drawn over its back, and what is new lies on neither.
     pub(super) fn beside(d: &Document, own: NodeId, skin: &Line) -> Self {
         let here = Taken::of(skin);
         let mut ids = vec![];
@@ -100,8 +108,7 @@ impl Room {
                 ids.push(n.id);
             }
         });
-        let others = ids.into_iter().filter(|id| bridge::outline_of(d, *id) == Some(*id)).filter_map(|id| taken(d, id));
-        let others = others.filter(|t| !here.meets(Vec2::ZERO, t, 0.0)).collect();
+        let others = ids.into_iter().filter(|id| bridge::outline_of(d, *id) == Some(*id)).filter_map(|id| taken(d, id)).collect();
         let boards: Vec<Rect> = d.artboards.iter().map(|a| in_cm(a.rect)).collect();
         let on = |r: &Rect| r.intersect(here.bounds).area();
         let largest = boards.iter().enumerate().filter(|(_, r)| on(r) > 0.0).max_by(|a, b| on(a.1).total_cmp(&on(b.1))).map(|(i, _)| i);
@@ -235,7 +242,7 @@ pub(super) fn settle(d: &mut Document, id: NodeId, before: &Line) -> Result<bool
     let line = |d: &Document, id: NodeId| bridge::first_line(d.node(id)?);
     let Some(found) = bridge::piece_of(d, id) else { return Ok(false) };
     let Some(now) = found.cutting.and_then(|c| line(d, c)).or_else(|| line(d, id)) else { return Ok(false) };
-    let room = Room::beside(d, id, before);
+    let room = Room::of(d, id, before);
     let round = |start: Vec2| [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)].map(|(x, y)| (start, Vec2::new(x, y)));
     let mut ways = round(Vec2::ZERO).to_vec();
     // Between two artboards there is no room to the sides: the part goes back over its own one first.

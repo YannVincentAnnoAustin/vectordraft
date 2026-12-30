@@ -143,7 +143,7 @@ fn divide(s: &mut Session, p: &Value) -> Result<Value> {
     let (large, small) = if area(&a) >= area(&b) { (a, b) } else { (b, a) };
     let given = [&large, &small].map(|h| given_to(&found, h));
     let [stays, goes] = [(&large, &given[0]), (&small, &given[1])].map(|(h, g)| skin(&h.piece.outline, g.as_deref()));
-    let mut room = Room::beside(&s.doc()?.doc, found.outline, &skin(&found.piece.outline, found.given.as_deref()));
+    let mut room = Room::of(&s.doc()?.doc, found.outline, &skin(&found.piece.outline, found.given.as_deref()));
     let by = if gap > 0.0 {
         room.add(&stays);
         let on = away(&small, &line);

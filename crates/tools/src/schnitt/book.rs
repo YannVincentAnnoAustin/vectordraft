@@ -43,6 +43,8 @@ const SAME: f64 = 1e-3;
 /// How near the pointer must be to an edge, and to a corner that it catches on (screen pixels).
 const REACH: f64 = 8.0;
 const CATCH: f64 = 10.0;
+/// A place beside the cloth counts when it is no farther from it than this (cm).
+const BESIDE: f64 = 1.5;
 
 /// A click, by what it hit in the document.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -304,7 +306,11 @@ impl BookTool {
                 let on = pieces_at(cx, p).filter(|f| schnitt_kern::shape::inside(&path(f), p));
                 // Of pieces that lie on each other the smallest.
                 let small = on.min_by(|a, b| schnitt_kern::measure::area(&a.piece.outline).total_cmp(&schnitt_kern::measure::area(&b.piece.outline)));
-                plain(Click::On { outline: small?.outline, at })
+                // The mouth of an open dart or a slit is no cloth, but a click there means the piece around it.
+                let gap = |f: Found| f.piece.outline.nearest(at).filter(|n| n.distance < BESIDE).map(|n| (n.distance, f));
+                let around = || pieces_at(cx, p).filter_map(gap).min_by(|a, b| a.0.total_cmp(&b.0)).map(|n| n.1);
+                let found = small.or_else(|| if what == Pick::Place { around() } else { None })?;
+                plain(Click::On { outline: found.outline, at })
             }
             Pick::Line => {
                 let (id, _) = lines_at(cx, p).into_iter().next()?;

@@ -43,6 +43,30 @@ fn pieces(t: &mut Sheet) -> [NodeId; 2] {
 }
 
 #[test]
+fn new_pieces_lie_on_neither_of_two_that_are_drawn_over_each_other() {
+    let mut t = sheet();
+    t.run("select.all", json!({}));
+    t.run("edit.clear", json!({}));
+    let own = [half(&mut t, 4.0, 8.0), half(&mut t, 12.0, 2.0)];
+    t.run("select.none", json!({}));
+    t.s.select_tool("schnittCollar", ViewInfo::default()).unwrap();
+    t.option("schnittCollar", "kind", json!("shirtStand"));
+    let clicks = own.map(|id| on_seam(&t, id, 0));
+    for p in clicks {
+        t.click(p);
+    }
+    t.key(ToolKey::Enter);
+    let doc = t.doc();
+    let line = |id: NodeId| piece_of(&doc, id).unwrap().piece.outline;
+    let new: Vec<NodeId> = outlines(&doc, None).into_iter().filter(|o| !own.contains(o)).collect();
+    assert!(!new.is_empty());
+    let lies_on = |a: &schnitt_kern::Line, b: &schnitt_kern::Line| a.nodes.iter().any(|n| schnitt_kern::shape::inside(&b.to_path(), n.p));
+    for (a, b) in new.iter().flat_map(|a| own.iter().map(move |b| (line(*a), line(*b)))) {
+        assert!(!lies_on(&a, &b) && !lies_on(&b, &a));
+    }
+}
+
+#[test]
 fn clicks_one_after_the_other_and_enter_draw_a_collar_in_one_step() {
     let mut t = sheet();
     let [front, back] = pieces(&mut t);
