@@ -4,11 +4,15 @@ use kurbo::Affine;
 
 use super::clicks::within;
 use super::{Ask, Change, Drawn, Entry, Field, Group, Inner, Kind, Look, NO_ROOM, Outcome, Part, Pick, Unit, Work};
-use crate::collar::{self, Changed, Half, Mark, Settings, Tick, What, collar};
+use crate::collar::{self, Changed, CollarError, Half, Mark, Settings, Tick, What, collar};
 use crate::shape::Line;
 
+mod bent;
 mod lapels;
 mod more;
+
+/// What a collar says that needs more of the shoulder than there is.
+const SHORT: &str = "The shoulder is too short for this collar";
 
 pub(super) fn group() -> Group {
     let kinds = collar::Kind::ALL.into_iter().map(kind).chain(more::kinds()).chain(lapels::kinds());
@@ -157,6 +161,28 @@ fn name(what: What) -> &'static str {
 }
 
 fn run(w: &Work<'_>) -> Result<Outcome, String> {
+    match plain(w) {
+        Err(e) if bent::is_told(&e) => bent::run(w, plain).unwrap_or(Err(e)),
+        Err(e) if in_the_way(w, &e) => Err(CollarError::DartInShoulder.to_string()),
+        made => made,
+    }
+}
+
+/// Is it a dart in the shoulder that leaves a collar no room? Then that says more than `error` does.
+fn in_the_way(w: &Work<'_>, error: &str) -> bool {
+    let of_room = [CollarError::NoRoom, CollarError::ShortShoulder, CollarError::NoFacing].map(|e| e.to_string());
+    if !of_room.iter().any(|e| e == error) && error != NO_ROOM && error != SHORT {
+        return false;
+    }
+    let dart = |k: usize| {
+        let (t, given, neck) = w.seam(k)?;
+        let half = collar::Half { piece: &given.piece, neck: t.seam };
+        Some(collar::neck::Body::with_shoulder(half, 0.0, more::common::from_shoulder(given, &neck)).ok()?.has_shoulder_dart())
+    };
+    [0, 1].into_iter().any(|k| dart(k) == Some(true))
+}
+
+fn plain(w: &Work<'_>) -> Result<Outcome, String> {
     if let Some(made) = [more::run, lapels::run].into_iter().find_map(|f| f(w)) {
         return made;
     }

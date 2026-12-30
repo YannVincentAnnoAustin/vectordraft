@@ -52,14 +52,37 @@ pub fn seam_of(t: &Taken, given: &Given) -> Option<Seam> {
     seams(&given.piece.outline).get(t.seam).copied()
 }
 
-/// A place well within a closed line: the middle of its box, or else one in from the edge nearest to it.
+/// A place well within a closed line: the middle of its box, or where that lies near the edge a better one level
+/// with it, or else the best one in from the edge nearest to it.
 pub fn within(outline: &Line) -> Point {
+    const STEPS: u32 = 40;
     let path = outline.to_path();
-    let middle = path.bounding_box().center();
+    let b = path.bounding_box();
+    let middle = b.center();
+    let room = |p: Point| outline.nearest(p).map_or(0.0, |n| n.distance);
     if inside(&path, middle) {
-        return middle;
+        let level = (1..STEPS).map(|k| Point::new(b.x0 + b.width() * f64::from(k) / f64::from(STEPS), middle.y));
+        let best = level.filter(|p| inside(&path, *p)).max_by(|p, q| room(*p).total_cmp(&room(*q)));
+        return best.filter(|p| room(*p) > 2.0 * room(middle)).unwrap_or(middle);
     }
     let near = outline.nearest(middle).map_or(middle, |n| n.p);
     let on = (near - middle).normalize();
-    [8.0, 4.0, 2.0, 1.0, 0.5].into_iter().map(|cm| near + on * cm).find(|p| p.is_finite() && inside(&path, *p)).unwrap_or(near)
+    let inwards = [8.0, 4.0, 2.0, 1.0, 0.5].map(|cm| near + on * cm).into_iter().filter(|p| p.is_finite() && inside(&path, *p));
+    inwards.max_by(|p, q| room(*p).total_cmp(&room(*q))).unwrap_or(near)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Node;
+
+    /// A facing that leans over at the top: the middle of its box lies outside, and as far in as the strip is wide
+    /// would be its other edge.
+    #[test]
+    fn a_leaning_strip_is_marked_well_within() {
+        let nodes = [(0.0, 60.0), (0.0, 0.0), (19.0, 0.0), (8.5, 25.0), (7.0, 60.0)].map(Node::corner).to_vec();
+        let strip = Line { nodes, closed: true };
+        let at = within(&strip);
+        assert!(inside(&strip.to_path(), at) && strip.nearest(at).is_some_and(|n| n.distance > 2.0), "{at:?}");
+    }
 }

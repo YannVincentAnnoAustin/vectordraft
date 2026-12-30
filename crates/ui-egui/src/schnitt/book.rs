@@ -4,11 +4,13 @@
 
 use craft::menu::Node;
 use craft::ui::buttons::ToggleButton;
-use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Sizing};
+use craft::ui::contract::{Bind, Entry, FieldLayout, LabelKind, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
 use craft::ui::display::{Divider, Text};
 use craft::ui::form::Field;
 use craft::ui::pickers::Select;
+use craft::ui::runtime::env::Env;
 use craft::ui::style::TypeRole;
+use craft::ui::text::NumberField;
 use egui::Ui;
 use schnitt_kern::book::{self, Group, Kind, Pick, Unit, Values};
 use serde_json::{Value, json};
@@ -98,6 +100,19 @@ fn kinds(ui: &mut Ui, group: &'static Group, now: &'static Kind) -> Option<Value
     Some(json!({ "kind": chosen }))
 }
 
+/// What a button keeps free of its text at both ends together (points).
+const BUTTON_ENDS: f32 = 28.0;
+/// What a choice and the label beside it keep free (points).
+const SELECT_ENDS: f32 = 60.0;
+/// What the label of a field keeps free (points).
+const LABEL_END: f32 = 12.0;
+
+/// Has `text` room on one line here, with `less` kept free?
+fn fits(ui: &Ui, text: &str, less: f32) -> bool {
+    let font = egui::FontId::proportional(Env::of(ui).tokens.tokens().typography.label.size);
+    ui.painter().layout_no_wrap(text.to_owned(), font, ui.visuals().text_color()).size().x + less <= ui.available_width()
+}
+
 /// What has to be clicked, each a button that makes it the next: with a tick once it is.
 fn asks(ui: &mut Ui, kind: &Kind, o: &Value) -> Option<Value> {
     if kind.asks.is_empty() {
@@ -117,9 +132,14 @@ fn asks(ui: &mut Ui, kind: &Kind, o: &Value) -> Option<Value> {
         if taken == 0 && ask.least == 0 {
             text = crate::i18n::fmt(tl!("{what} (if you like)"), &[("what", &text)]);
         }
-        if ToggleButton::new(text, Bind::given(o["ask"] == json!(i))).id_salt(("ask", i)).sizing(Sizing::FillWidth).show(ui).value().is_some() {
+        let on = o["ask"] == json!(i);
+        if ToggleButton::new(text.clone(), Bind::given(on)).id_salt(("ask", i)).sizing(Sizing::FillWidth).show(ui).value().is_some() {
             set = Some(json!({ "ask": i }));
             let_go_after_click(ui);
+        }
+        // The one that is waited for is read whole, even where the button cuts it off.
+        if on && !fits(ui, &text, BUTTON_ENDS) {
+            Text::new(text).show(ui);
         }
     }
     let now = o["ask"].as_u64().and_then(|i| usize::try_from(i).ok()).and_then(|i| kind.asks.get(i));
@@ -144,7 +164,11 @@ fn value(ui: &mut Ui, f: &book::Field, now: &Value) -> Option<Value> {
         book::Entry::Choice(all) => {
             let entries: Vec<Entry<&str>> = all.iter().map(|(key, name)| Entry::new(*key, tl!(name).to_owned())).collect();
             let at = all.iter().map(|(key, _)| *key).find(|key| now == key).unwrap_or_default();
+            // Beside a long label the longest choice would be cut off: then the label stands above.
+            let longest = all.iter().map(|(_, name)| tl!(name)).max_by_key(|name| name.chars().count()).unwrap_or_default();
+            let beside = fits(ui, &format!("{} {longest}", tl!(f.label)), SELECT_ENDS);
             let set = Field::new(tl!(f.label))
+                .layout(if beside { FieldLayout::Beside } else { FieldLayout::Above })
                 .id_salt(f.key)
                 .show(ui, |ui, _| Select::new(tl!(f.label), Bind::given(at), &entries).id_salt(f.key).show(ui).events.committed().copied());
             let set = set.inner.flatten()?;
@@ -167,8 +191,18 @@ fn measure(ui: &mut Ui, f: &book::Field, unit: Unit, now: Option<f64>, digits: u
         Unit::Factor => crate::i18n::fmt(tl!("{what} (times)"), &[("what", name)]),
         Unit::Count => name.to_owned(),
     };
-    let v = super::number_named(ui, label, f.key, now, digits)?;
-    Some(f.clamped(v))
+    if fits(ui, &label, LABEL_END) {
+        return super::number_named(ui, label, f.key, now, digits).map(|v| f.clamped(v));
+    }
+    // A label longer than the panel is wide stands above, on as many lines as it takes.
+    Text::new(format!("{label}:")).show(ui);
+    let hidden = Field::new(label.clone()).side(SideLabel::new().kind(LabelKind::Hidden)).id_salt(f.key);
+    let number = |ui: &mut Ui| {
+        let field = NumberField::new(label.clone(), Bind::given(now)).fixed_decimals(digits).id_salt(f.key);
+        field.show(ui).events.landed().copied().flatten()
+    };
+    let set = hidden.show(ui, |ui, _| number(ui));
+    set.inner.flatten().map(|v| f.clamped(v))
 }
 
 /// The numbers and warnings that come with what is shown.

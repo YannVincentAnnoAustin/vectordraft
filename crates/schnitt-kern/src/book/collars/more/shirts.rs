@@ -361,7 +361,7 @@ pub fn plastron(w: &Work<'_>) -> Res<Outcome> {
 
     // The front, turned so that its shoulder runs through the shoulder's place on the collar's seam.
     let neck = h.body.neck();
-    let (a, mark) = (h.body.shoulder_point(), h.body.on_shoulder(w.get("shoulder")).map_err(told)?);
+    let (a, mark) = (h.body.shoulder_point(), h.body.over_shoulder(w.get("shoulder")).map_err(told)?);
     let inside = Point::new(w.get("band"), 0.0);
     let at_band = crossings(&neck, &between(inside - Vec2::new(0.0, 30.0), inside + Vec2::new(0.0, 30.0))).into_iter().next();
     let at_band =

@@ -14250,7 +14250,7 @@ file-filter	Applications	Anwendungen
 @msg	The seam is too short for that	Die Naht ist dafür zu kurz
 @msg	The seam would run through a dart or beyond the edge: let it begin or lie at another place	Die Naht würde durch einen Abnäher oder über die Kante laufen: Lass sie woanders beginnen oder liegen
 @msg	The second seam has to be on another piece	Die zweite Naht muss an einem anderen Teil liegen
-@msg	The shoulder dart is too small for that: open less at the armhole or at the hem	Der Schulterabnäher ist dafür zu klein: Öffne weniger am Armloch oder am Saum
+@msg	The shoulder dart is too small for that: choose smaller measures	Der Schulterabnäher ist dafür zu klein: Nimm kleinere Werte
 @msg	The shoulder has a dart: turn it to another place first	Die Schulter hat einen Abnäher: Dreh ihn zuerst an eine andere Stelle
 @msg	The shoulder is too short for that	Die Schulter ist dafür zu kurz
 @msg	The shoulder is wider now: make the shoulder of the back as wide	Die Schulter ist jetzt breiter: Mach die hintere Schulter genauso breit
@@ -14432,7 +14432,7 @@ file-filter	Applications	Anwendungen
 @msg	The hem is too wide for this pocket	Der Saum ist für diese Tasche zu breit
 @msg	The gusset ends at the lower edge, where the pocket is sewn down flat	Der Blasebalg endet an der unteren Kante, dort wird die Tasche flach aufgenäht
 @msg	Lay the cutting line on the slit, the wide part towards the front of the sleeve	Lege die Schnittlinie auf den Schlitz, das breite Stück zur vorderen Ärmelseite
-@msg	The band is too narrow for corners this round	Die Leiste ist für so runde Ecken zu schmal
+@msg	The corners can be rounded by less than half the width of the band	Die Ecken lassen sich um weniger als die halbe Leistenbreite runden
 @msg	Click the seam on the other piece too, so that it gets its under piece	Klicke auch die Naht am anderen Teil an, damit es seinen Untertritt bekommt
 @msg	There is no room for a corner this big	Für eine so große Ecke ist kein Platz
 @msg	Both fronts are turned in like this	Beide Vorderteile werden so eingeschlagen
@@ -15607,3 +15607,5 @@ file-filter	Applications	Anwendungen
 @msg	Width of the pocket bag	Breite des Taschenbeutels
 @msg	Without a facing cut the open halves twice more as their lining, and turn the edge	Schneide die offenen Hälften ohne Beleg noch zweimal als Futter zu und verstürze die Kante
 @msg	You can also smock a large cloth first and then cut the piece out of it	Du kannst auch zuerst einen großen Stoff smoken und das Teil dann daraus zuschneiden
+@msg	The centre front of this piece bends, and cloth cannot be folded there: choose a facing of its own	Die vordere Mitte dieses Teils hat einen Knick, und dort lässt sich Stoff nicht umbrechen: Wähle einen eigenen Beleg
+@msg	The drawn waist dart is no longer needed: delete it, for the seam takes off at the waist now	Der gezeichnete Taillenabnäher wird nicht mehr gebraucht: Lösche ihn, denn die Naht nimmt die Weite jetzt in der Taille weg

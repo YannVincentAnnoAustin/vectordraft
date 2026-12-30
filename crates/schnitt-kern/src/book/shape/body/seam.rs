@@ -10,7 +10,7 @@ use crate::book::darts::shared::Res;
 use crate::book::{Ask, Field, Kind, NO_ROOM, Outcome, Part, Pick, Unit, Work};
 use crate::lay_on::run::{at, chain, close, cut, end, far_along, hit, long, pulled_at_start, solve, start, straight};
 use crate::shape::{Line, Node};
-use crate::split::crossings;
+use crate::split::{crossings, darts};
 
 const FROM: &[(&str, &str)] = &[("third", "A Third of the Width"), ("half", "Half the Width"), ("centre", "The Centre")];
 /// A neck deeper than this below its shoulder is that of a front (cm).
@@ -247,6 +247,11 @@ pub fn seam(w: &Work<'_>) -> Res<Outcome> {
     }
     out.say("Waist narrower by", waists[1].x - waists[0].x, Unit::Cm);
     out.say("Hem wider by", end(&c.middle).x - end(&c.side).x, Unit::Cm);
+    if w.get("waist") > 0.0
+        && darts(&given.piece).iter().any(|d| d.other.is_some_and(|o| ((torso.to * d.tip).y - waist.y) * ((torso.to * o).y - waist.y) < 0.0))
+    {
+        out.notes.push("The drawn waist dart is no longer needed: delete it, for the seam takes off at the waist now");
+    }
     out.notes.push("Let the seam of the other half, in front or behind, begin at the same height and get as wide at the hem");
     if pinch > 0.01 {
         out.notes.push("The armhole is shorter now: fit the sleeve to it");

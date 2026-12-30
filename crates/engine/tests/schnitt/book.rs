@@ -257,3 +257,20 @@ fn a_remark_goes_with_its_document() {
     t.run("file.new", json!({ "width": 400, "height": 300 }));
     assert_eq!(t.s.tool_said(), None);
 }
+
+/// Where the side seam moves into a piece, the notches on it go along instead of staying outside.
+#[test]
+fn notches_follow_a_seam_that_moves_into_the_piece() {
+    let mut t = sheet();
+    let [front, back] = pieces(&mut t);
+    let side = on_seam(&t, back, 3);
+    let id = t.run("schnitt.mark", json!({ "id": back.0, "kind": "notch", "at": [side.x, side.y] }))["id"].as_u64().map(NodeId).unwrap();
+    let click = |p: NodeId| json!([{ "piece": p.0, "seam": 3, "at": [on_seam(&t, p, 3).x, on_seam(&t, p, 3).y] }]);
+    let clicks = json!([click(front), click(back)]);
+    t.run("schnitt.book", json!({ "group": "darts", "kind": "sideSeam", "clicks": clicks, "values": { "by": 2.0 } }));
+    let doc = t.doc();
+    let begins = doc.node(id).unwrap().path_data().unwrap().subpaths[0].anchors[0].p;
+    let line = piece_of(&doc, back).unwrap().piece.outline;
+    assert!(line.nearest(vectorcraft_tools::schnitt::bridge::to_cm(begins)).unwrap().distance < 0.01, "the notch stays on the seam");
+    assert!(side.distance(begins) > PT, "it moved with it");
+}

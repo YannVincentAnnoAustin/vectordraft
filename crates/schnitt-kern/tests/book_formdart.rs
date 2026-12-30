@@ -278,6 +278,19 @@ fn a_dart_moves_to_the_side_and_back_to_the_centre() {
     }
 }
 
+/// The legs of a dart in the armhole are no part of the armhole: it only gets as much longer as it opens.
+#[test]
+fn a_dart_in_the_armhole_does_not_count_as_armhole() {
+    let way = (Affine::IDENTITY, false);
+    let moved = work("darts", "places", &[], &input(&[back()], &[&[(0, (11.6, 5.0))], &[(0, (20.3, 14.0))]], &[], way)).unwrap();
+    let there = Piece { outline: moved.changes[0].outline.clone().unwrap(), inner: vec![] };
+    let out = work("shape", "backLonger", &[], &input(&[there], &[&[ON]], &[], way)).unwrap();
+    let said = |label: &str| out.says.iter().find(|s| s.label == label).unwrap().value;
+    let longer = said("Armhole after") - said("Armhole before");
+    assert!((-0.5..1.5).contains(&longer), "{longer}");
+    assert!(!out.notes.iter().any(|n| n.contains("shorter")));
+}
+
 #[test]
 fn every_kind_is_tried() {
     let tried: std::collections::BTreeSet<_> = cases().iter().map(|c| c.kind).collect();

@@ -8,6 +8,8 @@ use schnitt_kern::measure::{area, length, seams, segment_length};
 use schnitt_kern::shape::crosses_itself;
 use schnitt_kern::{Line, Node, Piece};
 
+#[path = "book/bent.rs"]
+mod bent;
 #[allow(dead_code)]
 #[path = "book/bodies.rs"]
 mod bodies;

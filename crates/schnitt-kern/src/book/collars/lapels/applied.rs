@@ -48,7 +48,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let (a, low, frame) = (body.shoulder_point(), body.low_point(), body.frame);
     let there = body.on_shoulder(w.get("fall")).map_err(told)?;
     if there.distance(a) < w.get("fall") - 0.1 {
-        return Err("The shoulder is too short for this collar".into());
+        return Err(super::super::SHORT.into());
     }
     // The edge from the shoulder down, and the straight line it is measured on.
     let edge = if w.count("neckline") == 0 {

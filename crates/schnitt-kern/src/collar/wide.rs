@@ -1,6 +1,8 @@
 //! Collars with a lapel: the lapel collar of [`crate::lapel`], one that stands behind, and broad ones
 //! that are drawn with the back laid on, whose roll line may be a curve.
 
+use std::f64::consts::FRAC_PI_2;
+
 use kurbo::{Affine, Point, Vec2};
 
 use super::curve::{along, ends, first, joined, last, line, long, ring, rounded, straight, turned};
@@ -15,9 +17,35 @@ use crate::shape::{Line, Node, Piece, SAME, backwards};
 const LEAST: f64 = 2.0;
 /// How far the collar has to reach over the roll line (cm).
 const OVER: f64 = 0.5;
+/// A front whose centre runs down the page by more than this for each cm counts as upright.
+const UPRIGHT: f64 = 0.9;
 
-/// The lapel collar as [`lapel`] makes it, and the one that stands behind.
+/// The lapel collar as [`lapel`] makes it, and the one that stands behind. A front that lies far from upright is
+/// turned upright for it, since [`lapel`] looks for the edge's upper end on the page.
 pub(super) fn classic(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
+    let down = Body::new(front, 0.0).map(|b| b.frame * Point::new(0.0, 1.0) - b.frame * Point::ZERO);
+    let Ok(down) = down.map_err(|_| ()).and_then(|d| if d.y > UPRIGHT { Err(()) } else { Ok(d) }) else {
+        return upright(front, back, set);
+    };
+    let turn = Affine::rotate(FRAC_PI_2 - down.atan2());
+    let laid = Piece { outline: front.piece.outline.turned(turn), inner: front.piece.inner.iter().map(|l| l.turned(turn)).collect() };
+    let mut made = upright(Half { piece: &laid, neck: front.neck }, back, set)?;
+    let on = turn.inverse();
+    if let Some(f) = &mut made.front {
+        f.piece = Piece { outline: f.piece.outline.turned(on), inner: front.piece.inner.clone() };
+        (f.sewn, f.roll) = (f.sewn.turned(on), f.roll.take().map(|l| l.turned(on)));
+    }
+    for p in &mut made.parts {
+        let turned = |l: &mut Option<Line>| *l = l.take().map(|l| l.turned(on));
+        (p.outline, p.sewn) = (p.outline.turned(on), p.sewn.turned(on));
+        [&mut p.roll, &mut p.joins, &mut p.centre].into_iter().for_each(turned);
+        p.notches.iter_mut().for_each(|(_, at)| *at = on * *at);
+        p.grain = on * p.grain.to_point() - on * Point::ZERO;
+    }
+    Ok(made)
+}
+
+fn upright(front: Half<'_>, back: Half<'_>, set: &Settings) -> Result<Made, CollarError> {
     let all = seams(&front.piece.outline);
     let neck = all.get(front.neck).filter(|_| all.len() > 2).ok_or(CollarError::NoOutline)?;
     let edge = if neck.start.y > neck.end.y { front.neck + all.len() - 1 } else { front.neck + 1 } % all.len();

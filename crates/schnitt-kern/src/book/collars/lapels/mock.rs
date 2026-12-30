@@ -73,7 +73,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     // The loose edges: down along the collar, into the notch, and along the lapel to the seam below.
     let fall = w.get("fall");
     if long(&shoulder) < fall + 2.0 {
-        return Err("The shoulder is too short for this collar".into());
+        return Err(super::super::SHORT.into());
     }
     let start = last(&stretch(&shoulder, 0.0, fall)?).ok_or_else(no_room)?;
     let (corner, parts, tip) = (plan.corner, plan.parts, plan.tip);

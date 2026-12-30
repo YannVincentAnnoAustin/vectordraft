@@ -21,7 +21,7 @@ const NARROW: f64 = 0.05;
 /// Where the notch of an armhole is without one on the piece, as a part of its length from the underarm.
 const NOTCH: f64 = 0.33;
 
-const TOO_MUCH: &str = "The shoulder dart is too small for that: open less at the armhole or at the hem";
+const TOO_MUCH: &str = "The shoulder dart is too small for that: choose smaller measures";
 
 /// Where the piece is cut.
 pub struct Cuts {

@@ -200,6 +200,9 @@ pub fn behind_only(neck: f64, high: [f64; 2], rise: f64, open: f64) -> Res<(Part
 pub fn yoke(w: &Work<'_>) -> Res<Outcome> {
     let mut h = Halves::of(w)?;
     let mut out = h.told();
+    if h.body.has_shoulder_dart() {
+        return Err(told(CollarError::DartInShoulder));
+    }
     let back = h.necks_behind();
     let fold = Fold::of(&h)?;
     let (z, up, low) = (fold.z, fold.up, h.body.low_point());

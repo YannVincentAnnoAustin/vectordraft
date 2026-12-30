@@ -246,6 +246,9 @@ fn change(d: &mut Document, found: &Found, c: &Change) -> Result<Vec<NodeId>> {
     }
     let mut cutting = found.cutting;
     if c.outline.is_some() {
+        if c.moved.is_empty() {
+            marks::follow(d, found, outline, &c.segments)?;
+        }
         match given_for(found, outline, &c.segments) {
             Some(given) => cutting = allowance::renew(d, found.outline, found.cutting, outline, &given)?.map(|(id, _)| id),
             None => marks::renew(d, found.outline, outline, None)?,
@@ -292,10 +295,12 @@ fn label(s: &Session, part: &Part) -> Result<Node> {
         label.note_on(&mut n);
         texts.push((n, b));
     }
-    let fits = |b: craft_geom::Rect, by: Vec2| {
-        [(b.x0, b.y0), (b.x1, b.y0), (b.x0, b.y1), (b.x1, b.y1)].map(|c| schnitt_kern::shape::inside(&path, to_cm(Point::from(c) + by)))
+    // Between its corners too: a dart that is open may reach in there.
+    let whole = |b: craft_geom::Rect, by: Vec2| {
+        let on = |x: f64, y: f64| Point::new(b.x0 + x * b.width(), b.y0 + y * b.height());
+        let around = (0..=8).map(|k| f64::from(k) / 8.0).flat_map(|t| [on(t, 0.0), on(t, 1.0), on(0.0, t), on(1.0, t)]);
+        around.into_iter().all(|p| schnitt_kern::shape::inside(&path, to_cm(p + by)))
     };
-    let whole = |b: craft_geom::Rect, by: Vec2| fits(b, by).into_iter().all(|f| f);
     // Beside the grain line, on either side of it, else over it.
     let beside = |b: craft_geom::Rect| {
         let along = part.grain.map_or(Vec2::new(0.0, 1.0), |(_, v)| v);

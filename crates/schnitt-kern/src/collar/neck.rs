@@ -121,6 +121,18 @@ impl Body {
         Ok(place_on(&self.outline, &s, cm.min(0.9 * s.length)))
     }
 
+    /// The same, straight on where the shoulder is shorter, as it runs once a dart beside the neck is closed.
+    pub fn over_shoulder(&self, cm: f64) -> Result<Point, CollarError> {
+        if cm <= self.shoulder_length()? { self.on_shoulder(cm) } else { Ok(self.shoulder_point() + cm * self.along_shoulder()?) }
+    }
+
+    /// Does an open dart lie in the shoulder?
+    pub fn has_shoulder_dart(&self) -> bool {
+        let Ok(seam) = self.shoulder_seam() else { return false };
+        let ends = [seam.start, seam.end];
+        crate::closed::open_darts(&self.outline).iter().any(|d| d.ends.iter().any(|e| ends.iter().any(|p| p.distance(*e) < 0.05)))
+    }
+
     /// The neck from the centre to the shoulder.
     pub fn neck(&self) -> Line {
         let part: Vec<Node> = self.outline.nodes.iter().take(self.top + 1).copied().collect();
@@ -141,10 +153,7 @@ impl Body {
         }
         let (was, seam) = (self.shoulder_point(), self.shoulder_seam()?);
         if seam.length < wider + LEAST {
-            let dart = crate::closed::open_darts(&self.outline)
-                .iter()
-                .any(|d| d.ends.iter().any(|e| [seam.start, seam.end].iter().any(|p| p.distance(*e) < 0.05)));
-            return Err(if dart { CollarError::DartInShoulder } else { CollarError::ShortShoulder });
+            return Err(if self.has_shoulder_dart() { CollarError::DartInShoulder } else { CollarError::ShortShoulder });
         }
         let to = if wider > 0.0 { place_on(&self.outline, &seam, wider) } else { was };
         let mut leaves = self.outline.nodes.get(self.top).filter(|n| n.h_out != n.p).map(|n| n.h_out);

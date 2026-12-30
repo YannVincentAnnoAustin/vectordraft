@@ -95,7 +95,7 @@ pub fn on_front(w: &Work<'_>) -> Res<Outcome> {
     let (neck, a, low) = (h.body.neck(), h.body.shoulder_point(), h.body.low_point());
     let (over, rise, front) = (w.get("overlap"), w.get("rise"), w.get("front"));
     let zero = Point::ZERO;
-    let s = h.body.on_shoulder(if w.count("style") == 0 { w.get("out") } else { 7.0 }).map_err(told)?;
+    let s = h.body.over_shoulder(if w.count("style") == 0 { w.get("out") } else { 7.0 }).map_err(told)?;
     let leaves = ends(&neck).ok_or_else(no_room)?.0;
     let edge_of = |d: Vec2| if d.x > 0.2 { Ok(zero - over / d.x * d) } else { Err(no_room()) };
     let before = |edge: Point, rest: &Line| if over > 0.0 { joined(&[&between(edge, zero), rest]) } else { rest.clone() };

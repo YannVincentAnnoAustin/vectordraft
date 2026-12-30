@@ -60,7 +60,7 @@ pub fn kinds() -> Vec<Kind> {
             bust(),
             vec![
                 Field::cm("tilt", "Top of the Centre Front Moves in by", 1.5, 0.0, 6.0),
-                Field::cm("arm", "Open at the Armhole", 1.5, 0.0, 5.0),
+                Field::cm("arm", "Open at the Armhole", 1.0, 0.0, 5.0),
                 rest(),
             ],
         ),
@@ -107,14 +107,14 @@ pub(in crate::book) fn front_cuts<'a>(w: &Work<'a>, i: usize) -> Res<(Torso<'a>,
 fn told(out: &mut Outcome, t: &Torso<'_>, s: &Star) {
     out.say("Centre before", long(&t.run(Role::Centre)), Unit::Cm);
     out.say("Centre after", s.centre, Unit::Cm);
-    out.say("Armhole before", long(&t.run(Role::Armhole)), Unit::Cm);
+    out.say("Armhole before", t.bare(Role::Armhole), Unit::Cm);
     out.say("Armhole after", s.armhole, Unit::Cm);
     out.say("Shoulder without the dart before", t.bare(Role::Shoulder), Unit::Cm);
     out.say("Shoulder without the dart after", s.shoulder, Unit::Cm);
 }
 
 fn fit(out: &mut Outcome, t: &Torso<'_>, s: &Star) {
-    let by = s.armhole - long(&t.run(Role::Armhole));
+    let by = s.armhole - t.bare(Role::Armhole);
     if by.abs() > 0.05 {
         out.notes.push(if by > 0.0 { "The armhole is longer now: fit the sleeve to it" } else { "The armhole is shorter now: fit the sleeve to it" });
     }

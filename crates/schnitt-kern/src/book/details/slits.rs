@@ -329,8 +329,9 @@ pub fn band(w: &Work<'_>) -> Res<Outcome> {
     let round = w.get("round");
     let (outline, from) = if round > SAME {
         // Rounded corners need an edge with a seam, not a fold.
-        if 2.0 * round > over.distance(under) || round > 2.0 * half {
-            return Err("The band is too narrow for corners this round".into());
+        // Its ends consist of two halves that meet at the centre front.
+        if 2.0 * round > over.distance(under) || round > half - 0.02 {
+            return Err("The corners can be rounded by less than half the width of the band".into());
         }
         let (line, from) = around(vec![whole, bit(Line::polyline([under, over]), None)]);
         rounded((line, from), &[over, under], round)?
