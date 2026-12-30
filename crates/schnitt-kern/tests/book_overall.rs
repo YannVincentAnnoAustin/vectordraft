@@ -286,6 +286,19 @@ fn a_wrong_click_is_told() {
     assert!(wrong(case("lengthSeam", &[], &[&f, &b], &[&[(0, (-6.0, 0.2))], &[(1, (-6.0, -1.0))]])).contains("overall"));
 }
 
+/// On a shoulder that is a little short the strap keeps its width and moves, and it says so.
+#[test]
+fn a_strap_keeps_its_width_on_a_short_shoulder() {
+    let [front, _] = whole();
+    let mut moved = 0;
+    for from in (0..28).map(|k| 0.5 * f64::from(k)) {
+        let Ok(o) = tried(&case("vFront", &[("strapFrom", from)], &[&front], &[&[NECK]]), ways()[0]) else { continue };
+        near(say(&o, "Width of the strap"), 5.0);
+        moved += usize::from(o.notes.iter().any(|n| n.contains("nearer to the neck")));
+    }
+    assert!((1..4).contains(&moved), "{moved}");
+}
+
 #[test]
 fn the_darts_of_bodice_and_trousers_become_one() {
     let ([f, b], [top, behind]) = (legs(), bodices());

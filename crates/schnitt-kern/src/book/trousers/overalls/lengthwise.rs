@@ -4,7 +4,7 @@
 use kurbo::{Affine, Point, Vec2};
 
 use super::CHAPTER;
-use super::half::{Diamond, Edges, Half};
+use super::half::{Diamond, Edges, Half, NEARER, strap};
 use super::v_front::bust;
 use crate::book::darts::shared::{Res, said};
 use crate::book::shape::torso::level;
@@ -81,6 +81,8 @@ struct Halves {
     hole: f64,
     /// What is left of the shoulder beside the strap.
     left: f64,
+    /// The strap had to move towards the neck.
+    nearer: bool,
 }
 
 /// The armhole of the strap that ends at `from`, deeper at the side; and the side seam below it.
@@ -120,6 +122,9 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     out.say("Side seam, front", f.side_seam, Unit::Cm);
     out.say("Side seam, back", b.side_seam, Unit::Cm);
     out.say("Armhole, front and back", f.hole + b.hole, Unit::Cm);
+    if f.nearer {
+        out.notes.push(NEARER);
+    }
     out.notes.push("Stretch the seam of the side part a little over the bust, or ease the middle in there");
     out.notes.push("To get in, the centre needs a zip that ends below the waist");
     Ok(out)
@@ -135,11 +140,9 @@ fn in_front(w: &Work<'_>, h: &Half<'_>, dart: &Diamond) -> Res<(Halves, Vec<Part
     let place = |p: Point| cone.place(p);
     let shoulder = h.run(Edges::Shoulder);
     let (neck, tip) = (place(start(&shoulder)), place(end(&shoulder)));
-    let (from, wide) = (w.get("strapFrom"), w.get("strapWide"));
-    let left = tip - neck - from - wide;
-    if left < -1e-6 {
-        return Err("The shoulder is too short for this strap".into());
-    }
+    let (from, nearer) = strap(w, tip - neck)?;
+    let wide = w.get("strapWide");
+    let left = (tip - neck - from - wide).max(0.0);
     let open = neck + from;
     let flat = cone.open(open, 0.0).ok_or(NO_ROOM)?;
     // The opening's edge at the middle, and the one at the strap.
@@ -178,6 +181,7 @@ fn in_front(w: &Work<'_>, h: &Half<'_>, dart: &Diamond) -> Res<(Halves, Vec<Part
         side_seam: long(&rest),
         hole: long(&hole),
         left,
+        nearer,
         middle,
         side: outer_part,
     };
@@ -245,6 +249,7 @@ fn at_back(w: &Work<'_>, h: &Half<'_>, dart: &Diamond, left: f64) -> Res<(Halves
         side_seam: long(&rest),
         hole: long(&hole),
         left,
+        nearer: false,
         middle,
         side: outer,
     };

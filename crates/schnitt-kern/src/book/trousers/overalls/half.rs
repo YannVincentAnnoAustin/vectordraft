@@ -98,6 +98,21 @@ fn score(e: &Edge<'_>, all: &[Stretch; 7], after: bool) -> Option<f64> {
     fits.then(|| chord(&inseam) + chord(&side))
 }
 
+/// Told when [`strap`] had to move it.
+pub const NEARER: &str = "The shoulder is a little short: the strap begins nearer to the neck and ends at the armhole";
+/// A strap that reaches over the shoulder by no more than this moves towards the neck (cm).
+const OVER: f64 = 1.0;
+
+/// Where the strap begins on a shoulder of this length, and whether that is nearer to the neck than asked for.
+pub fn strap(w: &Work<'_>, shoulder: f64) -> Res<(f64, bool)> {
+    let from = w.get("strapFrom");
+    let over = from + w.get("strapWide") - shoulder;
+    if over < 1e-6 {
+        return Ok((from, false));
+    }
+    if over > OVER || from - over < 0.0 { Err("The shoulder is too short for this strap".into()) } else { Ok((from - over, true)) }
+}
+
 impl<'a> Half<'a> {
     /// The piece clicked for the ask `i`. `role` says which of its edges the click is on.
     pub fn of(w: &Work<'a>, i: usize, role: Edges, wrong: &str) -> Res<Self> {

@@ -4,7 +4,7 @@
 use kurbo::{Affine, Point, Vec2};
 
 use super::CHAPTER;
-use super::half::{Edges, Half, Moves};
+use super::half::{Edges, Half, Moves, NEARER, strap};
 use crate::book::darts::shared::{Res, said};
 use crate::book::shape::torso::{level, waist_of};
 use crate::book::{Ask, Field, Kind, NO_ROOM, Outcome, Pick, Unit, Work};
@@ -102,10 +102,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
 
     // The V, the strap and the waist on the piece as it lies now.
     let shoulder = edge(&h, &cone, &flat, Edges::Shoulder)?;
-    let (from, wide) = (w.get("strapFrom"), w.get("strapWide"));
-    if from + wide > long(&shoulder) + 1e-6 {
-        return Err("The shoulder is too short for this strap".into());
-    }
+    let ((from, nearer), wide) = (strap(w, long(&shoulder))?, w.get("strapWide"));
     let strap = part(&shoulder, from, from + wide).ok_or(NO_ROOM)?;
     let centre_in = w.get("centreIn");
     let mid = c + Vec2::new(centre_in, 0.0);
@@ -225,6 +222,9 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     out.say("Armhole of the front", long(&hole), Unit::Cm);
     out.say("Width of the strap", long(&strap), Unit::Cm);
     out.say("Laid over at the bust", overlap, Unit::Cm);
+    if nearer {
+        out.notes.push(NEARER);
+    }
     out.notes.push("Take off the back at the side seam at the same height, and give it straps of the same width");
     if dart_open {
         out.notes.push("The small dart at the side vanishes in a pocket or a side panel that begins there, or sew it");

@@ -40,20 +40,19 @@ impl Half {
         let flat = |i: usize| matches!(directions(outline, i), (Some(a), Some(b)) if a.normalize().dot(b.normalize()) > FLAT);
         let s = seam(clicked)?;
         if n < 4 || before && !flat(s.from) || behind && !flat(s.to % outline.nodes.len()) {
-            return Err(NO_ROOM.into());
+            return Err(AT_WAIST.into());
         }
         let count = outline.nodes.len();
         let i = if before { seam(clicked + n - 1)?.from } else { s.from } % count;
         let k = if behind { seam(clicked + 1)?.to } else { s.to } % count;
         let (mut seam, mut rest) = (between(outline, i, k), between(outline, k, i));
-        // The armhole is hollow, the hem is not.
-        let there = |p: Point| {
-            let all = seams(outline).into_iter().map(|s| between(outline, s.from % count, s.to % count));
-            let next = all.into_iter().find(|s| (start(s).distance(p) < 1e-6 || end(s).distance(p) < 1e-6) && !on(&seam, s));
-            next.map_or(0.0, |s| long(&s) / start(&s).distance(end(&s)).max(0.01))
+        // The hem lies square to the seam, the armhole doesn't.
+        let slant = |i: usize| match directions(outline, i) {
+            (Some(a), Some(b)) => a.normalize().dot(b.normalize()).abs(),
+            _ => 0.0,
         };
-        let (a, b) = (there(start(&seam)), there(end(&seam)));
-        if (a - b).abs() < 0.005 {
+        let (a, b) = (slant(i), slant(k));
+        if (a - b).abs() < 0.1 {
             return Err("One end of this seam must be at the armhole and the other one at the hem".into());
         }
         if a < b {
@@ -73,11 +72,6 @@ impl Half {
         let to = first.filter(|(a, _)| a.distance(from) < 1e-6).map(|(_, b)| far_along(&self.rest, b)).filter(|cm| *cm > 1e-3);
         cut(&self.rest, to.min_by(f64::total_cmp).ok_or(NO_ROOM)?).ok_or_else(|| NO_ROOM.into())
     }
-}
-
-/// Is `part` a part of `line`?
-fn on(line: &Line, part: &Line) -> bool {
-    at(part, 0.5 * long(part)).and_then(|p| line.nearest(p)).is_some_and(|n| n.distance < 1e-6)
 }
 
 /// From `a` through `p`, where it runs like the straight way, to `b` and on along `on`.
@@ -110,7 +104,7 @@ pub(super) fn seam(w: &Work<'_>) -> Res<Outcome> {
     let line = &back.piece.outline;
     let s = *seams(line).get(one).ok_or(NO_ROOM)?;
     let at_end = [s.start, s.end].map(|p| p.distance(b.at) < LEAST);
-    let old = Half::of(line, one, at_end).map_err(|_| AT_WAIST)?;
+    let old = Half::of(line, one, at_end)?;
     let line = &side.piece.outline;
     let ways = [[false, false], [true, false], [false, true], [true, true]];
     let all = ways.into_iter().filter_map(|more| Half::of(line, two, more).ok());
