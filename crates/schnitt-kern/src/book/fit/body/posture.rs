@@ -416,10 +416,12 @@ fn hollow(w: &Work<'_>, c: &mut Coat<'_>, garment: usize) -> Res<()> {
     let centre = if long(&edge) < 5.0 { b.run(NECK) } else { edge.clone() };
     let centre = swung(&centre, Some(0.5 * (half.min(end(&centre).y) + line)), by)?;
     let hem = b.run(HEM);
+    // A round tail or a hem with darts keeps its form.
+    let bowed = garment == 2 || long(&hem) > start(&hem).distance(end(&hem)) + 0.1;
     let square = Some((start(&centre), Some(-leaves(&centre))));
     b.put(
         HEM,
-        if garment == 2 { hem_moved(&hem, &open_in(&b.line(), &hem), end(&side) - start(&hem), start(&centre) - end(&hem))? } else { hem_between(&hem, Some((end(&side), None)), square) },
+        if bowed { hem_moved(&hem, &open_in(&b.line(), &hem), end(&side) - start(&hem), start(&centre) - end(&hem))? } else { hem_between(&hem, Some((end(&side), None)), square) },
     );
     b.put(SIDEWAY, side);
     if long(&edge) < 5.0 {
