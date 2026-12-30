@@ -2,9 +2,9 @@
 
 use kurbo::{Point, Vec2};
 
-use super::Sheet;
 use super::super::GradeError;
 use super::super::anatomy::{Anatomy, DartPoints, Hand, at, cross};
+use super::Sheet;
 use super::chain::{Link, Role};
 use super::goals::Goals;
 use super::ground::{Ground, LEVEL};
@@ -41,6 +41,10 @@ impl Sheet<'_> {
     pub fn body(&self, new: &mut [Line]) -> Result<Vec<usize>, GradeError> {
         let back = self.shoulder(false, None).ok_or(GradeError::NoShoulder)?;
         let front = self.shoulder(true, Some(back.end.y)).ok_or(GradeError::NoShoulder)?;
+        // An edge below a missing yoke may have been taken for one.
+        if !back.pairs(&front) {
+            return Err(GradeError::NoShoulder);
+        }
         let of = |i: usize| if self.chain.is_front(i) { &front } else { &back };
         let mut out = vec![];
         for link in &self.chain.links {

@@ -26,8 +26,7 @@ impl Smooth {
             }
         }
         at.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let rise: Vec<(f64, f64)> =
-            at.iter().zip(at.iter().skip(1)).map(|(a, b)| (b.0 - a.0, (b.1 - a.1) / (b.0 - a.0))).collect();
+        let rise: Vec<(f64, f64)> = at.iter().zip(at.iter().skip(1)).map(|(a, b)| (b.0 - a.0, (b.1 - a.1) / (b.0 - a.0))).collect();
         let slope = (0..at.len()).map(|i| {
             let (before, after) = (i.checked_sub(1).and_then(|k| rise.get(k)), rise.get(i));
             match (before, after) {

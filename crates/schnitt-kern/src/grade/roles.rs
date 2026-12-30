@@ -21,7 +21,8 @@ pub(super) struct Roles {
 pub(super) fn level(l: &Lines<'_>, i: usize, e: usize) -> bool {
     let (line, edge) = (&l.lines[i], &l.parts[i].edges[e]);
     let v = at(line, edge.to) - at(line, edge.from);
-    v.y.abs() < 0.7 * v.x.abs() && v.hypot() < 25.0 && sag(line, &edge.segs) < 0.08 * v.hypot()
+    let steepest = if l.parts[i].keen { 0.9 } else { 0.7 };
+    v.y.abs() < steepest * v.x.abs() && v.hypot() < 25.0 && sag(line, &edge.segs) < 0.08 * v.hypot()
 }
 
 /// `taken` are edges, by piece and number, that a yoke is sewn to.

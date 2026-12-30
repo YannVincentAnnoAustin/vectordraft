@@ -42,7 +42,8 @@ impl Sheet<'_> {
             s.on.iter().find(|(_, i, _)| plan.strips.iter().any(|o| o.piece == *i && o.on.iter().any(|(_, k, segs)| neck(*k, segs))))?;
             (by, BACK)
         } else {
-            let sum = |front: bool| necks.iter().filter(|(_, i, _)| is_front(*i) == front).map(|(k, i, segs)| k * long(self.line(*i), segs)).sum::<f64>();
+            let sum =
+                |front: bool| necks.iter().filter(|(_, i, _)| is_front(*i) == front).map(|(k, i, segs)| k * long(self.line(*i), segs)).sum::<f64>();
             let (own, other) = (sum(false), sum(true));
             if own < 1.0 || other < 1.0 {
                 return None;

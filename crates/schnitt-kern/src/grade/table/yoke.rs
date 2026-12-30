@@ -2,8 +2,8 @@
 
 use kurbo::Vec2;
 
-use super::Sheet;
 use super::super::follow::Yoke;
+use super::Sheet;
 use super::corners::axes;
 use super::goals::Goals;
 use super::shoulder::Shoulder;

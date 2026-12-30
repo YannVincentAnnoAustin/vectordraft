@@ -3,8 +3,8 @@
 
 use kurbo::Vec2;
 
-use super::Sheet;
 use super::super::anatomy::{Hand, at};
+use super::Sheet;
 use super::chain::Role;
 use super::ground::LEVEL;
 
@@ -31,9 +31,9 @@ impl Sheet<'_> {
             for y in self.plan.yokes.iter().filter(|y| y.on.0 == i) {
                 [y.on.1.first().copied(), y.on.1.last().map(|s| s + 1)].into_iter().flatten().for_each(|k| put(k, Vec2::new(0.1, 0.005)));
             }
-            // A shoulder does so at the armhole.
+            // A shoulder does so at the armhole, from where its parts are told.
             let from_left = l.inner(self.chain.is_front(i)) == Hand::Left;
-            for (_, s) in self.plan.roles.shoulders.iter().flat_map(|(_, all)| all).filter(|(p, _)| *p == i) {
+            if let Some((_, s)) = self.plan.roles.shoulders.iter().flat_map(|(_, all)| all).find(|(p, _)| *p == i) {
                 let end = if from_left { s.last().map(|s| s + 1) } else { s.first().copied() };
                 end.into_iter().for_each(|k| put(k, Vec2::new(1.0, 0.1)));
             }

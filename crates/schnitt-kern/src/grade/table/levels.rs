@@ -44,28 +44,34 @@ impl Levelled {
     }
 }
 
+/// The model of one half of a garment, for a table.
+pub fn half(parts: &[Part]) -> Result<Model, GradeError> {
+    Model::by(parts, false, true)
+}
+
 /// `parts` with the points that a table needs. The waist is `waist_at` below the underarm; 0 to find it.
-pub fn with_levels(parts: &[Part], whole: bool, waist_at: f64) -> Result<Levelled, GradeError> {
+pub fn with_levels(parts: &[Part], waist_at: f64) -> Result<Levelled, GradeError> {
     let mut out = Levelled {
         parts: parts.to_vec(),
         segments: parts.iter().map(|p| (0..p.piece.outline.segments()).collect()).collect(),
         rounded: vec![vec![]; parts.len()],
     };
-    let first = Model::of(&out.parts, whole);
-    // The upright lines are told by the model even where it finds no sides.
-    for (i, p) in parts.iter().enumerate().filter(|(_, p)| p.class != Some(Class::Follows)) {
-        let (line, back) = upright(p);
-        if Anatomy::of(&line).whole() {
+    let first = half(&out.parts);
+    let laid: Vec<(Line, Affine)> = parts.iter().map(upright).collect();
+    let front = laid.iter().zip(parts).filter(|(_, p)| p.class == Some(Class::Body)).map(|((l, _), _)| height(l)).fold(0.0, f64::max);
+    for (i, ((line, back), p)) in laid.iter().zip(parts).enumerate() {
+        // A facing of the front has its rounded corner; the ends of a stand are none.
+        if Anatomy::of(line).whole() || p.class == Some(Class::Follows) && height(line) < 0.5 * front {
             continue;
         }
-        for q in round_corners(&line) {
-            if let Some(k) = out.add(i, back * q) {
+        for q in round_corners(line) {
+            if let Some(k) = out.add(i, *back * q) {
                 out.rounded.get_mut(i).into_iter().for_each(|r| r.push(k));
                 out.parts.get_mut(i).and_then(|p| p.piece.outline.nodes.get_mut(k)).into_iter().for_each(|n| n.divides = true);
             }
         }
     }
-    let model = if out.rounded.iter().all(Vec::is_empty) { first? } else { Model::of(&out.parts, whole)? };
+    let model = if out.rounded.iter().all(Vec::is_empty) { first? } else { half(&out.parts)? };
     let Some(tube) = model.plan.tubes.iter().take(model.plan.around).find(|t| t.shape == Around::Bodice) else {
         return Err(GradeError::NoSides);
     };
@@ -98,6 +104,11 @@ fn upright(p: &Part) -> (Line, Affine) {
     let by = Affine::rotate(-std::f64::consts::FRAC_PI_2 - up.atan2());
     let line = p.piece.outline.turned(by);
     (if line.signed_area() < 0.0 { crate::shape::backwards(&line) } else { line }, by.inverse())
+}
+
+fn height(line: &Line) -> f64 {
+    let y = || line.nodes.iter().map(|n| n.p.y);
+    y().fold(f64::MIN, f64::max) - y().fold(f64::MAX, f64::min)
 }
 
 /// Where a curve in the lower part of `line` turns from down to across: the middle of a rounded corner.

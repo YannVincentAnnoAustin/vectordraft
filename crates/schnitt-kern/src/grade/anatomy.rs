@@ -9,6 +9,8 @@ use crate::shape::{Line, STRAIGHT};
 
 /// A side goes on over a corner that turns less than this (radians).
 const GOES_ON: f64 = 0.6;
+/// A step in a side is not longer than this (cm).
+pub(super) const STEP: f64 = 1.5;
 
 /// A seam from corner to corner that is no leg of a dart.
 #[derive(Clone, Debug)]
@@ -38,6 +40,9 @@ pub(super) struct Anatomy {
     pub right: Vec<usize>,
     pub hem: Vec<usize>,
     pub left: Vec<usize>,
+    /// Look closer, as a table needs it: a side goes on over a small step, a half garment never closes to a ring,
+    /// a shoulder may be steep beside an open dart, and a yoke hangs on by the longest of its edges that fits.
+    pub keen: bool,
 }
 
 /// The left or the right side of a piece.
@@ -66,6 +71,10 @@ pub(super) fn long(line: &Line, segs: &[usize]) -> f64 {
 
 impl Anatomy {
     pub fn of(line: &Line) -> Self {
+        Self::found(line, false)
+    }
+
+    pub fn found(line: &Line, keen: bool) -> Self {
         let n = line.nodes.len().max(1);
         let all = seams(line);
         let segs = |from: usize, to: usize| (0..if to > from { to - from } else { to + n - from }).map(|k| (from + k) % n).collect::<Vec<_>>();
@@ -83,7 +92,7 @@ impl Anatomy {
             .filter(|(i, _)| !leg(*i))
             .map(|(_, s)| Edge { from: s.from, to: s.to, segs: segs(s.from, s.to), dart: found.iter().position(|(_, d)| d.mouth[0] == s.to) })
             .collect();
-        let mut out = Self { edges, darts: found.into_iter().map(|(_, d)| d).collect(), ..Self::default() };
+        let mut out = Self { edges, darts: found.into_iter().map(|(_, d)| d).collect(), keen, ..Self::default() };
         out.sort(line);
         out
     }
@@ -120,14 +129,22 @@ impl Anatomy {
         let (mut right, mut left) = (vec![], vec![]);
         for k in 1..=n - hem.len() {
             let i = (first + n - k) % n;
-            if !(chord(i).y > 0.0 && steep(chord(i))) || (k > 1 && self.turn(line, i) > GOES_ON) {
+            if k > 1 && self.steps(line, i) && steep(chord(i + n - 1)) && chord(i + n - 1).y > 0.0 {
+                right.insert(0, i);
+                continue;
+            }
+            if !(chord(i).y > 0.0 && steep(chord(i))) || (k > 1 && !self.steps(line, i + 1) && self.turn(line, i) > GOES_ON) {
                 break;
             }
             right.insert(0, i);
         }
         for k in 1..=n - hem.len() - right.len() {
             let i = (last + k) % n;
-            if !(chord(i).y < 0.0 && steep(chord(i))) || (k > 1 && self.turn(line, (i + n - 1) % n) > GOES_ON) {
+            if k > 1 && self.steps(line, i) && steep(chord(i + 1)) && chord(i + 1).y < 0.0 {
+                left.push(i);
+                continue;
+            }
+            if !(chord(i).y < 0.0 && steep(chord(i))) || (k > 1 && !self.steps(line, i + n - 1) && self.turn(line, (i + n - 1) % n) > GOES_ON) {
                 break;
             }
             left.push(i);
@@ -135,6 +152,15 @@ impl Anatomy {
         let from = last + left.len() + 1;
         self.top = (0..n - hem.len() - right.len() - left.len()).map(|k| (from + k) % n).collect();
         (self.right, self.hem, self.left) = (right, hem, left);
+    }
+
+    /// Edge `i` is a small step across in a side, as beside a pocket whose dart was turned away.
+    fn steps(&self, line: &Line, i: usize) -> bool {
+        let edge = |i: usize| self.edges.get(i % self.edges.len().max(1));
+        let v = |i: usize| edge(i).map_or(Vec2::ZERO, |e| at(line, e.to) - at(line, e.from));
+        let (own, before, after) = (v(i), v(i + self.edges.len() - 1), v(i + 1));
+        let turn = before.cross(after).atan2(before.dot(after)).abs();
+        self.keen && own.hypot() < STEP && own.y.abs() < own.x.abs() && turn < GOES_ON
     }
 
     /// How far the outline turns between edge `i` and the next one, with the dart between them closed.

@@ -1,7 +1,7 @@
 //! The pieces around the body in their order, from the centre of the front to the centre of the back.
 
 use super::super::GradeError;
-use super::super::anatomy::{Hand, at};
+use super::super::anatomy::{Hand, STEP, at};
 use super::super::find::{Around, Lines, SideOf, Tube, heights, width};
 use super::super::plan::{Plan, under};
 use crate::shape::Line;
@@ -135,7 +135,7 @@ impl Chain {
 }
 
 /// The height of the waist: `said` below the underarm, or else where the pieces are narrowest together. One with a
-/// dart or a pocket in its side tells nothing.
+/// dart, a pocket or a step in its side tells nothing.
 pub(super) fn waist(plan: &Plan, lines: &[Line], tube: &Tube, said: f64) -> f64 {
     let level = under(lines, tube);
     if said > 0.0 {
@@ -143,9 +143,10 @@ pub(super) fn waist(plan: &Plan, lines: &[Line], tube: &Tube, said: f64) -> f64 
     }
     let usual = plan.tubes.iter().position(|t| std::ptr::eq(t, tube)).and_then(|k| plan.levels.get(k)).map_or(level + 20.0, |[w, _]| *w);
     let cut = |i: &usize| {
-        let Some(part) = plan.parts.get(*i) else { return true };
+        let (Some(part), Some(line)) = (plan.parts.get(*i), lines.get(*i)) else { return true };
         let edges = || part.left.iter().chain(&part.right).filter_map(|e| part.edges.get(*e));
-        part.darts.iter().any(|d| edges().any(|e| e.from == d.mouth[1]) && edges().any(|e| e.to == d.mouth[0]))
+        let steps = edges().any(|e| at(line, e.from).distance(at(line, e.to)) < STEP);
+        steps || part.darts.iter().any(|d| edges().any(|e| e.from == d.mouth[1]) && edges().any(|e| e.to == d.mouth[0]))
     };
     let whole: Vec<usize> = tube.pieces.iter().copied().filter(|i| !cut(i)).collect();
     if whole.is_empty() || whole.len() == tube.pieces.len() {

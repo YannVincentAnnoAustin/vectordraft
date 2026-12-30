@@ -7,7 +7,7 @@
 
 use kurbo::{Point, Vec2};
 
-use super::anatomy::{at, long};
+use super::anatomy::{Hand, at, long};
 use super::field::Field;
 use super::plan::{Plan, Sewn};
 use super::rule::{State, follows, legs, lies_on, sides};
@@ -29,7 +29,7 @@ mod warp;
 mod yoke;
 
 use chain::Chain;
-pub use levels::with_levels;
+pub use levels::{half, with_levels};
 
 /// How far the points move for one size (cm). Up is towards the shoulder; outwards is towards the side seam, and
 /// forwards towards the centre or the edge of the front.
@@ -88,6 +88,8 @@ pub enum Place {
     Panel,
     Back,
     Yoke,
+    /// It lies on another piece and goes along with it.
+    Facing,
     Elsewhere,
 }
 
@@ -138,6 +140,7 @@ impl<'a> Table<'a> {
             Some(_) if self.chain.is_front(i) => Place::Front,
             Some(_) => Place::Back,
             None if self.model.plan.yokes.iter().any(|y| y.piece == i) => Place::Yoke,
+            None if self.model.plan.copies.get(i).is_some_and(Option::is_some) => Place::Facing,
             None => Place::Elsewhere,
         }
     }
@@ -147,6 +150,21 @@ impl<'a> Table<'a> {
         self.chain.waist - self.chain.under
     }
 
+    /// How the pieces are measured: the waist, which went `up`, is that of the table. The hip is left out where a
+    /// hem that goes up may come to lie above it.
+    fn state(&self, lines: Vec<Line>, up: f64) -> State {
+        const NEAR: f64 = 3.0;
+        let (plan, base) = (&self.model.plan, &self.model.base);
+        let low = |i: usize, h: Hand| {
+            let (_, k) = plan.parts.get(i)?.ends(h)?;
+            Some(at(base.lines.get(i)?, k).y + self.chain.off.get(i).copied().unwrap_or(0.0))
+        };
+        let hem = self.chain.links.iter().flat_map(|l| Hand::BOTH.map(|h| low(l.piece, h))).flatten().fold(f64::MAX, f64::min);
+        let hip = |y: f64| if y + NEAR > hem { f64::MAX } else { y };
+        let levels = base.levels.iter().enumerate().map(|(t, [w, h])| if t < plan.around { [self.chain.waist - up, hip(*h)] } else { [*w, *h] });
+        State { levels: levels.collect(), under: base.under.clone(), lines }
+    }
+
     /// The pieces `count` sizes larger by `jumps`, or smaller when it is less than 0.
     pub fn grade(&self, jumps: &Jumps, count: i32) -> Result<Tabled, GradeError> {
         let (plan, base) = (&self.model.plan, &self.model.base);
@@ -154,7 +172,7 @@ impl<'a> Table<'a> {
         let mut sheet = Sheet { plan, chain: &self.chain, lines: old, said: &self.said, jumps: *jumps, count: f64::from(count) };
         if count == 0 {
             let same = |p: &Part| Graded { piece: p.piece.clone(), notches: p.notches.clone() };
-            let told = Told::of(plan, base, base);
+            let told = Told::of(plan, base, &self.state(old.clone(), 0.0));
             return Ok(Tabled { pieces: self.model.parts.iter().map(same).collect(), told, straightened: false });
         }
         let straightened = sheet.straighten();
@@ -169,8 +187,7 @@ impl<'a> Table<'a> {
         sheet.copied(&mut new, true);
         sheet.strips(&mut new);
         sheet.cuffs(&mut new);
-        let levels = base.levels.iter().enumerate().map(|(t, l)| if t < plan.around { [l[0] - sheet.times(jumps.waist_up), l[1]] } else { *l });
-        let state = State { levels: levels.collect(), under: base.under.clone(), lines: new };
+        let state = self.state(new, sheet.times(jumps.waist_up));
         let made = (0..old.len()).map(|i| {
             let inner = sheet.inner(i, self.model.inner.get(i).map_or(&[], Vec::as_slice), state.lines.get(i).unwrap_or(&Line::default()));
             self.model.put_back(i, &state, &inner)
@@ -214,8 +231,8 @@ impl Sheet<'_> {
     }
 
     /// Move the corners of `pieces` a little, so that `rows` come true.
-    fn settled(&self, pieces: &[usize], rows: &[Row], new: &mut Vec<Line>) {
-        let now = new.clone();
+    fn settled(&self, pieces: &[usize], rows: &[Row], new: &mut [Line]) {
+        let now = new.to_owned();
         let mut unknowns = Unknowns::default();
         let mut all: Vec<Row> = rows.iter().map(|r| self.missing(r, &now)).collect();
         let mut moving = vec![];

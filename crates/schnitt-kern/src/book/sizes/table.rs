@@ -4,9 +4,9 @@ use kurbo::Vec2;
 
 use super::{differ, found, nested, numbered, part, told};
 use crate::book::{Ask, Kind, NO_ROOM, Outcome, Part, Pick, Unit, Work};
-use crate::grade::table::{Jumps, Place, Said, Table, Tabled, with_levels};
+use crate::grade::table::{Jumps, Place, Said, Table, Tabled, half, with_levels};
+use crate::grade::{self, Class, Graded};
 use crate::shape::Line;
-use crate::grade::{self, Class, Graded, Model};
 
 mod fields;
 
@@ -66,8 +66,8 @@ fn sizes(w: &Work<'_>) -> Result<Outcome, String> {
         Some(grade::Part { piece: g.piece.clone(), notches: g.notches.clone(), class, up: g.up })
     };
     let pieces: Vec<grade::Part> = which.iter().filter_map(given).collect();
-    let made = with_levels(&pieces, false, w.get("waistAt")).map_err(|e| e.to_string())?;
-    let model = Model::of(&made.parts, false).map_err(|e| e.to_string())?;
+    let made = with_levels(&pieces, w.get("waistAt")).map_err(|e| e.to_string())?;
+    let model = half(&made.parts).map_err(|e| e.to_string())?;
     let said: Vec<Said> = which.iter().map(|(_, ask)| Said { front: *ask == FRONT, cuff: *ask == CUFF }).collect();
     let table = Table::of(&model, &said, fields::has_panel(w), w.get("waistAt")).map_err(|e| e.to_string())?;
     if which.iter().enumerate().any(|(i, (_, ask))| *ask == BACK && table.place(i) == Place::Elsewhere) {
@@ -145,6 +145,7 @@ fn name(which: &[(usize, usize)], table: &Table<'_>, i: usize) -> String {
         (Place::Panel, _) => "Seitenteil",
         (Place::Back, _) => "Rückenteil",
         (Place::Yoke, _) => "Schulterpasse",
+        (Place::Facing, _) => "Beleg",
         (_, Some(SLEEVE)) => "Ärmel",
         (_, Some(COLLAR)) => "Kragen",
         (_, Some(CUFF)) => "Manschette",

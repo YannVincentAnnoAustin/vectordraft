@@ -3,8 +3,8 @@
 
 use kurbo::{Point, Vec2};
 
-use super::Sheet;
 use super::super::anatomy::{Anatomy, Hand, at};
+use super::Sheet;
 use super::chain::{Link, Role};
 use super::shoulder::APART;
 use super::warp::Smooth;

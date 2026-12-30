@@ -188,6 +188,11 @@ const EXACT: f64 = 1e-10;
 impl Model {
     /// `whole`: the pieces are those of the whole body, not of one half.
     pub fn of(parts: &[Part], whole: bool) -> Result<Self, GradeError> {
+        Self::by(parts, whole, false)
+    }
+
+    /// `keen`: see [`anatomy::Anatomy::keen`].
+    fn by(parts: &[Part], whole: bool, keen: bool) -> Result<Self, GradeError> {
         let mut laid = vec![];
         let (mut lines, mut inner) = (vec![], vec![]);
         for p in parts {
@@ -205,7 +210,7 @@ impl Model {
             laid.push((by, turned));
         }
         let said: Vec<Option<Class>> = parts.iter().map(|p| p.class).collect();
-        let plan = Plan::of(&lines, &said, whole)?;
+        let plan = Plan::of(&lines, &said, whole, keen)?;
         let base = State { levels: plan.levels.clone(), under: plan.underarms(&lines), lines };
         Ok(Self { parts: parts.to_vec(), laid, base, inner, plan })
     }

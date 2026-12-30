@@ -2,6 +2,7 @@
 
 use kurbo::Point;
 use schnitt_kern::measure::segment_length;
+use schnitt_kern::split::split;
 use schnitt_kern::{Line, Node, Piece};
 
 pub fn node(p: (f64, f64), h_in: (f64, f64), h_out: (f64, f64)) -> Node {
@@ -158,15 +159,7 @@ pub fn shirt() -> Garment {
     Garment {
         name: "shirt",
         table: 0.0,
-        pieces: vec![
-            (shirt_front(), 0),
-            (shirt_back(), 1),
-            (shirt_yoke(), 1),
-            (shirt_sleeve(), 2),
-            (stand, 3),
-            (collar, 3),
-            (cuff, 4),
-        ],
+        pieces: vec![(shirt_front(), 0), (shirt_back(), 1), (shirt_yoke(), 1), (shirt_sleeve(), 2), (stand, 3), (collar, 3), (cuff, 4)],
         sewn: vec![
             (vec![(0, (29.0, 36.0))], vec![(1, (1.0, 36.0))]),
             (vec![(0, (29.0, 56.0))], vec![(1, (1.0, 56.0))]),
@@ -227,6 +220,15 @@ pub fn waistcoat() -> Garment {
 /// A jacket whose side panel lies between front and back. The front has a pocket cut in from its side and a dart that
 /// ends there; its lower corner is round when `round`.
 pub fn jacket(round: bool) -> Garment {
+    jacket_with(round, false)
+}
+
+/// The jacket with a small step in its side instead of the cut, as a dart leaves it that was turned to the hem.
+pub fn jacket_with_step() -> Garment {
+    Garment { name: "jacket with a step", ..jacket_with(false, true) }
+}
+
+fn jacket_with(round: bool, step: bool) -> Garment {
     let mut nodes = vec![
         node((2.0, 8.0), (2.0, 8.0), (7.5, 8.2)),
         node((12.4, 0.4), (11.8, 6.0), (12.4, 0.4)),
@@ -238,6 +240,9 @@ pub fn jacket(round: bool) -> Garment {
         Node::corner((23.0, 54.8)),
         node((24.6, 82.0), (23.8, 68.0), (24.6, 82.0)),
     ];
+    if step {
+        nodes.splice(5..8, [Node::corner((24.4, 54.0)), Node::corner((23.2, 54.2))]);
+    }
     if round {
         nodes.extend([node((9.0, 82.4), (9.0, 82.4), (3.5, 82.6)), node((0.0, 72.0), (0.0, 77.0), (0.0, 72.0))]);
     } else {
@@ -245,7 +250,7 @@ pub fn jacket(round: bool) -> Garment {
     }
     nodes.extend([Node::corner((0.0, 48.0)), Node::corner((0.6, 28.0))]);
     let front = piece(nodes, vec![Line::polygon([(12.0, 32.0), (13.4, 48.0), (13.0, 54.6), (12.0, 54.6), (10.8, 48.0)])]);
-    let side = lengths(&front, &[4, 7]);
+    let side = lengths(&front, if step { &[4, 6] } else { &[4, 7] });
     let panel = piece(
         vec![
             node((0.0, 28.0), (0.0, 28.0), (5.0, 28.6)),
@@ -283,5 +288,164 @@ pub fn jacket(round: bool) -> Garment {
             (vec![(1, (10.6, 50.0))], vec![(2, (4.0, 50.0))]),
             (vec![(0, (19.0, 3.0))], vec![(2, (8.0, 3.2))]),
         ],
+    }
+}
+
+/// `p` cut apart from edge to edge, along a soft curve through `mid`.
+fn cut(p: Piece, from: (f64, f64), mid: (f64, f64), to: (f64, f64)) -> [Piece; 2] {
+    let on = |q: (f64, f64)| p.outline.nearest(Point::from(q)).unwrap().p;
+    let (a, b) = (on(from), on(to));
+    let line = Line {
+        nodes: vec![Node::new(a, a, a.lerp(Point::from(mid), 0.4)), node(mid, (mid.0, mid.1 - 8.0), (mid.0, mid.1 + 6.0)), Node::new(b, b, b)],
+        closed: false,
+    };
+    split(&p, &line, 0.5).unwrap().map(|h| h.piece)
+}
+
+/// A waistcoat with a stand, closed up to the neck, with dividing seams from the armholes down to the hem.
+pub fn waistcoat_in_parts() -> Garment {
+    let front = piece(
+        vec![
+            node((0.0, 7.4), (0.0, 7.4), (4.6, 7.4)),
+            node((8.6, 0.0), (8.2, 4.4), (8.6, 0.0)),
+            node((19.0, 3.6), (19.0, 3.6), (16.6, 11.0)),
+            node((17.4, 19.0), (16.8, 15.0), (18.2, 24.0)),
+            node((23.4, 26.4), (20.4, 26.4), (22.9, 33.0)),
+            node((22.4, 45.0), (22.2, 40.0), (22.6, 50.0)),
+            Node::corner((24.0, 58.0)),
+            Node::corner((0.0, 60.0)),
+        ],
+        vec![],
+    );
+    let back = piece(
+        vec![
+            node((26.0, 2.0), (26.0, 2.0), (21.4, 2.0)),
+            node((18.0, -0.2), (18.8, 1.4), (18.0, -0.2)),
+            node((7.8, 3.6), (7.8, 3.6), (9.0, 10.0)),
+            node((7.0, 19.0), (8.8, 15.0), (5.4, 23.4)),
+            node((0.0, 26.4), (3.0, 26.4), (0.5, 33.0)),
+            node((1.0, 45.0), (1.2, 40.0), (0.8, 50.0)),
+            Node::corner((-0.6, 58.0)),
+            Node::corner((25.0, 58.4)),
+            node((24.6, 45.0), (24.6, 45.0), (25.6, 30.0)),
+        ],
+        vec![],
+    );
+    let shoulder = lengths(&front, &[1]);
+    let back = fitted(back, 2, (-1.0, 0.3), &[1], shoulder);
+    let side = lengths(&back, &[4, 5]);
+    let front = fitted(front, 6, (0.1, 1.0), &[4, 5], side);
+    let neck = lengths(&front, &[0]) + lengths(&back, &[0]);
+    let stand = piece(
+        vec![
+            node((0.4, -1.4), (0.4, -1.4), (7.0, 0.0)),
+            Node::corner((neck, 0.0)),
+            node((neck, 3.4), (neck, 3.4), (neck - 9.0, 3.4)),
+            node((0.0, 2.2), (7.0, 3.4), (0.0, 2.2)),
+        ],
+        vec![],
+    );
+    let stand = fitted(stand, 3, (-1.0, 0.0), &[2], neck);
+    let [a, b] = cut(front, (16.9, 17.0), (12.0, 42.0), (12.4, 59.0));
+    let [c, d] = cut(back, (7.9, 17.0), (12.4, 42.0), (11.6, 58.0));
+    let mut pieces: Vec<_> = [(a, 0), (b, 0), (c, 1), (d, 1)].into();
+    // From the centre of the front to that of the back.
+    let left = |p: &Piece| p.outline.nodes.iter().map(|n| n.p.x).fold(f64::MAX, f64::min);
+    pieces[..2].sort_by(|a, b| left(&a.0).total_cmp(&left(&b.0)));
+    pieces[2..].sort_by(|a, b| left(&a.0).total_cmp(&left(&b.0)));
+    pieces.push((stand, 3));
+    Garment {
+        name: "waistcoat in parts",
+        table: 2.0,
+        pieces,
+        sewn: vec![
+            (vec![(0, (12.0, 42.0))], vec![(1, (12.0, 42.0))]),
+            (vec![(1, (22.5, 40.0))], vec![(2, (1.0, 40.0))]),
+            (vec![(2, (12.4, 42.0))], vec![(3, (12.4, 42.0))]),
+            (vec![(0, (13.8, 1.8))], vec![(3, (13.0, 1.6))]),
+            (vec![(4, (neck / 2.0, 3.4))], vec![(0, (5.8, 6.2)), (3, (22.0, 1.9))]),
+        ],
+    }
+}
+
+/// The jacket with a round front, its facing and a sleeve in two parts.
+pub fn jacket_with_sleeve() -> Garment {
+    let mut out = jacket(true);
+    out.name = "jacket with a sleeve";
+    let [front, panel, back] = [0, 1, 2].map(|i| out.pieces[i].0.clone());
+    let [a, b] = cut(front.clone(), (17.0, 2.4), (8.6, 30.0), (9.6, 82.4));
+    let facing = if a.outline.nodes.iter().any(|n| n.p.x < 0.1) { a } else { b };
+    // The cap is a little longer than the armhole.
+    let hole = lengths(&front, &[2, 3]) + lengths(&panel, &[0]) + lengths(&back, &[2]);
+    let under = piece(
+        vec![
+            node((0.0, 13.0), (0.0, 13.0), (3.0, 18.0)),
+            node((13.0, 10.0), (10.0, 17.0), (15.0, 26.0)),
+            Node::corner((12.0, 55.0)),
+            node((3.0, 56.0), (3.0, 56.0), (-0.4, 34.0)),
+        ],
+        vec![],
+    );
+    let upper = piece(
+        vec![
+            node((0.0, 13.0), (0.0, 13.0), (3.0, 7.0)),
+            node((12.0, 0.0), (6.0, 0.0), (18.0, 0.0)),
+            node((23.0, 10.0), (20.6, 5.0), (25.0, 26.0)),
+            Node::corner((22.0, 55.0)),
+            node((3.0, 56.0), (3.0, 56.0), (-0.4, 34.0)),
+        ],
+        vec![],
+    );
+    let upper = fitted(upper, 1, (0.0, -0.5), &[0, 1], hole + 2.0 - lengths(&under, &[0]));
+    let upper = fitted(upper, 3, (0.0, 1.0), &[2], lengths(&under, &[1]));
+    let sleeve = out.pieces.len();
+    out.pieces.extend([(upper, 2), (under, 2), (facing, 3)]);
+    out.sewn.extend([
+        (vec![(sleeve, (0.6, 34.0))], vec![(sleeve + 1, (0.6, 34.0))]),
+        (vec![(sleeve, (24.0, 26.0))], vec![(sleeve + 1, (14.0, 26.0))]),
+        (vec![(sleeve, (12.0, 0.0)), (sleeve + 1, (5.0, 17.0))], vec![(0, (21.8, 20.0)), (1, (7.0, 27.0)), (2, (1.4, 12.0))]),
+        (vec![(sleeve + 2, (9.0, 6.0))], vec![(0, (9.0, 6.0))]),
+    ]);
+    out
+}
+
+/// A blouse with a wide dart in the shoulder. Its centres in front and at the back are as long as each other.
+pub fn blouse() -> Garment {
+    let front = piece(
+        vec![
+            node((0.0, 8.0), (0.0, 8.0), (4.0, 8.0)),
+            node((7.0, 1.0), (6.8, 5.0), (7.0, 1.0)),
+            Node::corner((9.8, 2.0)),
+            Node::corner((9.8, 26.0)),
+            // The dart's legs are as long as each other.
+            Node::corner((15.6, 26.0 - f64::sqrt(24.0 * 24.0 - 5.8 * 5.8))),
+            node((23.4, 8.6), (23.4, 8.6), (20.4, 13.0)),
+            node((20.6, 20.0), (20.2, 16.0), (21.0, 24.0)),
+            node((25.0, 26.0), (22.6, 26.0), (24.6, 34.0)),
+            node((24.0, 45.0), (24.0, 40.0), (24.0, 52.0)),
+            Node::corner((26.0, 64.0)),
+            Node::corner((0.0, 65.0)),
+        ],
+        vec![],
+    );
+    let back = piece(
+        vec![
+            node((25.0, 2.4), (25.0, 2.4), (21.0, 2.4)),
+            node((18.0, 0.4), (18.4, 2.0), (18.0, 0.4)),
+            node((6.0, 5.0), (6.0, 5.0), (7.4, 11.0)),
+            node((5.6, 19.0), (7.0, 15.0), (4.4, 23.0)),
+            node((0.0, 26.0), (3.0, 26.0), (0.4, 34.0)),
+            node((1.2, 45.0), (1.0, 40.0), (1.4, 52.0)),
+            Node::corner((-0.8, 64.0)),
+            Node::corner((25.0, 59.4)),
+        ],
+        vec![],
+    );
+    let back = fitted(back, 6, (0.0, 1.0), &[4, 5], lengths(&front, &[7, 8]));
+    Garment {
+        name: "blouse",
+        table: 4.0,
+        pieces: vec![(front, 0), (back, 1)],
+        sewn: vec![(vec![(0, (24.4, 36.0))], vec![(1, (0.6, 36.0))]), (vec![(0, (8.4, 1.5)), (0, (19.0, 5.6))], vec![(1, (12.0, 2.7))])],
     }
 }

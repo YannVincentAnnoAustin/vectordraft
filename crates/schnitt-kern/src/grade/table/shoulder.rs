@@ -2,9 +2,9 @@
 
 use kurbo::Vec2;
 
-use super::Sheet;
 use super::super::anatomy::{Hand, at, long};
 use super::super::follow::Yoke;
+use super::Sheet;
 use super::chain::Link;
 use super::warp::Smooth;
 use crate::shape::Line;
@@ -13,6 +13,9 @@ use crate::shape::Line;
 pub(super) const NOTCH: f64 = 0.2;
 /// Levels nearer to each other than this are one (cm).
 pub(super) const APART: f64 = 1.5;
+
+/// The shoulders of front and back differ less than this (cm).
+const ALIKE: f64 = 4.0;
 
 /// A stretch of a shoulder on one piece.
 #[derive(Clone, Debug)]
@@ -45,6 +48,10 @@ pub(super) fn chord(line: &Line, segs: &[usize]) -> Vec2 {
 }
 
 impl Shoulder {
+    pub fn pairs(&self, other: &Self) -> bool {
+        (self.total - other.total).abs() < ALIKE
+    }
+
     /// The segments of piece `i` that belong to it.
     pub fn segs(&self, i: usize) -> Vec<usize> {
         self.parts.iter().filter(|p| p.piece == i).flat_map(|p| p.segs.iter().copied()).collect()
@@ -79,12 +86,13 @@ impl Sheet<'_> {
         }
         let mut parts: Vec<(Stretch, f64)> = vec![];
         for l in links.into_iter().filter(|l| self.chain.panel != Some(l.piece)) {
-            let own = plan.roles.shoulders.iter().flat_map(|(_, all)| all).filter(|(i, _)| *i == l.piece);
+            // They are told from the armhole on.
+            let own = plan.roles.shoulders.iter().flat_map(|(_, all)| all).filter(|(i, _)| *i == l.piece).rev();
             let from_neck = l.inner(front) == Hand::Left;
             parts.extend(own.map(|(i, s)| (Stretch { piece: *i, segs: s.clone(), from_neck, before: 0.0 }, l.forward())));
         }
         for y in plan.yokes.iter().filter(|y| self.chain.is_front(y.on.0) == front) {
-            parts.push((Stretch { piece: y.piece, segs: y.shoulder.clone(), from_neck: self.from_neck(y), before: 0.0 }, self.yoke_forward(y)));
+            parts.push((Stretch { piece: y.piece, segs: y.shoulder.clone(), from_neck: self.begins_at_neck(y), before: 0.0 }, self.yoke_forward(y)));
         }
         let (mut out, mut along) = (Shoulder::default(), Vec2::ZERO);
         for (mut p, ahead) in parts {
@@ -126,11 +134,7 @@ impl Sheet<'_> {
         let ([chest, ..], [back, ..]) = (j.side, j.back_side);
         let [out, up] = j.back_notch;
         let (notch, side) = if front { (Vec2::new(-j.notch, 0.0), -chest - half) } else { (Vec2::new(out, up), back + half) };
-        let all = [
-            (0.0, Vec2::new(side, 0.0) * self.count),
-            (shoulder.height, shoulder.end),
-            (-NOTCH * self.chain.depth, notch * self.count),
-        ];
+        let all = [(0.0, Vec2::new(side, 0.0) * self.count), (shoulder.height, shoulder.end), (-NOTCH * self.chain.depth, notch * self.count)];
         let one = |of: fn(&Vec2) -> f64| Smooth::new(&all.iter().map(|(y, v)| (*y, of(v))).collect::<Vec<_>>(), APART).value(y);
         Vec2::new(one(|v| v.x), one(|v| v.y))
     }
@@ -141,14 +145,14 @@ impl Sheet<'_> {
     }
 
     /// Does the shoulder of the yoke run from the neck, in the order of its outline?
-    fn from_neck(&self, y: &Yoke) -> bool {
+    fn begins_at_neck(&self, y: &Yoke) -> bool {
         let n = self.line(y.piece).nodes.len().max(1);
         !y.armhole.as_ref().and_then(|a| a.last()).zip(y.shoulder.first()).is_some_and(|(a, s)| (a + 1) % n == *s)
     }
 
     /// 1 when forwards is to the right on the yoke. Its armhole lies forwards on a back, and backwards on a front.
     pub fn yoke_forward(&self, y: &Yoke) -> f64 {
-        let v = chord(self.line(y.piece), &y.shoulder).x * if self.from_neck(y) { 1.0 } else { -1.0 };
+        let v = chord(self.line(y.piece), &y.shoulder).x * if self.begins_at_neck(y) { 1.0 } else { -1.0 };
         if (v > 0.0) == self.chain.is_front(y.on.0) { -1.0 } else { 1.0 }
     }
 }

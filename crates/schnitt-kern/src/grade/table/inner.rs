@@ -31,7 +31,7 @@ impl Sheet<'_> {
             return None;
         }
         let front = self.chain.is_front(i);
-        let (under, waist) = self.chain.levels(i);
+        let (_, waist) = self.chain.levels(i);
         let ys = || l.nodes.iter().map(|n| n.p.y);
         let (high, low) = (ys().fold(f64::MAX, f64::min), ys().fold(f64::MIN, f64::max));
         let middle = l.nodes.iter().fold(Vec2::ZERO, |sum, n| sum + n.p.to_vec2()) / l.nodes.len().max(1) as f64;
@@ -57,7 +57,10 @@ impl Sheet<'_> {
             return Some(l.turned(Affine::translate((ahead, -self.times(up)))));
         }
         // A dart over the waist. One that ends in a pocket cut in from the side stays there with its lower end.
-        let cut = part.darts.iter().any(|d| at(line, d.mouth[0]).y > waist && at(line, d.tip).y > waist && at(line, d.tip).distance(Point::new(middle.x, low)) < 5.0);
+        let cut = part
+            .darts
+            .iter()
+            .any(|d| at(line, d.mouth[0]).y > waist && at(line, d.tip).y > waist && at(line, d.tip).distance(Point::new(middle.x, low)) < 5.0);
         let foot = if cut { 0.0 } else { j.waist_up };
         let up = |y: f64| {
             if y <= waist {
@@ -68,7 +71,6 @@ impl Sheet<'_> {
                 j.waist_up + (foot - j.waist_up) * t
             }
         };
-        let _ = under;
         let moved = |p: Point| p + Vec2::new(ahead, -self.times(up(p.y)));
         let one = |n: &Node| {
             let p = moved(n.p);
