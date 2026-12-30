@@ -170,6 +170,7 @@ pub fn tool_info(id: &str) -> Option<&'static ToolInfo> {
 const DESCRIPTIONS: &[(&str, &str)] = &[
     (crate::schnitt::turn::ID, "Cuts a pattern piece to a dart's tip and turns one part, so the dart moves there."),
     (crate::schnitt::copy::ID, "Copies the piece that the lines you pick go around, or whole pieces, onto the artboard of the next step."),
+    (crate::schnitt::step::ID, "Puts pattern pieces into another step, or copies of them with Alt held."),
     (crate::schnitt::split::ID, "Divides a pattern piece in two along a straight or a drawn line."),
     (crate::schnitt::spread::ID, "Opens a pattern piece along lines from edge to edge, or lets its parts overlap there."),
     (crate::schnitt::unfold::ID, "Mirrors a half pattern piece at its fold and makes one whole piece."),

@@ -241,3 +241,42 @@ fn a_tool_goes_on_with_the_piece_that_moved_into_the_step() {
     near(o["lengths"][0].as_f64().unwrap(), a, 1e-6);
     near(o["lengths"][1].as_f64().unwrap(), a, 1e-6);
 }
+
+/// Divided along a bent line, both seams stay measured when the bend of one becomes round, which puts that part into
+/// a step of its own, and when that is undone.
+#[test]
+fn the_seams_of_a_division_stay_known_when_a_part_goes_on_in_a_step() {
+    let mut t = with_steps();
+    let was = outline(&t, t.outline);
+    t.s.select_tool("schnittSplit", ViewInfo::default()).unwrap();
+    let edge = |x: f64, y: f64| to_pt(was.nearest(to_cm(cm(x, y))).unwrap().p);
+    t.drag(&[edge(0.0, 28.0), cm(6.0, 29.0), cm(12.0, 32.0)], Mods::default());
+    t.click(edge(24.0, 30.0));
+    let sewn = |t: &mut Sheet| {
+        t.s.overlays(ViewInfo::default());
+        t.s.tool_options()["sewn"].as_array().unwrap().clone()
+    };
+    let before = sewn(&mut t);
+    assert!(before.len() == 2 && before[0]["corners"].as_u64() > Some(0), "{before:?}");
+    t.option("schnittSplit", "do", json!("round1"));
+    let after = sewn(&mut t);
+    assert_eq!(list(&mut t).len(), 3);
+    assert_eq!(after.len(), 2, "{after:?}");
+    assert!(after[0]["length"].as_f64() < before[0]["length"].as_f64() && after[1]["length"] == before[1]["length"], "{after:?}");
+    t.run("edit.undo", json!({}));
+    let back = sewn(&mut t);
+    assert_eq!(back.len(), 2, "{back:?}");
+    near(back[0]["length"].as_f64().unwrap(), before[0]["length"].as_f64().unwrap(), 1e-6);
+}
+
+/// A step is known by the id of its artboard, also when the steps change places.
+#[test]
+fn a_step_keeps_its_id_when_it_changes_places() {
+    let mut t = with_steps();
+    t.turn("percent", 100.0);
+    let ids = |all: &[Value]| all.iter().map(|s| s["id"].as_u64().unwrap()).collect::<Vec<_>>();
+    let before = ids(&list(&mut t));
+    assert_eq!(before.len(), 2);
+    t.run("schnitt.stepSet", json!({ "step": 1, "position": 1 }));
+    assert_eq!(ids(&list(&mut t)), [before[1], before[0]]);
+}

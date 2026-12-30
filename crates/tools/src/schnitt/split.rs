@@ -442,6 +442,10 @@ impl Tool for SplitTool {
         self.sewn.made(cx, id);
     }
 
+    fn pieces_moved(&mut self, outlines: &[NodeId], by: Vec2) {
+        self.sewn.parts_moved(outlines, by / PT_PER_CM);
+    }
+
     fn deactivate(&mut self, _cx: &ToolContext) -> Vec<Action> {
         *self = Self { gap: self.gap, round: self.round, ..Self::default() };
         vec![]

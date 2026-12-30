@@ -3,8 +3,8 @@
 
 use std::cell::RefCell;
 
-use craft_geom::Point;
 use craft_geom::kurbo::{Affine, BezPath, CubicBez, ParamCurve, ParamCurveArclen};
+use craft_geom::{Point, Vec2};
 use schnitt_kern::Line;
 use schnitt_kern::measure::{Seam, place_on, seams};
 use schnitt_kern::seam::turn;
@@ -37,6 +37,8 @@ struct Side {
     /// How long it was before a corner became round.
     was: Option<f64>,
     corners: Vec<Point>,
+    /// How far the part went when it went on in another step (cm): it is there again when that is undone.
+    went: Vec2,
     path: BezPath,
     /// The seams of the outline it runs over, the first one and how many, and whether these reach
     /// beyond its start and its end.
@@ -106,7 +108,7 @@ fn look(cx: &ToolContext, outline: NodeId, ends: [Point; 2], was: Option<f64>) -
     let all = seams(&line);
     let own = Line { nodes: curves.iter().flat_map(|c| [c.p0, c.p3]).map(schnitt_kern::Node::corner).collect(), closed: false };
     let (row, over) = rows(&line, &all, &curves, &own)?;
-    Some(Side { outline, ends, length, was, corners, path: Affine::scale(PT_PER_CM) * path, row, over, all, line })
+    Some(Side { outline, ends, length, was, corners, went: Vec2::ZERO, path: Affine::scale(PT_PER_CM) * path, row, over, all, line })
 }
 
 /// The seams that `curves` run over, and whether they reach beyond the start and the end of these.
@@ -202,7 +204,11 @@ impl Sewn {
             return;
         }
         let same = state.revision.0 == cx.revision.0;
-        let now: Vec<Side> = state.sides.iter().filter(|_| same).filter_map(|s| look(cx, s.outline, s.ends, s.was)).collect();
+        let again = |s: &Side| {
+            let at = |by: Vec2| look(cx, s.outline, s.ends.map(|p| p + by), s.was);
+            at(Vec2::ZERO).map(|now| Side { went: s.went, ..now }).or_else(|| at(-s.went).map(|now| Side { went: -s.went, ..now }))
+        };
+        let now: Vec<Side> = state.sides.iter().filter(|_| same).filter_map(again).collect();
         state.there = now.len() == 2;
         if state.there {
             state.sides = now;
@@ -221,6 +227,14 @@ impl Sewn {
         self.refresh(cx);
         for s in &mut self.state.get_mut().sides {
             s.was = s.was.or(Some(s.length));
+        }
+    }
+
+    /// The parts with these outlines went on in another step, `by` (cm) away.
+    pub fn parts_moved(&mut self, outlines: &[NodeId], by: Vec2) {
+        for s in self.state.get_mut().sides.iter_mut().filter(|s| outlines.contains(&s.outline)) {
+            s.ends = s.ends.map(|p| p + by);
+            s.went = by;
         }
     }
 

@@ -31,7 +31,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Steps of the Pattern",
             [],
             None,
-            "{} the steps of the pattern in their order → {auto: whether every change makes a new step, active: the index of the active artboard, steps: [{index: its artboard's, number: from 1, name, color: [r, g, b], hidden, byHand, bounds: [x0, y0, x1, y1] pt, pieces: [{outline, name, replaced: whether a newer state took its place}]}]}",
+            "{} the steps of the pattern in their order → {auto: whether every change makes a new step, active: the index of the active artboard, steps: [{index: its artboard's, id: its artboard's for the Steps tool, number: from 1, name, color: [r, g, b], hidden, byHand, bounds: [x0, y0, x1, y1] pt, pieces: [{outline, name, replaced: whether a newer state took its place}]}]}",
             has_doc,
             list
         ),
@@ -110,7 +110,7 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
             .map(|id| json!({ "outline": id.0, "name": bridge::name_of(d, id).unwrap_or(take::UNNAMED), "replaced": steps::replaced_by(d, id).is_some() }))
             .collect();
         Some(json!({
-            "index": index, "number": n + 1, "name": board.name, "color": steps::color_of(step), "hidden": step.hidden,
+            "index": index, "id": board.id, "number": n + 1, "name": board.name, "color": steps::color_of(step), "hidden": step.hidden,
             "byHand": step.by_hand, "bounds": [r.x0, r.y0, r.x1, r.y1], "pieces": pieces,
         }))
     };
@@ -120,16 +120,7 @@ fn list(s: &mut Session, _: &Value) -> Result<Value> {
 
 /// The outlines of the pieces in the step `index`.
 pub(super) fn pieces_of(d: &Document, index: usize) -> Vec<NodeId> {
-    let mut ids = vec![];
-    for n in steps::members(d, index) {
-        n.walk(&mut |n: &Node| {
-            if n.path_data().is_some_and(|p| matches!(p.subpaths.as_slice(), [only] if only.closed)) {
-                ids.push(n.id);
-            }
-        });
-    }
-    ids.retain(|id| bridge::outline_of(d, *id) == Some(*id) && !steps::is_aside(d, *id));
-    ids
+    steps::members(d, index).into_iter().flat_map(|n| steps::pieces_in(d, n)).collect()
 }
 
 /// The objects of layers that `ids` are or lie in, once each.

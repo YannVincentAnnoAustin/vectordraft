@@ -24,6 +24,7 @@ pub mod sleeve;
 pub mod smooth;
 pub mod split;
 pub mod spread;
+pub mod step;
 pub mod steps;
 pub mod turn;
 pub mod unfold;
@@ -33,6 +34,7 @@ use crate::{Tool, ToolInfo};
 /// The pattern-cutting tools, in the order the Schnitt panel shows them.
 pub const TOOLS: &[ToolInfo] = &[
     ToolInfo { id: copy::ID, label: "Copy Out Tool", shortcut: None, icon: "dc-schnitt-copy" },
+    ToolInfo { id: step::ID, label: "Steps Tool", shortcut: None, icon: "dc-schnitt-steps" },
     ToolInfo { id: point::ID, label: "Set Point Tool", shortcut: None, icon: "dc-schnitt-point" },
     ToolInfo { id: curve::ID, label: "Curve Tool", shortcut: None, icon: "dc-schnitt-curve" },
     ToolInfo { id: turn::ID, label: "Cut and Turn Tool", shortcut: None, icon: "dc-schnitt-turn" },
@@ -84,6 +86,7 @@ pub fn create(id: &str) -> Option<Box<dyn Tool>> {
         smooth::ID => Box::new(smooth::SmoothTool::default()),
         split::ID => Box::new(split::SplitTool::default()),
         spread::ID => Box::new(spread::SpreadTool::default()),
+        step::ID => Box::new(step::StepTool::default()),
         turn::ID => Box::new(turn::TurnTool::default()),
         unfold::ID => Box::new(unfold::UnfoldTool::default()),
         id => Box::new(book::BookTool::of(id)?),

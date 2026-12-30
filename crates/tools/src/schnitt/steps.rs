@@ -81,6 +81,18 @@ pub fn members(doc: &Document, index: usize) -> Vec<&Node> {
     objects(doc).into_iter().filter(|n| board_of(doc, n) == Some(index)).collect()
 }
 
+/// The outlines of the pieces in `n`, an object of a layer, without what is no piece to work on ([`is_aside`]).
+pub fn pieces_in(doc: &Document, n: &Node) -> Vec<NodeId> {
+    let mut ids = vec![];
+    n.walk(&mut |n: &Node| {
+        if n.path_data().is_some_and(|p| matches!(p.subpaths.as_slice(), [only] if only.closed)) {
+            ids.push(n.id);
+        }
+    });
+    ids.retain(|id| bridge::outline_of(doc, *id) == Some(*id) && !is_aside(doc, *id));
+    ids
+}
+
 /// The index of the artboard at `p`. Where those of several steps lie on each other, it is the one of the
 /// nearest object there.
 pub fn board_at(doc: &Document, p: Point) -> Option<usize> {
