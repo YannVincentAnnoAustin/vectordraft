@@ -2,7 +2,7 @@
 
 use kurbo::{Affine, Point, Vec2};
 
-use super::super::jacket::body::waist;
+use super::super::jacket::body::{half, waist};
 use super::half::{Half, image, mirrored};
 use crate::book::clicks::{seam_of, within};
 use crate::book::darts::shared::{Base, Res, on_cloth};
@@ -264,7 +264,8 @@ pub fn run_crossed(w: &Work<'_>) -> Res<Outcome> {
     let mut out = Outcome::default();
     let axis = straight(Point::new(0.0, -60.0), Point::new(0.0, 120.0));
     if w.all(1).is_empty() {
-        let h = Half::of(w, 0, Role::Armhole).map_err(|_| LOW)?;
+        half(w, 0, Role::Armhole).map_err(|_| LOW)?;
+        let h = Half::of(w, 0, Role::Armhole)?;
         let b = Back { neck: h.run(Role::Neck), shoulder: h.shoulder()?, top: None, hole: h.run(Role::Armhole) };
         let (line, _, arms, bow) = crossed(&b, w)?;
         let mut part = h.part(NAME, &line, None, &[Affine::IDENTITY, mirrored(0.0)]);

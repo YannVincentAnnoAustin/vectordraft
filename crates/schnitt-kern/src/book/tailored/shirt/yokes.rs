@@ -105,14 +105,15 @@ fn one(w: &Work<'_>, taken: &Taken, out: &mut Outcome) -> Res<bool> {
             }
         }
     }
-    let count = if front { 2 } else { 1 };
+    // A back whose centre is straight is cut on the fold.
+    let fold = !front && long(&centre) - start(&centre).distance(end(&centre)) < 0.01;
     let grain = t.to.inverse() * (Point::ZERO - leaves(&centre)) - t.to.inverse() * Point::ZERO;
     for p in &mut parts {
         p.count = 2;
         p.grain = Some((crate::book::clicks::within(&p.outline), grain));
     }
     if let Some(p) = parts.first_mut() {
-        (p.count, p.fold) = (count, false);
+        (p.count, p.fold) = (if fold { 1 } else { 2 }, fold);
     }
     let labels = if front {
         ["Outer yoke seam of the front", "Inner yoke seam of the front"]
