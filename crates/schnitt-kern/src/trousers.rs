@@ -19,8 +19,12 @@ pub mod leggings;
 pub mod legs;
 pub mod opened;
 pub mod overall;
-mod run;
+pub(crate) mod run;
+pub mod seat;
+pub mod side;
 pub mod special;
+pub(crate) mod strip;
+mod turned;
 pub mod waist;
 pub mod yoke;
 
@@ -69,6 +73,8 @@ pub enum TrouserError {
     NoWaist,
     #[error("The dart is too small for this much")]
     DartGone,
+    #[error("The cut must run below the point of the dart")]
+    CutHigh,
 }
 
 /// A line on the piece, and the one it comes from.
@@ -217,15 +223,7 @@ impl Leg {
     }
 
     fn closed(&self) -> Run {
-        let all = [&self.waist, &self.centre, &self.inseam, &self.hem, &self.side];
-        let mut out = all.into_iter().fold(Run::default(), |a, r| a.then(r.clone()));
-        if let Some(last) = out.line.nodes.pop()
-            && let Some(first) = out.line.nodes.first_mut()
-        {
-            first.h_in = if last.h_in == last.p { first.p } else { first.p + (last.h_in - last.p) };
-        }
-        out.line.closed = true;
-        out
+        Run::ring([&self.waist, &self.centre, &self.inseam, &self.hem, &self.side].map(Run::clone))
     }
 
     /// The piece on the page. What did not change is exactly as it was.

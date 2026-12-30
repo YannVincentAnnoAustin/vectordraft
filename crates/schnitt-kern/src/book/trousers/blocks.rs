@@ -7,7 +7,7 @@ use super::{Made, kind, part, percent, tell};
 use crate::measure::seams;
 use crate::shape::{Line, Piece};
 use crate::trousers::draft::{self, Body, Rules, block};
-use crate::trousers::leggings::{Leggings, leggings};
+use crate::trousers::leggings::{Figure, Leggings, leggings};
 use crate::trousers::legs::Pair;
 use crate::trousers::{Leg, TrouserError};
 
@@ -111,12 +111,14 @@ pub(super) fn kinds() -> Vec<Kind> {
         "Front and back in one piece without a side seam, smaller than the body by what the cloth stretches.",
         vec![],
         vec![
-            Field::cm("hip", "Hip", 100.0, 60.0, 180.0),
-            Field::cm("calf", "Calf", 35.0, 20.0, 60.0),
-            Field::cm("ankle", "Ankle with the Heel", 24.0, 15.0, 45.0),
+            Field::choice("figure", "Waist", &[("regular", "Regular"), ("belly", "Over a Belly"), ("under", "Under the Belly")]),
+            Field::cm("waist", "Waist at the Upper Edge", 124.0, 60.0, 200.0).with("figure", 1),
+            Field::cm("hip", "Hip", 100.0, 60.0, 180.0).starting("figure", &[100.0, 122.0, 122.0]),
+            Field::cm("calf", "Calf", 35.0, 20.0, 60.0).starting("figure", &[35.0, 42.5, 42.5]),
+            Field::cm("ankle", "Ankle with the Heel", 24.0, 15.0, 45.0).starting("figure", &[24.0, 28.3, 28.3]),
             Field::cm("side", "Waist to Sole at the Side", 106.0, 60.0, 135.0),
-            Field::cm("rise", "Waist to Crotch", 26.5, 15.0, 45.0),
-            percent("stretch", "Smaller for the Stretch by", 20.0),
+            Field::cm("rise", "Waist to Crotch", 26.5, 15.0, 45.0).starting("figure", &[26.5, 28.5, 28.5]),
+            percent("stretch", "Smaller for the Stretch by", 20.0).starting("figure", &[20.0, 15.0, 15.0]),
             Field::cm("shorter", "Hem Above the Sole by", 7.0, 0.0, 75.0),
             Field::cm("elastic", "Casing for the Elastic", 2.5, 0.0, 8.0),
         ],
@@ -189,6 +191,11 @@ fn tights(w: &Work<'_>) -> Result<Outcome, TrouserError> {
         stretch: w.get("stretch") / 100.0,
         shorter: w.get("shorter"),
         elastic: w.get("elastic"),
+        figure: match w.count("figure") {
+            0 => Figure::Regular,
+            1 => Figure::Belly(w.get("waist")),
+            _ => Figure::Under,
+        },
     };
     let d = leggings(&m)?;
     let mut out = Outcome::default();
@@ -197,6 +204,9 @@ fn tights(w: &Work<'_>) -> Result<Outcome, TrouserError> {
     out.say("Centre seam, front", d.centres[0], Unit::Cm);
     out.say("Centre seam, back", d.centres[1], Unit::Cm);
     out.say("Width at the hip", d.widths[0], Unit::Cm);
+    if m.figure != Figure::Regular {
+        out.say("Upper edge of one leg", d.waist.length(), Unit::Cm);
+    }
     out.say("Leg at the knee", d.widths[1], Unit::Cm);
     out.say("Leg at the hem", d.widths[2], Unit::Cm);
     let mut p = part("Leggings", d.outline.line, Point::new(0.0, d.crotch + 0.3 * m.side));

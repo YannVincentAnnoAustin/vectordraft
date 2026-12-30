@@ -2,9 +2,10 @@
 //! seams lie. Front and back are changed together, so that their seams stay as long beside each other
 //! as they were.
 
-use kurbo::{ParamCurve, Vec2};
+use kurbo::{ParamCurve, Point, Vec2};
 
 use super::run::{Run, pt, unit};
+use super::turned::{as_long, on_circle};
 use super::{Leg, TrouserError, even_hems, hem, lengths, set_hem};
 
 const UP: Vec2 = Vec2::new(0.0, -1.0);
@@ -178,8 +179,8 @@ impl Pair {
     }
 
     /// Legs that are taken in at the knee and flare from there to the hem, by so much at each seam. The
-    /// flare begins `above` the knee.
-    pub fn flared(mut self, taken: f64, out: f64, above: f64) -> Result<Self, TrouserError> {
+    /// flare begins `above` the knee. With `even` the corners of the hem move on circles, and each seam stays as long.
+    pub fn flared(mut self, taken: f64, out: f64, above: f64, even: bool) -> Result<Self, TrouserError> {
         let before = self.before();
         for leg in self.both() {
             let (seat, y) = (leg.seat(), leg.hem_height());
@@ -189,8 +190,27 @@ impl Pair {
             if b.x - a.x - 2.0 * taken < 3.0 {
                 return Err(TrouserError::NoRoom);
             }
-            side_to(leg, seat, Way { knee: Some((a.x + taken, knee)), hem: (ends[0], y), square: 0.0, round: true })?;
-            inseam_to(leg, Way { knee: Some((b.x - taken, knee)), hem: (ends[1], y), square: 0.0, round: true });
+            let way = |x: f64, hem: (f64, f64)| Way { knee: Some((x, knee)), hem, square: 0.0, round: true };
+            let mut corners = ends.map(|x| (x, y));
+            if even {
+                let was = leg.clone();
+                let side = |p: Point| {
+                    let mut l = was.clone();
+                    side_to(&mut l, seat, way(a.x + taken, (p.x, p.y))).ok().map(|()| l.side)
+                };
+                let inner = |p: Point| {
+                    let mut l = was.clone();
+                    inseam_to(&mut l, way(b.x - taken, (p.x, p.y)));
+                    Some(l.inseam)
+                };
+                let (k, m) = (pt(a.x + taken, knee), pt(b.x - taken, knee));
+                let one = as_long(k, on_circle(k, was.side.start(), -out), was.side.length(), side);
+                let two = as_long(m, on_circle(m, was.inseam.end(), out), was.inseam.length(), inner);
+                let (Some(one), Some(two)) = (one, two) else { return Err(TrouserError::NoRoom) };
+                corners = [(one.x, one.y), (two.x, two.y)];
+            }
+            side_to(leg, seat, way(a.x + taken, corners[0]))?;
+            inseam_to(leg, way(b.x - taken, corners[1]));
         }
         self.done(before, true)
     }

@@ -40,11 +40,15 @@ fn laid(p: &Piece, (by, against): Lie) -> Piece {
 fn clicked(k: &Kind, lie: Lie, change: impl Fn(Piece) -> Piece) -> Input {
     let legs = [(front_trousers(), (16.0, 26.5), (10.5, 104.0)), (back_trousers(), (21.0, 27.3), (12.0, 104.0))];
     let bodies = [front(), back()].map(|p| (p, (22.0, 43.0), (0.0, 43.0)));
-    let first = usize::from(k.asks.first().is_some_and(|a| a.label.contains("back")));
+    let shoulders = [back(), front()].map(|p| (p, (7.0, 0.0), (19.0, 4.0)));
+    let straps = k.asks.first().is_some_and(|a| a.label.starts_with("Shoulder"));
+    let first = usize::from(!straps && k.asks.first().is_some_and(|a| a.label.contains("back")));
     let all: Vec<(Piece, usize)> = legs
         .into_iter()
         .map(|(p, a, b)| (change(p), a, b))
         .chain(bodies)
+        .filter(|_| !straps)
+        .chain(straps.then_some(shoulders).into_iter().flatten())
         .skip(first)
         .take(k.asks.len())
         .map(|(p, a, b)| {
@@ -110,10 +114,12 @@ impl Low for Line {
 fn whole(key: &str, o: &Outcome, input: &Input) {
     assert!(!o.changes.is_empty() || !o.parts.is_empty(), "{key}");
     for c in &o.changes {
-        let line = c.outline.as_ref().unwrap();
         let old = &input.pieces[c.piece].piece;
+        // Without an outline of its own the piece only gets lines.
+        assert!(c.outline.is_some() || !c.lines.is_empty() || !c.notches.is_empty(), "{key}");
+        let line = c.outline.as_ref().unwrap_or(&old.outline);
         assert!(line.closed && !crosses_itself(line), "{key}");
-        assert_eq!(c.segments.len(), line.segments(), "{key}");
+        assert_eq!(c.segments.len(), if c.outline.is_some() { line.segments() } else { 0 }, "{key}");
         assert!(c.segments.iter().flatten().all(|s| *s < old.outline.segments()), "{key}");
         assert!(line.nodes.iter().all(|n| n.p.is_finite()), "{key}");
         let short = seams(line).iter().map(|s| s.length).fold(f64::INFINITY, f64::min);
@@ -143,7 +149,7 @@ fn every_kind_works_with_its_start_values_however_the_pieces_lie() {
                 assert!((a.value - b.value).abs() < NEAR, "{} {}: {} {}", k.key, a.label, a.value, b.value);
             }
             for (a, b) in first.changes.iter().zip(&o.changes) {
-                let area = |c: &Change| c.outline.as_ref().unwrap().signed_area().abs();
+                let area = |c: &Change| c.outline.as_ref().map_or(0.0, |l| l.signed_area().abs());
                 assert!((area(a) - area(b)).abs() < 0.01, "{}", k.key);
             }
         }
@@ -372,7 +378,8 @@ fn every_kind_works_on_the_blocks_from_measures() {
             assert_eq!(all.len(), 1, "{base}");
             all[0]
         };
-        for k in group().kinds.iter().filter(|k| !k.asks.is_empty()) {
+        // Straps are made from a bodice alone.
+        for k in group().kinds.iter().filter(|k| k.asks.first().is_some_and(|a| !a.label.starts_with("Shoulder"))) {
             let first = usize::from(k.asks[0].label.contains("back"));
             let bodies = [front(), back()];
             let of = |i: usize| {
@@ -383,7 +390,8 @@ fn every_kind_works_on_the_blocks_from_measures() {
             let input = input(&refs);
             match work(k.key, &[], &input) {
                 Ok(o) => whole(&format!("{} on {base}", k.key), &o, &input),
-                // No dart to take away, or no knee.
+                // No dart to take away, no knee, or a leg too short for a pocket down to it.
+                Err(_) if base == "blockShort" && ["hemPleats", "foldPocket", "sideInset"].contains(&k.key) => {}
                 Err(e) => assert!(["noDart", "flared", "legLength"].contains(&k.key), "{} on {base}: {e}", k.key),
             }
         }

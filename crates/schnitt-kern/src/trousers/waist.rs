@@ -180,7 +180,7 @@ impl Leg {
     }
 
     /// One waistline in place of all of it, square to the centre and to the side.
-    fn smooth_waist(&mut self) {
+    pub(super) fn smooth_waist(&mut self) {
         let (a, b) = (self.side.end(), self.centre.start());
         let level = unit(b - a);
         let (side, centre) = (self.side.into_end(), self.centre.out());
@@ -339,16 +339,18 @@ pub(crate) fn restored(leg: &mut Leg, waist: &Waist, extra: f64, at_side: f64, w
     Ok(())
 }
 
-/// Raise the waist by `up` as a band cut in one with the piece: the side goes straight up, out by `out`, the centre goes on as it
-/// runs, and the darts go on to the upper edge, where they are `narrower`. Returns the old waistline and the
-/// length of the upper edge with the darts closed.
-pub fn raised(leg: &mut Leg, up: f64, out: f64, narrower: f64, square: bool) -> Result<(Vec<Line>, f64), TrouserError> {
-    let waist = leg.parts_of_waist();
+/// The upper edge of a band cut on above the waist: a seam for each one of the waist, and the darts with their
+/// ends up there, before and behind each.
+type Raised = (Vec<Run>, Vec<(Point, Dart, Point)>);
+
+/// The edge `up` above `waist`: the side goes straight up, out by `out`, the centre goes on as it runs or square to
+/// the waist, and the darts are `narrower` up there.
+pub(crate) fn above(leg: &Leg, waist: &Waist, up: f64, out: f64, narrower: f64, square: bool) -> Raised {
     let (s, c) = (leg.side.end(), leg.centre.start());
     let side = s + Vec2::new(-out, -(up * up - out * out).max(0.0).sqrt());
-    let above = |r: &Run| up * Vec2::new(r.into_end().y, -r.into_end().x);
+    let over = |r: &Run| up * Vec2::new(r.into_end().y, -r.into_end().x);
     let on = match waist.seams.last() {
-        Some(last) if square => above(last),
+        Some(last) if square => over(last),
         _ => -up * leg.centre.out(),
     };
     let centre = c + on;
@@ -363,7 +365,19 @@ pub fn raised(leg: &mut Leg, up: f64, out: f64, narrower: f64, square: bool) -> 
         ends.extend([a, b]);
     }
     ends.push(centre);
-    let seams: Vec<Run> = ends.chunks(2).zip(&waist.seams).map(|(p, old)| if let [a, b] = p { old.fitted(*a, *b) } else { old.clone() }).collect();
+    let seams = ends.chunks(2).zip(&waist.seams).map(|(p, old)| if let [a, b] = p { old.fitted(*a, *b) } else { old.clone() }).collect();
+    (seams, darts)
+}
+
+/// Raise the waist by `up` as a band cut in one with the piece: the side goes straight up, out by `out`, the centre goes on as it
+/// runs, and the darts go on to the upper edge, where they are `narrower`. Returns the old waistline and the
+/// length of the upper edge with the darts closed.
+pub fn raised(leg: &mut Leg, up: f64, out: f64, narrower: f64, square: bool) -> Result<(Vec<Line>, f64), TrouserError> {
+    let waist = leg.parts_of_waist();
+    let (s, c) = (leg.side.end(), leg.centre.start());
+    let (seams, darts) = above(leg, &waist, up, out, narrower, square);
+    let side = seams.first().map_or(s, Run::start);
+    let centre = seams.last().map_or(c, Run::end);
     let legs = leg.dart_legs();
     let mut edge = Run::default();
     for (i, seam) in seams.iter().enumerate() {

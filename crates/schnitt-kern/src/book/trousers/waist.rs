@@ -6,8 +6,9 @@ use super::super::{Change, Drawn, Field, Inner, Kind, Look, Outcome, Part, Unit,
 use super::{BACK, FRONT, Made, both, change, drawn, kind, leg, pair, percent};
 use crate::pleats::{self, Hand, Pleat, lay};
 use crate::shape::Piece;
+use crate::trousers::legs::Pair;
 use crate::trousers::waist::{Lowered, raised};
-use crate::trousers::yoke::yoke;
+use crate::trousers::yoke::{Cut, yoke};
 use crate::trousers::{Leg, TrouserError};
 
 const CHAPTER: &str = "Waist and Waistband";
@@ -34,8 +35,9 @@ pub(super) fn kinds() -> Vec<Kind> {
             "The dart in front goes; its width is taken off at the centre, which gets slanted, and at the side.",
             vec![FRONT, BACK],
             vec![
-                percent("centre", "Taken Off at the Centre Front", 60.0),
-                Field::tick("back", "Take In the Back as Well and Make Its Dart Smaller", false),
+                Field::choice("how", "Seams", &[("top", "Move Only Their Upper Ends"), ("knee", "Turn as a Whole from the Knee")]),
+                percent("centre", "Taken Off at the Centre Front", 60.0).with("how", 0),
+                Field::tick("back", "Take In the Back as Well and Make Its Dart Smaller", false).with("how", 0),
             ],
         ),
         of(
@@ -54,7 +56,12 @@ pub(super) fn kinds() -> Vec<Kind> {
             "Yoke Behind",
             "A yoke as on jeans: its dart is closed, and what is left of it below is taken off at the side.",
             vec![BACK],
-            vec![Field::cm("side", "Height at the Side", 4.0, 1.0, 15.0), Field::cm("centre", "Height at the Centre Back", 7.0, 1.0, 20.0)],
+            vec![
+                Field::cm("side", "Height at the Side", 4.0, 1.0, 15.0),
+                Field::cm("centre", "Height at the Centre Back", 7.0, 1.0, 20.0),
+                Field::cm("bow", "Lower Edge Curved Up by", 0.0, 0.0, 4.0),
+                percent("share", "Rest of the Dart Taken Off at the Centre", 0.0),
+            ],
         ),
         of(
             "pleats",
@@ -69,6 +76,8 @@ pub(super) fn kinds() -> Vec<Kind> {
                 Field::tick("dart", "The Dart Becomes a Pleat", true),
                 Field::choice("hem", "Below", &[("narrow", "Running Out to the Hem"), ("parallel", "As Wide Down to the Hem")]),
                 Field::choice("way", "Pleats Lie to", &[("side", "The Side"), ("centre", "The Centre")]),
+                Field::cm("beside", "First Pleat Beside the Crease by", 0.0, 0.0, 12.0),
+                Field::cm("stitched", "Stitched Down for", 0.0, 0.0, 60.0),
             ],
         ),
     ]
@@ -77,6 +86,7 @@ pub(super) fn kinds() -> Vec<Kind> {
 pub(super) fn run(w: &Work<'_>) -> Made {
     let made = match w.kind.key {
         "hipster" => lowered(w, w.get("lower")),
+        "noDart" if w.count("how") == 1 => from_knee(w),
         "noDart" => lowered(w, 0.0),
         "highWaist" => high(w),
         "yoke" => with_yoke(w),
@@ -110,6 +120,21 @@ fn lowered(w: &Work<'_>, by: f64) -> Result<Outcome, TrouserError> {
     Ok(out)
 }
 
+/// The front's dart goes into all the long seams, turned about the knee, and a quarter of it into the back.
+fn from_knee(w: &Work<'_>) -> Result<Outcome, TrouserError> {
+    let (pieces, before) = pair(w)?;
+    let now = before.clone().dart_into_seams()?;
+    let [old, new] = [&before, &now].map(|p| [p.front.waist_width(), p.back.waist_width()]);
+    let hip = |p: &Pair| p.wide(Leg::seat);
+    let hips = [hip(&before), hip(&now)];
+    let mut out = both(w, pieces, &before, now);
+    waists(&mut out, old, new);
+    out.say("Hip before, front and back", hips[0], Unit::Cm);
+    out.say("Hip, front and back", hips[1], Unit::Cm);
+    out.notes.push("The hip gets narrower too: compare it with the body and its ease");
+    Ok(out)
+}
+
 fn high(w: &Work<'_>) -> Result<Outcome, TrouserError> {
     let (pieces, before) = pair(w)?;
     let mut now = before.clone();
@@ -131,7 +156,7 @@ fn high(w: &Work<'_>) -> Result<Outcome, TrouserError> {
 fn with_yoke(w: &Work<'_>) -> Result<Outcome, TrouserError> {
     let (piece, before) = leg(w, 0)?;
     let mut now = before.clone();
-    let made = yoke(&mut now, w.get("side"), w.get("centre"))?;
+    let made = yoke(&mut now, Cut { side: w.get("side"), centre: w.get("centre"), bow: w.get("bow"), at_centre: w.get("share") / 100.0 })?;
     let (outline, from) = made.on_page(&before);
     let mut out = Outcome::default();
     out.say("Lower edge of the yoke", made.seam[0], Unit::Cm);
@@ -140,7 +165,10 @@ fn with_yoke(w: &Work<'_>) -> Result<Outcome, TrouserError> {
     out.say("Upper edge of the yoke", made.waist, Unit::Cm);
     out.say("Side seam before", before.side.length(), Unit::Cm);
     out.say("Side seam of back and yoke", now.side.length() + w.get("side"), Unit::Cm);
-    out.say("Taken off at the side", made.taken, Unit::Cm);
+    out.say("Taken off at the side", made.taken[0], Unit::Cm);
+    if made.taken[1] != 0.0 {
+        out.say("Taken off at the centre", made.taken[1], Unit::Cm);
+    }
     if !before.darts().is_empty() {
         out.notes.push("The dart is closed in the yoke: even out its two long edges");
     }
@@ -170,7 +198,11 @@ fn pleated(w: &Work<'_>) -> Result<Outcome, TrouserError> {
     let lines = count - usize::from(w.on("dart") && found.is_some() && count > 1);
     // On the side of the crease they lie one beside the other, and the dart comes after them.
     let step = w.get("space");
-    before.dart_aside(-step * lines as f64).map_err(|_| TrouserError::PleatRoom)?;
+    let beside = w.get("beside");
+    // Pleats that are moved off the crease leave a dart that stays a dart where it is.
+    if beside < 0.05 || w.on("dart") {
+        before.dart_aside(-beside - step * lines as f64).map_err(|_| TrouserError::PleatRoom)?;
+    }
     let dart = before.darts().pop().filter(|_| lines < count);
     let (home, given) = (before.home(), before.write());
     let page = Piece { outline: given.outline, inner: given.inner.iter().map(|i| i.line.clone()).collect() };
@@ -179,11 +211,12 @@ fn pleated(w: &Work<'_>) -> Result<Outcome, TrouserError> {
     let kind = pleats::Kind::OneWay { under: if to_side == (home.determinant() < 0.0) { Hand::Right } else { Hand::Left } };
     let mut pleats = vec![];
     for k in 0..lines {
-        let (top, low) = course(&before, -step * k as f64).ok_or(TrouserError::PleatRoom)?;
+        let (top, low) = course(&before, -beside - step * k as f64).ok_or(TrouserError::PleatRoom)?;
         let deep = if k == 0 { w.get("deep") } else { w.get("next") };
         pleats.push(Pleat::new(home * top, home * low, kind, [deep, if parallel { deep } else { 0.0 }]));
     }
     pleats.extend(dart.map(|d| Pleat::of_dart(home * d.a.midpoint(d.b), kind)));
+    pleats.iter_mut().for_each(|p| p.stitched = w.get("stitched"));
     let hold = home * Point::new(before.centre.start().x - 1.0, before.seat());
     let made = lay(&page, &pleats, Some(hold), REACH).map_err(|_| TrouserError::PleatRoom)?;
     let opened: f64 = pleats.iter().map(|p| p.depth[1]).sum();
@@ -200,12 +233,17 @@ fn pleated(w: &Work<'_>) -> Result<Outcome, TrouserError> {
     c.inner = Some(made.inner.into_iter().filter_map(inner).collect());
     c.moved = made.parts.iter().map(|(l, by)| (l.turned(*by), *by)).collect();
     for p in made.pleats {
-        c.lines.extend(p.marks.into_iter().map(|(_, line)| Drawn { line, name: "Falte", look: Look::Fold }));
+        c.lines.extend(p.marks.into_iter().map(|(mark, line)| match mark {
+            pleats::Mark::Stitch => Drawn { line, name: "Steppnaht", look: Look::Help },
+            _ => Drawn { line, name: "Falte", look: Look::Fold },
+        }));
         c.lines.extend(p.arrows.into_iter().map(|line| Drawn { line, name: "Faltenrichtung", look: Look::Arrow }));
         c.notches.extend(p.notches);
     }
     out.changes = vec![c];
-    out.notes.push("The new crease and the grain lie in the middle of the opened width at the crease");
+    if beside < 0.05 {
+        out.notes.push("The new crease and the grain lie in the middle of the opened width at the crease");
+    }
     out.notes.push("Lay the pleats before you cut the upper edge");
     Ok(out)
 }
