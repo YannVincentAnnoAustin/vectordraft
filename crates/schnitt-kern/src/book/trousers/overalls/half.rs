@@ -163,7 +163,11 @@ impl<'a> Half<'a> {
             // The farthest place of a leg from the line between the tips.
             let widest = |l: &Line| {
                 let l = l.turned(self.to);
-                l.nodes.iter().map(|n| n.p).max_by(|p, q| axis.cross(*p - up).abs().total_cmp(&axis.cross(*q - up).abs()))
+                let far = |p: Point| axis.cross(p - up).abs();
+                let most = l.nodes.iter().map(|n| far(n.p)).fold(0.0, f64::max);
+                // With more length at the waist two points are as far out: the waist is between them.
+                let all: Vec<Point> = l.nodes.iter().map(|n| n.p).filter(|p| far(*p) > 0.9 * most).collect();
+                Some(all.first()?.midpoint(*all.last()?))
             };
             let [one, two] = &d.legs;
             let mut at = [widest(one)?, widest(two)?];

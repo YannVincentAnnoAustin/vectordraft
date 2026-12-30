@@ -123,3 +123,13 @@ pub fn sleeve() -> (Bit, Point, Point) {
 pub fn pullover() -> Bit {
     bit(super::bodies::front())
 }
+
+/// The front and the back of a bodice with a dart at the waist: cut out of the front, drawn on the back.
+pub fn bodices() -> [Bit; 2] {
+    let (mut front, mut back) = (super::bodies::front(), super::bodies::back());
+    let dart = [(10.6, 43.0), (9.0, 20.0), (7.4, 43.0)].map(Node::corner);
+    let at = front.outline.nodes.len() - 1;
+    front.outline.nodes.splice(at..at, dart);
+    back.inner.push(Line::polyline([(8.0, 43.0), (9.5, 24.0), (11.0, 43.0)]));
+    [front, back].map(bit)
+}

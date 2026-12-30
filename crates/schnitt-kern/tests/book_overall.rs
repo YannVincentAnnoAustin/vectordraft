@@ -24,6 +24,8 @@ fn cases() -> Vec<Case> {
     let deep = after(&case("vFront", &[], &[&front], &[&[NECK]]));
     let (arm, cap, hem) = sleeve();
     let [cap, hem] = [cap, hem].map(|p| (p.x, p.y));
+    let [top, behind] = bodices();
+    let waists: &[&[Click]] = &[&INNER[..1], &INNER[1..], &[(2, (3.0, 43.0))], &[(3, (3.0, 43.0))]];
     let both: &[&[Click]] = &[&INNER[..1], &INNER[1..]];
     vec![
         case("zipOff", &[], &[&f, &b], both),
@@ -38,6 +40,9 @@ fn cases() -> Vec<Case> {
         case("vFront", &[("sideLow", -6.0), ("strapFrom", 3.0)], &[&front], &[&[NECK]]),
         case("sidePanel", &[], &[&front, &back], &[&SIDES[..1], &SIDES[1..]]),
         case("lengthSeam", &[], &[&front, &back], &[&[NECK], &[NECK_BACK]]),
+        case("overall", &[("wear", 1.0)], &[&f, &b, &top, &behind], waists),
+        case("overall", &[("wear", 3.0)], &[&f, &b, &top, &behind], waists),
+        case("dungarees", &[("bibForm", 1.0)], &[&f, &b], both),
         case("bentElbow", &[], &[&arm], &[&[(0, cap)]]),
         case("bentElbow", &[("across", 0.0), ("more", 2.0)], &[&arm], &[&[(0, cap)]]),
         case("thumbCuff", &[], &[&arm], &[&[(0, hem)]]),
@@ -279,4 +284,38 @@ fn a_wrong_click_is_told() {
     assert!(wrong(case("sidePanel", &[], &[&front], &[&[NECK]])).contains("side seam"));
     let [f, b] = legs();
     assert!(wrong(case("lengthSeam", &[], &[&f, &b], &[&[(0, (-6.0, 0.2))], &[(1, (-6.0, -1.0))]])).contains("overall"));
+}
+
+#[test]
+fn the_darts_of_bodice_and_trousers_become_one() {
+    let ([f, b], [top, behind]) = (legs(), bodices());
+    let clicks: &[&[Click]] = &[&INNER[..1], &INNER[1..], &[(2, (3.0, 43.0))], &[(3, (3.0, 43.0))]];
+    for wear in 1..4 {
+        let o = made(&case("overall", &[("wear", f64::from(wear))], &[&f, &b, &top, &behind], clicks));
+        // Behind the straight way may be longer already, and then it says so.
+        let more = seam(&b.piece.outline, (-13.0, 80.0)) - seam(&f.piece.outline, (-11.5, 80.0));
+        let off = say(&o, "Side seam, back") - say(&o, "Side seam, front") - more;
+        assert!(off.abs() < NEAR || (off < 1.0 && o.notes.iter().any(|n| n.contains("even them out"))), "{wear}: {off}");
+        for p in &o.parts {
+            let piece = Piece { outline: p.outline.clone(), inner: p.lines.iter().map(|d| d.line.clone()).collect() };
+            assert_eq!(schnitt_kern::split::darts(&piece).iter().filter(|d| d.other.is_some()).count(), 1, "{}", p.name);
+        }
+        // What comes out goes into the function for the V in front, too.
+        let whole = bit(Piece { outline: o.parts[0].outline.clone(), inner: o.parts[0].lines.iter().map(|d| d.line.clone()).collect() });
+        let neck = whole.piece.outline.nodes.iter().min_by(|a, b| a.p.y.total_cmp(&b.p.y)).unwrap().p;
+        assert!(tried(&case("vFront", &[], &[&whole], &[&[(0, (neck.x + 0.3, neck.y + 1.0))]]), ways()[0]).is_err_and(|e| e.contains("bust")));
+    }
+}
+
+#[test]
+fn the_band_fits_the_bib_and_the_waist() {
+    let o = on_legs("dungarees", &[("bibForm", 1.0)]);
+    for (bib, band, waist) in [("Latz vorne", "Bund vorne", "Waist, front"), ("Latz hinten", "Bund hinten", "Waist, back")] {
+        let foot = |p: &Part, low: bool| {
+            let b = kurbo::Shape::bounding_box(&p.outline.to_path());
+            seam(&p.outline, (b.center().x, if low { b.y1 } else { b.y0 }))
+        };
+        near(foot(part(&o, bib), true), foot(part(&o, band), false));
+        near(foot(part(&o, band), true), say(&o, waist));
+    }
 }

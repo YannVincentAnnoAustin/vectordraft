@@ -406,8 +406,8 @@ fn every_kind_works_on_the_blocks_from_measures() {
             let input = input(&refs);
             match work(k.key, &[], &input) {
                 Ok(o) => whole(&format!("{} on {base}", k.key), &o, &input),
-                // Shorts have no knee, and no leg below a zip.
-                Err(_) if ["zipOff", "bentKnee"].contains(&k.key) && base == "blockShort" => {}
+                // Shorts have no knee, no leg below a zip and no room for a high turn-up.
+                Err(_) if ["zipOff", "bentKnee", "openTurnUp"].contains(&k.key) && base == "blockShort" => {}
                 // No dart to take away, or no knee.
                 Err(e) => assert!(["noDart", "flared", "legLength"].contains(&k.key), "{} on {base}: {e}", k.key),
             }
