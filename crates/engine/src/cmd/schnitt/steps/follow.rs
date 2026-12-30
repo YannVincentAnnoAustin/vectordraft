@@ -14,7 +14,7 @@ use vectorcraft_tools::schnitt::book::read;
 use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM};
 use vectorcraft_tools::schnitt::steps::{self, REPLACED};
 
-use super::super::{HAIR, layout, take};
+use super::super::{HAIR, cloth, layout, take};
 use crate::Result;
 
 /// Between two steps, and between what is added to a step and what is in it (cm).
@@ -182,14 +182,55 @@ pub(crate) fn open(d: &mut Document) {
     if is_pattern(d) && !has_steps(d) {
         let old = d.clone();
         adopt(d, &old);
+        link(d);
         settle(d);
+    }
+}
+
+/// Pages were copies of the one before: a piece counts as the older state of the next one with its name, or, without a
+/// name, of the one that lies at the same place of the next page in the same shape.
+fn link(d: &mut Document) {
+    struct Old {
+        outline: NodeId,
+        name: Option<String>,
+        /// On its page (cm).
+        line: Line,
+    }
+    let name = |id| bridge::name_of(d, id).filter(|n| !n.is_empty() && *n != take::UNNAMED).map(str::to_owned);
+    let page = |(i, _): (usize, Step)| {
+        let from = d.artboards.get(i).map(|a| -a.rect.origin().to_vec2() / PT_PER_CM).unwrap_or_default();
+        let one = |f: Found| Old { outline: f.outline, name: name(f.outline), line: f.piece.outline.turned(Affine::translate(from)) };
+        pieces(d, &steps::members(d, i)).into_iter().map(one).collect::<Vec<_>>()
+    };
+    let pages: Vec<Vec<Old>> = steps::steps(d).map(page).collect();
+    let only = |page: &[Old], name: &str| {
+        let mut same = page.iter().filter(|o| o.name.as_deref() == Some(name));
+        same.next().filter(|_| same.next().is_none()).map(|o| o.outline)
+    };
+    let mut links = vec![];
+    for (i, page) in pages.iter().enumerate() {
+        for old in page {
+            let next = match &old.name {
+                Some(name) => only(page, name).and_then(|_| pages.iter().skip(i + 1).find_map(|p| only(p, name))),
+                None => pages.get(i + 1).and_then(|p| {
+                    let there = |o: &&Old| o.name.is_none() && change::same_lines(&[old.line.clone()], &[o.line.clone()], Affine::IDENTITY);
+                    p.iter().find(there).map(|o| o.outline)
+                }),
+            };
+            links.extend(next.map(|next| (old.outline, next)));
+        }
+    }
+    for (old, next) in links {
+        set(d, old, Some(next));
     }
 }
 
 /// Make every page of `d` with something on it in `old` a step, in their order. Nothing moves.
 pub(super) fn adopt(d: &mut Document, old: &Document) {
+    let lists = d.artboards.iter().enumerate().filter(|(_, a)| a.name.starts_with(cloth::NAME)).map(|(i, _)| i);
+    let lists: Vec<usize> = lists.filter(|i| steps::members(d, *i).into_iter().all(|n| steps::pieces_in(d, n).is_empty())).collect();
     let sheets = layout::sheet_boards(d);
-    for i in sheets {
+    for i in sheets.into_iter().chain(lists) {
         if let Some(board) = d.artboards.get_mut(i) {
             board.role = BoardRole::Sheet;
         }
@@ -529,6 +570,21 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
         for w in &lost {
             let at = roots(before, w).first().and_then(|id| before.position(*id)).map_or((None, usize::MAX), |(parent, at, _)| (parent, at));
             put_back(d, before, w, at, *next)?;
+        }
+    }
+    // A line that the function took up, to cut along it, say, stays with the state it was drawn on.
+    if !edit.by_hand {
+        for n in &gone {
+            let piece = !steps::pieces_in(before, n).is_empty();
+            if piece || d.node(n.id).is_some() || bridge::data(n, bridge::LAID).is_some() {
+                continue;
+            }
+            let Some((parent, at, _)) = before.position(n.id) else { continue };
+            let parent = parent.filter(|p| d.node(*p).is_some()).or_else(|| d.default_layer());
+            let step = steps::board_of(before, n).and_then(|i| before.artboards.get(i)).map(|a| a.id);
+            let mut copy = d.reid(n);
+            steps::note(&mut copy, step);
+            d.insert(parent, at, copy)?;
         }
     }
     mend(d, before);

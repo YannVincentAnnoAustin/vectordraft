@@ -26,7 +26,7 @@ const LIST: &str = "schnitt.partsList";
 /// The object data that marks the list.
 const LISTED: &str = "schnitt-teileliste";
 /// The name of the list's page.
-const NAME: &str = "Teileliste";
+pub(super) const NAME: &str = "Teileliste";
 /// What a piece is cut from when its label says nothing.
 const USUAL: &str = "Oberstoff";
 /// How often one piece is cut at most.

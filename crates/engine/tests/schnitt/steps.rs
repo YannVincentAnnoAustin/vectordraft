@@ -296,3 +296,44 @@ fn a_step_keeps_its_id_when_it_changes_places() {
     t.run("schnitt.stepSet", json!({ "step": 1, "position": 1 }));
     assert_eq!(ids(&list(&mut t)), [before[1], before[0]]);
 }
+
+#[test]
+fn a_line_that_was_cut_along_stays_with_the_state_before() {
+    let mut t = with_steps();
+    let (a, b) = (t.armhole, t.tip);
+    let line = t.run("path.create", json!({ "d": format!("M{} {}L{} {}", a.x, a.y, b.x, b.y) }))["id"].clone();
+    let middle = a.midpoint(b);
+    t.run("schnitt.turn", json!({ "id": t.outline.0, "line": line, "at": [middle.x, middle.y], "percent": 100 }));
+    let all = list(&mut t);
+    assert_eq!(all.len(), 2, "{all:?}");
+    let doc = t.doc();
+    let first = all[0]["index"].as_u64().unwrap() as usize;
+    let lines = steps::members(&doc, first).into_iter().filter(|n| n.path_data().is_some_and(|p| !p.subpaths[0].closed));
+    assert_eq!(lines.filter(|n| n.geometric_bounds().unwrap().center().distance(middle) < 1e-6).count(), 1);
+    t.run("edit.undo", json!({}));
+    assert_eq!(steps::objects(&t.doc()).iter().filter(|n| n.id.0 == line.as_u64().unwrap()).count(), 1);
+}
+
+#[test]
+fn in_an_older_file_the_piece_on_the_last_page_is_the_newest() {
+    let mut old = sheet();
+    old.turn("percent", 100.0);
+    old.run("schnitt.step", json!({}));
+    let named = || {
+        let mut old = sheet();
+        let at = cm(20.0, 20.0);
+        old.run("schnitt.label", json!({ "id": old.outline.0, "at": [at.x, at.y], "name": "Vorderteil", "count": 2 }));
+        old.run("schnitt.step", json!({}));
+        // The first page goes on being worked on, so the shapes differ.
+        old.turn("percent", 100.0);
+        old
+    };
+    for old in [old, named()] {
+        let mut s = Session::new();
+        s.steps_by_default = true;
+        s.add_document(old.doc(), None);
+        let doc = s.active().unwrap().doc.clone();
+        let all = s.execute("schnitt.steps", &json!({})).unwrap();
+        assert_eq!(steps::newest(&doc, None), outlines_in(&all["steps"][1]), "{all}");
+    }
+}
