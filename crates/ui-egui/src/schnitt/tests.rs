@@ -73,7 +73,8 @@ fn every_text_has_a_german_translation() {
         include_str!("smooth.rs"),
         include_str!("points.rs"),
         include_str!("profiles.rs"),
-        include_str!("dxf.rs")
+        include_str!("dxf.rs"),
+        include_str!("mappe.rs")
     );
     // Every text of the panel, in `tl!(…)` or in a list of buttons, and every tool's and menu item's name.
     let mut texts: Vec<&str> = source.split("tl!(\"").skip(1).filter_map(|s| s.split('"').next()).collect();
