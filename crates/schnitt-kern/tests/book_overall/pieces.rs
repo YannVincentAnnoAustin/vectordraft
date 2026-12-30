@@ -92,65 +92,13 @@ pub fn legs() -> [Bit; 2] {
 
 pub const INNER: [Click; 2] = [(0, (11.0, 80.0)), (1, (12.5, 80.0))];
 
-fn node(p: (f64, f64), h_in: (f64, f64), h_out: (f64, f64)) -> Node {
-    Node::new(p, h_in, h_out)
-}
-
-fn diamond(all: [(f64, f64); 4]) -> Line {
-    Line { nodes: all.map(Node::corner).to_vec(), closed: true }
-}
-
-/// The front of an overall: the centre on the left, a dart from the shoulder to the bust and one at the waist.
-pub fn overall_front() -> Bit {
-    let nodes = vec![
-        node((0.0, 0.0), (0.0, 0.0), (4.2, 0.0)),
-        node((6.5, -6.7), (6.1, -2.8), (6.5, -6.7)),
-        Node::corner((9.0, -5.7)),
-        Node::corner((9.0, 19.7)),
-        Node::corner((15.1, -4.96)),
-        node((23.9, 1.0), (23.9, 1.0), (20.3, 6.0)),
-        node((23.7, 17.4), (18.6, 17.0), (23.7, 17.4)),
-        node((22.8, 35.9), (22.9, 30.0), (22.6, 42.0)),
-        node((23.7, 56.3), (23.6, 50.0), (23.9, 68.0)),
-        node((20.0, 95.3), (21.0, 84.0), (18.4, 113.0)),
-        Node::corner((18.0, 135.5)),
-        Node::corner((-0.4, 135.5)),
-        node((-2.2, 95.3), (-0.6, 113.0), (-3.2, 84.0)),
-        node((-5.3, 66.5), (-5.3, 66.5), (-2.2, 66.0)),
-        Node::corner((0.0, 56.3)),
-    ];
-    let mut outline = Line { nodes, closed: true };
-    if let Some(n) = outline.nodes.last_mut() {
-        n.h_in = Point::new(0.0, 60.5);
-    }
-    let inner = vec![diamond([(9.0, 19.7), (10.1, 37.5), (9.0, 48.3), (7.9, 37.5)]), Line::polyline([(-0.0, 56.3), (23.7, 56.3)])];
-    Bit { piece: Piece { outline, inner }, notches: vec![Point::new(18.9, 13.6)] }
+/// The front and the back of an overall.
+pub fn whole() -> [Bit; 2] {
+    let front = Bit { notches: vec![Point::new(18.9, 13.6)], piece: super::bodies::overall_front() };
+    [front, bit(super::bodies::overall_back())]
 }
 
 pub const NECK: Click = (0, (4.6, -0.9));
-
-/// The back for [`overall_front`]: a dart in the shoulder, and one at the waist.
-pub fn overall_back() -> Bit {
-    let nodes = vec![
-        node((0.0, 0.0), (0.0, 0.0), (3.6, 0.8)),
-        node((7.6, -1.5), (6.9, 0.4), (7.6, -1.5)),
-        Node::corner((11.3, 0.5)),
-        Node::corner((9.9, 9.1)),
-        Node::corner((12.8, 0.885)),
-        node((20.5, 6.3), (20.5, 6.3), (15.6, 14.0)),
-        node((21.1, 25.1), (15.6, 23.6), (21.1, 25.1)),
-        node((16.9, 43.0), (17.7, 37.0), (16.2, 49.0)),
-        node((15.5, 63.5), (15.5, 56.0), (15.5, 75.0)),
-        node((9.4, 102.4), (11.0, 90.0), (7.6, 120.0)),
-        Node::corner((7.5, 142.6)),
-        Node::corner((-14.9, 142.6)),
-        node((-16.8, 102.4), (-15.1, 120.0), (-19.0, 88.0)),
-        node((-24.0, 75.2), (-24.0, 75.2), (-17.0, 75.6)),
-        node((-9.8, 58.9), (-11.4, 69.0), (-9.8, 58.9)),
-    ];
-    let inner = vec![diamond([(6.9, 27.0), (5.9, 42.2), (2.5, 57.0), (3.0, 41.7)])];
-    Bit { piece: Piece { outline: Line { nodes, closed: true }, inner }, notches: vec![] }
-}
 
 pub const NECK_BACK: Click = (1, (4.4, 0.3));
 pub const SIDES: [Click; 2] = [(0, (22.9, 40.0)), (1, (17.0, 42.0))];
@@ -161,4 +109,17 @@ pub fn after(c: &Case) -> Bit {
     let new = &o.changes[0];
     let inner = new.inner.iter().flatten().map(|i| i.line.clone()).collect();
     Bit { piece: Piece { outline: new.outline.clone().unwrap(), inner }, notches: vec![] }
+}
+
+/// A sleeve in one piece, a click on its cap and one on its hem.
+pub fn sleeve() -> (Bit, Point, Point) {
+    let m = super::laid::arm();
+    let on = |a: usize, b: usize, t: f64| m.piece.outline.nearest(m.at[a].lerp(m.at[b], t)).unwrap().p;
+    let (cap, hem) = (on(0, 1, 0.2), on(5, 6, 0.3));
+    (Bit { notches: [1, 0, 2].map(|i| m.at[i]).to_vec(), piece: m.piece }, cap, hem)
+}
+
+/// Half a front whose centre lies on the fold.
+pub fn pullover() -> Bit {
+    bit(super::bodies::front())
 }

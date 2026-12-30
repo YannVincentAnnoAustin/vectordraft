@@ -36,8 +36,31 @@ fn laid(p: &Piece, (by, against): Lie) -> Piece {
     Piece { outline, inner: p.inner.iter().map(|l| l.turned(by)).collect() }
 }
 
+/// The functions that work on a whole overall, not on trousers.
+const WHOLE: [&str; 3] = ["vFront", "sidePanel", "lengthSeam"];
+
+/// The front and the back of an overall, clicked at the neck or at the side.
+fn overalls(k: &Kind, lie: Lie) -> Input {
+    let side = k.key == "sidePanel";
+    let all = [
+        (overall_front(), [(0.0, 0.0), (6.5, -6.7)], [(23.7, 17.4), (18.0, 135.5)]),
+        (overall_back(), [(0.0, 0.0), (7.6, -1.5)], [(21.1, 25.1), (7.5, 142.6)]),
+    ];
+    let picked = all.map(|(p, neck, low)| {
+        let p = laid(&p, lie);
+        let [a, b] = if side { low } else { neck }.map(|(x, y)| lie.0 * Point::new(x, y));
+        let seam = seam_between(&p, (a.x, a.y), (b.x, b.y));
+        (p, [seam])
+    });
+    let refs: Vec<(&Piece, &[usize])> = picked.iter().take(k.asks.len()).map(|(p, s)| (p, &s[..])).collect();
+    input(&refs)
+}
+
 /// The front, the back and the bodice, and the clicks for as many as `k` asks for.
 fn clicked(k: &Kind, lie: Lie, change: impl Fn(Piece) -> Piece) -> Input {
+    if WHOLE.contains(&k.key) {
+        return overalls(k, lie);
+    }
     let legs = [(front_trousers(), (16.0, 26.5), (10.5, 104.0)), (back_trousers(), (21.0, 27.3), (12.0, 104.0))];
     let bodies = [front(), back()].map(|p| (p, (22.0, 43.0), (0.0, 43.0)));
     let first = usize::from(k.asks.first().is_some_and(|a| a.label.contains("back")));
@@ -372,7 +395,7 @@ fn every_kind_works_on_the_blocks_from_measures() {
             assert_eq!(all.len(), 1, "{base}");
             all[0]
         };
-        for k in group().kinds.iter().filter(|k| !k.asks.is_empty()) {
+        for k in group().kinds.iter().filter(|k| !k.asks.is_empty() && !WHOLE.contains(&k.key)) {
             let first = usize::from(k.asks[0].label.contains("back"));
             let bodies = [front(), back()];
             let of = |i: usize| {
@@ -383,6 +406,8 @@ fn every_kind_works_on_the_blocks_from_measures() {
             let input = input(&refs);
             match work(k.key, &[], &input) {
                 Ok(o) => whole(&format!("{} on {base}", k.key), &o, &input),
+                // Shorts have no knee, and no leg below a zip.
+                Err(_) if ["zipOff", "bentKnee"].contains(&k.key) && base == "blockShort" => {}
                 // No dart to take away, or no knee.
                 Err(e) => assert!(["noDart", "flared", "legLength"].contains(&k.key), "{} on {base}: {e}", k.key),
             }

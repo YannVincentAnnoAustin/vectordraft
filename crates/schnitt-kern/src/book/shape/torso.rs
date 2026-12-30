@@ -213,27 +213,38 @@ fn fill(segments: &mut [Option<usize>], new: &Line, old: &Line, parts: &[(Line, 
 
 /// The lines on a piece whose `parts`, as they were, moved.
 pub(crate) fn inner(lines: Vec<Inner>, parts: &[(Line, Affine)]) -> Vec<Inner> {
+    placed(lines, parts, true)
+}
+
+/// The same for a piece that is made of these parts alone: what lies on none of them falls away.
+pub(crate) fn inner_on(lines: Vec<Inner>, parts: &[(Line, Affine)]) -> Vec<Inner> {
+    placed(lines, parts, false)
+}
+
+fn placed(lines: Vec<Inner>, parts: &[(Line, Affine)], all: bool) -> Vec<Inner> {
     let areas: Vec<_> = parts.iter().map(|(l, _)| l.to_path()).collect();
     let moves = parts.iter().any(|(_, m)| !still(m));
     let place = |bit: &Line| {
         let looks: Vec<Point> = bit.iter_segments().flat_map(|s| (1..8).map(move |k| s.eval(f64::from(k) / 8.0))).collect();
         let on = |i: &usize| areas.get(*i).map_or(0, |a| looks.iter().filter(|p| inside(a, **p)).count());
-        (0..parts.len()).max_by_key(on).filter(|i| on(i) > 0).and_then(|i| parts.get(i)).map_or(Affine::IDENTITY, |p| p.1)
+        (0..parts.len()).max_by_key(on).filter(|i| on(i) > 0).and_then(|i| parts.get(i)).map(|p| p.1).or(all.then_some(Affine::IDENTITY))
     };
     let mut out = vec![];
     for old in lines {
         // Only a border between parts that moved otherwise divides a line.
-        let at: Vec<Point> = if moves { parts.iter().flat_map(|(l, _)| meetings(&old.line, l)).collect() } else { vec![] };
+        let at: Vec<Point> = if moves || !all { parts.iter().flat_map(|(l, _)| meetings(&old.line, l)).collect() } else { vec![] };
         let mut made: Vec<(Line, Affine)> = vec![];
         for bit in divide_at(&old.line, &at) {
-            let by = place(&bit);
+            let Some(by) = place(&bit) else { continue };
             match made.last_mut() {
                 Some((last, was)) if *was == by && end(last).distance(start(&bit)) < SAME => *last = crate::lay_on::run::chain(&[last, &bit]),
                 _ => made.push((bit, by)),
             }
         }
         match made.as_slice() {
-            [(_, by)] => out.push(Inner { line: old.line.turned(*by), ..old }),
+            [(l, by)] if all || crate::measure::length(l) > crate::measure::length(&old.line) - 1e-6 => {
+                out.push(Inner { line: old.line.turned(*by), ..old })
+            }
             _ => out.extend(made.into_iter().map(|(l, by)| Inner { line: l.turned(by), from: old.from, divided: true })),
         }
     }

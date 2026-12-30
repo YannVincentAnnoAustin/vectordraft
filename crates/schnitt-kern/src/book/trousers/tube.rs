@@ -6,7 +6,7 @@ use kurbo::{Affine, ParamCurve, Point, Vec2};
 
 use crate::book::darts::shared::{Base, Res, kept, on_cloth};
 use crate::book::shape::legs::Hung;
-use crate::book::shape::torso::inner;
+use crate::book::shape::torso::inner_on;
 use crate::book::{Part, Work};
 use crate::lay_on::run::{at, chain, cut, end, long, start};
 use crate::shape::{Line, SAME, backwards, crosses_itself};
@@ -123,7 +123,7 @@ impl<'a> Tube<'a> {
         let ways: Vec<Affine> = moves.iter().map(|m| m.1.inverse()).collect();
         let back = |p: Point| ways.iter().map(|m| *m * p).collect::<Vec<_>>();
         let own = self.base.inner(&self.base.given.piece.outline);
-        let on_it = inner(own, &moves);
+        let on_it = inner_on(own, &moves);
         let lines = on_it.iter().flat_map(|i| on_cloth(&i.line, &line)).map(kept).collect();
         let mut part = self.base.part(name, line, lines, &back);
         let old = &self.base.given.piece.outline;
