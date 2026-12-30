@@ -78,6 +78,10 @@ mod book;
 #[path = "schnitt/steps.rs"]
 mod steps;
 
+/// The newest state of every piece, and what goes out of the program.
+#[path = "schnitt/finished.rs"]
+mod finished;
+
 /// 0.1 mm.
 const TENTH: f64 = 0.01;
 

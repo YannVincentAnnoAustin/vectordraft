@@ -566,6 +566,22 @@ fn what_is_left_on_other_pages_follows_the_active_artboard() {
     }
 }
 
+#[test]
+fn with_steps_the_panel_lays_out_each_piece_once() {
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    app.session.steps_by_default = true;
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("schnitt.step", json!({})).unwrap();
+    app.run("select.none", json!({})).unwrap();
+    crate::workspaces::switch(&mut app, areas::Area::Layout.name()).unwrap();
+    let mut panel = Panel::new(app, body);
+    panel.frame();
+    assert!(panel.shows("Takes the pieces you selected, or the newest state of every piece. They are copied onto new sheets."));
+    panel.click_role("Lay Out Pieces", Role::BUTTON);
+    panel.frame();
+    assert_eq!(panel.app().session.execute("schnitt.sheets", &json!({})).unwrap()["pieces"], 1, "not the old state too");
+}
+
 /// Two parts of an armhole that bends where they meet: the panel shows the lengths while the roundness is
 /// changed, and its button puts the new line there.
 #[test]

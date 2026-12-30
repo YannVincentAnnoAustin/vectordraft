@@ -333,8 +333,9 @@ impl<'a> Writer<'a> {
 
     /// One object (inside a container locked when `locked`).
     fn node(&mut self, n: &Node, locked: bool) {
-        // Ruler guides are kept in the document's native copy only.
-        if n.is_ruler_guide() {
+        // Ruler guides are kept in the document's native copy only, and so are the former shapes of pattern
+        // pieces, also where hidden objects are kept.
+        if n.is_ruler_guide() || n.is_former_shape() {
             return;
         }
         // An object at opacity 0 draws nothing; the format has no opacity, so writing it would paint it.

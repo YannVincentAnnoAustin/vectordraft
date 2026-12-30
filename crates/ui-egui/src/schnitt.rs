@@ -52,6 +52,7 @@ mod smooth;
 pub(crate) mod step;
 pub(crate) mod step_marks;
 pub mod steps_panel;
+mod which;
 use label::label_section;
 use lapel::lapel_section;
 use layout::layout_section;

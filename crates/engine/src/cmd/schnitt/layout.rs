@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use vectorcraft_color::Paint;
 use vectorcraft_doc::{Appearance, Artboard, Document, Node, NodeId, NodeKind, Scaling, TextObject};
 use vectorcraft_tools::schnitt::bridge::{self, Laid, PT_PER_CM};
+use vectorcraft_tools::schnitt::steps;
 
 use super::super::create::new_type_style;
 use super::super::edit::copy_above;
@@ -21,7 +22,7 @@ use super::super::panelcmds::beside_artboards;
 use super::super::typecmd::refresh_bounds;
 use super::super::{CommandSpec, bad, cmd, has_doc, number_or, str_param, switch_or};
 use super::parts::active_artboard;
-use super::{HAIR, black};
+use super::{HAIR, black, finished};
 use crate::{EngineError, Result, Session};
 
 const COMMAND: &str = "schnitt.layout";
@@ -43,7 +44,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Lay Out Pieces",
             [],
             None,
-            "{sheet?: \"A0\" (default)|\"A1\"|\"A2\"|\"A3\", landscape?: false (that sheet on its long side), width?: cm (instead of a sheet), length?: cm (with width; without it the sheet is as long as the pieces need, as on a roll), margin?: cm=1, gap?: cm=0.5, turns?: \"quarter\" (default, on paper)|\"half\"|\"never\" (for cloth: each piece is turned so that its grain line runs along the length), check?: false (on each sheet a square of 10 × 10 cm to measure the print with, or a line of 10 cm where a square has no room), add?: false (true keeps the sheets laid out before; otherwise these take their place)} copies the selected pieces, or every piece of the active artboard, onto new artboards of that size right of all others, close together and never on each other. On a sheet laid out before, its pieces are taken anew from where they were copied. A piece takes up its cutting line, or its outline when it has none. The pieces themselves stay where they are → {artboards: [{index, name, width, length: cm}], pieces: how many were laid out, tooLarge: [the outlines of those that fit on no sheet], tooLargeNames, elsewhere: [{name, artboard}] (finished pieces on other artboards that no sheet has a copy of; left out), without_allowance: [names] (chosen pieces that have no seam allowance; laid out anyway), warning?, elsewhere: [{name, artboard}] of finished pieces on other pages that are on no sheet, without_allowance: names of pieces laid out without seam allowance, crossed: names of pieces whose outline crosses itself, notices: all three in words}",
+            "{sheet?: \"A0\" (default)|\"A1\"|\"A2\"|\"A3\", landscape?: false (that sheet on its long side), width?: cm (instead of a sheet), length?: cm (with width; without it the sheet is as long as the pieces need, as on a roll), margin?: cm=1, gap?: cm=0.5, turns?: \"quarter\" (default, on paper)|\"half\"|\"never\" (for cloth: each piece is turned so that its grain line runs along the length), check?: false (on each sheet a square of 10 × 10 cm to measure the print with, or a line of 10 cm where a square has no room), add?: false (true keeps the sheets laid out before; otherwise these take their place), step?: the index of a step's artboard (only its pieces, also when some are selected)} copies the selected pieces, or every piece of the active artboard (in a pattern kept in steps: the newest state of every piece, whatever step it is in; hidden steps do not count), onto new artboards of that size right of all others, close together and never on each other. On a sheet laid out before, its pieces are taken anew from where they were copied. A piece takes up its cutting line, or its outline when it has none. The pieces themselves stay where they are → {artboards: [{index, name, width, length: cm}], pieces: how many were laid out, tooLarge: [the outlines of those that fit on no sheet], tooLargeNames, elsewhere: [{name, artboard}] (finished pieces on other artboards that no sheet has a copy of; left out), without_allowance: [names] (chosen pieces that have no seam allowance; laid out anyway), warning?, elsewhere: [{name, artboard}] of finished pieces on other pages that are on no sheet, without_allowance: names of pieces laid out without seam allowance, crossed: names of pieces whose outline crosses itself, notices: all three in words}",
             has_doc,
             layout
         ),
@@ -52,7 +53,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Sheets Laid Out",
             [],
             None,
-            "{} the artboards that schnitt.layout made and that still hold what it laid out → {artboards: [{index, name, width, length: cm}], range: their numbers as document.exportPdf and print.setup take them (\"3-4\"; empty without any), pieces: how many lie on them, elsewhere, without_allowance and crossed: as schnitt.layout gives them for the pieces now, before laying out}",
+            "{step?: as schnitt.layout takes it (for elsewhere, without_allowance and crossed)} the artboards that schnitt.layout made and that still hold what it laid out → {artboards: [{index, name, width, length: cm}], range: their numbers as document.exportPdf and print.setup take them (\"3-4\"; empty without any), pieces: how many lie on them, elsewhere, without_allowance and crossed: as schnitt.layout gives them for the pieces now, before laying out}",
             has_doc,
             sheets
         ),
@@ -160,17 +161,26 @@ fn upright(d: &Document, found: &bridge::Found) -> Affine {
 }
 
 /// The outlines to lay out, and the artboard they were taken from when it is all of its pieces: the
-/// selected ones, or those of the active artboard. Sheets laid out before stand for the pieces that
+/// selected ones, or those of the active artboard. In a pattern kept in steps: those of `step`, or the selected
+/// ones, or the newest state of every piece. Sheets laid out before stand for the pieces that
 /// were copied onto them. With `all`, what is selected does not count.
-fn chosen(s: &Session, before: &Earlier, all: bool) -> Result<(Vec<NodeId>, Option<u32>)> {
+fn chosen(s: &Session, before: &Earlier, all: bool, step: Option<usize>) -> Result<(Vec<NodeId>, Option<u32>)> {
     let st = s.doc()?;
     let d = &st.doc;
     let laid: HashMap<NodeId, Laid> = before.laid.iter().copied().collect();
     let copy_of = |outline: NodeId| [Some(outline), Some(root_of(d, outline))].into_iter().flatten().find_map(|id| laid.get(&id));
     let (copies, own): (Vec<NodeId>, Vec<NodeId>) = bridge::outlines(d, st.isolation).into_iter().partition(|id| copy_of(*id).is_some());
+    if let Some(index) = step {
+        return Ok((finished::of_step(d, st.isolation, index), None));
+    }
     let selected: Vec<NodeId> = own.iter().copied().filter(|id| [*id, root_of(d, *id)].iter().any(|id| st.selection.contains(*id))).collect();
     if !selected.is_empty() && !all {
         return Ok((selected, None));
+    }
+    if finished::in_steps(d) {
+        // Once the pieces are gone, their copies are all there is.
+        let gone = own.iter().all(|id| steps::is_aside(d, *id));
+        return Ok((if gone { copies } else { finished::newest(d, st.isolation) }, None));
     }
     let centre = |outline: NodeId| d.node(outline).and_then(|n| n.geometric_bounds()).map(|b| b.center());
     let on = |board: &Artboard| own.iter().copied().filter(|id| centre(*id).is_none_or(|c| board.rect.contains(c))).collect::<Vec<_>>();
@@ -243,6 +253,8 @@ struct Notes {
     without: Vec<String>,
     /// The chosen pieces whose outline crosses itself.
     crossed: Vec<String>,
+    /// The pattern is kept in steps: `elsewhere` are the newest states that are not chosen, with their steps.
+    by_step: bool,
 }
 
 /// The names of the pieces on the sheets, `laid` being what lies on them.
@@ -265,9 +277,13 @@ fn notes(d: &Document, isolation: Option<NodeId>, before: &Earlier, chosen: &[No
     // The pages that the chosen pieces lie on: what is on them is chosen with them, or left on purpose.
     let taken: Vec<usize> = chosen.iter().filter_map(|c| page(*c)).collect();
     let mut elsewhere = vec![];
-    for outline in bridge::outlines(d, isolation) {
-        let Some(at) = page(outline) else { continue };
-        if chosen.contains(&outline) || before.boards.contains(&at) || taken.contains(&at) {
+    let by_step = finished::in_steps(d);
+    // With steps, an old state is no piece that is missing.
+    let all = if by_step { finished::newest(d, isolation) } else { bridge::outlines(d, isolation) };
+    for outline in all {
+        let at = if by_step { steps::board_of_part(d, outline) } else { page(outline) };
+        let Some(at) = at else { continue };
+        if chosen.contains(&outline) || !by_step && (before.boards.contains(&at) || taken.contains(&at)) {
             continue;
         }
         let Some(found) = bridge::piece_of(d, outline) else { continue };
@@ -292,15 +308,15 @@ fn notes(d: &Document, isolation: Option<NodeId>, before: &Earlier, chosen: &[No
     };
     let crossed =
         chosen.iter().filter(crosses).filter_map(|c| Some(name_of_piece(d, *c, &bridge::piece_of(d, *c)?).unwrap_or_else(|| UNNAMED.into())));
-    Notes { elsewhere, without, crossed: crossed.collect() }
+    Notes { elsewhere, without, crossed: crossed.collect(), by_step }
 }
 
 /// The outlines of the pieces to export, chosen as for a layout, and those left out on other artboards,
-/// as "name (artboard)". Of selected pieces nothing is left out.
-pub(super) fn to_export(s: &Session, all: bool) -> Result<(Vec<NodeId>, Vec<String>)> {
+/// as "name (artboard)". Of selected pieces or those of a chosen step nothing is left out.
+pub(super) fn to_export(s: &Session, all: bool, step: Option<usize>) -> Result<(Vec<NodeId>, Vec<String>)> {
     let st = s.doc()?;
     let before = earlier(&st.doc);
-    let (chosen, from) = chosen(s, &before, all)?;
+    let (chosen, from) = chosen(s, &before, all, step)?;
     if from.is_none() {
         return Ok((chosen, vec![]));
     }
@@ -314,7 +330,11 @@ fn notice(n: &Notes) -> Vec<String> {
     let mut out = vec![];
     if !n.elsewhere.is_empty() {
         let names: Vec<String> = n.elsewhere.iter().map(|(name, board)| format!("{name} ({board})")).collect();
-        let text = if names.len() == 1 {
+        let text = if n.by_step && names.len() == 1 {
+            format!("1 other piece is not laid out: {}", names[0])
+        } else if n.by_step {
+            format!("{} other pieces are not laid out: {}", names.len(), names.join(", "))
+        } else if names.len() == 1 {
             format!("1 piece on another page is not laid out: {}", names[0])
         } else {
             format!("{} pieces on other pages are not laid out: {}", names.len(), names.join(", "))
@@ -339,8 +359,9 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
         _ => return Err(bad(COMMAND, "`turns` must be \"quarter\", \"half\" or \"never\"")),
     };
     let (check, add) = (switch_or(p, "check", false, COMMAND)?, switch_or(p, "add", false, COMMAND)?);
+    let step = finished::chosen_step(&s.doc()?.doc, p, COMMAND)?;
     let mut before = earlier(&s.doc()?.doc);
-    let (chosen, from) = chosen(s, &before, false)?;
+    let (chosen, from) = chosen(s, &before, false, step)?;
     let pieces = pieces(&s.doc()?.doc, &chosen, turns != Turns::Quarter);
     if pieces.is_empty() {
         return Err(bad(COMMAND, "there is no pattern piece to lay out"));
@@ -412,6 +433,7 @@ fn layout(s: &mut Session, p: &Value) -> Result<Value> {
     out["elsewhere"] = elsewhere_json(&notes);
     out["without_allowance"] = json!(notes.without);
     out["crossed"] = json!(notes.crossed);
+    out["byStep"] = json!(notes.by_step);
     Ok(out)
 }
 
@@ -445,6 +467,7 @@ fn place(d: &mut Document, pieces: &[Piece], laid: &Layout, boards: &[u32], from
             copy.transform(*by, Scaling::default());
             // A copy of a copy: what was noted on the first one is over.
             bridge::set_data(copy, bridge::LAID, None);
+            apart(copy);
             if note.piece.is_some_and(grouped) { copies.push((note.piece.unwrap_or(n.id), copy.id)) } else { note.note(copy) }
         }
     })?;
@@ -453,6 +476,19 @@ fn place(d: &mut Document, pieces: &[Piece], laid: &Layout, boards: &[u32], from
         group_copies(d, &own, name, note)?;
     }
     Ok(())
+}
+
+/// A copy on a sheet belongs to no step, has no newer state, and shows no former shape.
+fn apart(copy: &mut Node) {
+    finished::drop_former_shapes(copy);
+    for key in [steps::STEP, steps::REPLACED] {
+        if bridge::data(copy, key).is_some() {
+            bridge::set_data(copy, key, None);
+        }
+    }
+    if let NodeKind::Layer { children, .. } | NodeKind::Group { children, .. } = &mut copy.kind {
+        children.iter_mut().for_each(|c| apart(Arc::make_mut(c)));
+    }
 }
 
 /// Take the copies of one piece out of the group the pieces share, into one of their own.
@@ -531,10 +567,11 @@ fn elsewhere_json(n: &Notes) -> Value {
     n.elsewhere.iter().map(|(name, artboard)| json!({ "name": name, "artboard": artboard })).collect()
 }
 
-fn sheets(s: &mut Session, _p: &Value) -> Result<Value> {
+fn sheets(s: &mut Session, p: &Value) -> Result<Value> {
+    let step = finished::chosen_step(&s.doc()?.doc, p, "schnitt.sheets")?;
     let all = earlier(&s.doc()?.doc);
     // What a layout now would leave out: the pieces as they are, with the sheets laid out so far.
-    let (chosen, _) = chosen(s, &all, false)?;
+    let (chosen, _) = chosen(s, &all, false, step)?;
     let st = s.doc()?;
     let kept = laid_names(&st.doc, &all.laid);
     let notes = notes(&st.doc, st.isolation, &all, &chosen, &kept);
@@ -557,6 +594,7 @@ fn sheets(s: &mut Session, _p: &Value) -> Result<Value> {
         "elsewhere": elsewhere_json(&notes),
         "without_allowance": notes.without,
         "crossed": notes.crossed,
+        "byStep": notes.by_step,
     }))
 }
 

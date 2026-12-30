@@ -10773,7 +10773,7 @@ file-filter	Applications	Anwendungen
 	Seam Allowance	Nahtzugabe
 	Remove Seam Allowance	Nahtzugabe entfernen
 	New Step	Neuer Schritt
-	Copies the artboard, so that you go on beside the step before.	Kopiert die Zeichenfläche. Du arbeitest daneben weiter, der Schritt davor bleibt stehen.
+	Copies the artboard, so that you go on beside the step before.	Kopiert den Schritt. Du arbeitest daneben weiter, der Stand davor bleibt stehen.
 	Click the pieces you want, or drag across them. With Alt you take single areas, which make one piece together. Enter copies them onto a new step.	Klicke die Teile an, die du willst, oder ziehe darüber. Mit Alt nimmst du einzelne Flächen, die zusammen ein Teil werden. Enter kopiert alles auf einen neuen Schritt.
 	Choose By	Auswählen
 	Whole Piece	Ganzes Teil
@@ -10834,7 +10834,7 @@ file-filter	Applications	Anwendungen
 @msg	The outline is not closed yet. Go on at the marked places, or take off the line that does not belong	Der Umriss ist noch nicht geschlossen. Mach an den markierten Stellen weiter, oder nimm die Linie weg, die nicht dazugehört
 @msg	These lines enclose several parts that do not touch each other. Take off the lines that do not belong	Diese Linien umschließen mehrere Teile, die nicht zusammenhängen. Nimm die Linien weg, die nicht dazugehören
 @msg	There is no line here	Hier ist keine Linie
-@msg	This line is on another artboard. Escape clears the choice, then you can begin there	Diese Linie liegt auf einer anderen Zeichenfläche. Esc verwirft die Auswahl, dann kannst du dort anfangen
+@msg	This line is on another artboard. Escape clears the choice, then you can begin there	Diese Linie liegt in einem anderen Schritt. Esc verwirft die Auswahl, dann kannst du dort anfangen
 @msg	The chosen areas do not touch each other	Die gewählten Flächen hängen nicht zusammen
 @msg	There are too many lines to look at	Das sind zu viele Linien auf einmal
 @msg	There is no line to divide the piece along	Es gibt keine Linie, an der das Teil geteilt werden kann
@@ -10847,7 +10847,7 @@ file-filter	Applications	Anwendungen
 @msg	Click a piece or one of its seams	Klicke ein Teil oder eine seiner Nähte an
 @msg	The seam line crosses itself. Correct the outline there, then the seam allowance can be drawn	Die Nahtlinie kreuzt sich selbst. Korrigiere dort den Umriss, dann lässt sich die Nahtzugabe zeichnen
 @msg	The allowances of this piece lie on each other in a way that gives no cutting line	Die Nahtzugaben liegen so übereinander, dass keine Schnittlinie entsteht
-	Copies the piece that the lines you pick go around, or whole pieces, onto the artboard of the next step.	Kopiert das Teil, das deine gewählten Linien umschließen, oder ganze Teile auf die Zeichenfläche des nächsten Schritts.
+	Copies the piece that the lines you pick go around, or whole pieces, onto the artboard of the next step.	Kopiert das Teil, das deine gewählten Linien umschließen, oder ganze Teile in den nächsten Schritt.
 	Divides a pattern piece in two along a straight or a drawn line.	Teilt ein Schnittteil an einer geraden oder gezeichneten Linie.
 	Measures two seams and makes one as long as the other.	Misst zwei Nähte und macht eine so lang wie die andere.
 	Round Out Lines Tool	Linien ausrunden
@@ -11119,7 +11119,7 @@ file-filter	Applications	Anwendungen
 	Sleeve Tool	Ärmel
 	Sleeve	Ärmel
 	Draws the set-in sleeve that belongs to a front and a back armhole.	Zeichnet den eingesetzten Ärmel, der zu einem vorderen und einem hinteren Armloch gehört.
-	Click the front armhole, then the back one. Enter draws the sleeve on an artboard of its own.	Erst das vordere Armloch anklicken, dann das hintere. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche.
+	Click the front armhole, then the back one. Enter draws the sleeve on an artboard of its own.	Erst das vordere Armloch anklicken, dann das hintere. Enter zeichnet den Ärmel in einen eigenen Schritt.
 	Front armhole: {n} cm	Vorderes Armloch: {n} cm
 	Sleeve Length (cm)	Ärmellänge (cm)
 	Hem Width (cm)	Saumweite (cm)
@@ -11285,7 +11285,7 @@ file-filter	Applications	Anwendungen
 @msg	Not exported, as they are on another artboard: {names}	Nicht exportiert, weil auf einer anderen Zeichenfläche: {names}
 	File for the Booklet…	Datei für die Mappe …
 	All Steps in One File	Alle Schritte in einer Datei
-@msg	there is no step to export	Es gibt keinen Schritt zum Speichern: Alle Zeichenflächen sind leer oder ausgelegte Blätter
+@msg	there is no step to export	Es gibt keinen Schritt zum Speichern: Alle Schritte sind leer oder ausgeblendet
 @msg	this is the document's own file: choose another name	Das ist die Datei des Dokuments selbst: Wähle einen anderen Namen
 	Macro…	Makro …
 	Macro	Makro
@@ -16782,3 +16782,10 @@ file-filter	Applications	Anwendungen
 @plural	Step {steps} is too large even at 1:{scale} and would be cut off. Divide it into two steps.|Steps {steps} are too large even at 1:{scale} and would be cut off. Divide each into two steps.	Schritt {steps} ist auch bei 1:{scale} zu groß und würde abgeschnitten. Teile ihn in zwei Schritte auf.|Die Schritte {steps} sind auch bei 1:{scale} zu groß und würden abgeschnitten. Teile jeden in zwei Schritte auf.
 @plural	Step {steps} does not fit at 1:{usual}. Choose 1:{scale} in the booklet script; it holds for the whole booklet.|Steps {steps} do not fit at 1:{usual}. Choose 1:{scale} in the booklet script; it holds for the whole booklet.	Schritt {steps} passt nicht bei 1:{usual}. Wähle im Skript für die Mappe den Maßstab 1:{scale}. Er gilt für die ganze Mappe.|Die Schritte {steps} passen nicht bei 1:{usual}. Wähle im Skript für die Mappe den Maßstab 1:{scale}. Er gilt für die ganze Mappe.
 @msg	`artboards` must be the artboards of steps	Hier gehen nur Schritte
+	Newest State of Every Piece	Neuester Stand jedes Teils
+	Takes the pieces of this step. They are copied onto new sheets.	Nimmt die Teile dieses Schritts. Sie werden auf neue Blätter kopiert.
+	Takes the pieces you selected, or the newest state of every piece. They are copied onto new sheets.	Nimmt die ausgewählten Teile oder den neuesten Stand jedes Teils. Sie werden auf neue Blätter kopiert.
+@plural	{n} other piece is not laid out: {names}|{n} other pieces are not laid out: {names}	{n} weiteres Teil ist nicht ausgelegt: {names}|{n} weitere Teile sind nicht ausgelegt: {names}
+@msg	The step is gone	Den Schritt gibt es nicht mehr
+@msg	there is no pattern piece in this step	In diesem Schritt ist kein Schnittteil
+@msg	nothing to print: lay the pieces out first, as steps are not printed as pages	Zum Drucken zuerst die Teile auslegen. Schritte werden nicht als Seiten gedruckt

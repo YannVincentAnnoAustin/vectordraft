@@ -8,15 +8,18 @@ use craft::ui::style::TypeRole;
 use egui::Ui;
 use serde_json::{Value, json};
 
-use super::{decimal, number};
+use super::{decimal, number, which};
 use crate::VectorcraftApp;
+
+/// The document's state and the chosen step that something was worked out for.
+type Asked = (u64, u64, Option<usize>);
 
 /// What is asked and what came of it, with the document it was worked out for.
 #[derive(Clone)]
 struct Cloth {
     width: f64,
     nap: bool,
-    said: Option<((u64, u64), Value)>,
+    said: Option<(Asked, Value)>,
 }
 
 impl Default for Cloth {
@@ -36,8 +39,9 @@ pub(super) fn section(app: &mut VectorcraftApp, ui: &mut Ui) {
     if let Some(on) = Checkbox::new(Bind::given(now.nap)).label(tl!("All Pieces the Same Way Up (Nap, Pattern)")).show(ui).value().copied() {
         (now.nap, now.said) = (on, None);
     }
-    let at = app.session.active().map(|d| (d.uid, d.revision));
-    let p = json!({ "width": now.width, "nap": now.nap });
+    let step = which::chosen(app);
+    let at = app.session.active().map(|d| (d.uid, d.revision, step));
+    let p = which::with_step(app, json!({ "width": now.width, "nap": now.nap }));
     if clicked(&Button::new(tl!("Work Out the Cloth")).enabled(at.is_some()).show(ui)) {
         let said = app.run("schnitt.cloth", p.clone()).unwrap_or_else(|e| json!({ "error": e }));
         now.said = at.map(|at| (at, said));

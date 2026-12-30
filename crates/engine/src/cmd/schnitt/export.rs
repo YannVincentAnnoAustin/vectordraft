@@ -8,12 +8,13 @@ use std::sync::Arc;
 use craft_geom::{Affine, Rect};
 use serde_json::{Value, json};
 use vectorcraft_doc::{Document, LayerColor, Node, NodeId, NodeKind, Scaling, Selection};
-use vectorcraft_tools::schnitt::bridge::PT_PER_CM;
+use vectorcraft_tools::schnitt::bridge::{self, PT_PER_CM};
+use vectorcraft_tools::schnitt::steps as pattern;
 
 use super::super::fileio::{check_linked_images, check_linked_scripts, encode_with_warnings, same_file, with_single_artboard, write_file};
 use super::super::layer::remove_artboards;
 use super::super::{CommandSpec, bad, cmd, has_doc, str_param};
-use super::{layout, mappe};
+use super::{finished, layout, mappe};
 use crate::{Result, Session};
 
 const COLLECTION: &str = "schnitt.collection";
@@ -28,7 +29,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export as SVG Collection…",
             [],
             None,
-            "{path?: the .svg file, artboards?: [index…] (which artboards; all but the sheets laid out by default)} one SVG in true size (width and height in mm) with all steps side by side in the order of their artboards, never on each other, each a group named after its artboard. Artboards without art are left out. Never writes over the document's own file → {path, bytes, steps: [names], empty: [names left out], warnings}; without path {data: the SVG's text, steps, empty, warnings}",
+            "{path?: the .svg file, artboards?: [index…] (which artboards; all but the sheets laid out by default, and in a pattern kept in steps the steps that are not hidden)} one SVG in true size (width and height in mm) with all steps side by side in the order of their artboards, never on each other, each a group named after its artboard. A step holds what belongs to it, wherever that lies, without former shapes. Artboards without art are left out. Never writes over the document's own file → {path, bytes, steps: [names], empty: [names left out], warnings}; without path {data: the SVG's text, steps, empty, warnings}",
             has_doc,
             collection
         ),
@@ -118,6 +119,53 @@ fn steps(s: &Session, p: &Value, c: &str) -> Result<Steps> {
     Ok(Steps { doc, art, names, empty })
 }
 
+/// What the collection shows: in a pattern kept in steps a picture for each step, of what belongs to it wherever
+/// it lies. Former shapes are never in it.
+fn pictures(s: &Session, p: &Value) -> Result<Steps> {
+    let source = &s.doc()?.doc;
+    let mut found = if finished::in_steps(source) { by_step(source, p)? } else { steps(s, p, COLLECTION)? };
+    for layer in &mut found.doc.layers {
+        finished::drop_former_shapes(Arc::make_mut(layer));
+    }
+    Ok(found)
+}
+
+fn by_step(source: &Document, p: &Value) -> Result<Steps> {
+    let chosen = if p.get("artboards").is_some_and(|v| !v.is_null()) {
+        boards(source, p, COLLECTION)?
+    } else {
+        pattern::steps(source).filter(|(_, step)| !step.hidden).map(|(i, _)| i).collect()
+    };
+    let (mut art, mut names, mut empty) = (vec![], vec![], vec![]);
+    for index in chosen {
+        let Some(board) = source.artboards.get(index) else { continue };
+        let number = pattern::number(source, index);
+        let all: Vec<NodeId> = match number {
+            Some(_) => pattern::members(source, index).iter().map(|n| n.id).collect(),
+            None => source.art_with_artboard(index, true),
+        };
+        let fits = |id: &NodeId| {
+            let no_art = |n: &Node| bridge::data(n, bridge::LAID).is_some() || matches!(n.kind, NodeKind::RulerGuide { .. });
+            shown(source, *id) && !source.node(*id).is_some_and(no_art)
+        };
+        let on: Vec<NodeId> = all.into_iter().filter(fits).collect();
+        let name = match number {
+            Some(n) if board.name.trim().is_empty() => format!("Schritt {n}"),
+            _ => board.name.clone(),
+        };
+        if on.is_empty() {
+            empty.push(name);
+        } else {
+            names.push(name);
+            art.push(on);
+        }
+    }
+    if art.is_empty() {
+        return Err(bad(COLLECTION, "there is no step to export"));
+    }
+    Ok(Steps { doc: source.clone(), art, names, empty })
+}
+
 /// Under automation read roots, a file must not name what lies outside them.
 fn check(s: &Session, doc: &Document, format: &str, c: &str) -> Result<()> {
     let st = s.doc()?;
@@ -139,7 +187,7 @@ fn told(steps: &Steps, warnings: Vec<String>) -> Value {
 }
 
 fn collection(s: &mut Session, p: &Value) -> Result<Value> {
-    let steps = steps(s, p, COLLECTION)?;
+    let steps = pictures(s, p)?;
     let doc = side_by_side(&steps)?;
     check(s, &doc, "svg", COLLECTION)?;
     let (bytes, warnings) = encode_with_warnings(&doc, "svg", &json!({ "units": "mm" }))?;

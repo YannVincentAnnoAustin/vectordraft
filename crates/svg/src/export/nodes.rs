@@ -948,7 +948,7 @@ impl Writer<'_> {
         };
         // Whether `n` itself has one; else its members, symbol art or expanded art go on the stack.
         let mut visit = |n: &Node, nesting: u32, stack: &mut Vec<(std::sync::Arc<Node>, u32)>| {
-            if !(n.visible || self.opts.hidden_layers) {
+            if n.is_former_shape() || !(n.visible || self.opts.hidden_layers) {
                 return false;
             }
             if node_appearances(n).any(|ap| has_raster(&ap.effects) || ap.items.iter().any(|i| paints(i) && has_raster(i.effects()))) {
@@ -1413,8 +1413,8 @@ impl Writer<'_> {
 
     pub(super) fn node_body(&mut self, n: &Node) {
         // Hidden layers and objects are left out, unless the options keep them (hidden). Template
-        // layers never print.
-        if !(n.visible || self.opts.hidden_layers) {
+        // layers never print. Former shapes are for the screen only.
+        if n.is_former_shape() || !(n.visible || self.opts.hidden_layers) {
             return;
         }
         stroke::note_baked_lobe_fallback(n);
