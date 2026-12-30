@@ -95,7 +95,7 @@ fn side_piece([front, back]: [&Half; 2], at: (usize, &Leg)) -> Option<(Part, f64
     let mut p = cut_from(at.0, at.1, "Passe Seite", Run::ring([right, left.back()]), 2);
     p.lines = on_leg(at.1, [drawn(line([low, top]), "Seitennaht", crate::book::Look::Help)]);
     let home = at.1.home();
-    p.grain = Some((home * low.midpoint(top), home * low - home * top));
+    p.grain = Some((home * low.midpoint(top), crate::trousers::run::unit(home * low - home * top)));
     Some((p, one + two))
 }
 
@@ -112,8 +112,9 @@ pub(super) fn yoke(w: &Work<'_>) -> Res<Outcome> {
     let mut out = Outcome::default();
     let side = side_piece([&one, &two], (f, &was_front));
     cm(&mut out, "Waist before, front and back", widths[0] + widths[1]);
-    for (h, [low, sewn]) in
-        [&one, &two].into_iter().zip([["Lower edge of the yoke, front", "Trousers under it, front"], ["Lower edge of the yoke, back", "Trousers under it, back"]])
+    for (h, [low, sewn]) in [&one, &two]
+        .into_iter()
+        .zip([["Lower edge of the yoke, front", "Trousers under it, front"], ["Lower edge of the yoke, back", "Trousers under it, back"]])
     {
         cm(&mut out, low, h.low);
         cm(&mut out, sewn, h.sewn);
@@ -122,6 +123,7 @@ pub(super) fn yoke(w: &Work<'_>) -> Res<Outcome> {
     if let Some((p, low)) = side {
         cm(&mut out, "Lower edge of the side piece", low);
         out.parts.push(p);
+        out.notes.push("Round the edges of the side piece where the side seam was");
         if w.get("before") < 0.05 || w.get("behind") < 0.05 {
             out.notes.push("The side piece lies on one side of the side seam only");
         }

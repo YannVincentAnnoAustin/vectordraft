@@ -104,11 +104,8 @@ pub(super) fn double(w: &Work<'_>) -> Res<Outcome> {
     belt.count = 1;
     belt.grain = Some((Point::new(ring + 0.5 * long, tie), Vec2::new(1.0, 0.0)));
     let level = |x: f64, name: &'static str| drawn(line([Point::new(x, 0.0), Point::new(x, 2.0 * tie)]), name, Look::Plain);
-    belt.lines = vec![
-        fold(Point::new(0.0, tie), Point::new(whole, tie)),
-        level(ring + 0.5 * long, "Hintere Mitte"),
-        level(ring + long, "Vordere Mitte"),
-    ];
+    belt.lines =
+        vec![fold(Point::new(0.0, tie), Point::new(whole, tie)), level(ring + 0.5 * long, "Hintere Mitte"), level(ring + long, "Vordere Mitte")];
     if ring > 0.05 {
         belt.lines.push(level(ring, "Vordere Mitte"));
     }
@@ -156,7 +153,9 @@ fn facing(leg: &mut Leg, high: f64, count: usize, x: Option<f64>) -> Res<Run> {
     let mut lows = below(leg, &waist, high);
     let mut tops = waist.seams.clone();
     let mut darts = waist.darts.clone();
-    (tops.truncate(count), lows.truncate(count), darts.truncate(count.saturating_sub(1)));
+    tops.truncate(count);
+    lows.truncate(count);
+    darts.truncate(count.saturating_sub(1));
     if let Some(x) = x {
         for all in [&mut tops, &mut lows] {
             let r = all.last_mut().ok_or(NARROW)?;
@@ -210,7 +209,13 @@ pub(super) fn elastic(w: &Work<'_>) -> Res<Outcome> {
             waist = std::mem::take(&mut waist).then(Run::straight([from, own.start()], None));
         } else if i > 0 {
             let d = dart.next()?;
-            let way = if i == kept { vec![from, d.tip, d.b, own.start()] } else if i > kept { vec![from, d.a, d.tip, d.b, own.start()] } else { vec![from, d.tip, d.b] };
+            let way = if i == kept {
+                vec![from, d.tip, d.b, own.start()]
+            } else if i > kept {
+                vec![from, d.a, d.tip, d.b, own.start()]
+            } else {
+                vec![from, d.tip, d.b]
+            };
             waist = std::mem::take(&mut waist).then(Run::straight(way, legs));
         }
         waist = std::mem::take(&mut waist).then(own.clone());

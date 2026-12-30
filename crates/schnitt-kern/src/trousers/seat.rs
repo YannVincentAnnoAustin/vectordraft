@@ -2,13 +2,16 @@
 
 use kurbo::{Affine, Point};
 
-use super::fit::{between, closed_by, mended};
+use super::fit::{between, closed_by, mended, smoothed};
 use super::run::{Run, unit};
 use super::waist::{Dart, Waist, restored};
 use super::{Leg, TrouserError};
+use crate::bridge::bridged;
 
 /// The centre turns so far before the point of the crotch (cm).
 const BEFORE: f64 = 3.0;
+/// A dart that gets narrower than this goes.
+const NARROW: f64 = 0.4;
 
 /// Cut `leg` along the crotch line, up from there into its dart, and from the crease square to the curve of the seat.
 /// The part at the side turns about the side seam and the part at the centre about the curve, both inwards, until they lie
@@ -47,7 +50,10 @@ pub fn laid_over(leg: &mut Leg, over: f64) -> Result<(), TrouserError> {
     let (mut seams, mut darts) = turned(0..k + 1, left);
     let (behind, more) = turned(k + 1..waist.seams.len(), right);
     let part = |all: std::ops::Range<usize>| {
-        let edge = Waist { seams: waist.seams.get(all.clone()).unwrap_or(&[]).to_vec(), darts: waist.darts.get(all.start..all.end - 1).unwrap_or(&[]).to_vec() };
+        let edge = Waist {
+            seams: waist.seams.get(all.clone()).unwrap_or(&[]).to_vec(),
+            darts: waist.darts.get(all.start..all.end - 1).unwrap_or(&[]).to_vec(),
+        };
         edge.edge(None)
     };
     let foot = {
@@ -60,24 +66,25 @@ pub fn laid_over(leg: &mut Leg, over: f64) -> Result<(), TrouserError> {
         (closed_by(Run::straight([foot, dart.tip, two.start()], None).then(two.clone()).then(over_centre.clone()), middle), right),
     ];
     match between(&dart, left, right) {
-        Ok(d) => {
+        Ok(d) if d.b.x - d.a.x > NARROW => {
             darts.push(d);
             seams.extend(behind);
         }
         // The dart is used up: the two seams beside it are one.
-        Err(_) => {
+        _ => {
             let mut rest = behind.into_iter();
             if let (Some(a), Some(b)) = (seams.pop(), rest.next()) {
                 let m = a.end().midpoint(b.start());
-                seams.push(a.fitted(a.start(), m).then(b.fitted(m, b.end())));
+                seams.push(Run::of(bridged(&[a.fitted(a.start(), m).line, b.fitted(m, b.end()).line], 3.0), a.first()));
             }
             seams.extend(rest);
         }
     }
     darts.extend(more);
     let shorter = on.p.distance(right * on.p);
-    leg.side = side.then(over_side.turned(left));
-    leg.centre = mended(&over_centre, right, &centre, -shorter);
+    leg.side = smoothed(&side.then(over_side.turned(left)), p, p);
+    let mended = mended(&over_centre, right, &centre, -shorter);
+    leg.centre = smoothed(&mended, on.p, on.p);
     leg.carry(&parts);
     restored(leg, &Waist { seams, darts }, 0.0, 0.5, wide, side_long)?;
     leg.fit_lines();

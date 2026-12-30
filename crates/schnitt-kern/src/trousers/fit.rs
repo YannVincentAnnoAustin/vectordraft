@@ -49,9 +49,17 @@ impl Across {
         Ok(Self { places, up, waist, below: [side, centre], above: [over_side, over_centre] })
     }
 
-    /// The line as far below the waist at the side as at the centre, with a cut from each dart down to it.
+    /// The line as far below the waist at the side as at the centre, with a cut from each dart down to it. It lies lower for a
+    /// dart that is longer.
     fn below(leg: &mut Leg, down: f64) -> Result<Self, TrouserError> {
         let waist = leg.parts_of_waist();
+        let deep = |down: f64| {
+            let (z, c) = (leg.side.split_along(leg.side.length() - down).0.end(), leg.centre.split_along(down).1.start());
+            let along = unit(c - z);
+            waist.darts.iter().map(|d| along.cross(d.tip - z)).fold(0.0, f64::max)
+        };
+        let down = down + deep(down);
+        let down = down + deep(down);
         let ((side, over_side), (over_centre, centre)) = (leg.side.split_along(leg.side.length() - down), leg.centre.split_along(down));
         let (z, c) = (side.end(), centre.start());
         let along = unit(c - z);
@@ -60,10 +68,10 @@ impl Across {
         for d in &waist.darts {
             let way = unit(d.tip - d.a.midpoint(d.b));
             let far = (z - d.tip).cross(along) / way.cross(along);
-            if !(0.0..100.0).contains(&far) {
+            if !(-0.1..100.0).contains(&far) {
                 return Err(TrouserError::CutHigh);
             }
-            places.push(d.tip + far * way);
+            places.push(d.tip + far.max(0.0) * way);
         }
         places.push(c);
         if z.y > leg.crotch().y || places.windows(2).any(|p| matches!(p, [a, b] if (*b - *a).dot(along) < 0.5)) {
@@ -123,6 +131,18 @@ pub(super) fn mended(above: &Run, motion: Affine, below: &Run, by: f64) -> Run {
         r
     };
     ends(upper, true).then(ends(lower, false))
+}
+
+/// `run` with one curve in place of its bends and steps from 3 cm before `from` to 3 cm behind `to`.
+pub(super) fn smoothed(run: &Run, from: Point, to: Point) -> Run {
+    let long = run.length();
+    let (a, b) = ((run.far(from) - 3.0).max(0.0), (run.far(to) + 3.0).min(long));
+    if a < 0.5 || b > long - 0.5 {
+        return run.clone();
+    }
+    let (first, last) = (run.split_along(a).0, run.split_along(b).1);
+    let bridge = Run::bent(first.end(), first.into_end(), last.start(), last.out(), last.first());
+    first.then(bridge).then(last)
 }
 
 /// The dart between two parts that moved: its legs stay equally long.
@@ -192,6 +212,10 @@ pub fn longer(leg: &mut Leg, how: Longer) -> Result<(), TrouserError> {
     let darts = cut.waist.darts.iter().enumerate().map(|(i, d)| between(d, motion(i), motion(i + 1))).collect::<Result<Vec<_>, _>>()?;
     leg.side = cut.below[0].clone().then(cut.above[0].turned(motion(0)));
     leg.centre = mended(&cut.above[1], motion(count - 1), &cut.below[1], how.by);
+    if how.cut != Cut::Tips {
+        leg.side = smoothed(&leg.side, at(0), at(0));
+        leg.centre = smoothed(&leg.centre, motion(count - 1) * at(count), at(count));
+    }
     leg.carry(&parts);
     let grown = |d: &[Dart]| d.iter().map(Dart::wide).sum::<f64>();
     let mut extra = if how.cut == Cut::Tips { (grown(&darts) - grown(&cut.waist.darts)).max(0.0) } else { 0.0 };

@@ -241,7 +241,9 @@ fn pleated(w: &Work<'_>) -> Result<Outcome, TrouserError> {
         c.notches.extend(p.notches);
     }
     out.changes = vec![c];
-    out.notes.push("The new crease and the grain lie in the middle of the opened width at the crease");
+    if beside < 0.05 {
+        out.notes.push("The new crease and the grain lie in the middle of the opened width at the crease");
+    }
     out.notes.push("Lay the pleats before you cut the upper edge");
     Ok(out)
 }

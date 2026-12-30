@@ -2,7 +2,9 @@
 
 use kurbo::{Affine, Point, Vec2};
 
-use super::{Ask, Drawn, FOLDS, FRONT, Field, Kind, Leg, Look, NARROW, Outcome, Pick, Res, Run, Work, change, cm, drawn, fold, kind, leg, line, on_leg, said};
+use super::{
+    Ask, Drawn, FOLDS, FRONT, Field, Kind, Leg, Look, NARROW, Outcome, Pick, Res, Run, Work, change, cm, drawn, fold, kind, leg, line, on_leg, said,
+};
 use crate::book::Change;
 use crate::shape::{Line, Node};
 use crate::trousers::opened::evened;

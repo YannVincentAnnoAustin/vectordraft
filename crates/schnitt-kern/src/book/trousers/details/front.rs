@@ -51,7 +51,8 @@ pub(super) fn roomier(w: &Work<'_>) -> Res<Outcome> {
     let low = before.knee().unwrap_or(0.5 * (tip.y + before.hem_height()));
     let share = |y: f64, from: f64, to: f64| ((y - from) / (to - from).max(1e-6)).clamp(0.0, 1.0);
     let centre = |p: Point| {
-        let x = if p.y < seat { at_waist + (at_hip - at_waist) * share(p.y, top, seat) } else { at_hip + (at_crotch - at_hip) * share(p.y, seat, tip.y) };
+        let x =
+            if p.y < seat { at_waist + (at_hip - at_waist) * share(p.y, top, seat) } else { at_hip + (at_crotch - at_hip) * share(p.y, seat, tip.y) };
         Vec2::new(x, 0.0)
     };
     // The inner seam runs into the old one at the knee, and it stays as long: the back is sewn to it.

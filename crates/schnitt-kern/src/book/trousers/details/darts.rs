@@ -128,14 +128,14 @@ pub(super) fn closed(w: &Work<'_>) -> Res<Outcome> {
         return Err("The bag must be deeper than its facing".into());
     }
     under.lines.push(drawn(line(level(facing)), "Ansatz Besatz", Look::Help));
-    let mut out = Outcome::default();
-    out.changes = vec![Change { piece, lines: on_leg(&back, lines), ..Change::default() }];
-    out.parts = vec![
+    let changes = vec![Change { piece, lines: on_leg(&back, lines), ..Change::default() }];
+    let parts = vec![
         strip,
         cut(Part::new("Besatz Gesäßtasche", rect(opening, facing)), count, UPRIGHT),
         bag("Taschenbeutel oben Gesäßtasche", opening, w.get("bag") - 2.0 * welt, w.get("round"), count)?,
         under,
     ];
+    let mut out = Outcome { changes, parts, ..Outcome::default() };
     cm(&mut out, "Opening once the darts are sewn", long);
     cm(&mut out, "Length of the welts", opening);
     out.notes.push("Sew the darts first: below the opening their width lies as a fold");

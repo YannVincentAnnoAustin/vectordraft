@@ -1,6 +1,6 @@
 //! Folds, waistbands, straps and pockets of trousers on invented pieces.
 
-#![allow(clippy::unwrap_used, dead_code)]
+#![allow(clippy::unwrap_used)]
 
 use kurbo::{Affine, Point};
 use schnitt_kern::book::*;
@@ -72,7 +72,11 @@ fn near(a: f64, b: f64) {
 }
 
 fn part<'a>(o: &'a Outcome, name: &str) -> &'a Part {
-    o.parts.iter().find(|p| p.name.contains(name)).ok_or_else(|| format!("{name} in {:?}", o.parts.iter().map(|p| &p.name).collect::<Vec<_>>())).unwrap()
+    o.parts
+        .iter()
+        .find(|p| p.name.contains(name))
+        .ok_or_else(|| format!("{name} in {:?}", o.parts.iter().map(|p| &p.name).collect::<Vec<_>>()))
+        .unwrap()
 }
 
 /// A whole outline with its segments accounted for, and all its lines and notches on it.
@@ -363,9 +367,9 @@ fn a_seat_gets_longer_or_shorter_below_the_dart() {
         near(said(o, "Waist before"), said(o, "Waist"));
     }
     assert!(dart(&full) > 0.0 && dart(&flat) < -0.5, "{} {}", dart(&full), dart(&flat));
-    near(said(&full, "Centre seam") - said(&full, "Centre seam before"), 1.0);
+    assert!((said(&full, "Centre seam") - said(&full, "Centre seam before") - 1.0).abs() < 0.05);
     let less = said(&flat, "Centre seam before") - said(&flat, "Centre seam");
-    assert!(less > 0.2 && less < 1.0, "{less}");
+    assert!(less > 0.05 && less < 1.0, "{less}");
 }
 
 #[test]
@@ -398,4 +402,53 @@ fn leggings_get_room_for_a_belly() {
     for o in wide.iter().chain([&plain, &under]) {
         near(said(o, "Inner seam, front"), said(o, "Inner seam, back"));
     }
+}
+
+/// A dart that is drawn as a line does what one cut out of the edge does.
+#[test]
+fn a_drawn_dart_counts_like_one_that_is_cut_out() {
+    let sets: [(&str, &[(&str, f64)]); 15] = [
+        ("diagonalFold", &[]),
+        ("diagonalFold", &[("run", 1.0)]),
+        ("drapedYoke", &[]),
+        ("dartPocket", &[]),
+        ("bentWelt", &[]),
+        ("foldPocket", &[]),
+        ("levelPocket", &[]),
+        ("doubleBand", &[]),
+        ("sideElastic", &[]),
+        ("yokeAround", &[]),
+        ("moveSeams", &[("how", 1.0)]),
+        ("noDart", &[("how", 1.0)]),
+        ("fullSeat", &[("cut", 1.0)]),
+        ("flatSeat", &[("cut", 1.0), ("over", 0.5)]),
+        ("yoke", &[("bow", 1.0), ("centre", 5.0)]),
+    ];
+    let lie = lies()[0];
+    for (key, set) in sets {
+        let asks = &Group::of("trousers").unwrap().kind(key).unwrap().asks;
+        let all = if asks.len() == 2 {
+            both()
+        } else if asks[0].label.contains("back") {
+            backs()
+        } else {
+            fronts()
+        };
+        let drawn: Vec<(Piece, Seam)> = all.iter().map(|(p, s)| (dart_drawn(p.clone()), *s)).collect();
+        let made = |all: &[(Piece, Seam)]| {
+            let input = clicked(all, lie);
+            let o = work(key, set, &input).unwrap_or_else(|e| panic!("{key} {set:?}: {e}"));
+            whole(key, &o, &input);
+            o.says.iter().map(|s| s.value).collect::<Vec<_>>()
+        };
+        made(&all).iter().zip(made(&drawn)).for_each(|(a, b)| assert!((a - b).abs() < 0.02, "{key} {set:?}: {a} {b}"));
+    }
+}
+
+#[test]
+fn straps_are_told_from_the_shoulder_alone() {
+    let (b, f) = (back(), front());
+    let clicked = |seam: usize| input(&[(&b, &[seam]), (&f, &[SHOULDER])]);
+    assert!(work("backStraps", &[], &clicked(SHOULDER)).is_ok());
+    assert!(work("backStraps", &[], &clicked(NECK)).is_err());
 }

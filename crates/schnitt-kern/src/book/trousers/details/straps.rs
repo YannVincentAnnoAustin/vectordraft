@@ -24,7 +24,7 @@ pub(super) fn kinds() -> Vec<Kind> {
             vec![
                 Field::choice("ends", "Straps End at", &[("triangle", "A Triangle at the Centre Back"), ("bridge", "A Bridge Above the Band")]),
                 Field::cm("below", "Middle of the Triangle Below the Neck", 13.0, 6.0, 30.0).with("ends", 0),
-                Field::cm("half", "Half as Wide as High", 5.0, 2.0, 10.0).with("ends", 0),
+                Field::cm("half", "Half Its Width and Height", 5.0, 2.0, 10.0).with("ends", 0),
                 Field::cm("strap", "Width of the Straps", 4.0, 1.5, 8.0).with("ends", 0),
                 Field::cm("bibBelow", "Bib Below the Neck in Front", 14.0, 4.0, 30.0).with("ends", 0),
                 Field::cm("bibOut", "Half the Upper Edge of the Bib", 14.0, 5.0, 20.0).with("ends", 0),
@@ -107,6 +107,10 @@ fn bodice(t: &Taken, given: &Given) -> Res<Bodice> {
     let go = |i: usize, k: usize| if forward { (i + k) % n } else { (i + n - k % n) % n };
     let near = if forward { next } else { last };
     let (shoulder, neck, centre) = (turned(near)?, turned(go(near, 1))?, turned(go(near, 2))?);
+    // The centre is all but straight and longer than the neck: next to any other seam comes a curve or a short edge.
+    if centre.length() > 1.03 * centre.start().distance(centre.end()) || centre.length() < neck.length() {
+        return Err(bad.into());
+    }
     let (level, side) = (turned(go(near, 3))?, turned(go(near, 4))?);
     let o = centre.start();
     let down = unit(centre.end() - o);
@@ -215,7 +219,8 @@ fn triangle(w: &Work<'_>, back: &Bodice, front: &Bodice, [back_piece, front_piec
     lines.extend(button(knob, DOWN));
     let on_front: Vec<Drawn> = front.drawn(lines).into_iter().filter(|d| on_piece(&front.outline, &d.line)).collect();
     let change = |piece, lines| Change { piece, lines, ..Change::default() };
-    let mut out = Outcome { changes: vec![change(back_piece, on_back), change(front_piece, on_front)], parts: vec![strap, patch], ..Outcome::default() };
+    let mut out =
+        Outcome { changes: vec![change(back_piece, on_back), change(front_piece, on_front)], parts: vec![strap, patch], ..Outcome::default() };
     cm(&mut out, "End of the strap at the back", shut.length());
     cm(&mut out, "Edge of the triangle", corner.distance(top));
     cm(&mut out, "Strap at the shoulder, front", at_in.distance(at_out));
@@ -257,9 +262,14 @@ fn bridge(w: &Work<'_>, back: &Bodice, front: &Bodice, [back_piece, _]: [usize; 
     if crate::shape::crosses_itself(&strap.outline) {
         return Err(NARROW.into());
     }
-    let lines = vec![drawn(line([a, corner, top]), "Rückensteg", Look::Plain), drawn(line([corner, s_out]), "Träger", Look::Help), drawn(line([inner, s_in]), "Träger", Look::Help)];
+    let lines = vec![
+        drawn(line([a, corner, top]), "Rückensteg", Look::Plain),
+        drawn(line([corner, s_out]), "Träger", Look::Help),
+        drawn(line([inner, s_in]), "Träger", Look::Help),
+    ];
     let lines: Vec<Drawn> = back.drawn(lines).into_iter().filter(|d| on_piece(&back.outline, &d.line)).collect();
-    let mut out = Outcome { changes: vec![Change { piece: back_piece, lines, ..Change::default() }], parts: vec![piece, strap], ..Outcome::default() };
+    let mut out =
+        Outcome { changes: vec![Change { piece: back_piece, lines, ..Change::default() }], parts: vec![piece, strap], ..Outcome::default() };
     cm(&mut out, "End of the strap at the bridge", foot);
     cm(&mut out, "Strap at the shoulder, back", s_in.distance(s_out));
     cm(&mut out, "Strap at the shoulder, front", wide);

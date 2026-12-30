@@ -115,7 +115,7 @@ pub(super) fn kinds() -> Vec<Kind> {
             Field::cm("waist", "Waist at the Upper Edge", 124.0, 60.0, 200.0).with("figure", 1),
             Field::cm("hip", "Hip", 100.0, 60.0, 180.0).starting("figure", &[100.0, 122.0, 122.0]),
             Field::cm("calf", "Calf", 35.0, 20.0, 60.0).starting("figure", &[35.0, 42.5, 42.5]),
-            Field::cm("ankle", "Ankle with the Heel", 24.0, 15.0, 45.0).starting("figure", &[24.0, 28.5, 28.5]),
+            Field::cm("ankle", "Ankle with the Heel", 24.0, 15.0, 45.0).starting("figure", &[24.0, 28.3, 28.3]),
             Field::cm("side", "Waist to Sole at the Side", 106.0, 60.0, 135.0),
             Field::cm("rise", "Waist to Crotch", 26.5, 15.0, 45.0).starting("figure", &[26.5, 28.5, 28.5]),
             percent("stretch", "Smaller for the Stretch by", 20.0).starting("figure", &[20.0, 15.0, 15.0]),

@@ -118,7 +118,9 @@ fn fanned(w: &Work<'_>, piece: usize, before: &Leg, mut front: Leg) -> Res<Fanne
     let page = Piece { outline: ring.line.clone(), inner: front.inner.iter().map(|i| i.line.clone()).collect() };
     let hold = Point::new(front.centre.start().x - 1.0, front.seat());
     let made = lay(&page, &pleats, Some(hold), REACH).map_err(|e| match e {
-        PleatError::Spread(SpreadError::Line(CutError::Crosses)) => "A fold runs over the side seam: begin the folds farther from the ends".to_owned(),
+        PleatError::Spread(SpreadError::Line(CutError::Crosses)) => {
+            "A fold runs over the side seam: begin the folds farther from the ends".to_owned()
+        }
         e => e.to_string(),
     })?;
     let from: Vec<Option<usize>> = made.from.iter().map(|s| ring.from.get(*s).copied().flatten()).collect();
@@ -135,7 +137,11 @@ fn fanned(w: &Work<'_>, piece: usize, before: &Leg, mut front: Leg) -> Res<Fanne
     let mut now = front.clone();
     now.hem = laid.from_to(front.inseam.end(), low);
     now.side = laid.from_to(low, top);
-    now.inner = made.inner.into_iter().filter_map(|i| Some(crate::trousers::Inner { line: i.line, from: front.inner.get(i.from)?.from, divided: i.divided })).collect();
+    now.inner = made
+        .inner
+        .into_iter()
+        .filter_map(|i| Some(crate::trousers::Inner { line: i.line, from: front.inner.get(i.from)?.from, divided: i.divided }))
+        .collect();
     now.moved = made.parts.iter().map(|(l, by)| (l.turned(*by), *by)).collect();
     let part = if let Some(turn) = turn {
         let around = edge.back().then(beside.clone()).then(left.clone()).turned(turn);

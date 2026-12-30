@@ -93,10 +93,21 @@ pub(super) fn run(w: &Work<'_>) -> Made {
     let share = w.get("share") / 100.0;
     let made = match w.kind.key {
         "fullSeat" => {
-            let cut = if w.count("cut") == 1 { Cut::Below { down: w.get("down"), at_dart: w.get("atDart") } } else { Cut::Tips };
-            even(one(w, |l| longer(l, Longer { by, wider: 0.0, at_side: share, cut })))
+            let how = Longer { by, wider: 0.0, at_side: share, cut: Cut::Tips };
+            if w.count("cut") == 1 {
+                let cut = Cut::Below { down: w.get("down"), at_dart: w.get("atDart") };
+                let long = leg(w, 0).map_or(0.0, |(_, l)| l.darts().iter().map(|d| d.tip.distance(d.a.midpoint(d.b))).fold(0.0, f64::max));
+                one(w, |l| longer(l, Longer { cut, ..how })).map(|mut out| {
+                    if long > w.get("down") {
+                        out.notes.push("The dart is longer: the cut goes through its point");
+                    }
+                    out
+                })
+            } else {
+                even(one(w, |l| longer(l, how)))
+            }
         }
-        "flatSeat" if w.count("cut") == 1 => even(one(w, |l| laid_over(l, w.get("over")))),
+        "flatSeat" if w.count("cut") == 1 => one(w, |l| laid_over(l, w.get("over"))),
         "flatSeat" => even(one(w, |l| longer(l, Longer { by: -by, wider: 0.0, at_side: 0.5, cut: Cut::Tips }))),
         "flatSeatDart" => one(w, |l| flattened(l, share, w.get("shorter"))),
         "belly" => even(one(w, |l| longer(l, Longer { by, wider: w.get("wider"), at_side: share, cut: Cut::Tips }))).map(|mut out| {
@@ -145,7 +156,7 @@ fn one(w: &Work<'_>, f: impl Fn(&mut Leg) -> Result<(), TrouserError>) -> Result
     out.say("Centre seam", now.centre.length(), Unit::Cm);
     if dart(&before) > 0.0 {
         out.say("Darts before", dart(&before), Unit::Cm);
-        out.say("Darts", dart(&now), Unit::Cm);
+        out.say("Darts", dart(&now) + 0.0, Unit::Cm);
     }
     out.changes = vec![change(w, piece, &before, now)];
     Ok(out)

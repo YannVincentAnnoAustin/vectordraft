@@ -176,7 +176,11 @@ pub(super) fn strip(w: &Work<'_>) -> Res<Outcome> {
     let mut nodes = vec![Node::corner((0.0, 0.0)), Node::corner((high, 0.0))];
     let from = long - straight;
     if (high - low).abs() > 0.01 {
-        nodes = vec![Node::corner((0.0, 0.0)), Node::new((high, 0.0), (high, 0.0), (high, 0.45 * from)), Node::new((low, from), (low, 0.55 * from), (low, from))];
+        nodes = vec![
+            Node::corner((0.0, 0.0)),
+            Node::new((high, 0.0), (high, 0.0), (high, 0.45 * from)),
+            Node::new((low, from), (low, 0.55 * from), (low, from)),
+        ];
         if straight < 0.05 {
             nodes.pop();
             nodes.push(Node::new((low, long), (low, 0.55 * long), (low, long)));
