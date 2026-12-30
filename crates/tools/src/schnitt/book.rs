@@ -18,17 +18,21 @@ use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, Tool
 
 pub const COMMAND: &str = "schnitt.book";
 /// The tools and the group of functions each one has.
-pub const TOOLS: [(&str, &str); 11] = [
+pub const TOOLS: [(&str, &str); 15] = [
     ("schnittCollar", "collar"),
+    ("schnittShape", "shape"),
     ("schnittDarts", "darts"),
     ("schnittPleats", "pleats"),
     ("schnittArms", "arms"),
+    ("schnittTops", "tops"),
+    ("schnittTailored", "tailored"),
     ("schnittSkirts", "skirts"),
     ("schnittTrousers", "trousers"),
     ("schnittDetails", "details"),
     ("schnittParts", "parts"),
     ("schnittLining", "lining"),
     ("schnittCompare", "compare"),
+    ("schnittFit", "fit"),
     ("schnittSizes", "sizes"),
 ];
 
@@ -538,6 +542,8 @@ impl Tool for BookTool {
             "ask" => crate::option_check::number(key, value, 0.0, kind.asks.len().saturating_sub(1) as f64),
             "do" if ask(value).is_some() => Ok(()),
             "do" => Err("`do` must be \"draw\", \"back\" or \"clear\"".into()),
+            // A value is as it starts again.
+            _ if value.is_null() && kind.field(key).is_some() => Ok(()),
             _ => read(kind.field(key).ok_or_else(|| crate::option_check::unknown(key))?, value).map(|_| ()),
         }
     }
@@ -560,10 +566,13 @@ impl Tool for BookTool {
             "do" => self.asked = ask(value),
             _ => {
                 if let Some(f) = self.kind().and_then(|k| k.field(key))
-                    && let Ok(v) = read(f, value)
                     && let Some(own) = self.own_values()
                 {
-                    own.set(f, v);
+                    match read(f, value) {
+                        Ok(v) => own.set(f, v),
+                        Err(_) if value.is_null() => own.reset(f),
+                        Err(_) => {}
+                    }
                 }
             }
         }

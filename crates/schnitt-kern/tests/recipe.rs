@@ -436,6 +436,34 @@ fn variables_may_use_each_other() {
 }
 
 #[test]
+fn plain_numbers_of_the_file_can_be_given_anew() {
+    let variables = [("#Weite", "@Bu/2+#Zugabe"), ("#Zugabe", " -0,5 "), ("#Mit", "0"), ("#Rechnung", "1+1"), ("#Egal", "9"), ("#Zugabe", "7")];
+    let mut r = far("cm", &variables, "#Weite+#Rechnung+(#Mit>0?@Rl:0)");
+    let own = |r: &Recipe| r.own_values().iter().map(|o| (o.name.clone(), o.value)).collect::<Vec<_>>();
+    assert_eq!(own(&r), [("Zugabe".to_owned(), -0.5), ("Mit".into(), 0.0)], "neither a formula nor a number that nothing uses");
+    let measures = Measures::from_rows([("Bu", "", Some(80.0)), ("Rl", "", None)]);
+    assert!((width(&r.solve(&measures).unwrap()) - 41.5).abs() < 1e-9);
+    r.set(&[("Zugabe".into(), 3.25)]).unwrap();
+    assert!((width(&r.solve(&measures).unwrap()) - 45.25).abs() < 1e-9);
+    assert_eq!(own(&r)[0].1, -0.5, "what the file has is still told");
+    // Now the back length counts, and it is missing.
+    r.set(&[("Mit".into(), 1.0)]).unwrap();
+    let Err(RecipeError::Missing(missing)) = r.solve(&measures) else { panic!("the back length is not missed") };
+    assert_eq!(missing[0].name, "Rl");
+    for (name, value) in [("Rechnung", 1.0), ("Weite", 1.0), ("Egal", 1.0), ("Zugabe", f64::NAN)] {
+        assert_eq!(r.set(&[(name.into(), value)]), Err(RecipeError::NoValue(name.into())));
+    }
+}
+
+/// What the file says about a number comes with it.
+#[test]
+fn a_number_of_the_file_has_its_description() {
+    let text = file("cm", &[("#Zugabe", "3")], r##"<point id="1" name="A" type="single" x="#Zugabe" y="0"/>"##, "")
+        .replace(r#"formula="3""#, r#"formula="3" description=" Zugabe zur Weite (2 bis 4) ""#);
+    assert_eq!(Recipe::read(&text).unwrap().own_values()[0].description, "Zugabe zur Weite (2 bis 4)");
+}
+
+#[test]
 fn an_empty_measure_with_a_value_of_the_file_is_replaced_and_told() {
     let own = [("#Bu", "(@Bu>0)*@Bu+(@Bu<=0)*84"), ("#KBu", "(@Bu>0)*@KBu+(@Bu<=0)*91"), ("#Weg", "@Fw>0?@Fw/2:17")];
     let r = far("mm", &own, "#Bu+#KBu+#Weg+@Rl");

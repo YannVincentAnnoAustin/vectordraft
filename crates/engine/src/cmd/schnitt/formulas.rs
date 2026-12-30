@@ -17,7 +17,7 @@ const PREVIEW: &str = "schnitt.macroPreview";
 /// The largest files that are read (bytes).
 const MOST_PATTERN: usize = 32 << 20;
 const MOST_TABLE: usize = 20 << 20;
-/// No value given by hand is larger (cm).
+/// No value given by hand is larger (cm, or as the file counts).
 const LARGEST_VALUE: f64 = 10_000.0;
 /// So many of the things that could not be worked out are named in an error.
 const NAMED: usize = 8;
@@ -31,7 +31,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Preview Basic Block from Measures",
             [],
             None,
-            "{the params of schnitt.macro} works the block out and changes nothing → {parametric, block: its number, blocks: [{index, name, empty}], linkedMeasures: the measure file the pattern names, or null, needs: [{name, fullName, value: cm or null, changed, substitute: the pattern has a value of its own, from: [measures it is worked out from: a change of them does not change it]}], missing: [{name, fullName, why}], replaced: [{name, fullName, value: cm the pattern took instead, or null}], doubts: [{name, fullName, empty: [names]}], unsolved: [{block, object, why}], measuresError: why the measures could not be read, or null, ready: whether it can be inserted, width, height: cm of all pieces together, sizes: [{name, width, height: cm}], drawing: {lines: [{points: [[x, y] cm], dashed}], pieces: [{name, outline: [[x, y] cm], inner: [{points, dashed}]}]}}",
+            "{the params of schnitt.macro} works the block out and changes nothing → {parametric, block: its number, blocks: [{index, name, empty}], linkedMeasures: the measure file the pattern names, or null, needs: [{name, fullName, value: cm or null, changed, substitute: the pattern has a value of its own, from: [measures it is worked out from: a change of them does not change it]}], variables: [{name, description, value, start: what the file has, changed}] the file's own numbers its blocks use, such as eases, missing: [{name, fullName, why}], replaced: [{name, fullName, value: cm the pattern took instead, or null}], doubts: [{name, fullName, empty: [names]}], unsolved: [{block, object, why}], measuresError: why the measures could not be read, or null, ready: whether it can be inserted, width, height: cm of all pieces together, sizes: [{name, width, height: cm}], drawing: {lines: [{points: [[x, y] cm], dashed}], pieces: [{name, outline: [[x, y] cm], inner: [{points, dashed}]}]}}",
             always,
             |_, p| preview(p, PREVIEW)
         ),
@@ -40,7 +40,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Insert Basic Block from Measures",
             [],
             None,
-            "{path: a pattern file (.sm2d), or data: its text, measures?: path of a table of measures (.xlsx or .smis), or measuresData: its bytes as base64 with measuresName?: its file name (not needed when the block hangs on no formula), values?: {name: cm} measures the block asks for, changed for this one time (0: not given), block?: index=0, preview?: true to only tell what would come out, as schnitt.macroPreview does, names?, pieces?: as schnitt.insertBlock} works the draft block out and draws it as schnitt.insertBlock does, in one undo step. Nothing is inserted when a measure is missing or something cannot be worked out → the result of schnitt.insertBlock with {replaced, doubts}",
+            "{path: a pattern file (.sm2d), or data: its text, measures?: path of a table of measures (.xlsx or .smis), or measuresData: its bytes as base64 with measuresName?: its file name (not needed when the block hangs on no formula), values?: {name: cm} measures the block asks for, changed for this one time (0: not given), variables?: {name: number} other values for the file's own numbers, as schnitt.macroPreview lists them, for this one time, block?: index=0, preview?: true to only tell what would come out, as schnitt.macroPreview does, names?, pieces?: as schnitt.insertBlock} works the draft block out and draws it as schnitt.insertBlock does, in one undo step. Nothing is inserted when a measure is missing or something cannot be worked out → the result of schnitt.insertBlock with {replaced, doubts}",
             always,
             run
         ),
@@ -56,6 +56,8 @@ struct Worked {
     /// Why the measures could not be read.
     table_error: Option<String>,
     changed: Vec<(String, f64)>,
+    /// The file's own numbers changed by hand.
+    set: Vec<(String, f64)>,
     solved: Option<std::result::Result<Solved, RecipeError>>,
 }
 
@@ -91,16 +93,18 @@ fn table(p: &Value, c: &str) -> Result<Option<std::result::Result<Measures, Stri
     Ok(Some(Measures::read(&bytes?, name).map_err(|e| e.to_string())))
 }
 
-fn changes(p: &Value, c: &str) -> Result<Vec<(String, f64)>> {
-    let wrong = || bad(c, "`values` must be measures with their values in cm, such as {\"Bu\": 92}");
-    let all = match p.get("values") {
+/// The numbers `p` has under `key` by their names, without the `sign` a formula puts before them.
+/// `like` says what they should be.
+fn numbers(p: &Value, (key, sign): (&str, char), like: &str, c: &str) -> Result<Vec<(String, f64)>> {
+    let wrong = || bad(c, format!("`{key}` must be {like}"));
+    let all = match p.get(key) {
         None | Some(Value::Null) => return Ok(vec![]),
         Some(v) => v.as_object().ok_or_else(wrong)?,
     };
     all.iter()
         .map(|(name, v)| {
             let v = v.as_f64().filter(|v| v.is_finite() && v.abs() <= LARGEST_VALUE).ok_or_else(wrong)?;
-            Ok((name.trim_start_matches('@').to_owned(), v))
+            Ok((name.trim_start_matches(sign).to_owned(), v))
         })
         .collect()
 }
@@ -126,17 +130,19 @@ fn work(p: &Value, c: &str) -> Result<Worked> {
         Some(v) => v.as_u64().and_then(|i| usize::try_from(i).ok()).ok_or_else(|| bad(c, "`block` must be the number of a draft block"))?,
     };
     let text = pattern(p, c)?;
-    let recipe = Recipe::read(&text).map_err(|e| bad(c, e.to_string()))?;
+    let mut recipe = Recipe::read(&text).map_err(|e| bad(c, e.to_string()))?;
     if index >= recipe.blocks.len() {
         return Err(bad(c, "the file has no such draft block"));
     }
-    let changed = changes(p, c)?;
+    let set = numbers(p, ("variables", '#'), "numbers by their names, such as {\"Ease\": 2}", c)?;
+    recipe.set(&set).map_err(|e| bad(c, e.to_string()))?;
+    let changed = numbers(p, ("values", '@'), "measures with their values in cm, such as {\"Bu\": 92}", c)?;
     // One the block does not ask for may be what the table works others out from, which a value given
     // here does not reach.
     if let Some((name, _)) = changed.iter().find(|(name, _)| recipe.needs().iter().all(|n| n.name != *name)) {
         return Err(bad(c, format!("The basic block does not ask for the measure {name}")));
     }
-    let mut out = Worked { recipe, index, blocks: vec![], measures: None, table_error: None, changed, solved: None };
+    let mut out = Worked { recipe, index, blocks: vec![], measures: None, table_error: None, changed, set, solved: None };
     if !out.recipe.is_parametric() {
         // Made independent already: it needs no measures.
         out.blocks = block::read(&text).map_err(|e| bad(c, e.to_string()))?;
@@ -233,6 +239,11 @@ fn preview(p: &Value, c: &str) -> Result<Value> {
         json!({ "name": n.name, "fullName": full(&n.name), "value": value, "changed": changed(&n.name).is_some(), "substitute": n.substitute, "from": from(&n.name) })
     };
     let needs: Vec<Value> = w.recipe.needs().iter().map(need).collect();
+    let own = |o: &schnitt_kern::recipe::Own| {
+        let set = w.set.iter().rev().find(|s| s.0 == o.name).map(|s| s.1);
+        json!({ "name": o.name, "description": o.description, "value": set.unwrap_or(o.value), "start": o.value, "changed": set.is_some() })
+    };
+    let variables: Vec<Value> = w.recipe.own_values().iter().map(own).collect();
     let (mut missing, mut replaced, mut doubts, mut unsolved) = (json!([]), json!([]), json!([]), vec![]);
     match &w.solved {
         Some(Err(RecipeError::Missing(all))) => {
@@ -264,6 +275,7 @@ fn preview(p: &Value, c: &str) -> Result<Value> {
         "blocks": blocks,
         "linkedMeasures": w.recipe.measures,
         "needs": needs,
+        "variables": variables,
         "missing": missing,
         "replaced": replaced,
         "doubts": doubts,

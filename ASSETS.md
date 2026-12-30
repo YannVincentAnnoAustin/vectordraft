@@ -349,6 +349,10 @@ The rectangle, ellipse and polyline fixtures in `crates/doc/src/blend.rs`, `crat
 | `assets/icons/dc-schnitt-compare.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-schnitt-lining.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-schnitt-sizes.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-shape.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-tops.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-tailored.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
+| `assets/icons/dc-schnitt-fit.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-schnitt-sleeve.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-schnitt-pocket.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |
 | `assets/icons/dc-schnitt-seams.svg` | VectorDraft contributors | Original work, drawn for VectorDraft | MIT OR Apache-2.0 |  |

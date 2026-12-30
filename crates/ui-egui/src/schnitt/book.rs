@@ -26,7 +26,13 @@ pub(super) fn group_of(id: &str) -> Option<&'static Group> {
     TOOLS.iter().find(|(tool, _)| *tool == id).and_then(|(_, key)| Group::of(key))
 }
 
-/// Every function under its group and chapter. A click chooses the tool with that function.
+/// Has the tool `id` functions to choose from? Any tool but one for a group that has none yet.
+pub(super) fn has_functions(id: &str) -> bool {
+    group_of(id).is_none_or(|g| !g.kinds.is_empty())
+}
+
+/// Every function under its group and chapter, without groups that have none. A click chooses the tool
+/// with that function.
 pub fn menu() -> Vec<Node> {
     let of = |tool: &'static str, group: &'static Group| {
         let item = |k: &'static Kind| cp(k.label, COMMAND, json!({ "tool": tool, "kind": k.key }));
@@ -37,7 +43,7 @@ pub fn menu() -> Vec<Node> {
         let chapter = |name: &&'static str| sub(name, group.kinds.iter().filter(|k| k.chapter == *name).map(item).collect());
         sub(group.label, chapters.iter().map(chapter).collect())
     };
-    TOOLS.iter().filter_map(|(tool, key)| Some(of(tool, Group::of(key)?))).collect()
+    TOOLS.iter().filter(|(tool, _)| has_functions(tool)).filter_map(|(tool, key)| Some(of(tool, Group::of(key)?))).collect()
 }
 
 /// The chapters of a group in their order.
@@ -64,7 +70,9 @@ pub(super) fn book_section(app: &mut VectorcraftApp, ui: &mut Ui, tool: &str, gr
         }
     }
     for f in kind.fields.iter().filter(|f| kind.shows(f, &values)) {
-        set = value(ui, f, &o[f.key]).map(|v| json!({ (f.key): v })).or(set);
+        // One that is as it starts is not set, so that it goes along when the choice it follows changes.
+        let own = |v: Value| if read(f, &v).is_ok_and(|v| (v - values.start(f)).abs() < 1e-9) { Value::Null } else { v };
+        set = value(ui, f, &o[f.key]).map(|v| json!({ (f.key): own(v) })).or(set);
     }
     let any = o["taken"].as_array().is_some_and(|t| t.iter().any(|n| n.as_u64() > Some(0)));
     let all = [("Draw It", json!({ "do": "draw" }), o["ready"] == true), ("Take Back the Last Click", json!({ "do": "back" }), any)];

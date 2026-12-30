@@ -15,14 +15,15 @@ use craft::ui::display::Text;
 use craft::ui::layout_components::Row;
 use craft::ui::pickers::Select;
 use craft::ui::runtime::env::Env;
-use craft::ui::sections::{DialogRole, FooterButton};
+use craft::ui::sections::{DialogRole, FooterButton, Section};
 use craft::ui::style::{StyleCx, TypeRole};
 use craft::ui::text::NumberField;
 use egui::{Pos2, Sense, Stroke, Ui, pos2, vec2};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::decimal;
+use super::macro_order::{self, Block, Fitting};
+use super::{decimal, macro_menu};
 use crate::VectorcraftApp;
 use crate::file_asks::{self, Owner};
 
@@ -46,6 +47,9 @@ pub struct Memory {
     pub measure_folder: Option<PathBuf>,
     pub block: Option<PathBuf>,
     pub measures: Option<PathBuf>,
+    /// The measure file somebody chose for a block, by the block's file. None in preferences from before
+    /// it was kept.
+    pub chosen: Option<BTreeMap<String, PathBuf>>,
 }
 
 /// A chosen file: a path, or in the browser its name and bytes.
@@ -92,12 +96,16 @@ struct MacroDialog {
     memory: Memory,
     block: Option<Source>,
     measures: Option<Source>,
-    blocks: Vec<Offered>,
+    blocks: Vec<Block>,
     tables: Vec<Offered>,
     /// The number of the draft block of a file that has several.
     draft: usize,
     /// Measures changed by hand for this insertion (cm).
     changes: BTreeMap<String, f64>,
+    /// The block's own numbers changed by hand for this insertion.
+    numbers: BTreeMap<String, f64>,
+    /// These are shown.
+    numbers_open: bool,
     preview: Option<Result<Value, String>>,
     /// Excel has the measure file open, so that it may not be saved yet.
     open_in_excel: bool,
@@ -106,6 +114,12 @@ struct MacroDialog {
     rescan: bool,
     /// The block is new: the measures that go with it are still to be chosen.
     choose_measures: bool,
+    /// The measure file was chosen by somebody: it stays with the block.
+    by_hand: bool,
+    /// The block has another shape now: of what was changed only what it asks for stays.
+    reshaped: bool,
+    /// A measure file for just this shape, while another one is in use.
+    better: Option<PathBuf>,
     /// Why the last insertion did not happen.
     refused: Option<String>,
     act: Option<Act>,
@@ -131,6 +145,10 @@ fn show(app: &mut VectorcraftApp, block: Option<Source>, measures: Option<Source
     {
         memory.block_folder = Some(folder.to_path_buf());
     }
+    if memory.chosen.is_none() {
+        let last = memory.block.as_deref().map(path_key).zip(memory.measures.clone());
+        memory.chosen = Some(last.into_iter().collect());
+    }
     let choose_measures = measures.is_none();
     let dialog = MacroDialog {
         memory,
@@ -140,11 +158,16 @@ fn show(app: &mut VectorcraftApp, block: Option<Source>, measures: Option<Source
         tables: vec![],
         draft: draft.unwrap_or(0),
         changes: BTreeMap::new(),
+        numbers: BTreeMap::new(),
+        numbers_open: false,
         preview: None,
         open_in_excel: false,
         stale: true,
         rescan: true,
         choose_measures,
+        by_hand: !choose_measures,
+        reshaped: false,
+        better: None,
         refused: None,
         act: None,
         folders,
@@ -154,9 +177,14 @@ fn show(app: &mut VectorcraftApp, block: Option<Source>, measures: Option<Source
     Ok(json!({ "dialog": KIND }))
 }
 
+fn path_key(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
 /// The files below `folder` that end in one of `ends`, with their paths from there as labels. Lock
-/// files that Excel leaves beside an open workbook and hidden files are left out.
-pub(super) fn look(folder: &Path, ends: &[&str]) -> Vec<Offered> {
+/// files that Excel leaves beside an open workbook, hidden files and the folders that `skips` names
+/// are left out.
+pub(super) fn look(folder: &Path, ends: &[&str], skips: fn(&str) -> bool) -> Vec<Offered> {
     let mut out = vec![];
     let mut looked = 0;
     let mut waiting = vec![(folder.to_path_buf(), 0)];
@@ -178,7 +206,7 @@ pub(super) fn look(folder: &Path, ends: &[&str]) -> Vec<Offered> {
             let Ok(kind) = entry.file_type() else { continue };
             let path = entry.path();
             if kind.is_dir() {
-                if depth < DEPTH {
+                if depth < DEPTH && !skips(&name) {
                     waiting.push((path, depth + 1));
                 }
             } else if path.extension().is_some_and(|e| ends.iter().any(|end| e.eq_ignore_ascii_case(end))) {
@@ -218,7 +246,9 @@ impl MacroDialog {
             None => {}
         }
         p["block"] = json!(self.draft);
-        p["values"] = Value::Object(self.changes.iter().map(|(k, v)| (k.clone(), json!(v))).collect::<Map<_, _>>());
+        let object = |all: &BTreeMap<String, f64>| Value::Object(all.iter().map(|(k, v)| (k.clone(), json!(v))).collect::<Map<_, _>>());
+        p["values"] = object(&self.changes);
+        p["variables"] = object(&self.numbers);
         Some(p)
     }
 
@@ -227,6 +257,7 @@ impl MacroDialog {
             self.block = Some(block);
             self.draft = 0;
             self.changes.clear();
+            self.numbers.clear();
             self.measures = None;
             self.choose_measures = true;
             self.refused = None;
@@ -234,10 +265,30 @@ impl MacroDialog {
         }
     }
 
+    /// Another shape of the same block: the measures and what was changed stay.
+    fn set_shape(&mut self, path: PathBuf) {
+        let block = Some(Source::File(path));
+        if self.block != block {
+            self.block = block;
+            self.draft = 0;
+            self.reshaped = true;
+            self.choose_measures = self.measures.is_none();
+            self.refused = None;
+            self.stale = true;
+        }
+    }
+
+    /// The listed block that the chosen file is of.
+    fn listed(&self) -> Option<&Block> {
+        let path = self.block.as_ref()?.path()?;
+        self.blocks.iter().find(|b| b.has(path))
+    }
+
     fn set_measures(&mut self, measures: Source) {
         self.changes.clear();
         self.measures = Some(measures);
         self.choose_measures = false;
+        self.by_hand = true;
         self.refused = None;
         self.stale = true;
     }
@@ -245,25 +296,50 @@ impl MacroDialog {
     fn scan(&mut self, app: &mut VectorcraftApp) {
         self.rescan = false;
         let Some(folder) = self.memory.block_folder.clone().filter(|_| self.folders) else { return };
-        // Each block goes by the name the file gives it.
-        self.blocks = look(&folder, &BLOCKS)
-            .into_iter()
-            .map(|o| {
-                let listed = app.session.execute("schnitt.blocks", &json!({ "path": o.path.to_string_lossy() })).unwrap_or_default();
-                let name = listed["blocks"][0]["name"].as_str().unwrap_or_default();
-                let label = if name.is_empty() { o.label } else { format!("{name}  ({})", o.label) };
-                Offered { label, ..o }
-            })
-            .collect();
+        self.blocks = macro_menu::read(app, &folder);
         let folder = self.memory.measure_folder.clone().unwrap_or(folder);
-        self.tables = look(&folder, &TABLES);
+        self.tables = look(&folder, &TABLES, |_| false);
+    }
+
+    /// Keep the measure file in use for the block, in all its shapes.
+    fn note_choice(&mut self) {
+        let (Some(block), Some(file)) = (self.block.as_ref().and_then(Source::path), self.measures.as_ref().and_then(Source::path)) else { return };
+        let shapes = self.listed().map(|b| b.shapes.iter().map(|s| path_key(&s.path)).collect()).unwrap_or_else(|| vec![path_key(block)]);
+        let file = file.to_path_buf();
+        self.memory.chosen.get_or_insert_default().extend(shapes.into_iter().map(|s| (s, file.clone())));
+    }
+
+    /// The measure file that goes with the block by its name.
+    fn fitting(&self) -> Option<Fitting> {
+        macro_order::measures_for(self.block.as_ref()?.path()?, &self.blocks, &self.tables)
+    }
+
+    /// Let go of the changes that the block in its new shape has no use for.
+    fn keep_needed(&mut self, app: &mut VectorcraftApp) {
+        let (changes, numbers) = (std::mem::take(&mut self.changes), std::mem::take(&mut self.numbers));
+        if changes.is_empty() && numbers.is_empty() {
+            return;
+        }
+        let Some(out) = self.params().and_then(|p| app.session.execute("schnitt.macroPreview", &p).ok()) else { return };
+        let kept = |all: BTreeMap<String, f64>, key: &str| {
+            let has = |name: &str| out[key].as_array().into_iter().flatten().any(|n| n["name"] == name);
+            all.into_iter().filter(|(name, _)| has(name)).collect()
+        };
+        (self.changes, self.numbers) = (kept(changes, "needs"), kept(numbers, "variables"));
     }
 
     /// Read the files again and work the block out.
     fn work(&mut self, app: &mut VectorcraftApp) {
         self.stale = false;
+        if std::mem::take(&mut self.reshaped) {
+            self.keep_needed(app);
+        }
+        if std::mem::take(&mut self.by_hand) {
+            self.note_choice();
+        }
         let Some(p) = self.params() else {
             self.preview = None;
+            self.better = None;
             return;
         };
         let mut preview = app.session.execute("schnitt.macroPreview", &p).map_err(|e| e.to_string());
@@ -273,7 +349,9 @@ impl MacroDialog {
             let named = out["linkedMeasures"].as_str().and_then(|n| linked(block, n, &self.tables));
             let same = self.memory.block.as_deref() == block.path() && block.path().is_some();
             let last = self.memory.measures.clone().filter(|p| p.is_file());
-            let chosen = if same { last.or(named) } else { named.or(last) };
+            // What somebody chose for the block goes first, then the file that is called like it.
+            let own = block.path().and_then(|p| self.memory.chosen.as_ref()?.get(&path_key(p))).filter(|p| p.is_file()).cloned();
+            let chosen = own.or_else(|| Some(self.fitting()?.path)).or(if same { last.or(named) } else { named.or(last) });
             if let Some(path) = chosen {
                 self.measures = Some(Source::File(path));
                 if let Some(p) = self.params() {
@@ -281,15 +359,18 @@ impl MacroDialog {
                 }
             }
         }
-        // A value given for a measure that the block does not ask for any more.
+        // A value given for something that the block does not ask for any more.
         if let Err(e) = &preview
-            && !self.changes.is_empty()
-            && e.contains("does not ask for the measure")
+            && !(self.changes.is_empty() && self.numbers.is_empty())
+            && (e.contains("does not ask for the measure") || e.contains("has no value of its own"))
         {
             self.changes.clear();
+            self.numbers.clear();
             self.stale = true;
         }
         self.preview = Some(preview);
+        let used = self.measures.as_ref().and_then(Source::path);
+        self.better = self.fitting().filter(|f| f.for_shape && used != Some(f.path.as_path())).map(|f| f.path);
         // Excel keeps a lock file beside a workbook it has open.
         self.open_in_excel = self
             .measures
@@ -378,7 +459,9 @@ impl MacroDialog {
         let width = (screen.x - 360.0).clamp(320.0, 920.0);
         ui.set_width(width);
         self.chooser(ui, true);
+        self.shape_choice(ui);
         self.chooser(ui, false);
+        self.better_choice(ui);
         if let Some(refused) = &self.refused {
             Text::new(crate::i18n::msg(refused)).tone(Tone::Bad).show(ui);
         }
@@ -395,15 +478,18 @@ impl MacroDialog {
         };
         self.draft_choice(ui, &out);
         notes(ui, &out, blocked, self.open_in_excel);
-        let room = (screen.y - 440.0).clamp(160.0, 460.0);
+        // The choice of the shape and the hint take their place from the table, so that all still fits the window.
+        let shapes = self.listed().is_some_and(|b| b.shapes.len() > 1);
+        let taken = 60.0 * f32::from(u8::from(shapes) + u8::from(self.better.is_some()));
+        let room = (screen.y - 440.0 - taken).clamp(160.0, 460.0);
         if width < 800.0 {
-            self.table(ui, &out, room);
+            self.values(ui, &out, room);
             picture(ui, &out, vec2(width, 260.0));
         } else {
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
                     ui.set_width(width * 0.62);
-                    self.table(ui, &out, room);
+                    self.values(ui, &out, room);
                 });
                 ui.vertical(|ui| picture(ui, &out, vec2(ui.available_width(), room)));
             });
@@ -412,15 +498,19 @@ impl MacroDialog {
 
     /// The list of blocks or of measure files, and the buttons that look somewhere else.
     fn chooser(&mut self, ui: &mut Ui, blocks: bool) {
-        let (title, current, offered) =
-            if blocks { (tl!("Basic Block"), self.block.clone(), &self.blocks) } else { (tl!("Measures"), self.measures.clone(), &self.tables) };
+        let (title, current) = if blocks { (tl!("Basic Block"), self.block.clone()) } else { (tl!("Measures"), self.measures.clone()) };
         Text::new(title).role(TypeRole::BodyStrong).show(ui);
         let path = current.as_ref().and_then(Source::path);
-        let key = |p: &Path| p.to_string_lossy().into_owned();
-        let mut entries: Vec<Entry<String>> = offered.iter().map(|o| Entry::new(key(&o.path), o.label.clone())).collect();
-        let mut chosen = path.map(key).unwrap_or_default();
+        // A block stands in the list by the shape that is in use, else by the one it starts with.
+        let offered: Vec<(&Path, String)> = if blocks {
+            self.blocks.iter().filter_map(|b| Some((path.filter(|p| b.has(p)).or_else(|| b.start())?, b.full_label()))).collect()
+        } else {
+            self.tables.iter().map(|o| (o.path.as_path(), o.label.clone())).collect()
+        };
+        let mut entries: Vec<Entry<String>> = offered.iter().map(|(path, label)| Entry::new(path_key(path), label.clone())).collect();
+        let mut chosen = path.map(path_key).unwrap_or_default();
         // A file from somewhere else heads the list.
-        if let Some(current) = current.as_ref().filter(|_| !offered.iter().any(|o| Some(o.path.as_path()) == path)) {
+        if let Some(current) = current.as_ref().filter(|_| !offered.iter().any(|(p, _)| Some(*p) == path)) {
             entries.insert(0, Entry::new(chosen.clone(), current.name()));
         }
         if current.is_none() {
@@ -469,6 +559,35 @@ impl MacroDialog {
         self.act = act.or(self.act);
     }
 
+    /// The shapes of the block, when it has several.
+    fn shape_choice(&mut self, ui: &mut Ui) {
+        let Some(block) = self.listed().filter(|b| b.shapes.len() > 1) else { return };
+        let entries: Vec<Entry<String>> = block.shapes.iter().map(|s| Entry::new(path_key(&s.path), s.name.clone())).collect();
+        let now = self.block.as_ref().and_then(Source::path).map(path_key).unwrap_or_default();
+        Text::new(tl!("Shape")).role(TypeRole::BodyStrong).show(ui);
+        let picked = ui.scope(|ui| {
+            ui.set_width(360.0_f32.min(ui.available_width()));
+            Select::new(tl!("Shape"), Bind::given(now), &entries).id_salt("macro-shape").show(ui).events.committed().cloned()
+        });
+        if let Some(path) = picked.inner {
+            self.set_shape(PathBuf::from(path));
+        }
+    }
+
+    /// Offers the measure file that is for just this shape.
+    fn better_choice(&mut self, ui: &mut Ui) {
+        let Some(path) = self.better.clone() else { return };
+        let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let mut take = false;
+        let _ = Row::new().wrap(true).show(ui, |ui, _| {
+            Text::new(crate::i18n::fmt(tl!("There is a file of measures for this shape: {file}"), &[("file", &file)])).show(ui);
+            take = clicked(&Button::new(tl!("Take This File")).show(ui));
+        });
+        if take {
+            self.set_measures(Source::File(path));
+        }
+    }
+
     fn draft_choice(&mut self, ui: &mut Ui, out: &Value) {
         let blocks: Vec<Entry<usize>> = out["blocks"]
             .as_array()
@@ -485,6 +604,80 @@ impl MacroDialog {
             self.draft = *draft;
             self.stale = true;
         }
+    }
+
+    /// The measures, and below them the block's own numbers when they are opened.
+    fn values(&mut self, ui: &mut Ui, out: &Value, room: f32) {
+        const HEAD: f32 = 36.0;
+        let own = out["variables"].as_array().is_some_and(|v| !v.is_empty());
+        if !own {
+            self.table(ui, out, room);
+            return;
+        }
+        let room = room - HEAD;
+        self.table(ui, out, if self.numbers_open { 0.42 * room } else { room });
+        let mut open = self.numbers_open;
+        Section::new(tl!("Eases and Values")).open(Bind::bound(&mut open)).show(ui, |ui, _| self.numbers(ui, out, 0.58 * room));
+        self.numbers_open = open;
+    }
+
+    /// The numbers the block brings itself, each with what the file says about it.
+    fn numbers(&mut self, ui: &mut Ui, out: &Value, room: f32) {
+        let numbers = &mut self.numbers;
+        let mut again = false;
+        egui::ScrollArea::vertical().id_salt("schnitt-macro-numbers").max_height(room).auto_shrink([false, true]).show(ui, |ui| {
+            egui::Grid::new("schnitt-macro-numbers-table").num_columns(4).striped(true).show(ui, |ui| {
+                for head in [tl!("Short Name"), tl!("What It Is"), tl!("Value"), tl!("Note")] {
+                    Text::new(head).role(TypeRole::BodyStrong).show(ui);
+                }
+                ui.end_row();
+                for v in out["variables"].as_array().into_iter().flatten() {
+                    let name = v["name"].as_str().unwrap_or_default();
+                    let (shown, about) = (name.replace('_', " "), v["description"].as_str().unwrap_or_default());
+                    let (value, start) = (v["value"].as_f64(), v["start"].as_f64().unwrap_or_default());
+                    ui.scope(|ui| {
+                        ui.set_max_width(120.0);
+                        Text::new(shown.clone()).show(ui);
+                    });
+                    ui.scope(|ui| {
+                        ui.set_max_width(200.0);
+                        Text::new(about.to_owned()).show(ui);
+                    });
+                    ui.horizontal(|ui| {
+                        ui.set_max_width(110.0);
+                        let field = NumberField::new(format!("{shown} {about}"), Bind::given(value)).max_decimals(3).id_salt(("macro-number", name));
+                        if let Some(v) = field.show(ui).events.landed().copied().flatten()
+                            && value.is_none_or(|old| (old - v).abs() > 1e-9)
+                        {
+                            // As the file has it: not changed.
+                            if (v - start).abs() > 1e-9 {
+                                numbers.insert(name.to_owned(), v)
+                            } else {
+                                numbers.remove(name)
+                            };
+                            again = true;
+                        }
+                    });
+                    ui.vertical(|ui| {
+                        if !numbers.contains_key(name) {
+                            return;
+                        }
+                        ui.scope(|ui| {
+                            ui.set_max_width(150.0);
+                            let text = tl!("changed, this time only; the basic block has {n}");
+                            Text::new(crate::i18n::fmt(text, &[("n", &decimal(ui, start, digits(start)))])).tone(Tone::Accent).show(ui);
+                        });
+                        let label = crate::i18n::fmt(tl!("Reset {name}"), &[("name", &shown)]);
+                        if clicked(&Button::new(label).id_salt(("macro-number-reset", name)).show(ui)) {
+                            numbers.remove(name);
+                            again = true;
+                        }
+                    });
+                    ui.end_row();
+                }
+            });
+        });
+        self.stale |= again;
     }
 
     /// The measures the block asks for, each with its value to change and what there is to say.
@@ -558,6 +751,11 @@ impl MacroDialog {
         });
         self.stale |= again;
     }
+}
+
+/// How many decimals `v` has, up to three.
+fn digits(v: f64) -> usize {
+    (0..3).find(|d| (v * 10f64.powi(*d) - (v * 10f64.powi(*d)).round()).abs() < 1e-6).unwrap_or(3) as usize
 }
 
 /// What there is to say about one measure.
@@ -715,6 +913,8 @@ fn refresh(app: &mut VectorcraftApp) {
             blocks: std::mem::take(&mut d.blocks),
             tables: std::mem::take(&mut d.tables),
             changes: d.changes.clone(),
+            numbers: d.numbers.clone(),
+            better: d.better.take(),
             preview: d.preview.take(),
             refused: d.refused.take(),
             act: d.act,

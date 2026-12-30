@@ -125,6 +125,42 @@ fn what_a_function_does_not_have_is_an_error_and_changes_nothing() {
     assert_eq!(t.doc(), before);
 }
 
+/// The choice of a shape changes what nobody set, in the tool, in what it draws and by command.
+#[test]
+fn the_values_that_follow_a_choice_are_worked_with() {
+    const TOOL: &str = "schnittCollar";
+    let mut t = sheet();
+    let [front, back] = pieces(&mut t);
+    let clicks = json!([[{ "piece": front.0, "seam": 0 }], [{ "piece": back.0, "seam": 0 }]]);
+    let mut high = |values: Value| {
+        let made = t.run("schnitt.book", json!({ "group": "collar", "kind": "shirtStand", "clicks": clicks, "values": values }));
+        let id = NodeId(made["pieces"].as_array().unwrap().iter().find(|p| p["name"] == "Kragensteg").unwrap()["outline"].as_u64().unwrap());
+        let height = t.doc().node(id).unwrap().geometric_bounds().unwrap().height();
+        t.run("edit.undo", json!({}));
+        height
+    };
+    let own = high(json!({ "form": "high", "stand": 3.0, "standFront": 2.8 }));
+    let (plain, tall) = (high(json!({ "form": "classic" })), high(json!({ "form": "high" })));
+    assert!(tall > plain + 1.0 && own < tall - 1.0, "{plain} {tall} {own}");
+
+    t.s.select_tool(TOOL, ViewInfo::default()).unwrap();
+    t.option(TOOL, "kind", json!("shirtStand"));
+    t.click(on_seam(&t, front, 0));
+    t.click(on_seam(&t, back, 0));
+    t.option(TOOL, "form", json!("high"));
+    assert_eq!(t.s.tool_options()["stand"], json!(4.0));
+    t.option(TOOL, "fall", json!(6.0));
+    t.key(ToolKey::Enter);
+    let doc = t.doc();
+    let stand = outlines(&doc, None).into_iter().map(|id| doc.node(id).unwrap().geometric_bounds().unwrap().height());
+    assert!(stand.into_iter().any(|h| (h - tall).abs() < 1e-6), "the stand is drawn as high as by command");
+    // Set by hand it stays, and null lets it go along again.
+    t.option(TOOL, "form", json!("curved"));
+    assert_eq!((&t.s.tool_options()["stand"], &t.s.tool_options()["fall"]), (&json!(2.7), &json!(6.0)));
+    t.option(TOOL, "fall", Value::Null);
+    assert_eq!(t.s.tool_options()["fall"], json!(7.0));
+}
+
 /// A piece cut twice needs more cloth than once, one on the fold is laid whole, and the list says so.
 #[test]
 fn the_cloth_counts_every_piece_as_often_as_it_is_cut() {

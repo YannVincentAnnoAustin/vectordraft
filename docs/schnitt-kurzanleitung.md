@@ -123,18 +123,32 @@ so, wie du es zuletzt hattest (auch der Knopf im Fenster „Schnitt“ tut das).
 Grundschnitte …** wählst du den Ordner. Neue Dateien darin erscheinen von selbst, sobald du das Menü
 wieder öffnest. Wählst du bei „Grundschnitt einfügen …“ eine solche Datei, geht dasselbe Fenster auf.
 
+So ordnest du den Ordner:
+
+- **Unterordner** wie „Damen“ und „Herren“ werden Untermenüs. Was noch tiefer liegt, gehört dazu.
+- **Formen:** Mehrere Dateien „Jacke – lose“, „Jacke – tailliert“ in einem Ordner sind ein Eintrag
+  „Jacke“. Die Form wählst du im Fenster. „Standard“ kommt zuerst, wenn es sie gibt. Der Name kommt aus
+  der Datei selbst, nicht vom Dateinamen.
+- **Alt:** Ein Ordner „Alt“ oder „Archiv“ erscheint nicht. Mit „Grundschnitt-Datei …“ kommst du trotzdem
+  an die Dateien darin.
+
 1. **Grundschnitt:** „Ordner für Grundschnitte …“ wählst du einmal. Danach stehen alle `.sm2d`-Dateien
-   darin zur Auswahl.
-2. **Maße:** Ebenso für die Maßdateien (`.xlsx` oder `.smis`), auch in Unterordnern. Die Datei, die der
-   Grundschnitt selbst nennt, ist vorausgewählt. Das Programm merkt sich beides.
+   darin zur Auswahl. Gibt es ihn in mehreren Formen, steht darunter **Form**. Wechselst du sie, bleiben
+   die Maßdatei und deine Änderungen, soweit die neue Form sie braucht.
+2. **Maße:** Ebenso für die Maßdateien (`.xlsx` oder `.smis`), auch in Unterordnern. Heißt eine wie der
+   Grundschnitt, ist sie vorausgewählt: `Sakko_Gr50.xlsx` beim Sakko, `Sakko_Bauch_Gr51.xlsx` bei seiner
+   Form „Bauch“. Gibt es denselben Namen bei Damen und Herren, leg die Maßdateien in Unterordner „Damen“
+   und „Herren“. Wählst du eine andere Datei, merkt sich das Programm sie für diesen Grundschnitt.
 3. **Tabelle:** Hier stehen nur die Maße, die dieser Grundschnitt braucht. Du kannst einen Wert ändern,
    mit Komma. Das gilt nur für dieses Einfügen, die Datei bleibt, wie sie ist. „… zurücksetzen“ nimmt
    den Wert aus der Datei wieder. Jede Zeile gilt für sich: Änderst du `Bu`, rechnet `Konstr_Bu` nicht
    mit. Der Hinweis sagt dir das.
    - **fehlt:** Ohne dieses Maß geht es nicht.
    - **Ersatzwert … aus dem Grundschnitt:** Das Maß ist leer, der Grundschnitt hat einen eigenen Wert.
-4. **Vorschau:** Die Teile mit Breite und Höhe von allem zusammen.
-5. **Einfügen:** Die Teile liegen fertig und frei auf der Seite, wie bei „Grundschnitt einfügen“. ⌘Z
+4. **Zugaben und Werte:** Klapp diesen Bereich auf, um die Zahlen zu ändern, die der Grundschnitt selbst
+   mitbringt: Zugaben, Abnäher, Längen. Auch das gilt nur für dieses Einfügen.
+5. **Vorschau:** Die Teile mit Breite und Höhe von allem zusammen.
+6. **Einfügen:** Die Teile liegen fertig und frei auf der Seite, wie bei „Grundschnitt einfügen“. ⌘Z
    nimmt alles in einem Schritt zurück. Fehlt ein Maß, wird nichts eingefügt.
 
 Hast du die Excel-Datei geändert, speichere sie und wähle **Neu laden**. Das passiert auch, wenn du

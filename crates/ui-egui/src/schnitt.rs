@@ -40,6 +40,7 @@ mod label;
 mod lapel;
 pub mod layout;
 pub mod macro_menu;
+pub mod macro_order;
 pub mod macro_window;
 pub(crate) mod notice;
 pub(crate) mod overlap;

@@ -51,7 +51,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "List Pattern Functions",
             [],
             None,
-            "{group?: only this one} → {groups: [{group, label, kinds: [{kind, label, chapter, about, asks: [{what: \"seam\"|\"edge\"|\"place\"|\"piece\"|\"line\", label, least, most}], fields: [{key, label, start, least?, most?, all?}]}]}]}",
+            "{group?: only this one} → {groups: [{group, label, kinds: [{kind, label, chapter, about, asks: [{what: \"seam\"|\"edge\"|\"place\"|\"piece\"|\"line\", label, least, most}], fields: [{key, label, start, starts?: {by: the key of a choice, all: [what it starts with for each of that choice]}, least?, most?, all?}]}]}]}",
             super::super::always,
             list
         ),
@@ -71,6 +71,10 @@ fn list(_: &mut Session, p: &Value) -> Result<Value> {
         let asks: Vec<Value> = k.asks.iter().map(|a| json!({ "what": what(a.what), "label": a.label, "least": a.least, "most": a.most })).collect();
         let field = |f: &schnitt_kern::book::Field| {
             let mut out = json!({ "key": f.key, "label": f.label, "start": vectorcraft_tools::schnitt::book::shown(f, f.start()) });
+            if let Some((by, all)) = f.starts {
+                let all: Vec<Value> = all.iter().map(|v| vectorcraft_tools::schnitt::book::shown(f, f.clamped(*v))).collect();
+                out["starts"] = json!({ "by": by, "all": all });
+            }
             match f.entry {
                 Entry::Number { least, most, .. } => (out["least"], out["most"]) = (json!(least), json!(most)),
                 Entry::Choice(all) => out["all"] = all.iter().map(|(key, _)| *key).collect(),

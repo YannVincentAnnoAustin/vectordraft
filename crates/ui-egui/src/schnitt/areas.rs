@@ -89,15 +89,19 @@ impl Area {
                     super::book::NAME,
                     &[
                         "schnittCollar",
+                        "schnittShape",
                         "schnittDarts",
                         "schnittPleats",
                         "schnittArms",
+                        "schnittTops",
+                        "schnittTailored",
                         "schnittSkirts",
                         "schnittTrousers",
                         "schnittDetails",
                         "schnittParts",
                         "schnittLining",
                         "schnittCompare",
+                        "schnittFit",
                         "schnittSizes",
                     ],
                 ),
@@ -118,11 +122,15 @@ impl Area {
     }
 
     /// The toolbar's slots as [`crate::toolbar::slots`] gives them: one button each, a group's caption
-    /// on its first.
+    /// on its first. A tool whose functions are all still missing gets none.
     pub(crate) fn slots(self) -> Vec<(Option<&'static str>, Vec<&'static str>)> {
         let of = |(caption, ids): &(&'static str, &'static [&'static str])| {
             let mut caption = Some(*caption);
-            ids.iter().filter_map(|id| button(id)).map(|id| (caption.take(), vec![id])).collect::<Vec<_>>()
+            ids.iter()
+                .filter(|id| super::book::has_functions(id))
+                .filter_map(|id| button(id))
+                .map(|id| (caption.take(), vec![id]))
+                .collect::<Vec<_>>()
         };
         self.groups().iter().flat_map(of).collect()
     }

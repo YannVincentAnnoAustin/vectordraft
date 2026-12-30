@@ -208,13 +208,18 @@ impl Values {
     }
 
     /// What `field` starts with where the choice it follows stands.
-    fn start(&self, field: &Field) -> f64 {
+    pub fn start(&self, field: &Field) -> f64 {
         let own = field.starts.and_then(|(key, all)| all.get(self.set_to(key).unwrap_or(0.0).round().max(0.0) as usize));
         own.map_or_else(|| field.start(), |v| field.clamped(*v))
     }
 
-    pub fn set(&mut self, field: &Field, v: f64) {
+    /// Take back what was set for `field`: it follows its start again.
+    pub fn reset(&mut self, field: &Field) {
         self.0.retain(|(k, _)| *k != field.key);
+    }
+
+    pub fn set(&mut self, field: &Field, v: f64) {
+        self.reset(field);
         self.0.push((field.key, field.clamped(v)));
     }
 }

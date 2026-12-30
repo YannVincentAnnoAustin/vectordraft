@@ -166,9 +166,144 @@ fn a_chosen_folder_offers_its_files() {
         panel.frame();
     }
     let labels = |of: &[Offered]| of.iter().map(|o| o.label.replace('\\', "/")).collect::<Vec<_>>();
-    assert_eq!(state(&panel, |d| labels(&d.blocks)).unwrap(), ["Probe  (block.sm2d)"]);
+    assert_eq!(state(&panel, |d| d.blocks.iter().map(Block::full_label).collect::<Vec<_>>()).unwrap(), ["Probe"]);
     assert_eq!(state(&panel, |d| labels(&d.tables)).unwrap(), ["Masse/leer.smis", "Masse/probe.smis"]);
     assert_eq!(panel.app().ui.schnitt_macro.block_folder, Some(dir.clone()));
+    drop(panel);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A folder with a block in two shapes, whose piece is wider by an ease of its own, and tables for the
+/// block, for its shape “weit” and for another block.
+fn shaped(name: &str) -> PathBuf {
+    let dir = files(name);
+    std::fs::remove_file(dir.join("block.sm2d")).unwrap();
+    std::fs::create_dir_all(dir.join("Damen")).unwrap();
+    for (file, shape, ease, more) in [("a", "weit", "5", "#Mehr"), ("b", "Standard", "1", "0")] {
+        let own = format!(
+            r##"<unit>cm</unit><variables><variable name="#Zugabe_Bu" formula="{ease}" description="Zugabe zur Weite"/>
+<variable name="#Mehr" formula="0" description="Noch mehr"/></variables>"##
+        );
+        let block = BLOCK
+            .replace("<unit>cm</unit>", &own)
+            .replace("Masse/probe.smis", "")
+            .replace(r#"name="Probe""#, &format!(r#"name="Jacke – {shape}""#))
+            .replace("@Bu/4", &format!("@Bu/4+#Zugabe_Bu+{more}"));
+        std::fs::write(dir.join("Damen").join(format!("{file}.sm2d")), block).unwrap();
+    }
+    let table = std::fs::read_to_string(dir.join("Masse/probe.smis")).unwrap();
+    for (file, bu) in [("Jacke_Gr40", "88"), ("Jacke_weit_Gr44", "96"), ("Aermel_Gr40", "84")] {
+        std::fs::write(dir.join("Masse").join(format!("{file}.smis")), table.replace("90", bu)).unwrap();
+    }
+    dir
+}
+
+fn type_in(panel: &mut Panel, field: &str, value: &str) {
+    panel.click_role(field, Role::SPIN_BUTTON);
+    panel.key(Key::A, Modifiers::COMMAND);
+    panel.type_text(&regional_text(value));
+    panel.key(Key::Enter, Modifiers::NONE);
+    for _ in 0..3 {
+        panel.frame();
+    }
+}
+
+fn measures(panel: &Panel) -> Option<String> {
+    state(panel, |d| d.measures.as_ref().map(Source::name)).unwrap()
+}
+
+/// Another shape keeps the file of measures and what was changed, as far as it asks for it.
+#[test]
+fn another_shape_keeps_the_measures_and_the_changes() {
+    let dir = shaped("shape");
+    let mut panel = window();
+    panel.app().ui.schnitt_macro.block_folder = Some(dir.clone());
+    open_window(&mut panel, json!({ "path": dir.join("Damen/b.sm2d").to_string_lossy() }));
+    assert_eq!(measures(&panel).as_deref(), Some("Jacke_Gr40.smis"));
+    assert!((shown_size(&panel).0 - 23.0).abs() < 1e-6);
+    assert_eq!(panel.value_role("Basic Block", Role::COMBO_BOX).as_deref(), Some("Damen: Jacke"));
+    assert_eq!(panel.value_role("Shape", Role::COMBO_BOX).as_deref(), Some("Standard"));
+    assert!(!panel.shows("Zugabe zur Weite"), "closed at first");
+    panel.click_role("Eases and Values", Role::BUTTON);
+    for _ in 0..30 {
+        panel.frame();
+    }
+    type_in(&mut panel, "Zugabe Bu Zugabe zur Weite", "2.5");
+    type_in(&mut panel, "Bu Brustumfang (cm)", "92.0");
+    assert!((shown_size(&panel).0 - 25.5).abs() < 1e-6);
+
+    panel.click_role("Shape", Role::COMBO_BOX);
+    panel.click("weit");
+    for _ in 0..4 {
+        panel.frame();
+    }
+    assert_eq!(state(&panel, |d| d.block.clone()).unwrap(), Some(Source::File(dir.join("Damen/a.sm2d"))));
+    assert_eq!(measures(&panel).as_deref(), Some("Jacke_Gr40.smis"));
+    assert!((shown_size(&panel).0 - 25.5).abs() < 1e-6);
+    // Reset goes back to what this shape has.
+    panel.click_role("Reset Zugabe Bu", Role::BUTTON);
+    for _ in 0..3 {
+        panel.frame();
+    }
+    assert!((shown_size(&panel).0 - 28.0).abs() < 1e-6);
+    // This shape uses a number that the other one does not: a change of it stays behind.
+    type_in(&mut panel, "Mehr Noch mehr", "3");
+    assert!((shown_size(&panel).0 - 31.0).abs() < 1e-6);
+    panel.click_role("Shape", Role::COMBO_BOX);
+    panel.click("Standard");
+    for _ in 0..4 {
+        panel.frame();
+    }
+    assert!((shown_size(&panel).0 - 24.0).abs() < 1e-6);
+    assert!(state(&panel, |d| d.numbers.is_empty() && d.changes.len() == 1).unwrap());
+    drop(panel);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The file called like the block is taken until somebody chooses another one for it.
+#[test]
+fn a_chosen_measure_file_stays_with_its_block() {
+    let dir = shaped("chosen");
+    let mut panel = window();
+    panel.app().ui.schnitt_macro.block_folder = Some(dir.clone());
+    // The last file was used for another block.
+    panel.app().ui.schnitt_macro.measures = Some(dir.join("Masse/Aermel_Gr40.smis"));
+    let jacket = json!({ "path": dir.join("Damen/b.sm2d").to_string_lossy() });
+    open_window(&mut panel, jacket.clone());
+    assert_eq!(measures(&panel).as_deref(), Some("Jacke_Gr40.smis"));
+    // For this shape there is a file of its own, which is offered and not taken by itself.
+    panel.click_role("Shape", Role::COMBO_BOX);
+    panel.click("weit");
+    for _ in 0..4 {
+        panel.frame();
+    }
+    assert_eq!(measures(&panel).as_deref(), Some("Jacke_Gr40.smis"));
+    assert!(panel.shows("There is a file of measures for this shape: Jacke_weit_Gr44.smis"));
+    panel.click_role("Take This File", Role::BUTTON);
+    for _ in 0..4 {
+        panel.frame();
+    }
+    assert_eq!(measures(&panel).as_deref(), Some("Jacke_weit_Gr44.smis"));
+    assert!(!panel.shows("Take This File"));
+    // Somebody chose it, so the block comes with it from now on, in any shape.
+    open_window(&mut panel, jacket);
+    assert_eq!(measures(&panel).as_deref(), Some("Jacke_weit_Gr44.smis"));
+    // It is kept with the preferences.
+    let memory = panel.app().ui.schnitt_macro.clone();
+    assert_eq!(serde_json::from_value::<Memory>(serde_json::to_value(&memory).unwrap()).unwrap(), memory);
+    drop(panel);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Preferences from before the choice was kept: the last file still counts for the last block.
+#[test]
+fn the_last_files_of_older_preferences_stay_together() {
+    let dir = shaped("older");
+    let mut panel = window();
+    let last = json!({ "blockFolder": dir, "block": dir.join("Damen/b.sm2d"), "measures": dir.join("Masse/Aermel_Gr40.smis") });
+    panel.app().ui.schnitt_macro = serde_json::from_value(last).unwrap();
+    open_window(&mut panel, json!({}));
+    assert_eq!(measures(&panel).as_deref(), Some("Aermel_Gr40.smis"));
     drop(panel);
     std::fs::remove_dir_all(&dir).unwrap();
 }

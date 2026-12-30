@@ -612,3 +612,44 @@ fn a_press_on_a_piece_makes_its_artboard_the_active_one() {
     send(&mut app, PointerKind::Down, rect.center());
     assert_eq!(app.view().unwrap().artboard, 1);
 }
+
+/// Another shape of a collar brings its measures: what nobody changed shows and counts as the new shape starts, what
+/// somebody typed stays, and what was typed and taken back goes along again.
+#[test]
+fn a_choice_brings_the_values_that_follow_it() {
+    const TOOL: &str = "schnittCollar";
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run("schnitt.testPiece", json!({})).unwrap();
+    app.run("tool.select", json!({ "tool": TOOL })).unwrap();
+    app.run("tool.setOption", json!({ "tool": TOOL, "values": { "kind": "shirtStand" } })).unwrap();
+    let kind = schnitt_kern::book::Group::of("collar").unwrap().kind("shirtStand").unwrap();
+    let start = |key: &str, shape: usize| kind.field(key).unwrap().starts.unwrap().1[shape];
+    let label = |key: &str| format!("{} (cm)", kind.field(key).unwrap().label);
+    let mut panel = Panel::new(app, body);
+    panel.room(egui::vec2(320.0, 1400.0));
+    let option = |panel: &Panel, key: &str| panel.app().session.tool_options()[key].as_f64().unwrap();
+    let type_in = |panel: &mut Panel, key: &str, value: &str, end: egui::Key| {
+        panel.click_role(&label(key), Role::SPIN_BUTTON);
+        panel.key(egui::Key::A, egui::Modifiers::COMMAND);
+        panel.type_text(&crate::tests::regional_text(value));
+        panel.key(end, egui::Modifiers::NONE);
+        panel.frame();
+    };
+    type_in(&mut panel, "fall", "6.25", egui::Key::Enter);
+    type_in(&mut panel, "front", "9.75", egui::Key::Escape);
+    type_in(&mut panel, "stand", &format!("{:.1}", start("stand", 0)), egui::Key::Enter);
+    assert_eq!((option(&panel, "fall"), option(&panel, "front")), (6.25, start("front", 0)));
+    panel.click_role("Shape", Role::COMBO_BOX);
+    panel.click("High Stand with Two Buttons");
+    for _ in 0..3 {
+        panel.frame();
+    }
+    let high = 5;
+    assert_ne!(start("stand", 0), start("stand", high));
+    for key in ["stand", "front"] {
+        assert_eq!(option(&panel, key), start(key, high), "{key}");
+        let shown = panel.value_role(&label(key), Role::SPIN_BUTTON).unwrap();
+        assert_eq!(shown, crate::tests::regional_text(&format!("{:.2}", start(key, high))), "{key}");
+    }
+    assert_eq!(option(&panel, "fall"), 6.25);
+}

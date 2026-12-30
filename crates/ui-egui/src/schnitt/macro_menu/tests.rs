@@ -81,6 +81,49 @@ fn title(node: &Node) -> Option<String> {
     }
 }
 
+/// Subfolders are submenus, the shapes of a block one item that opens the one it starts with, and what was
+/// put away is left out.
+#[test]
+fn subfolders_are_submenus_and_shapes_one_item() {
+    let dir = folder("groups");
+    for (file, name) in [
+        ("rock.sm2d", "Rock"),
+        ("Damen/a.sm2d", "Jacke – lose"),
+        ("Damen/b.sm2d", "Jacke – Standard"),
+        ("Damen/mehr/c.sm2d", "Mantel – lose"),
+        ("Herren/d.sm2d", "Hemd"),
+        ("ALT/e.sm2d", "Früher"),
+        ("Herren/Archiv/f.sm2d", "Hemd"),
+    ] {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, block(name)).unwrap();
+    }
+    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    app.run(FOLDER, json!({ "path": dir.to_string_lossy() })).unwrap();
+    assert_eq!(labels(&app), ["Rock", "Damen › Jacke", "Damen › Mantel – lose", "Herren › Hemd", "Macro…", "Folder of Basic Blocks…"]);
+    let jacket = menu_entries(&app).into_iter().find(|e| e.label == "Jacke").unwrap();
+    assert_eq!(jacket.params["path"], dir.join("Damen/b.sm2d").to_string_lossy().as_ref());
+    // The folder of what was put away can be chosen itself.
+    app.run(FOLDER, json!({ "path": dir.join("ALT").to_string_lossy() })).unwrap();
+    assert_eq!(labels(&app)[0], "Früher");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The menu of functions leaves a group out that has none yet, and so does the toolbar.
+#[test]
+fn a_group_without_functions_is_in_no_menu_and_has_no_button() {
+    let app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    let shown = rows(&app, super::super::book::NAME);
+    let buttons: Vec<&str> = crate::schnitt::areas::Area::Drafting.slots().into_iter().flat_map(|(_, ids)| ids).collect();
+    for (tool, key) in vectorcraft_tools::schnitt::book::TOOLS {
+        let group = schnitt_kern::book::Group::of(key).unwrap();
+        let items = shown.iter().filter(|(label, _)| label.starts_with(&format!("{} › ", group.label))).count();
+        assert_eq!(items, group.kinds.len(), "{key}");
+        assert_eq!(buttons.contains(&tool), !group.kinds.is_empty(), "{key}");
+    }
+}
+
 #[test]
 fn a_block_in_the_menu_opens_the_window_with_it() {
     let dir = folder("open");
@@ -98,7 +141,7 @@ fn a_block_in_the_menu_opens_the_window_with_it() {
         panel.frame();
     }
     assert_eq!(panel.app().ui.schnitt_macro.block, Some(dir.join("z.sm2d")));
-    assert!(panel.texts().iter().any(|(text, _)| text == "Zweite  (z.sm2d)"), "{:?}", panel.texts());
+    assert!(panel.texts().iter().any(|(text, _)| text == "Zweite"), "{:?}", panel.texts());
     drop(panel);
     std::fs::remove_dir_all(&dir).unwrap();
 }

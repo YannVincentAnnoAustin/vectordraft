@@ -136,7 +136,7 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/mcp/src/headless.rs`, `crates/ui-egui/src/canvas/tool_adapter.rs` | Kennen `UiRequest::Artboard`. Die Zeichenfläche zeigt rot, wo aufgeklappte Hälften übereinander liegen. |
 | `crates/ui-egui/src/lib.rs`, `panels.rs`, `state.rs` | Das Fenster „Schnitt“. |
 | `crates/ui-egui/src/menus/tree.rs`, `menus/run.rs`, `menus/state.rs`, `menus/ui_commands.rs`, `menus/tests.rs` | Das Menü „Schnitt“ und seine Befehle. „Schnittteile als DXF exportieren“ steht bei „Datei“ → „Exportieren“. |
-| `crates/ui-egui/src/menus/tree.rs`, `menus/model.rs`, `menus/labels.rs`, `menus/invoke.rs`, `menus/native.rs`, `chrome.rs`, `app.rs`, `state.rs`, `palette.rs` | Das Menü „Makro“ mit den Grundschnitten aus dem Ordner; „Datei“ → „Importieren“ und die zwei Schnitt-Exporte unter „Exportieren“. |
+| `crates/ui-egui/src/menus/tree.rs`, `menus/model.rs`, `menus/labels.rs`, `menus/invoke.rs`, `menus/native.rs`, `chrome.rs`, `app.rs`, `state.rs`, `palette.rs` | Das Menü „Makro“ mit den Grundschnitten aus dem Ordner, Unterordner als Untermenüs, die Formen eines Grundschnitts als ein Eintrag (eigene Dateien `schnitt/macro_menu.rs`, `macro_order.rs`); „Datei“ → „Importieren“ und die zwei Schnitt-Exporte unter „Exportieren“. |
 | `crates/tools/src/xform/measure.rs`, `crates/ui-egui/src/canvas/overlays.rs`, `chrome/hints.rs` | Das Messen-Werkzeug zeigt beim Darüberfahren die Länge einer Linie (eigene Datei `schnitt/hover.rs`); seine Anzeige ist übersetzt. |
 | `crates/ui-egui/src/dialogs/print.rs` | `open_with`: öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. |
 | `crates/ui-egui/src/custom_toolbars/items.rs` | Die Werkzeuge für eigene Werkzeugleisten. |
@@ -151,7 +151,7 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `ASSETS.md` | Die Herkunft der eigenen Symbole. |
 | `crates/ui-egui/src/i18n/de.tsv` | Ihre deutschen Texte. |
 | `crates/mcp/src/ui_catalog.rs` | Wird mit `cargo xtask ui-commands` erzeugt. |
-| `crates/ui-egui/src/state.rs` | Merkt sich die Ordner und Dateien des Fensters „Makro“ bei den Einstellungen. |
+| `crates/ui-egui/src/state.rs` | Merkt sich die Ordner und Dateien des Fensters „Makro“ bei den Einstellungen, auch die gewählte Maßdatei je Grundschnitt. |
 | `crates/ui-egui/src/dialogs/host.rs` | Bedient das Fenster „Makro“ zwischen den Bildern. |
 | `crates/engine/src/prefs.rs`, `cmd.rs` | Merkt sich die Linien-Profile bei den Einstellungen, damit sie in jedem Dokument gelten. |
 | `crates/ui-egui/src/menus/context.rs`, `menus/tree.rs`, `menus/state.rs`, `menus/labels.rs`, `menus/invoke.rs`, `menus/run.rs`, `menus/ui_commands.rs`, `palette.rs` | Das Untermenü „Linien-Profil“ im Rechtsklick-Menü und im Menü „Schnitt“, mit Haken am Profil der Auswahl. |
@@ -224,7 +224,8 @@ Funktion braucht nur einen Eintrag im Ordner `book/` und ihre deutschen Texte. D
 | Datei | Was und warum |
 |---|---|
 | `crates/ui-egui/src/menus/tree.rs` | Ein eigenes Menü „Funktionen“ neben „Schnitt“. |
-| `crates/tools/src/catalog.rs`, `option_check.rs` | Beschreibungen und Prüfung der Werte für die elf neuen Werkzeuge. |
+| `crates/tools/src/catalog.rs`, `option_check.rs` | Beschreibungen und Prüfung der Werte für die fünfzehn neuen Werkzeuge. |
+| `crates/ui-egui/src/icon_data.rs`, `ASSETS.md` | Die Symbole der vier Werkzeuge „Form und Länge“, „Blusen und Tops“, „Jacken, Westen und Hemden“ und „Passform“. |
 | `crates/engine/src/tooling.rs`, `crates/mcp/src/headless.rs`, `crates/ui-egui/src/canvas/tool_adapter.rs` | Ein Werkzeug kann die Ansicht zu dem führen, was es gezeichnet hat (`UiRequest::Reveal`). |
 | `crates/ui-egui/src/shortcuts.rs` | Cmd+A wählt nicht mehr alles aus, solange ein Maßfeld auf der Zeichenfläche offen ist. |
 | `crates/ui-egui/src/canvas/tool_adapter.rs` | Auch ein Klick mit einem Schnitt-Werkzeug macht die Zeichenfläche unter dem Zeiger zur aktiven. |

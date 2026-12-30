@@ -120,6 +120,36 @@ fn a_value_changed_by_hand_counts_for_this_insertion() {
     assert_eq!(std::fs::read_to_string(files.0.join("masse.smis")).unwrap(), table("90"), "the file stays");
 }
 
+/// The file's own numbers are listed with what it says about them, and others can be given for once.
+#[test]
+fn a_number_of_the_file_changed_by_hand_counts_for_this_insertion() {
+    let files = Files::new("own", "90");
+    let own = r##"<unit>cm</unit><variables><variable name="#Zugabe" formula="1.5" description="Zugabe zur Weite (1 bis 3)"/>
+<variable name="#Weite" formula="@Bu/4+#Zugabe" description="Breite"/></variables>"##;
+    let block = BLOCK.replace("<unit>cm</unit>", own).replace("@Bu/4\"/>", "#Weite\"/>");
+    std::fs::write(files.0.join("block.sm2d"), &block).unwrap();
+    let mut s = Session::new();
+    let out = s.execute("schnitt.macroPreview", &files.params()).unwrap();
+    let start = json!([{ "name": "Zugabe", "description": "Zugabe zur Weite (1 bis 3)", "value": 1.5, "start": 1.5, "changed": false }]);
+    assert_eq!(out["variables"], start);
+    assert!(near(&out["width"], 24.0), "{out}");
+    for name in ["Zugabe", "#Zugabe"] {
+        let mut p = files.params();
+        p["variables"] = json!({ name: -0.5 });
+        let out = s.execute("schnitt.macroPreview", &p).unwrap();
+        assert!(near(&out["width"], 22.0) && near(&out["variables"][0]["value"], -0.5) && near(&out["variables"][0]["start"], 1.5), "{out}");
+        assert_eq!(out["variables"][0]["changed"], true);
+        let done = s.execute("schnitt.macro", &p).unwrap();
+        assert_lengths(&seams(&mut s, &done), &[22.0, 22.0, 40.0, 40.0]);
+    }
+    for wrong in [json!({ "Weite": 3 }), json!({ "Bu": 3 }), json!({ "Zugabe": "3" }), json!([3])] {
+        let mut p = files.params();
+        p["variables"] = wrong;
+        assert!(s.execute("schnitt.macro", &p).is_err(), "{p}");
+    }
+    assert_eq!(std::fs::read_to_string(files.0.join("block.sm2d")).unwrap(), block, "the file stays");
+}
+
 #[test]
 fn a_missing_measure_is_named_and_nothing_is_inserted() {
     let files = Files::new("missing", "");

@@ -9,7 +9,7 @@ mod shirt;
 
 pub(super) fn group() -> Group {
     let kinds = [body::kinds(), shirt::kinds(), legs::kinds()];
-    Group { key: "fit", label: "Fit", kinds: kinds.into_iter().flatten().collect(), run }
+    Group { key: "fit", label: "Fitting a Figure", kinds: kinds.into_iter().flatten().collect(), run }
 }
 
 fn run(w: &Work<'_>) -> Result<Outcome, String> {

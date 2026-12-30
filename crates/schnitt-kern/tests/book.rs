@@ -26,10 +26,31 @@ fn every_kind_can_be_shown_in_a_window() {
                 assert_eq!(f.clamped(f.start()), f.start(), "{} {}", k.key, f.key);
                 assert!(!["kind", "ask", "do", "taken", "ready", "says", "notes", "error"].contains(&f.key), "{} {}", k.key, f.key);
                 assert!(f.with.is_none_or(|(key, _)| k.field(key).is_some()), "{} {}", k.key, f.key);
+                // One start for each of a choice, all of them within the range.
+                let Some((by, all)) = f.starts else { continue };
+                assert!(matches!(k.field(by).map(|c| c.entry), Some(Entry::Choice(names)) if names.len() == all.len()), "{} {}", k.key, f.key);
+                assert!(all.iter().all(|v| f.clamped(*v) == *v), "{} {}", k.key, f.key);
             }
             assert!(k.asks.iter().all(|a| a.least <= a.most && a.most > 0));
         }
     }
+}
+
+/// What follows a choice goes along with it until it is set, and again once it is reset.
+#[test]
+fn a_value_follows_its_choice_until_somebody_sets_it() {
+    let shirt = Group::of("collar").unwrap().kind("shirtStand").unwrap();
+    let (form, stand) = (shirt.field("form").unwrap(), shirt.field("stand").unwrap());
+    let start = |at: usize| stand.starts.unwrap().1[at];
+    let mut v = Values::default();
+    assert_eq!(v.get(stand), start(0));
+    v.set(form, 5.0);
+    assert_eq!(v.get(stand), start(5));
+    v.set(stand, 3.3);
+    v.set(form, 9.0);
+    assert_eq!((v.get(stand), v.start(stand)), (3.3, start(9)));
+    v.reset(stand);
+    assert_eq!(v.get(stand), start(9));
 }
 
 #[test]

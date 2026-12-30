@@ -35,8 +35,8 @@ pub struct Listed {
     pub svg_filters: Vec<String>,
     /// Type › Recent Fonts: the font names in slot order. While the list is empty, a disabled "No Recent Fonts" row shows.
     pub recent_fonts: Vec<String>,
-    /// The Macro menu: the basic blocks of the remembered folder, by name and path.
-    pub macro_blocks: Vec<(String, String)>,
+    /// The Macro menu: the basic blocks of the remembered folder.
+    pub macro_blocks: Vec<crate::schnitt::macro_order::Block>,
     /// Pattern Cutting › Line Profile: the saved line profiles.
     pub line_profiles: Vec<String>,
 }

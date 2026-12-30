@@ -1,5 +1,6 @@
 //! The Macro menu: the basic blocks of the folder the Macro window remembers, each by the name its
-//! file gives it. A click opens the window with that block.
+//! file gives it, those of a subfolder in a submenu ([`super::macro_order`]). A click opens the
+//! window with that block.
 //!
 //! As File › Scripts does with its folder, the folder is read when the app starts, when its window
 //! becomes the active one and when a menu opens, never on every frame: a new file shows up without a
@@ -13,6 +14,7 @@ use craft::host::{PickRequest, Picked};
 use craft::menu::Node;
 use serde_json::{Value, json};
 
+use super::macro_order::{self, Block};
 use super::macro_window::{self, BLOCKS, look};
 use crate::VectorcraftApp;
 use crate::file_asks::{self, Owner};
@@ -29,8 +31,7 @@ pub const FOLDER: &str = "schnitt.macroFolder";
 #[derive(Clone, Debug, Default)]
 pub struct Listing {
     folder: Option<PathBuf>,
-    /// Each file by the name the menu shows, and its path.
-    pub(crate) blocks: Vec<(String, String)>,
+    pub(crate) blocks: Vec<Block>,
     /// The names read before, with the time and size the file had then: a file is read again only
     /// when it was saved anew.
     names: BTreeMap<PathBuf, (Option<SystemTime>, u64, String)>,
@@ -39,8 +40,16 @@ pub struct Listing {
 }
 
 /// The menu's items: the listed blocks, then what opens the window and what chooses the folder.
-pub fn menu(blocks: &[(String, String)]) -> Vec<Node> {
-    let mut items: Vec<Node> = blocks.iter().map(|(name, path)| named(name.clone(), BLOCK, json!({ "path": path }))).collect();
+pub fn menu(blocks: &[Block]) -> Vec<Node> {
+    let item = |b: &Block| Some(named(b.label.clone(), BLOCK, json!({ "path": b.start()?.to_string_lossy() })));
+    let mut items: Vec<Node> = vec![];
+    for group in blocks.chunk_by(|a, b| a.group == b.group) {
+        let all = group.iter().filter_map(item);
+        match group.first().and_then(|b| b.group.clone()) {
+            Some(name) => items.push(Node::submenu(name, all.collect())),
+            None => items.extend(all),
+        }
+    }
     if !items.is_empty() {
         items.push(Sep);
     }
@@ -61,32 +70,32 @@ pub(crate) fn poll(app: &mut VectorcraftApp, ctx: &egui::Context) {
 /// Read the folder again.
 pub(crate) fn refresh(app: &mut VectorcraftApp) {
     let folder = app.ui.schnitt_macro.block_folder.clone();
-    let files = folder.as_deref().map(|f| look(f, &BLOCKS)).unwrap_or_default();
-    let mut before = std::mem::take(&mut app.ui.macro_blocks.names);
-    let mut names = BTreeMap::new();
-    let mut found = vec![];
-    for file in files {
-        let meta = std::fs::metadata(&file.path).ok();
-        let stamp = (meta.as_ref().and_then(|m| m.modified().ok()), meta.map_or(0, |m| m.len()));
-        let name = match before.remove(&file.path) {
-            Some((time, size, name)) if (time, size) == stamp => name,
-            _ => block_name(app, &file.path),
-        };
-        found.push((name.clone(), file.label, file.path.to_string_lossy().into_owned()));
-        names.insert(file.path, (stamp.0, stamp.1, name));
-    }
-    found.sort_by_cached_key(|(name, file, _)| (name.to_lowercase(), file.to_lowercase()));
-    // Two blocks of the same name are told apart by their files.
-    let twice = |name: &str| found.iter().filter(|f| f.0 == name).count() > 1;
-    let blocks: Vec<(String, String)> =
-        found.iter().map(|(name, file, path)| (if twice(name) { format!("{name}  ({file})") } else { name.clone() }, path.clone())).collect();
+    let blocks = folder.as_deref().map(|f| read(app, f)).unwrap_or_default();
     let listing = &mut app.ui.macro_blocks;
     if listing.blocks != blocks {
         listing.revision += 1;
         listing.blocks = blocks;
     }
     listing.folder = folder;
-    listing.names = names;
+}
+
+/// The blocks below `folder` in their order, by the names their files give them.
+pub(super) fn read(app: &mut VectorcraftApp, folder: &Path) -> Vec<Block> {
+    let mut before = std::mem::take(&mut app.ui.macro_blocks.names);
+    let mut names = BTreeMap::new();
+    let mut found = vec![];
+    for file in look(folder, &BLOCKS, macro_order::is_put_away) {
+        let meta = std::fs::metadata(&file.path).ok();
+        let stamp = (meta.as_ref().and_then(|m| m.modified().ok()), meta.map_or(0, |m| m.len()));
+        let name = match before.remove(&file.path) {
+            Some((time, size, name)) if (time, size) == stamp => name,
+            _ => block_name(app, &file.path),
+        };
+        names.insert(file.path.clone(), (stamp.0, stamp.1, name.clone()));
+        found.push((file, name));
+    }
+    app.ui.macro_blocks.names = names;
+    macro_order::blocks(found)
 }
 
 /// The name a pattern file gives its first draft block, else the file's own.

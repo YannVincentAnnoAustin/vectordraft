@@ -55,6 +55,9 @@ pub enum RecipeError {
     File(#[from] BlockError),
     #[error("The pattern file has too many variables or measures")]
     TooMany,
+    /// A value was given for something that is no plain number in the file.
+    #[error("The basic block has no value of its own called {0}")]
+    NoValue(String),
     /// Measures the blocks need that are empty or 0, and for which the file has no value of its own.
     #[error("These measures are missing: {}", listed(.0))]
     Missing(Vec<Missing>),
@@ -156,6 +159,18 @@ pub struct Solved {
     pub unsolved: Vec<Unsolved>,
 }
 
+/// A value of the file itself that its blocks use and that is a plain number, such as an ease.
+/// [`Recipe::set`] gives it another one.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Own {
+    /// Without the `#`.
+    pub name: String,
+    /// What the file says about it.
+    pub description: String,
+    /// What the file has for it, in the file's unit where it is a length.
+    pub value: f64,
+}
+
 /// A pattern file that was read but not worked out yet.
 #[derive(Clone, Debug)]
 pub struct Recipe {
@@ -172,6 +187,12 @@ pub struct Recipe {
     /// uses.
     used: Vec<(Formula, Vec<String>)>,
     needs: Vec<Need>,
+    own: Vec<Own>,
+}
+
+/// The number that a formula is, when it is nothing else.
+fn plain_number(formula: &str) -> Option<f64> {
+    formula.trim().replace(',', ".").parse().ok().filter(|v: &f64| v.is_finite())
 }
 
 /// Is `name` in a formula the name of a measure? Names of the drawing begin in a way of their own.
@@ -216,10 +237,11 @@ impl Recipe {
         let document = roxmltree::Document::parse(text).map_err(|e| BlockError::NotXml(e.to_string()))?;
         let (_, drafts) = block::drafts(&document)?;
         let root = document.root_element();
-        let variables: Vec<(String, Result<Formula, FormulaError>)> = within(&root, "variables")
-            .chain(within(&root, "increments"))
-            .filter_map(|v| Some((plain_name(v.attribute("name")?), Formula::read(v.attribute("formula").unwrap_or_default()))))
-            .collect();
+        let entered: Vec<(String, roxmltree::Node<'_, '_>)> =
+            within(&root, "variables").chain(within(&root, "increments")).filter_map(|v| Some((plain_name(v.attribute("name")?), v))).collect();
+        let formula = |v: &roxmltree::Node<'_, '_>| v.attribute("formula").unwrap_or_default().to_owned();
+        let variables: Vec<(String, Result<Formula, FormulaError>)> =
+            entered.iter().map(|(name, v)| (name.clone(), Formula::read(&formula(v)))).collect();
         if variables.len() > MOST_VARIABLES {
             return Err(RecipeError::TooMany);
         }
@@ -238,6 +260,11 @@ impl Recipe {
             let formula = variables.get(i).and_then(|(_, f)| f.as_ref().ok());
             next.extend(formula.into_iter().flat_map(Formula::names).filter_map(|n| places.get(n.as_str()).copied()));
         }
+        let own = |(name, v): &(String, roxmltree::Node<'_, '_>)| {
+            let description = v.attribute("description").unwrap_or_default().trim().to_owned();
+            Some(Own { name: name.strip_prefix('#')?.to_owned(), description, value: plain_number(&formula(v))? })
+        };
+        let own = entered.iter().zip(&reached).filter(|(_, r)| **r).filter_map(|(e, _)| own(e)).collect();
         let reached = variables.iter().zip(&reached).filter(|(_, r)| **r).filter_map(|((_, f), _)| f.as_ref().ok());
         used.splice(0..0, reached.cloned());
         let mut recipe = Self {
@@ -255,6 +282,7 @@ impl Recipe {
                 })
                 .collect(),
             needs: vec![],
+            own,
             text: text.to_owned(),
         };
         recipe.needs = recipe.find_needs()?;
@@ -270,6 +298,30 @@ impl Recipe {
     /// The measures its blocks use, also through variables.
     pub fn needs(&self) -> &[Need] {
         &self.needs
+    }
+
+    /// The plain numbers among its variables that its blocks use, also through other variables, in the
+    /// order of the file.
+    pub fn own_values(&self) -> &[Own] {
+        &self.own
+    }
+
+    /// Take other values than the file's for some of [`Self::own_values`], by their names. The file
+    /// stays as it is.
+    pub fn set(&mut self, values: &[(String, f64)]) -> Result<(), RecipeError> {
+        for (name, value) in values {
+            let variable = self.own.iter().any(|o| o.name == *name).then(|| format!("#{name}"));
+            let formula = Formula::read(&value.to_string()).ok().filter(|_| value.is_finite());
+            match variable.and_then(|n| self.variables.iter_mut().find(|(own, _)| *own == n)).zip(formula) {
+                Some(((_, old), new)) => *old = Ok(new),
+                None => return Err(RecipeError::NoValue(name.clone())),
+            }
+        }
+        // A value can decide whether a measure counts.
+        if !values.is_empty() {
+            self.needs = self.find_needs()?;
+        }
+        Ok(())
     }
 
     /// The formulas that use the measure `name` themselves, not through a variable.
