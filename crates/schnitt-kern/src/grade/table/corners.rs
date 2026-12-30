@@ -31,7 +31,7 @@ struct Look<'a> {
     part: &'a Anatomy,
     line: &'a Line,
     front: bool,
-    shoulder: Option<&'a Shoulder>,
+    shoulder: &'a Shoulder,
     /// What each segment is.
     kinds: Vec<Stretch>,
 }
@@ -39,9 +39,9 @@ struct Look<'a> {
 impl Sheet<'_> {
     /// Move all pieces around the body, and the yokes. Returns which these are.
     pub fn body(&self, new: &mut [Line]) -> Result<Vec<usize>, GradeError> {
-        let back = self.shoulder(false, None);
-        let front = self.shoulder(true, back.as_ref().map(|s| s.end.y));
-        let of = |i: usize| if self.chain.is_front(i) { front.as_ref() } else { back.as_ref() };
+        let back = self.shoulder(false, None).ok_or(GradeError::NoShoulder)?;
+        let front = self.shoulder(true, Some(back.end.y)).ok_or(GradeError::NoShoulder)?;
+        let of = |i: usize| if self.chain.is_front(i) { &front } else { &back };
         let mut out = vec![];
         for link in &self.chain.links {
             if let (Some(l), Some(part)) = (new.get_mut(link.piece), self.plan.parts.get(link.piece)) {
@@ -50,19 +50,19 @@ impl Sheet<'_> {
             }
         }
         for y in &self.plan.yokes {
-            if let (Some(l), Some(s)) = (new.get_mut(y.piece), of(y.on.0)) {
-                *l = self.yoke(y, s);
+            if let Some(l) = new.get_mut(y.piece) {
+                *l = self.yoke(y, of(y.on.0));
                 out.push(y.piece);
             }
         }
         if out.is_empty() { Err(GradeError::NoBody) } else { Ok(out) }
     }
 
-    fn piece(&self, link: &Link, part: &Anatomy, shoulder: Option<&Shoulder>) -> Line {
+    fn piece(&self, link: &Link, part: &Anatomy, shoulder: &Shoulder) -> Line {
         let (line, front) = (self.line(link.piece), self.chain.is_front(link.piece));
         let look = Look { link, part, line, front, shoulder, kinds: self.kinds(link, part, shoulder) };
         let mut to = Goals::new(line.nodes.len());
-        for (k, v) in shoulder.iter().flat_map(|s| s.moves(link.piece, line)) {
+        for (k, v) in shoulder.moves(link.piece, line) {
             to.offer(k, v);
         }
         self.yoke_seam(&look, &mut to);
@@ -111,7 +111,7 @@ impl Sheet<'_> {
     }
 
     /// What each segment of the piece is. A shoulder has the neck on one side and the armhole on the other.
-    fn kinds(&self, link: &Link, part: &Anatomy, shoulder: Option<&Shoulder>) -> Vec<Stretch> {
+    fn kinds(&self, link: &Link, part: &Anatomy, shoulder: &Shoulder) -> Vec<Stretch> {
         let mut out = vec![Stretch::Leg; self.line(link.piece).nodes.len()];
         let mut mark = |list: &[usize], kind: Stretch| {
             for s in part.segs(list) {
@@ -120,7 +120,7 @@ impl Sheet<'_> {
         };
         Hand::BOTH.into_iter().for_each(|h| mark(part.side(h), Stretch::Side(h)));
         mark(&part.hem, Stretch::Hem);
-        let own = shoulder.map(|s| s.segs(link.piece)).unwrap_or_default();
+        let own = shoulder.segs(link.piece);
         let yoke = self.plan.yokes.iter().find(|y| y.on.0 == link.piece).map(|y| y.edge);
         let is_shoulder = |e: &usize| part.edges.get(*e).is_some_and(|e| e.segs.iter().any(|s| own.contains(s)));
         let split = part.top.iter().position(|e| is_shoulder(e) || Some(*e) == yoke);

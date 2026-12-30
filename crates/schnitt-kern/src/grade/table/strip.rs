@@ -73,7 +73,7 @@ impl Sheet<'_> {
         let grows = |from_centre: f64| {
             let r = from_centre.abs();
             let own = back * (r / near).min(1.0) + front * ((r - near) / (half - near).max(1e-6)).max(0.0);
-            own.copysign(from_centre)
+            own * from_centre.signum()
         };
         Some(run.stretched(line, &|along| grows(along - centre)))
     }

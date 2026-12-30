@@ -1,14 +1,18 @@
 //! Sizes by a table: each point of a shirt, a waistcoat or a jacket moves by a step of its own.
 
+use kurbo::Vec2;
+
 use super::{differ, found, nested, numbered, part, told};
 use crate::book::{Ask, Kind, NO_ROOM, Outcome, Part, Pick, Unit, Work};
 use crate::grade::table::{Jumps, Place, Said, Table, Tabled, with_levels};
+use crate::shape::Line;
 use crate::grade::{self, Class, Graded, Model};
 
 mod fields;
 
 /// What the pieces are, by the number of what they were clicked for.
 const FRONT: usize = 0;
+const BACK: usize = 1;
 const SLEEVE: usize = 2;
 const COLLAR: usize = 3;
 const CUFF: usize = 4;
@@ -48,13 +52,16 @@ fn clicked(w: &Work<'_>) -> Vec<(usize, usize)> {
 
 fn sizes(w: &Work<'_>) -> Result<Outcome, String> {
     let which = clicked(w);
+    let tall = |i: usize| w.input.pieces.get(i).map_or(0.0, |g| height(&g.piece.outline, g.up));
+    let front = which.iter().filter(|(_, ask)| *ask == FRONT).map(|(i, _)| tall(*i)).fold(0.0, f64::max);
     let given = |(i, ask): &(usize, usize)| {
         let g = w.input.pieces.get(*i)?;
         let class = match *ask {
             FRONT => Some(Class::Body),
             SLEEVE => Some(Class::Sleeve),
             COLLAR | CUFF => Some(Class::Follows),
-            _ => None,
+            // A yoke is found by its seams; everything longer goes down the body.
+            _ => (tall(*i) > 0.5 * front).then_some(Class::Body),
         };
         Some(grade::Part { piece: g.piece.clone(), notches: g.notches.clone(), class, up: g.up })
     };
@@ -63,6 +70,9 @@ fn sizes(w: &Work<'_>) -> Result<Outcome, String> {
     let model = Model::of(&made.parts, false).map_err(|e| e.to_string())?;
     let said: Vec<Said> = which.iter().map(|(_, ask)| Said { front: *ask == FRONT, cuff: *ask == CUFF }).collect();
     let table = Table::of(&model, &said, fields::has_panel(w), w.get("waistAt")).map_err(|e| e.to_string())?;
+    if which.iter().enumerate().any(|(i, (_, ask))| *ask == BACK && table.place(i) == Place::Elsewhere) {
+        return Err("One of the back's pieces fits nowhere; a yoke is as long as the back below it and as the front's shoulder".into());
+    }
 
     let (smaller, larger) = (w.count("smaller") as i32, w.count("larger") as i32);
     let mut all: Vec<(i32, &'static str, Tabled)> = vec![];
@@ -119,6 +129,13 @@ fn sizes(w: &Work<'_>) -> Result<Outcome, String> {
     }
     out.notes.push("Buttonholes and pockets go along; check how far apart they are in the outer sizes");
     Ok(out)
+}
+
+/// How high a piece is along its grain.
+fn height(line: &Line, up: Option<Vec2>) -> f64 {
+    let up = up.filter(|v| v.hypot() > 1e-6).map_or(Vec2::new(0.0, -1.0), Vec2::normalize);
+    let at = || line.nodes.iter().map(|n| n.p.to_vec2().dot(up));
+    at().fold(f64::MIN, f64::max) - at().fold(f64::MAX, f64::min)
 }
 
 /// A name for a piece that has none.

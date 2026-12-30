@@ -45,6 +45,10 @@ pub enum GradeError {
     NoSides,
     #[error("Click the pieces of one half: this needs a front with its centre and a back with its centre")]
     NoCentre,
+    #[error("Skirts and trousers are no part of these tables; use Other Sizes for them")]
+    NoBodice,
+    #[error("No shoulder was found on the front or on the back; click a yoke that belongs to them as well")]
+    NoShoulder,
 }
 
 /// What a piece is in the model.

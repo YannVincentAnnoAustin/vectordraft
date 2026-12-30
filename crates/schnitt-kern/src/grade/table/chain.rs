@@ -68,6 +68,9 @@ pub(super) struct Chain {
 
 impl Chain {
     pub fn of(plan: &Plan, lines: &[Line], front: &dyn Fn(usize) -> bool, panel: bool, waist_at: f64) -> Result<Self, GradeError> {
+        if plan.around > 1 || plan.tubes.iter().take(plan.around).any(|t| t.shape != Around::Bodice) {
+            return Err(GradeError::NoBodice);
+        }
         let tube = plan.tubes.iter().take(plan.around).find(|t| t.shape == Around::Bodice).ok_or(GradeError::NoSides)?;
         let order = order(tube, front)?;
         if !order.iter().any(|(i, _)| !front(*i)) {

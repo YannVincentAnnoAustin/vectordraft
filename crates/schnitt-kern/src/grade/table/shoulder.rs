@@ -120,15 +120,17 @@ impl Sheet<'_> {
     }
 
     /// How the armhole of the front or of the back moves at a height below the underarm.
-    pub fn armhole(&self, front: bool, shoulder: Option<&Shoulder>, y: f64) -> Vec2 {
+    pub fn armhole(&self, front: bool, shoulder: &Shoulder, y: f64) -> Vec2 {
         let j = &self.jumps;
         let half = self.half_panel();
         let ([chest, ..], [back, ..]) = (j.side, j.back_side);
         let [out, up] = j.back_notch;
         let (notch, side) = if front { (Vec2::new(-j.notch, 0.0), -chest - half) } else { (Vec2::new(out, up), back + half) };
-        let mut all = vec![(0.0, Vec2::new(side, 0.0) * self.count)];
-        all.extend(shoulder.map(|s| (s.height, s.end)));
-        all.push((-NOTCH * self.chain.depth, notch * self.count));
+        let all = [
+            (0.0, Vec2::new(side, 0.0) * self.count),
+            (shoulder.height, shoulder.end),
+            (-NOTCH * self.chain.depth, notch * self.count),
+        ];
         let one = |of: fn(&Vec2) -> f64| Smooth::new(&all.iter().map(|(y, v)| (*y, of(v))).collect::<Vec<_>>(), APART).value(y);
         Vec2::new(one(|v| v.x), one(|v| v.y))
     }
