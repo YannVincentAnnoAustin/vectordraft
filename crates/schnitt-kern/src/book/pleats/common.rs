@@ -50,7 +50,7 @@ pub(in crate::book) fn drawn<'a>(marks: impl IntoIterator<Item = &'a (Mark, Line
 }
 
 /// What becomes of the piece that got `made`.
-pub(super) fn change(piece: usize, made: &Pleated) -> Change {
+pub(in crate::book) fn change(piece: usize, made: &Pleated) -> Change {
     let inner = made.inner.iter().map(|i| Inner { line: i.line.clone(), from: i.from, divided: i.divided }).collect();
     let moved = made.parts.iter().filter(|(_, by)| *by != Affine::IDENTITY).map(|(l, by)| (l.turned(*by), *by)).collect();
     Change {
@@ -66,7 +66,7 @@ pub(super) fn change(piece: usize, made: &Pleated) -> Change {
 
 /// How long the stretches of `new` are that come from the seam `seam` of `old` and are seen once the
 /// pleats are laid: what lies in a pleat doesn't count.
-pub(super) fn laid_length(old: &Line, seam: &Seam, new: &Line, from: &[usize], laid: &[Laid]) -> f64 {
+pub(in crate::book) fn laid_length(old: &Line, seam: &Seam, new: &Line, from: &[usize], laid: &[Laid]) -> f64 {
     let on: Vec<usize> = Stretch { from: seam.from, to: seam.to }.segments(old).collect();
     let hidden = |i: usize| {
         let Some(s) = new.segment(i) else { return false };
@@ -116,7 +116,7 @@ pub(super) fn say_outline(out: &mut Outcome, old: &Line, made: &Pleated) {
 }
 
 /// Tell how much cloth is in a pleat, and what to look out for.
-pub(super) fn say_cloth(out: &mut Outcome, laid: &[Laid]) {
+pub(in crate::book) fn say_cloth(out: &mut Outcome, laid: &[Laid]) {
     let Some(first) = laid.first() else { return };
     out.say("Cloth in one pleat at the start", first.width[0], Unit::Cm);
     out.say("Cloth in one pleat at the end", first.width[1], Unit::Cm);

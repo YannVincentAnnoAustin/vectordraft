@@ -262,7 +262,7 @@ pub fn lay(piece: &Piece, pleats: &[Pleat], hold: Option<Point>, reach: f64) -> 
             return Ok(marks::gathered(gap, &raw));
         }
         let laid = marks::laid(pleat, gap, &raw, stacked(&raw, gap, &deep));
-        if gap.dart || marks::hidden(gap).iter().all(fits) { Ok(laid) } else { Err(PleatError::TooDeep) }
+        if gap.dart || [false, true].iter().any(|t| marks::hidden(gap, *t).iter().all(fits)) { Ok(laid) } else { Err(PleatError::TooDeep) }
     };
     let pleats: Vec<Laid> = pleats.iter().zip(&gaps).map(laid).collect::<Result<_, _>>()?;
     let (outline, from) = closed(&raw, &gaps, piece);

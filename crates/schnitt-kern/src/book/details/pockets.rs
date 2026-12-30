@@ -138,10 +138,9 @@ fn flap(w: &Work<'_>, wide: f64) -> Res<(Line, Vec<Point>)> {
 /// Where the pocket and its flap lie on the piece, and the parts for them. `body` is the pocket with its hem
 /// folded, `parts` lie from the pocket's upper left corner. The first one has `extra` cloth in its pleats.
 fn put(w: &Work<'_>, (body, extra): (Line, f64), mut parts: Vec<Part>, out: &mut Outcome) -> Res<()> {
-    let (t, given) = w.taken(0).ok_or(MOVE)?;
+    let (t, _) = w.taken(0).ok_or(MOVE)?;
     let wide = w.get("width");
     let on = Affine::translate(t.at.to_vec2()) * Affine::rotate(w.get("tilt").to_radians()) * Affine::translate((-0.5 * wide, 0.0));
-    let mut change = Change { piece: t.piece, ..Change::default() };
     let mut marks = vec![drawn(body, "Ansatzlinie", Look::Plain)];
     if w.on("flap") {
         let (all, more) = (wide + w.get("flapWider"), 0.5 * w.get("flapWider"));
@@ -168,7 +167,15 @@ fn put(w: &Work<'_>, (body, extra): (Line, f64), mut parts: Vec<Part>, out: &mut
         parts.push(cut(p, 2, Vec2::new(0.0, 1.0)).turned(up));
         out.say("Width of the flap", all, Unit::Cm);
     }
-    change.lines = marks.into_iter().map(|d| drawn(d.line.turned(on), d.name, d.look)).collect();
+    out.parts = parts.into_iter().map(|p| p.turned(on)).collect();
+    across(w, marks.into_iter().map(|d| drawn(d.line.turned(on), d.name, d.look)).collect(), out)
+}
+
+/// The `lines` of a pocket on the piece that was clicked first; with a seam clicked on it and on another piece
+/// they go on over that seam.
+pub(in crate::book) fn across(w: &Work<'_>, lines: Vec<Drawn>, out: &mut Outcome) -> Res<()> {
+    let (t, given) = w.taken(0).ok_or(MOVE)?;
+    let mut change = Change { piece: t.piece, lines, ..Change::default() };
     if let (Some(a), Some(b)) = (w.taken(1), w.taken(2)) {
         same_piece(t, a.0)?;
         other_piece(t, b.0)?;
@@ -215,7 +222,6 @@ fn put(w: &Work<'_>, (body, extra): (Line, f64), mut parts: Vec<Part>, out: &mut
     } else if !change.lines.iter().all(|d| on_piece(&given.piece.outline, &d.line)) {
         out.notes.push(STANDS_OUT);
     }
-    out.parts = parts.into_iter().map(|p| p.turned(on)).collect();
     out.changes.push(change);
     Ok(())
 }

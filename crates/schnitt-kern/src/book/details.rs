@@ -9,7 +9,7 @@ pub(super) mod edge;
 mod fronts;
 mod hems;
 mod marks;
-mod pockets;
+pub(super) mod pockets;
 mod press;
 mod slits;
 mod tabs;

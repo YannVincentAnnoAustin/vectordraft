@@ -179,7 +179,7 @@ impl<'a> Torso<'a> {
 }
 
 /// What becomes of the piece of `base` with the new `outline` when `parts` of it moved, each as it was.
-pub(crate) fn moved_on(base: &Base<'_>, outline: Line, parts: &[(Line, Affine)]) -> Change {
+pub fn moved_on(base: &Base<'_>, outline: Line, parts: &[(Line, Affine)]) -> Change {
     let old = &base.given.piece.outline;
     let ways: Vec<Affine> = parts.iter().map(|(_, m)| m.inverse()).collect();
     let mut segments = crate::book::darts::shared::origins(&outline, old, &|p| ways.iter().map(|m| *m * p).collect());
