@@ -13,7 +13,7 @@ use schnitt_kern::split::{self, Half};
 use schnitt_kern::{Line, measure};
 use serde_json::{Value, json};
 use vectorcraft_color::Paint;
-use vectorcraft_doc::{Appearance, Document, Node, NodeId, NodeKind, Scaling};
+use vectorcraft_doc::{Appearance, BoardRole, Document, Node, NodeId, NodeKind, Scaling};
 use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of, to_cm, to_pt};
 use vectorcraft_tools::schnitt::copy::{NO_AREA, draft_lines};
 use vectorcraft_tools::schnitt::draft::{DraftPiece, copyable_at};
@@ -435,9 +435,13 @@ pub(super) fn active_artboard(st: &crate::DocState) -> usize {
 
 fn step(s: &mut Session, _p: &Value) -> Result<Value> {
     let index = active_artboard(s.doc()?);
-    if s.doc()?.doc.artboards.get(index).is_some_and(|a| a.role.step().is_some()) {
+    let board = s.doc()?.doc.artboards.get(index).map(|a| a.role);
+    if board.is_some_and(|r| r.step().is_some() || (r == BoardRole::Page && s.keeps_steps())) {
         let made = s.edit("New Step", |d, sel| {
             sel.clear();
+            if board == Some(BoardRole::Page) {
+                super::steps::adopt_page(d, index);
+            }
             super::steps::copy_step(d, index)
         })?;
         let (new, name, id) = made.ok_or_else(|| EngineError::Other("there is nothing in this step yet".into()))?;

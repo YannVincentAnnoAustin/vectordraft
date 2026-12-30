@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::{Arc, Document, Session};
-use crate::cmd::pattern_steps::{Edit, NewStep, follow, how, text_of};
+use crate::cmd::pattern_steps::{Edit, NewStep, follow, how, open, text_of};
 
 /// The active document before something that may edit it.
 pub(super) struct Before {
@@ -17,6 +17,18 @@ impl Session {
     /// Does a change to a piece make a new step?
     pub fn makes_steps(&self) -> bool {
         self.prefs.pattern_steps.unwrap_or(self.steps_by_default)
+    }
+
+    /// Is a pattern kept in steps, also while a change goes into the piece itself?
+    pub fn keeps_steps(&self) -> bool {
+        self.steps_by_default || self.makes_steps()
+    }
+
+    /// A pattern from before there were steps has one for each of its pages.
+    pub(super) fn open_pattern(&self, doc: &mut Document) {
+        if self.steps_by_default {
+            open(doc);
+        }
     }
 
     /// The step that the last edit made or went into, once, with the document it is in.
@@ -40,14 +52,14 @@ impl Session {
     /// The command `id` made an undo step out of `before`: put what it changed of the pattern into the steps.
     pub(super) fn pattern_changed(&mut self, before: &Before, id: &str, params: &Value) -> Option<Value> {
         let by_hand = how(id, params)?;
-        let anew = self.makes_steps();
+        let (anew, kept) = (self.makes_steps(), self.keeps_steps());
         let words = self.words;
         let st = self.active().filter(|st| st.uid == before.uid && st.interaction.is_none() && st.history.step() != before.step)?;
         if Arc::ptr_eq(&st.doc, &before.doc) {
             return None;
         }
         let label = st.history.undo.last().map(|e| e.label.clone()).unwrap_or_default();
-        let edit = Edit { by_hand, anew, text: text_of(id, params, &label, by_hand, words), words };
+        let edit = Edit { by_hand, anew, kept, text: text_of(id, params, &label, by_hand, words), words };
         let st = self.active_mut()?;
         let mut doc = Document::clone(&st.doc);
         // What cannot be put into steps stays as the command left it.
@@ -63,9 +75,11 @@ impl Session {
         let made = made?;
         st.active_artboard = Some(made.board);
         let uid = st.uid;
-        self.new_step = Some((uid, made));
         let (by, b) = (made.by.unwrap_or_default(), made.bounds);
-        Some(json!({ "index": made.index, "by": [by.x, by.y], "bounds": [b.x0, b.y0, b.x1, b.y1] }))
+        self.tool.pieces_moved(&made.moved, by);
+        let told = json!({ "index": made.index, "by": [by.x, by.y], "bounds": [b.x0, b.y0, b.x1, b.y1] });
+        self.new_step = Some((uid, made));
+        Some(told)
     }
 }
 

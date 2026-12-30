@@ -387,6 +387,8 @@ pub trait Tool: Send {
     /// another document became active. The Blend tool drops its first pick and stops adding to the
     /// blend it just made.
     fn history_moved(&mut self) {}
+    /// An edit moved the pattern pieces with these outlines by `by` (pt): they went on in a step of their own.
+    fn pieces_moved(&mut self, _outlines: &[NodeId], _by: Vec2) {}
     /// The meshes and envelopes whose points the drag under way names by index, from its press on.
     /// The session ends the drag when a command from outside the tool adds or removes their lines.
     fn dragged_meshes(&self) -> Vec<NodeId> {

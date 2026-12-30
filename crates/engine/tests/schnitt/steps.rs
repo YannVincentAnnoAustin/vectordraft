@@ -1,7 +1,7 @@
 //! Every change to a piece is a step of its own, and the state before stays beside it.
 
 use super::*;
-use vectorcraft_tools::schnitt::steps;
+use vectorcraft_tools::schnitt::{bridge::piece_of, steps};
 
 fn with_steps() -> Sheet {
     let mut t = sheet();
@@ -23,6 +23,12 @@ fn outlines_in(step: &Value) -> Vec<NodeId> {
 
 fn lengths(line: &schnitt_kern::Line) -> Vec<f64> {
     schnitt_kern::measure::seams(line).iter().map(|s| s.length).collect()
+}
+
+/// A second change: the first corner of the piece becomes round.
+fn round(t: &mut Sheet) {
+    let p = to_pt(outline(t, t.outline).nodes[0].p);
+    t.run("schnitt.round", json!({ "id": t.outline.0, "corners": [[p.x, p.y]], "reach": 2.0 }));
 }
 
 #[test]
@@ -64,8 +70,8 @@ fn what_is_only_written_on_a_piece_or_moved_makes_no_step() {
     let mut t = with_steps();
     t.turn("percent", 100.0);
     let id = t.outline.0;
-    t.run("schnitt.allowance", json!({ "id": id, "width": 1.0 }));
-    t.run("schnitt.label", json!({ "id": id, "name": "Vorderteil", "count": 2 }));
+    t.run("schnitt.allowance", json!({ "id": id, "all": 1.0 }));
+    t.run("schnitt.label", json!({ "id": id, "at": [cm(20.0, 20.0).x, cm(20.0, 20.0).y], "name": "Vorderteil", "count": 2 }));
     let group = t.doc().parent_of(t.outline).unwrap();
     t.run("select.set", json!({ "ids": [group.0] }));
     t.run("object.transform", json!({ "matrix": [1, 0, 0, 1, 900, 40] }));
@@ -81,7 +87,7 @@ fn changes_by_hand_go_into_one_step_until_a_function_follows() {
     let mut t = with_steps();
     t.turn("percent", 100.0);
     let id = t.outline.0;
-    t.run("select.anchors", json!({ "id": id, "anchors": [0], "mode": "set" }));
+    t.run("select.anchors", json!({ "id": id, "anchors": [[0, 0]], "mode": "set" }));
     t.run("path.moveAnchors", json!({ "dx": 0, "dy": -30 }));
     t.run("path.moveAnchors", json!({ "dx": 0, "dy": -10 }));
     let all = list(&mut t);
@@ -101,7 +107,7 @@ fn bridge_line(n: &vectorcraft_doc::Node) -> schnitt_kern::Line {
 #[test]
 fn a_shape_that_is_only_drawn_is_no_piece() {
     let mut t = with_steps();
-    t.run("shape.rectangle", json!({ "x": 2000, "y": 0, "w": 100, "h": 100 }));
+    t.run("shape.rectangle", json!({ "x": 2000, "y": 0, "width": 100, "height": 100 }));
     t.run("object.transform", json!({ "matrix": [2, 0, 0, 1, 0, 0] }));
     assert!(list(&mut t).len() <= 1);
 }
@@ -110,7 +116,7 @@ fn a_shape_that_is_only_drawn_is_no_piece() {
 fn deleting_a_step_makes_the_one_before_the_newest_again() {
     let mut t = with_steps();
     t.turn("percent", 100.0);
-    t.run("schnitt.round", json!({ "id": t.outline.0, "corner": 0, "radius": 2.0 }));
+    round(&mut t);
     let all = list(&mut t);
     assert_eq!(all.len(), 3, "{all:?}");
     let [first, second] = [0, 1].map(|i| outlines_in(&all[i])[0]);
@@ -128,7 +134,7 @@ fn deleting_a_step_makes_the_one_before_the_newest_again() {
 fn merging_puts_the_newer_state_where_the_older_one_was() {
     let mut t = with_steps();
     t.turn("percent", 100.0);
-    t.run("schnitt.round", json!({ "id": t.outline.0, "corner": 0, "radius": 2.0 }));
+    round(&mut t);
     let all = list(&mut t);
     let shape = lengths(&outline(&t, t.outline));
     let middle = t.doc().node(outlines_in(&all[1])[0]).unwrap().geometric_bounds().unwrap();
@@ -183,4 +189,55 @@ fn with_the_switch_off_the_piece_itself_changes() {
     t.turn("percent", 100.0);
     assert_eq!(t.doc().artboards.len(), 1);
     assert!(list(&mut t).len() <= 1);
+}
+
+#[test]
+fn a_file_from_before_there_were_steps_opens_with_one_for_each_page() {
+    let mut old = sheet();
+    old.turn("percent", 100.0);
+    old.run("schnitt.step", json!({}));
+    old.run("schnitt.allowance", json!({ "id": old.outline.0, "all": 1.0 }));
+    let doc = old.doc();
+    assert!(doc.artboards.iter().all(|a| a.role == vectorcraft_doc::BoardRole::Page));
+    let mut s = Session::new();
+    s.steps_by_default = true;
+    s.add_document(doc.clone(), None);
+    let now = s.active().unwrap().doc.clone();
+    let all = s.execute("schnitt.steps", &json!({})).unwrap();
+    assert_eq!(all["steps"].as_array().unwrap().len(), 2, "{all}");
+    let boxes = |d: &vectorcraft_doc::Document| steps::objects(d).iter().map(|n| (n.id, n.geometric_bounds())).collect::<Vec<_>>();
+    assert_eq!(boxes(&now), boxes(&doc), "nothing moves");
+    assert!(!s.active().unwrap().is_dirty(), "it was only opened");
+}
+
+#[test]
+fn both_parts_of_a_divided_piece_are_in_the_new_step() {
+    let mut t = with_steps();
+    let was = outline(&t, t.outline);
+    let area = schnitt_kern::measure::area(&was);
+    t.s.select_tool("schnittSplit", ViewInfo::default()).unwrap();
+    let (a, b) = (cm(0.0, 28.0), to_pt(was.nearest(to_cm(cm(24.0, 30.0))).unwrap().p));
+    t.drag(&[a, a.lerp(b, 0.5), b + (3.0, 2.0)], Mods::default());
+    let all = list(&mut t);
+    assert_eq!(all.len(), 2, "{all:?}");
+    let (old, new) = (outlines_in(&all[0]), outlines_in(&all[1]));
+    assert_eq!((old.len(), new.len()), (1, 2), "{all:?}");
+    assert_eq!(outline(&t, old[0]), was);
+    near(new.iter().map(|id| schnitt_kern::measure::area(&outline(&t, *id))).sum(), area, 1e-6);
+}
+
+#[test]
+fn a_tool_goes_on_with_the_piece_that_moved_into_the_step() {
+    let mut t = with_steps();
+    let id = t.outline.0;
+    let ((_, a), (_, b)) = (t.seam(id, cm(9.0, 0.8)), t.seam(id, cm(19.0, 4.8)));
+    t.s.select_tool("schnittSeams", ViewInfo::default()).unwrap();
+    let line = outline(&t, t.outline);
+    for p in [cm(9.0, 0.8), cm(19.0, 4.8)] {
+        t.click(to_pt(line.nearest(to_cm(p)).unwrap().p));
+    }
+    let o = t.option("schnittSeams", "do", json!("second"));
+    assert!(b > a && list(&mut t).len() == 2);
+    near(o["lengths"][0].as_f64().unwrap(), a, 1e-6);
+    near(o["lengths"][1].as_f64().unwrap(), a, 1e-6);
 }

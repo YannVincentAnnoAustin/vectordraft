@@ -5,8 +5,8 @@
 
 use std::cell::RefCell;
 
-use craft_geom::Point;
 use craft_geom::kurbo::BezPath;
+use craft_geom::{Point, Vec2};
 use schnitt_kern::measure::{Seam, seams};
 use schnitt_kern::over::Seams;
 use schnitt_kern::seam::{self, Stretch};
@@ -187,6 +187,12 @@ fn cm(v: f64) -> String {
 impl Tool for SeamTool {
     fn id(&self) -> &'static str {
         ID
+    }
+
+    fn pieces_moved(&mut self, outlines: &[NodeId], by: Vec2) {
+        for t in self.state.get_mut().taken.iter_mut().filter(|t| outlines.contains(&t.outline)) {
+            t.ends.iter_mut().for_each(|p| *p += by / bridge::PT_PER_CM);
+        }
     }
 
     fn pointer(&mut self, cx: &ToolContext, ev: &PointerEvent) -> Vec<Action> {

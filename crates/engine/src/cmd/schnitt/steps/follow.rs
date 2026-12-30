@@ -46,19 +46,23 @@ pub(crate) struct Edit {
     pub by_hand: bool,
     /// A change makes a new step. Without it, only what is new is put into the steps there are.
     pub anew: bool,
+    /// Is a pattern kept in steps at all, also when a change goes into the piece itself?
+    pub kept: bool,
     /// What was done, for the name of the step; none when the command named it.
     pub text: Option<String>,
     pub words: Words,
 }
 
 /// A step that an edit made or went into.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct NewStep {
     /// The index of its artboard, and that one's id.
     pub index: usize,
     pub board: u32,
     /// How far the pieces that changed moved from where they were (pt). Nothing when only new ones came.
     pub by: Option<Vec2>,
+    /// The outlines of the pieces that changed and moved so far.
+    pub moved: Vec<NodeId>,
     /// The box around the pieces that changed and the new ones (pt).
     pub bounds: Rect,
 }
@@ -161,6 +165,15 @@ pub(super) fn make_step(d: &mut Document, index: usize, by_hand: bool) {
     let step = look(d, by_hand);
     if let Some(board) = d.artboards.get_mut(index).filter(|a| a.role.step().is_none()) {
         board.role = BoardRole::Step(step);
+    }
+}
+
+/// Put the pattern `d`, that comes from before there were steps, into steps. Nothing moves.
+pub(crate) fn open(d: &mut Document) {
+    if is_pattern(d) && !has_steps(d) {
+        let old = d.clone();
+        adopt(d, &old);
+        settle(d);
     }
 }
 
@@ -439,7 +452,7 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
     }
     let (was, now) = (pieces(before, &gone), pieces(d, &new));
     let first = !has_steps(d);
-    if first && ((was.is_empty() && now.is_empty()) || (edit.by_hand && !is_pattern(before))) {
+    if first && (!edit.kept || (was.is_empty() && now.is_empty()) || (edit.by_hand && !is_pattern(before))) {
         return Ok(None);
     }
     let shape = |w: &Found, f: &Found| match change::motion(&w.piece.outline, &f.piece.outline) {
@@ -519,5 +532,5 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
         board.name = told(text, &compared, edit.words);
     }
     let bounds = around(d, &all).unwrap_or_default();
-    Ok(Some(NewStep { index, board, by: (!changed.is_empty()).then_some(by), bounds }))
+    Ok(Some(NewStep { index, board, by: (!changed.is_empty()).then_some(by), moved: changed.iter().map(|(_, f)| f.outline).collect(), bounds }))
 }

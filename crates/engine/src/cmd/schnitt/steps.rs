@@ -185,6 +185,14 @@ fn copy_into(d: &mut Document, ids: &[NodeId], index: usize, by: Vec2) -> Result
     Ok(out)
 }
 
+/// Make every page with something on it a step, and the page `index` in any case.
+pub(super) fn adopt_page(d: &mut Document, index: usize) {
+    let old = d.clone();
+    follow::adopt(d, &old);
+    follow::make_step(d, index, false);
+    follow::settle(d);
+}
+
 /// Copy the step `index` with everything in it as the next one: its index and name.
 pub(super) fn copy_step(d: &mut Document, index: usize) -> Result<Option<(usize, String, u32)>> {
     let ids: Vec<NodeId> = steps::members(d, index).iter().map(|n| n.id).collect();
