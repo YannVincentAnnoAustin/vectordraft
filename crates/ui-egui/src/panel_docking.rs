@@ -228,8 +228,8 @@ pub(crate) fn builtin_workspace(fronts: &[&str], tools_steps: u16) -> Workspace<
 const SETTINGS_HEIGHT: f32 = 530.0;
 
 /// The workspace of an area: its Tools panel at the start edge, the canvas, and at the end edge one column
-/// with Pattern Cutting and Properties above Pattern Steps and Layers. Every other panel is closed and comes back, from the Window
-/// menu, as a tab beside Properties.
+/// with Pattern Cutting and Properties above Pattern Steps and Layers. Every other panel is closed and comes back, from
+/// the Window menu, as a tab beside Properties.
 pub(crate) fn area_workspace(area: Area) -> Workspace<String> {
     let owned = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
     let closed: Vec<String> = DockTab::ALL
@@ -258,9 +258,24 @@ pub(crate) fn area_workspace(area: Area) -> Workspace<String> {
 const AREA_PANELS: [&str; 4] = [crate::schnitt::ID, "properties", crate::schnitt::steps_panel::ID, "layers"];
 
 /// Fits a loaded or switched-to workspace to the panels the app knows now ([`registered`]):
-/// unknown panels go back to hidden, missing default panels come back, the canvas always shows.
+/// unknown panels go back to hidden, missing default panels come back, the canvas always shows. A panel that comes
+/// back beside others leaves the one in front there.
 pub(crate) fn reconcile(ws: &mut Arc<Workspace<String>>) {
-    Arc::make_mut(ws).reconcile(|p: &String| registered(p), |p: &String| permissions(p), &area_workspace(Area::Drafting));
+    let fronts = fronts(ws.layout());
+    let ws = Arc::make_mut(ws);
+    ws.reconcile(|p: &String| registered(p), |p: &String| permissions(p), &area_workspace(Area::Drafting));
+    let now = self::fronts(ws.layout());
+    for front in fronts.into_iter().filter(|p| !now.contains(p) && ws.layout().contains(p)).collect::<Vec<_>>() {
+        // It was in the layout a moment ago, so this cannot fail.
+        let _ = ws.apply(Action::activate(front), false, |p: &String| permissions(p));
+    }
+}
+
+/// The panel in front of each group that is open.
+fn fronts(layout: &Layout<String>) -> Vec<String> {
+    let floating = layout.floating.iter().flat_map(|window| window.groups());
+    let groups = dock_columns(layout).into_iter().flat_map(|column| &column.groups).chain(floating);
+    groups.filter(|group| !group.minimized).filter_map(|group| group.active_panel().cloned()).collect()
 }
 
 /// Changes the workspace by `actions`, all or none. While a dock pass runs on `ctx` (a panel body

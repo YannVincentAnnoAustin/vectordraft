@@ -112,9 +112,11 @@ fn a_layout_saved_before_the_canvas_joined_keeps_its_arrangement() {
     assert_eq!(hidden, ["schnitt"]);
     assert!(workspace.floated().is_empty(), "{:?}", workspace.floated());
 
-    // The saved workspace carries the same arrangement as the top level.
+    // The saved workspace carries the same arrangement as the top level, once it has the panels that came later.
     assert!(has_workspace(&ui, "Migration Test"));
     let (record, _) = legacy_layout(&saved["custom_workspaces"][0], &tab_order(&saved));
+    let mut record = std::sync::Arc::new(record);
+    crate::panel_docking::reconcile(&mut record);
     assert_eq!(record.layout(), workspace.layout());
     assert_eq!(record.hidden(), workspace.hidden());
 }

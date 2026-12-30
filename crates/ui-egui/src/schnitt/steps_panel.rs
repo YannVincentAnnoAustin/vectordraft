@@ -130,8 +130,8 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         let last = lines.0.len() - 1;
         Row::new().show(ui, |ui, _| {
             for (icon, label, to) in [
-                ("arrow-up", tl!("Move Step Up"), active.and_then(|n| n.checked_sub(1))),
-                ("arrow-down", tl!("Move Step Down"), active.map(|n| n + 1)),
+                ("dc-arrow-up", tl!("Move Step Up"), active.and_then(|n| n.checked_sub(1))),
+                ("dc-arrow-down", tl!("Move Step Down"), active.map(|n| n + 1)),
             ] {
                 let to = to.filter(|n| *n <= last);
                 if IconButton::new(IconId::new(icon)).label(label).enabled(to.is_some()).show(ui).response().clicked()
@@ -224,7 +224,7 @@ fn list(app: &mut VectorcraftApp, ui: &mut Ui, lines: &Lines, active: Option<u32
                 .strong(true)
                 .detail(detail)
                 .toggle(ToggleCell::eye(EYE, line.visible).tooltip(tl!("Show or hide the step")))
-                .thumb(ThumbSize::Small, move |cx, rect| {
+                .thumb_inked(ThumbSize::Small, move |cx, rect, _| {
                     let [r, g, b] = color.map(|v| (f32::from(v) * 0.8) as u8);
                     let round = egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(rect.width().min(rect.height())));
                     cx.painter.circle_filled(round.center(), round.width() / 2.0, Color32::from_rgb(r, g, b));
@@ -233,6 +233,8 @@ fn list(app: &mut VectorcraftApp, ui: &mut Ui, lines: &Lines, active: Option<u32
                         let layout = draw.layout(&run, f32::INFINITY);
                         draw.galley(round.center() - layout.size() / 2.0, &layout);
                     });
+                    // The circle stands on the row without a frame.
+                    false
                 })
                 .cells(item.cells())
                 .row_menu()

@@ -12,7 +12,7 @@ use craft::ui::canvas_controls::path_runs;
 use craft::ui::contract::{
     Access, Common, Component, Cx, MeasureCx, Name, Outcome, PaintUi, PartsCx, Pointer as _, Props as _, Remember as _, Role, Show as _,
 };
-use craft::ui::primitives::{DataWidth, PaintShape, TextRun};
+use craft::ui::primitives::{DataWidth, PaintShape, TextRun, fill_polygon};
 use craft::ui::runtime::focus::KeyUse;
 use craft::ui::style::{ComponentStyle, DataColor, StyleCx, TypeRole};
 use craft_geom::{BezPath, Rect as DocRect, Vec2 as DocVec};
@@ -318,7 +318,7 @@ impl Component for StepMarks<'_> {
 
     fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
         let Some(space) = canvas_space(&cx.env) else { return };
-        let _painter = ui.content_painter(cx);
+        let painter = ui.content_painter(cx);
         let (draw, view) = (ui.draw(), &space.view);
         for (i, mark) in self.marks.iter().enumerate() {
             let by = self.dragged(i);
@@ -336,8 +336,10 @@ impl Component for StepMarks<'_> {
                         stroke_run(&draw, points, closed, true, DataWidth::points(1.0), DataColor::new(FORMER));
                     }
                     for (points, closed) in runs(&p.path) {
+                        // Without the soft edge of other fills, which makes faint lines across a piece with a dart; the
+                        // outline is drawn over it.
                         if points.len() > 2 {
-                            draw.data_fill(&PaintShape::Polygon(points.clone()), rgba(mark.color, TINT));
+                            painter.data_shapes([egui::Shape::mesh(fill_polygon(&points, rgba(mark.color, TINT).0, 0.0))]);
                         }
                         stroke_run(&draw, points, closed, false, DataWidth::points(EDGE_WIDTH), rgba(mark.color, EDGE));
                     }
