@@ -5,7 +5,7 @@ use kurbo::{Affine, ParamCurve, Point, Vec2};
 
 use crate::book::clicks::seam_of;
 use crate::book::darts::shared::{Base, Res};
-use crate::book::shape::torso::{Read, Role, Torso};
+use crate::book::shape::torso::{NO_WAIST, Read, Role, Torso};
 use crate::book::{Given, NO_ROOM, Taken, Work};
 use crate::lay_on::run::{between, end, far_along, long, start};
 use crate::measure::{place_on, seams};
@@ -187,6 +187,23 @@ pub fn side_length(t: &Torso<'_>) -> f64 {
     broken(t).map_or_else(|| t.bare(Role::Side), |b| b.length())
 }
 
+/// The ends of the dart in `hem` whose tip is there, the one nearer to the start of the hem first: its legs may bend.
+pub fn mouth(hem: &Line, tip: Point) -> Option<[Point; 2]> {
+    /// No dart is wider (cm).
+    const WIDEST: f64 = 9.0;
+    let i = hem.nodes.iter().position(|n| n.p.distance(tip) < 0.01)?;
+    let p = |k: usize| hem.nodes.get(k).map(|n| n.p);
+    let mut out = None;
+    for k in 1..=i.min(hem.nodes.len() - 1 - i) {
+        let (a, b) = (p(i - k)?, p(i + k)?);
+        if (a.distance(tip) - b.distance(tip)).abs() > 0.3 || a.distance(b) > WIDEST {
+            break;
+        }
+        out = Some([a, b]);
+    }
+    out
+}
+
 /// Where two straight lines without ends meet, each through a point in a direction.
 pub fn lines_meet(p: Point, u: Vec2, q: Point, v: Vec2) -> Option<Point> {
     let cross = u.normalize().cross(v.normalize());
@@ -204,6 +221,15 @@ pub fn waist(w: &Work<'_>, i: usize, t: &Torso<'_>) -> Res<Point> {
         && let Some(p) = notched(t)
     {
         return Ok(p);
+    }
+    // Above the slit that breaks the seam off, where it is narrowest.
+    if clicked.is_none()
+        && let Some(b) = broken(t)
+    {
+        let upper = &b.parts[0];
+        let all = upper.iter_segments().flat_map(|s| (0..=24).map(move |k| s.eval(f64::from(k) / 24.0)));
+        let low = all.filter(|p| far_along(upper, *p) > 8.0).min_by(|p, q| p.x.total_cmp(&q.x));
+        return low.ok_or_else(|| NO_WAIST.into());
     }
     t.waist(clicked)
 }

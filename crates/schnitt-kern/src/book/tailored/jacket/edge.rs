@@ -2,7 +2,7 @@
 
 use kurbo::{Affine, Point, Vec2};
 
-use super::body::{at as torso_at, lines_meet, waist};
+use super::body::{at as torso_at, lines_meet, mouth, waist};
 use crate::book::darts::shared::{Res, on_cloth};
 use crate::book::details::draw::{button, drawn, hole, spaced};
 use crate::book::shape::torso::{Role, Torso, level};
@@ -88,13 +88,13 @@ pub fn hem_to(t: &Torso<'_>, foot: Point, bow: f64) -> Res<Line> {
     let [d] = darts.as_slice() else {
         return if darts.is_empty() { Ok(hollow(corner, foot, bow)) } else { Err("The hem has more than one dart: close all but one first".into()) };
     };
-    let mut mouth = d.ends;
-    mouth.sort_by(|a, b| b.x.total_cmp(&a.x));
+    let mouth = mouth(&hem, d.tip).ok_or(NO_ROOM)?;
     let cm = |p: Point| far_along(&hem, p);
     let (outer, inner) = (part(&hem, cm(mouth[0]), cm(d.tip)), part(&hem, cm(d.tip), cm(mouth[1])));
     let (outer, inner) = (backwards(&outer.ok_or(NO_ROOM)?), inner.ok_or(NO_ROOM)?);
-    let (u, v) = (mouth[0] - d.tip, mouth[1] - d.tip);
-    let shut = Affine::rotate_about(u.cross(v).atan2(u.dot(v)), d.tip);
+    // Closed at its lower end: the last stretches of its legs lie on each other.
+    let (u, v) = (arrives(&outer), arrives(&inner));
+    let shut = Affine::translate(mouth[1].to_vec2()) * Affine::rotate(u.cross(v).atan2(u.dot(v))) * Affine::translate(-mouth[0].to_vec2());
     let on = |l: &Line| chain(&[l, &straight(end(l), end(l) + arrives(l) * 25.0)]);
     let closed = hollow(shut * corner, foot, bow);
     let inner = on(&inner);

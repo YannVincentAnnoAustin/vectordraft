@@ -44,6 +44,8 @@ fn made_with(c: &Case, set: &[(&str, f64)], way: (Affine, bool)) -> Result<Outco
     Ok(out)
 }
 
+const CENTRE: &[&[Click]] = &[&[(0, (0.5, 40.0))]];
+
 fn cases() -> Vec<Case> {
     let suit = || vec![jacket(), back(), panel_of(&jacket())];
     let holes: &[&[Click]] = &[&[(0, (20.5, 21.0))], &[(1, (22.3, 16.0))], &[(2, (35.0, 26.8))]];
@@ -62,6 +64,15 @@ fn cases() -> Vec<Case> {
         case("slitLower", "start", &[], vec![jacket()], &[&[(0, (17.0, 54.1))]]),
         case("slitLower", "dart", &[("slitBy", 2.0)], vec![jacket()], &[&[(0, (12.6, 45.0))]]),
         case("slitLower", "belly", &[], vec![belly()], &[&[(0, (17.0, 53.3))]]),
+        case("pointEdge", "start", &[], vec![vest()], CENTRE),
+        case("pointEdge", "six", &[("row", 1.0)], vec![vest()], CENTRE),
+        case("pointEdge", "side_dart", &[("above", 2.0), ("gap", 6.0)], vec![vest_side_dart()], &[&[(0, (0.0, 34.0))], &[(0, (26.0, 46.0))]]),
+        case("slantedStep", "start", &[], vec![vest()], CENTRE),
+        case("wrapVest", "start", &[], vec![vest()], CENTRE),
+        case("wrapVest", "wide", &[("band", 5.0), ("bandLong", 12.0), ("holeLess", 0.0)], vec![vest()], CENTRE),
+        case("dartByTwoPoints", "start", &[], vec![vest()], &[&[(0, (12.9, 50.0))]]),
+        case("dartByTwoPoints", "points", &[], vec![vest()], &[&[(0, (12.9, 50.0))], &[(0, (0.4, 40.0))], &[(0, (23.5, 38.0))]]),
+        case("pleatedBand", "start", &[], vec![vest(), vest_back()], &[&[(0, (6.0, 67.0)), (0, (19.0, 63.4)), (1, (15.0, 60.3))]]),
         case("noPad", "start", &[], suit(), shoulders),
         case("noPad", "dropped", &[("padForm", 1.0)], suit(), shoulders),
         case("noPad", "vest", &[], vec![vest_side_dart(), vest_back()], &[&[(0, (18.0, 5.0))], &[(1, (13.0, 1.8))]]),
@@ -96,6 +107,10 @@ const EQUAL: &[(&str, &str)] = &[
     ("Seam of the back to the side piece", "Seam of the side piece to the back"),
     ("Side seam of the front", "Side seam of the back"),
     ("Upper edge of the slit", "Lower edge of the slit"),
+    ("New seam, middle part", "New seam, side part"),
+    ("Front edge before", "Front edge after"),
+    ("Side seam before", "Side seam after"),
+    ("Lower edges with their darts closed, half", "Band when finished, half"),
     ("New side seam of the front", "New side seam of the back without the slit's extra length"),
 ];
 
