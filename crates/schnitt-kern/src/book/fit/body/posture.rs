@@ -63,6 +63,10 @@ pub fn kind() -> Kind {
     }
 }
 
+const FRONT_DART: &str = "A dart is open in the upper part of the front: first move it into the side seam, right below the armhole, with “Spread a Dart over Several Places”. Move it back afterwards";
+const BACK_DART: &str =
+    "An open dart of the back lies in the way: first move it into the side seam with “Spread a Dart over Several Places”. Move it back afterwards";
+
 /// The three pieces while they change.
 struct Coat<'a> {
     front: Form<'a>,
@@ -110,8 +114,15 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         with_shoulder(&c.back)?;
     }
     if stands < 2 && garment < 2 {
-        c.front.plain_shoulder()?;
-        c.back.plain_shoulder()?;
+        // The front is cut above the underarm and its shoulder drawn anew; the back keeps a dart that lies above the cut.
+        if c.front.open_above() {
+            return Err(FRONT_DART.into());
+        }
+        let chest = c.chest();
+        let middle = 0.5 * (c.back.begin(NECK).y + chest.filter(|_| garment == 0).unwrap_or(c.back.finish(HOLE).y));
+        if c.back.open_across(middle) || chest.is_some_and(|y| c.back.open_across(y)) {
+            return Err(BACK_DART.into());
+        }
     }
     let before = c.holes();
     let edges = |c: &Coat<'_>| [c.front.long(FRONT), c.back.long(FRONT)];

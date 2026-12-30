@@ -1,5 +1,5 @@
 //! The steps of the tables as values of the window. They are for one size; what is meant for larger sizes and for
-//! smaller ones apart stands on two pages. All are rounded to a millimetre, so that they still add up around the body.
+//! smaller ones apart stands on two pages, and at first none of them is shown. All are rounded to a millimetre, so that they still add up around the body.
 
 use crate::book::{Field, Work};
 use crate::grade::table::Jumps;
@@ -12,27 +12,28 @@ const GARMENT: Field = Field::choice(
         ("waistcoat", "Waistcoat, Men"),
         ("straight", "Waistcoat with a Straight Edge, Men"),
         ("jacket", "Jacket, Men"),
-        ("blouse", "Blouse or Dress, Women"),
+        ("blouse", "Blouse, Dress or Waistcoat, Women"),
     ],
 );
 const JACKET: usize = 3;
 
 const PAGE: Field = Field::choice(
     "page",
-    "Show the Steps For",
+    "See and Change the Steps",
     &[
+        ("none", "Not at the Moment"),
         ("front", "Front, Larger Sizes"),
         ("frontLess", "Front, Smaller Sizes"),
-        ("back", "Back"),
+        ("back", "Back Piece"),
         ("lengths", "Lengths of All Pieces"),
         ("sleeve", "Sleeve, Collar and Cuff"),
     ],
 );
-const LARGER: usize = 0;
-const SMALLER: usize = 1;
-const BACK: usize = 2;
-const LENGTHS: usize = 3;
-const SLEEVE: usize = 4;
+const LARGER: usize = 1;
+const SMALLER: usize = 2;
+const BACK: usize = 3;
+const LENGTHS: usize = 4;
+const SLEEVE: usize = 5;
 
 type Starts = &'static [f64; 5];
 
@@ -75,22 +76,22 @@ pub(super) fn all() -> Vec<Field> {
         step(LARGER, "dartAhead", "Front Dart, Pocket or Dividing Seam Forwards", &[-0.3, 0.3, 0.3, 0.3, -0.3]),
         step(LARGER, "dartUp", "Tip of the Front Dart and Chest Pocket Up", &[0.0, 0.2, 0.2, 0.2, 0.0]),
         step(LARGER, "pocketUp", "Pocket Cut in from the Side Up", &[0.0, 0.0, 0.0, 0.1, 0.0]),
-        step(SMALLER, "lessNeckAhead", "Smaller: Neck Point Back", &[-0.2, 0.4, 0.4, 0.4, -0.1]),
-        step(SMALLER, "lessNeckUp", "Smaller: Neck Point Down", &[0.5, 0.5, 0.5, 0.5, 0.4]),
-        step(SMALLER, "lessCentreAhead", "Smaller: Lower End of the Neck Back", &[0.0, 0.6, 0.6, 0.6, 0.0]),
-        step(SMALLER, "lessCentreUp", "Smaller: Lower End of the Neck Down", &[0.3, 0.3, 0.3, 0.3, 0.2]),
-        step(SMALLER, "lessTipUp", "Smaller: Shoulder End Lower than at the Back", &[0.0; 5]),
-        step(SMALLER, "lessHoleOut", "Smaller: Front Armhole Inwards", &[0.8, 0.0, 0.0, 0.0, 0.5]),
-        step(SMALLER, "lessEdgeChest", "Smaller: Front Edge Back at the Chest", &[0.0, 0.9, 0.9, 0.9, 0.0]),
-        step(SMALLER, "lessEdgeWaist", "Smaller: Front Edge Back at the Waist", &[0.0, 0.9, 0.9, 0.9, 0.0]),
-        step(SMALLER, "lessEdgeHem", "Smaller: Front Edge Back at the Hem", &[0.0, 0.9, 0.9, 0.9, 0.0]),
-        step(SMALLER, "lessEdgeDown", "Smaller: Lower End of the Front Edge Up", &[0.5, 0.0, 0.0, 0.3, -0.2]),
-        step(SMALLER, "lessSideChest", "Smaller: Front Side Inwards at the Underarm", &[1.0, 0.3, 0.3, 0.0, 1.0]),
-        step(SMALLER, "lessSideWaist", "Smaller: Front Side Inwards at the Waist", &[1.0, 0.3, 0.3, 0.0, 1.0]),
-        step(SMALLER, "lessSideHem", "Smaller: Front Side Inwards at the Hem", &[1.0, 0.3, 0.3, 0.0, 0.8]),
-        step(SMALLER, "lessDartAhead", "Smaller: Front Dart, Pocket or Dividing Seam Back", &[-0.3, 0.2, 0.2, 0.2, -0.3]),
-        step(SMALLER, "lessDartUp", "Smaller: Tip of the Front Dart and Chest Pocket Down", &[0.0, 0.2, 0.2, 0.2, 0.0]),
-        step(SMALLER, "lessPocketUp", "Smaller: Pocket Cut in from the Side Down", &[0.0; 5]),
+        step(SMALLER, "lessNeckAhead", "Neck Point Back", &[-0.2, 0.4, 0.4, 0.4, -0.1]),
+        step(SMALLER, "lessNeckUp", "Neck Point Down", &[0.5, 0.5, 0.5, 0.5, 0.4]),
+        step(SMALLER, "lessCentreAhead", "Lower End of the Neck Back", &[0.0, 0.6, 0.6, 0.6, 0.0]),
+        step(SMALLER, "lessCentreUp", "Lower End of the Neck Down", &[0.3, 0.3, 0.3, 0.3, 0.2]),
+        step(SMALLER, "lessTipUp", "Shoulder End Lower than at the Back", &[0.0; 5]),
+        step(SMALLER, "lessHoleOut", "Front Armhole Inwards", &[0.8, 0.0, 0.0, 0.0, 0.5]),
+        step(SMALLER, "lessEdgeChest", "Front Edge Back at the Chest", &[0.0, 0.9, 0.9, 0.9, 0.0]),
+        step(SMALLER, "lessEdgeWaist", "Front Edge Back at the Waist", &[0.0, 0.9, 0.9, 0.9, 0.0]),
+        step(SMALLER, "lessEdgeHem", "Front Edge Back at the Hem", &[0.0, 0.9, 0.9, 0.9, 0.0]),
+        step(SMALLER, "lessEdgeDown", "Lower End of the Front Edge Up", &[0.5, 0.0, 0.0, 0.3, -0.2]),
+        step(SMALLER, "lessSideChest", "Front Side Inwards at the Underarm", &[1.0, 0.3, 0.3, 0.0, 1.0]),
+        step(SMALLER, "lessSideWaist", "Front Side Inwards at the Waist", &[1.0, 0.3, 0.3, 0.0, 1.0]),
+        step(SMALLER, "lessSideHem", "Front Side Inwards at the Hem", &[1.0, 0.3, 0.3, 0.0, 0.8]),
+        step(SMALLER, "lessDartAhead", "Front Dart, Pocket or Dividing Seam Back", &[-0.3, 0.2, 0.2, 0.2, -0.3]),
+        step(SMALLER, "lessDartUp", "Tip of the Front Dart and Chest Pocket Down", &[0.0, 0.2, 0.2, 0.2, 0.0]),
+        step(SMALLER, "lessPocketUp", "Pocket Cut in from the Side Down", &[0.0; 5]),
         step(BACK, "backNeckOut", "Back Neck Point Outwards", &[0.2, 0.2, 0.2, 0.2, 0.1]),
         step(BACK, "backNeckUp", "Back Neck Up", &[0.5, 0.5, 0.5, 0.5, 0.4]),
         step(BACK, "backHoleOut", "Back Armhole Outwards", &[0.6, 0.5, 0.5, 0.5, 0.5]),

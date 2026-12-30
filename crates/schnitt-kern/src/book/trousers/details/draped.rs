@@ -119,7 +119,7 @@ fn fanned(w: &Work<'_>, piece: usize, before: &Leg, mut front: Leg) -> Res<Fanne
     let hold = Point::new(front.centre.start().x - 1.0, front.seat());
     let made = lay(&page, &pleats, Some(hold), REACH).map_err(|e| match e {
         PleatError::Spread(SpreadError::Line(CutError::Crosses)) => {
-            "A fold runs over the side seam: begin the folds farther from the ends".to_owned()
+            "A fold runs over the side seam: enter more at “First Fold from the End”".to_owned()
         }
         e => e.to_string(),
     })?;

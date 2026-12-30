@@ -14,6 +14,8 @@ use crate::shape::Line;
 
 pub const KEY: &str = "roundBack";
 
+const DART: &str = "A dart is open in the shoulder or armhole of the back: first move it into the neck, with “Spread a Dart over Several Places”. Move it back afterwards";
+
 const FORMS: &[(&str, &str)] = &[("blades", "Strong Shoulder Blades"), ("neck", "Strong Neck"), ("round", "Round Back")];
 const RESTS: &[(&str, &str)] = &[("off", "Taken Off at the Armhole and the Centre"), ("dart", "Dart"), ("eased", "Eased In")];
 
@@ -42,7 +44,9 @@ pub fn kind() -> Kind {
 pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let mut b = Form::body(w, 0)?;
     with_shoulder(&b)?;
-    b.plain_shoulder()?;
+    if b.open_beside_neck() {
+        return Err(DART.into());
+    }
     let form = w.count("bodyForm");
     let rest = if form == 0 { w.count("rest") } else { 2 };
     let (open, wedge, over) = (w.get("open"), if form == 0 { w.get("wedge") } else { w.get("open") }, if form == 0 { 0.0 } else { w.get("over") });
@@ -64,7 +68,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     if y > under - 1.0 || y < tip.y + 1.0 {
         return Err("The cut across has to lie between the shoulder and the lower end of the armhole".into());
     }
-    let was = [b.long(FRONT), b.long(SHOULDER), b.long(HOLE), b.long(NECK)];
+    let was = [b.long(FRONT), b.long(SHOULDER), b.long(HOLE), b.bare(NECK)];
     let flat = b.runs.get(SHOULDER).is_some_and(|s| long(s) - start(s).distance(end(s)) < 0.02);
 
     let (mut below, mut carried) = (vec![], Affine::IDENTITY);
@@ -110,9 +114,9 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         out.say("To ease in at the shoulder, more than before", shoulder - was[1], Unit::Cm);
     }
     out.say("Neck of the back before", was[3], Unit::Cm);
-    out.say("Neck of the back", b.long(NECK), Unit::Cm);
+    out.say("Neck of the back", b.bare(NECK), Unit::Cm);
     tell_holes(w, None, &mut out, was[2], b.long(HOLE));
-    if (b.long(NECK) - was[3]).abs() > 0.05 {
+    if (b.bare(NECK) - was[3]).abs() > 0.05 {
         out.notes.push("The neck of the back is as long as you see here now: fit the collar to it");
     }
     out.changes = vec![b.change()];

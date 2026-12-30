@@ -89,17 +89,18 @@ pub(super) struct Room {
 }
 
 impl Room {
+    /// The room for new parts beside that part: a front may be drawn over its back, and what is new lies on neither.
+    pub(super) fn beside(d: &Document, own: NodeId, skin: &Line) -> Self {
+        Self::around(d, own, skin, true)
+    }
+
     /// The room for the part with outline `own` itself, whose outermost line is `skin`. Parts that lie on it
     /// already, as a draft lies under it, are not in the way.
     pub(super) fn of(d: &Document, own: NodeId, skin: &Line) -> Self {
-        let here = Taken::of(skin);
-        let mut room = Self::beside(d, own, skin);
-        room.others.retain(|t| !here.meets(Vec2::ZERO, t, 0.0));
-        room
+        Self::around(d, own, skin, false)
     }
 
-    /// The room for new parts beside that part: a front may be drawn over its back, and what is new lies on neither.
-    pub(super) fn beside(d: &Document, own: NodeId, skin: &Line) -> Self {
+    fn around(d: &Document, own: NodeId, skin: &Line, all: bool) -> Self {
         let here = Taken::of(skin);
         let mut ids = vec![];
         d.walk(|n| {
@@ -108,7 +109,8 @@ impl Room {
                 ids.push(n.id);
             }
         });
-        let others = ids.into_iter().filter(|id| bridge::outline_of(d, *id) == Some(*id)).filter_map(|id| taken(d, id)).collect();
+        let others = ids.into_iter().filter(|id| bridge::outline_of(d, *id) == Some(*id)).filter_map(|id| taken(d, id));
+        let others = others.filter(|t| all || !here.meets(Vec2::ZERO, t, 0.0)).collect();
         let boards: Vec<Rect> = d.artboards.iter().map(|a| in_cm(a.rect)).collect();
         let on = |r: &Rect| r.intersect(here.bounds).area();
         let largest = boards.iter().enumerate().filter(|(_, r)| on(r) > 0.0).max_by(|a, b| on(a.1).total_cmp(&on(b.1))).map(|(i, _)| i);

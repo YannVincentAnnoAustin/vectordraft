@@ -22,7 +22,7 @@ pub(super) fn kinds() -> Vec<Kind> {
         key: "table",
         label: "Sizes by a Table",
         chapter: "Finished Models",
-        about: "Draws the pieces in smaller and larger sizes; each point moves by a step of its own that you can change.",
+        about: "Draws the pieces in smaller and larger sizes; each point moves by a step of its own that you can change. A step below 0 goes the other way.",
         asks: vec![
             Ask::some(Pick::Piece, "Fronts, one half", 1),
             Ask::some(Pick::Piece, "Back, side panel and yoke, one half", 1),

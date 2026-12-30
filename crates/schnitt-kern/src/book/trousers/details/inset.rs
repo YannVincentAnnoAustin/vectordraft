@@ -124,7 +124,9 @@ pub(super) fn inset(w: &Work<'_>) -> Res<Outcome> {
     let mut halves = vec![];
     let mut knees = vec![];
     for s in [&front, &back] {
-        let up = s.seam.split(&s.seam.at_height(tip.y).ok_or(NARROW)?).1;
+        // The leg of the dart is no seam: it takes over none of the allowance the side seam had.
+        let mut up = s.seam.split(&s.seam.at_height(tip.y).ok_or(NARROW)?).1;
+        up.from.iter_mut().for_each(|f| *f = None);
         // At the knee the upper and the lower part lie over each other: the edge runs through the middle.
         let middle = s.upper.end().midpoint(s.lower.start());
         let edge = ending(&s.upper, middle).then(starting(&s.lower, middle));

@@ -217,6 +217,16 @@ pub fn waistcoat() -> Garment {
     }
 }
 
+/// A women's waistcoat whose front dart is wide and open down to the hem, with a clear bend at the waist.
+pub fn waistcoat_with_open_dart() -> Garment {
+    let mut all = Garment { name: "waistcoat with an open dart", table: 4.0, ..waistcoat() };
+    let front = &mut all.pieces[0].0.outline.nodes;
+    for (k, p) in [(6, (17.6, 62.0)), (7, (17.3, 45.0)), (9, (12.3, 45.0)), (10, (12.0, 62.0))] {
+        front[k] = Node::corner(p);
+    }
+    all
+}
+
 /// A jacket whose side panel lies between front and back. The front has a pocket cut in from its side and a dart that
 /// ends there; its lower corner is round when `round`.
 pub fn jacket(round: bool) -> Garment {

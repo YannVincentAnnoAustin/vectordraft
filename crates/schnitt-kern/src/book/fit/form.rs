@@ -11,7 +11,7 @@ use crate::book::arms::walk::{CURVE, Edge, SIDE, Stretch, bulge};
 use crate::book::clicks::seam_of;
 use crate::book::darts::shared::{Base, Res, middle};
 use crate::book::shape::torso::{moved_on, restored};
-use crate::book::{Change, NO_ROOM, Work};
+use crate::book::{Change, Given, NO_ROOM, Taken, Work};
 use crate::bridge::{Bit, Join, outline};
 use crate::flat::divided;
 use crate::lay_on::run::{arrives, at, between, chain, close, cut, end, far_along, leaves, long, pulled, pulled_at_start, right, start, straight};
@@ -71,13 +71,23 @@ struct Seen<'a> {
 
 const NOT_HOLE: &str = "Click the armhole, the hollow edge where the sleeve is sewn in, and check which way is up on the piece";
 
+/// Does the piece of a sleeve or a side panel lie upside down? The curve that is clicked is at its top.
+pub fn over(t: &Taken, given: &Given) -> bool {
+    let up = given.up.unwrap_or(Vec2::new(0.0, -1.0));
+    seam_of(t, given).is_some_and(|s| {
+        let place = crate::measure::place_on(&given.piece.outline, &s, 0.5 * s.length);
+        (place - middle(&given.piece.outline)).dot(up) < 0.0
+    })
+}
+
 /// The clicked piece with its edge upright, and the middle of the seam that was clicked. `out` is square to up: it says
-/// which side goes to the right.
-fn seen<'a>(w: &Work<'a>, i: usize, out: impl Fn(&Line, Point, Vec2) -> Option<bool>) -> Res<Seen<'a>> {
+/// which side goes to the right. `over`: the piece lies upside down.
+fn seen<'a>(w: &Work<'a>, i: usize, over: bool, out: impl Fn(&Line, Point, Vec2) -> Option<bool>) -> Res<Seen<'a>> {
     let (t, given) = w.taken(i).ok_or(NO_ROOM)?;
     let base = Base::new(w, t.piece, &[])?;
     let place = seam_of(t, given).map_or(t.at, |s| crate::measure::place_on(&given.piece.outline, &s, 0.5 * s.length));
-    let down = -given.up.map_or(Vec2::new(0.0, -1.0), Vec2::normalize);
+    let up = given.up.map_or(Vec2::new(0.0, -1.0), Vec2::normalize);
+    let down = if over { up } else { -up };
     let across = Vec2::new(down.y, -down.x);
     let across = if out(&base.piece.outline, place, across).ok_or(NOT_HOLE)? { across } else { -across };
     let o = place.to_vec2();
@@ -89,10 +99,21 @@ fn seen<'a>(w: &Work<'a>, i: usize, out: impl Fn(&Line, Point, Vec2) -> Option<b
 }
 
 impl<'a> Form<'a> {
-    /// The front or back whose armhole was clicked for the ask `i`.
+    /// The front or back whose armhole was clicked for the ask `i`. A grain line doesn't tell which of its ends is up: a
+    /// shoulder falls towards the armhole, while a side seam is steep and the lower edge of a yoke level.
     pub fn body(w: &Work<'a>, i: usize) -> Res<Self> {
+        let falls = |f: &Self| {
+            let v = f.finish(SHOULDER) - f.begin(SHOULDER);
+            if v.y.abs() < 1.2 * v.x.abs() { v.y / v.x.abs() } else { f64::NEG_INFINITY }
+        };
+        let first = Self::body_laid(w, i, false);
+        let least = first.as_ref().map_or(f64::NEG_INFINITY, falls) + 0.05;
+        Self::body_laid(w, i, true).ok().filter(|f| falls(f) > least).map_or(first, Ok)
+    }
+
+    fn body_laid(w: &Work<'a>, i: usize, over: bool) -> Res<Self> {
         let side = |l: &Line, p: Point, across: Vec2| Some((middle(l) - p).dot(across) < 0.0);
-        let s = seen(w, i, side)?;
+        let s = seen(w, i, over, side)?;
         let e = Edge::of(&s.line);
         let clicked = e.at(s.place).ok_or(NOT_HOLE)?;
         let hole = curve(&e, clicked, Vec2::new(0.0, 1.0));
@@ -126,7 +147,8 @@ impl<'a> Form<'a> {
             let high = if high.abs() > 0.5 { high } else { neighbours(&e, whole) };
             Some((b - a).dot(across) * high > 0.0)
         };
-        let s = seen(w, i, side).map_err(|_| NONE)?;
+        let low = w.taken(i).is_some_and(|(t, given)| over(t, given));
+        let s = seen(w, i, low, side).map_err(|_| NONE)?;
         let e = Edge::of(&s.line);
         let curve = curve(&e, e.at(s.place).ok_or(NONE)?, Vec2::new(0.0, 1.0));
         let round = bulge(&e.run(curve), &s.line);
@@ -194,12 +216,26 @@ impl<'a> Form<'a> {
         Ok(if outer { (b, Some(a)) } else { (a, Some(b)) })
     }
 
-    /// The shoulder is drawn anew: that can't be with a dart in it.
-    pub fn plain_shoulder(&self) -> Res<()> {
-        if (self.bare(SHOULDER) - self.long(SHOULDER)).abs() > 1e-6 {
-            return Err("There is an open dart in the shoulder: turn it to another place first".into());
-        }
-        Ok(())
+    /// The darts that are open in the part `i` of the edge: both ends of the mouth and the tip.
+    fn open(&self, i: usize) -> Vec<[Point; 3]> {
+        open_in(&self.line(), &self.run(i))
+    }
+
+    /// Is a dart open in the upper part of the piece, from the neck round to the underarm or in the centre above it?
+    pub fn open_above(&self) -> bool {
+        let under = self.finish(HOLE).y;
+        [SHOULDER, HOLE, NECK].iter().any(|i| !self.open(*i).is_empty()) || self.open(FRONT).iter().any(|[a, b, _]| a.y.min(b.y) < under)
+    }
+
+    /// Does an open dart lie across the height `y`? A cut there would run through it.
+    pub fn open_across(&self, y: f64) -> bool {
+        let across = |d: &[Point; 3]| d.iter().any(|p| p.y < y + 0.3) && d.iter().any(|p| p.y > y - 0.3);
+        [SHOULDER, HOLE, NECK, FRONT].iter().any(|i| self.open(*i).iter().any(across))
+    }
+
+    /// Is a dart open anywhere above but in the neck?
+    pub fn open_beside_neck(&self) -> bool {
+        !self.open(SHOULDER).is_empty() || !self.open(HOLE).is_empty()
     }
 
     /// Put a new line in place of a part of the edge. Its neighbours go along with its ends, each as a whole.

@@ -19,6 +19,9 @@ const MOUTH: f64 = 12.0;
 /// The legs of a wedge differ by less than this part of its mouth: two lines of a draft that run along the edge from
 /// one point end on it one behind the other, and there is no cloth between them to be sewn away.
 const ALONG: f64 = 0.9;
+/// Where more lines than the legs and the middle of a dart meet, a wedge shorter than this is left from the draft, as
+/// beside an armhole that was constructed (cm).
+const DRAFT: f64 = 4.0;
 /// How far a tip may be from the end of a line that starts or ends at it (cm).
 const AT_END: f64 = 0.05;
 /// How many lines in a row a leg has at most.
@@ -151,6 +154,10 @@ impl Dart {
         [Some(self.tip), self.other].into_iter().flatten()
     }
 
+    fn short(&self) -> bool {
+        self.other.is_none() && self.mouth().is_some_and(|m| m.distance(self.tip) < DRAFT)
+    }
+
     fn mouth(&self) -> Option<Point> {
         let [a, b] = &self.legs;
         a.nodes.last().zip(b.nodes.last()).map(|(a, b)| a.p.midpoint(b.p))
@@ -191,7 +198,7 @@ pub fn darts(piece: &Piece) -> Vec<Dart> {
         let runs: Vec<Vec<(usize, CubicBez)>> = ways.iter().map(|w| net.run(tip, w)).collect();
         for (i, a) in runs.iter().enumerate() {
             for b in runs.iter().skip(i + 1) {
-                let Some(new) = made(&net, &piece.outline, tip, [a, b]) else { continue };
+                let Some(new) = made(&net, &piece.outline, tip, [a, b]).filter(|d| ways.len() < 4 || !d.short()) else { continue };
                 let same = |d: &Dart| match (d.other, new.other) {
                     (Some(x), Some(y)) => (d.tip == new.tip && x == y) || (d.tip == y && x == new.tip),
                     (None, None) => d.tip == new.tip,

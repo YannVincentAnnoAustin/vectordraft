@@ -636,6 +636,7 @@ fn a_choice_brings_the_values_that_follow_it() {
         panel.frame();
     };
     type_in(&mut panel, "fall", "6.25", egui::Key::Enter);
+    assert!(panel.ctx().memory(|m| m.focused()).is_none(), "Enter leaves the field, so that the next one draws");
     type_in(&mut panel, "front", "9.75", egui::Key::Escape);
     type_in(&mut panel, "stand", &format!("{:.1}", start("stand", 0)), egui::Key::Enter);
     assert_eq!((option(&panel, "fall"), option(&panel, "front")), (6.25, start("front", 0)));

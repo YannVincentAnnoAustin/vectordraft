@@ -29,7 +29,11 @@ pub fn kind() -> Kind {
         label: "Shirt Collar Doesn't Sit",
         chapter: SHIRTS,
         about: "The neck gets lower, closer or deeper in front, and collar and stand get as much longer or shorter at the centre back.",
-        asks: vec![FRONT_HOLE, BACK_HOLE, Ask { what: Pick::Seam, label: "Centre back edge of the collar and of the stand", least: 0, most: 2 }],
+        asks: vec![
+            FRONT_HOLE,
+            BACK_HOLE,
+            Ask { what: Pick::Seam, label: "Centre back edge of every collar part and of the stand", least: 0, most: 4 },
+        ],
         fields: vec![
             Field::choice("fault", "What Doesn't Sit", FAULTS),
             Field::cm("lower", "Neck of the Back Lower by", 0.5, 0.1, 2.0).with("fault", 0),
@@ -84,7 +88,7 @@ fn at_centre(w: &Work<'_>, t: &Taken, cm: f64) -> Res<(Change, [f64; 2])> {
     let sides = [e.whole((i + 1) % e.at.all.len(), 0.0), e.whole((i + e.at.all.len() - 1) % e.at.all.len(), 0.0)];
     let (a, b) = (-leaves(&rest), arrives(&rest));
     let shortest = sides.iter().map(|s| e.long(*s)).fold(f64::INFINITY, f64::min);
-    if a.dot(out) < 0.8 || b.dot(out) < 0.8 || long(&edge) - start(&edge).distance(end(&edge)) > 0.2 || e.at.all.len() < 4 {
+    if a.dot(out) < 0.8 || b.dot(out) < 0.8 || long(&edge) - start(&edge).distance(end(&edge)) > 0.2 || e.at.all.len() < 3 {
         return Err(NOT_CENTRE.into());
     }
     if cm < 0.0 && -cm > 0.4 * shortest {
@@ -136,7 +140,8 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let mut out = Outcome::default();
     out.say("Half the neck before", was, Unit::Cm);
     out.say("Half the neck now", now, Unit::Cm);
-    out.say("Collar and stand longer at the centre back by", now - was, Unit::Cm);
+    let changed = if now < was { "Collar and stand shorter at the centre back by" } else { "Collar and stand longer at the centre back by" };
+    out.say(changed, (now - was).abs(), Unit::Cm);
     tell_pair(&mut out, ["Shoulder of the front", "Shoulder of the back"], [front.bare(SHOULDER), back.bare(SHOULDER)]);
     out.changes = vec![front.change(), back.change()];
     for t in w.all(2) {
