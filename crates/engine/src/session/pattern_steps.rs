@@ -58,8 +58,9 @@ impl Session {
         if Arc::ptr_eq(&st.doc, &before.doc) {
             return None;
         }
+        let foreign = id == "file.place" || (id.starts_with("edit.paste") && self.clipboard.source_doc != Some(st.uid));
         let label = st.history.undo.last().map(|e| e.label.clone()).unwrap_or_default();
-        let edit = Edit { by_hand, anew, kept, text: text_of(id, params, &label, by_hand, words), words };
+        let edit = Edit { by_hand, anew, kept, text: text_of(id, params, &label, by_hand, words), words, foreign, cut: id == "edit.cut" };
         let st = self.active_mut()?;
         let mut doc = Document::clone(&st.doc);
         // What cannot be put into steps stays as the command left it.
@@ -78,6 +79,12 @@ impl Session {
         st.revision += 1;
         let made = made?;
         st.active_artboard = Some(made.board);
+        // A piece that went on outside of the isolated group is there to be worked on.
+        if let Some(isolated) = st.isolation
+            && made.moved.iter().any(|id| !now.ancestry(*id).into_iter().flatten().any(|a| a == isolated))
+        {
+            st.end_edit_isolation();
+        }
         let uid = st.uid;
         let (by, b) = (made.by.unwrap_or_default(), made.bounds);
         self.tool.pieces_moved(&made.moved, by);

@@ -48,6 +48,12 @@ pub(super) fn newest(d: &Document, isolation: Option<NodeId>) -> Vec<NodeId> {
     all
 }
 
+/// As [`newest`], with those that are locked or hidden by themselves: they are not laid out, but missed.
+pub(super) fn every_newest(d: &Document) -> Vec<NodeId> {
+    let all = steps::objects(d).into_iter().flat_map(|n| steps::pieces_in(d, n));
+    all.filter(|id| !hidden(d, *id) && !superseded(d, *id)).collect()
+}
+
 /// The pieces of the step with the artboard `index`, old states among them.
 pub(super) fn of_step(d: &Document, isolation: Option<NodeId>, index: usize) -> Vec<NodeId> {
     let mut all = bridge::outlines(d, isolation);

@@ -12,7 +12,7 @@ use vectorcraft_color::{Color, Paint};
 use vectorcraft_doc::{Appearance, BoardRole, Document, FORMER_SHAPE, Node, NodeId, NodeKind, Scaling, Step};
 use vectorcraft_tools::schnitt::book::read;
 use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM};
-use vectorcraft_tools::schnitt::steps::{self, REPLACED};
+use vectorcraft_tools::schnitt::steps::{self, REPLACED, STEP};
 
 use super::super::{HAIR, cloth, layout, take};
 use crate::Result;
@@ -51,6 +51,10 @@ pub(crate) struct Edit {
     /// What was done, for the name of the step; none when the command named it.
     pub text: Option<String>,
     pub words: Words,
+    /// What is new came from another document: its notes are about that one.
+    pub foreign: bool,
+    /// What is gone was cut, and may come back.
+    pub cut: bool,
 }
 
 /// A step that an edit made or went into.
@@ -94,13 +98,15 @@ pub(crate) fn how(id: &str, params: &Value) -> Option<bool> {
         "edit.undo",
         "edit.redo",
     ];
-    if ASIDE.contains(&id) || id.starts_with("file.") {
+    // Each edit of a group was looked at when it was made.
+    if ASIDE.contains(&id) || id.starts_with("edit.undoGroup") || (id.starts_with("file.") && id != "file.place") {
         return None;
     }
     if id == "command.batch" {
         let steps = params["commands"].as_array().into_iter().flatten().filter_map(|s| s["command"].as_str());
-        let all: Vec<bool> = steps.map(|id| how(id, &Value::Null)).collect::<Option<_>>()?;
-        return Some(all.into_iter().all(|by_hand| by_hand));
+        // One that leaves the steps to themselves takes nothing from what the others do.
+        let all: Vec<bool> = steps.filter_map(|id| how(id, &Value::Null)).collect();
+        return (!all.is_empty()).then(|| all.into_iter().all(|by_hand| by_hand));
     }
     Some(!id.starts_with("schnitt.") || BY_HAND.contains(&id))
 }
@@ -180,11 +186,37 @@ pub(super) fn make_step(d: &mut Document, index: usize, by_hand: bool) {
 /// Put the pattern `d`, that comes from before there were steps, into steps. Nothing moves.
 pub(crate) fn open(d: &mut Document) {
     if is_pattern(d) && !has_steps(d) {
+        let all: Vec<NodeId> = steps::objects(d).iter().map(|n| n.id).collect();
+        forget(d, &all, true);
         let old = d.clone();
         adopt(d, &old);
         link(d);
         settle(d);
     }
+}
+
+/// Take the notes out of the objects `ids` and all in them that say which state is newer, and with `all` those about
+/// the step, too. Were there any?
+fn forget(d: &mut Document, ids: &[NodeId], all: bool) -> bool {
+    let mut noted = vec![];
+    for n in ids.iter().filter_map(|id| d.node(*id)) {
+        let keys = [REPLACED, STEP];
+        n.walk(&mut |n: &Node| {
+            if keys.into_iter().take(if all { 2 } else { 1 }).any(|k| bridge::data(n, k).is_some()) {
+                noted.push(n.id);
+            }
+        });
+    }
+    let any = !noted.is_empty();
+    for id in noted {
+        if let Some(n) = d.node_mut(id) {
+            bridge::set_data(n, REPLACED, None);
+            if all {
+                steps::note(n, None);
+            }
+        }
+    }
+    any
 }
 
 /// Pages were copies of the one before: a piece counts as the older state of the next one with its name, or, without a
@@ -280,7 +312,7 @@ fn parts(found: &Found) -> Vec<NodeId> {
 }
 
 /// The objects that are the piece: its group, or its paths and objects in their order.
-fn roots(d: &Document, found: &Found) -> Vec<NodeId> {
+pub(super) fn roots(d: &Document, found: &Found) -> Vec<NodeId> {
     if let Some(group) = bridge::group_of(d, found.outline).filter(|g| d.node(*g).is_some_and(|n| !n.is_layer())) {
         return vec![group];
     }
@@ -290,7 +322,7 @@ fn roots(d: &Document, found: &Found) -> Vec<NodeId> {
 }
 
 /// Take a piece out of the document as a group of its own. Says where it was, too.
-fn take_out(d: &mut Document, found: &Found) -> Result<Option<(Node, Option<NodeId>, usize)>> {
+pub(super) fn take_out(d: &mut Document, found: &Found) -> Result<Option<(Node, Option<NodeId>, usize)>> {
     let ids = roots(d, found);
     let Some((parent, at, _)) = ids.first().and_then(|id| d.position(*id)) else { return Ok(None) };
     let name = bridge::name_of(d, found.outline).unwrap_or(take::UNNAMED).to_owned();
@@ -338,7 +370,9 @@ fn put_back(d: &mut Document, before: &Document, was: &Found, (parent, at): (Opt
             for (old, _) in older.into_iter().filter(|(_, by)| *by == now) {
                 set(d, old, Some(outline));
             }
-            set(d, outline, Some(now));
+            // An old state that was changed keeps the newer one it had, which `now` takes the place of ([`takes_over`]).
+            let newer = steps::replaced_by(before, was.outline).filter(|id| *id != now && d.node(*id).is_some());
+            set(d, outline, Some(newer.unwrap_or(now)));
         }
     }
     Ok(())
@@ -360,9 +394,13 @@ fn replaced(d: &Document) -> Vec<(NodeId, NodeId)> {
 }
 
 /// Old states whose newer one is gone: the one that took that one's place counts, or else they are the newest.
-pub(super) fn mend(d: &mut Document, before: &Document) {
+/// One whose newer state was cut before keeps the note, for that one to be pasted ([`rejoin`]).
+pub(super) fn mend(d: &mut Document, before: &Document, cut: bool) {
     let was: HashMap<NodeId, NodeId> = replaced(before).into_iter().collect();
     for (old, by) in replaced(d) {
+        if d.node(by).is_none() && (cut || before.node(by).is_none()) {
+            continue;
+        }
         let mut next = Some(by);
         // No old state is its own newer one, so this ends after as many steps as there are.
         for _ in 0..=was.len() {
@@ -375,6 +413,41 @@ pub(super) fn mend(d: &mut Document, before: &Document) {
         if next != Some(by) {
             set(d, old, next);
         }
+    }
+}
+
+/// The pasted pieces `fresh` whose former shape is that of an old state without its newer one: they are that one, cut before.
+fn rejoin(d: &mut Document, fresh: &[NodeId]) {
+    let alone: Vec<(NodeId, Line)> = replaced(d)
+        .into_iter()
+        .filter(|(_, by)| d.node(*by).is_none())
+        .filter_map(|(old, _)| Some((old, bridge::first_line(d.node(old)?)?)))
+        .collect();
+    for id in fresh {
+        let Some(shape) = steps::former_shape(d, *id).and_then(bridge::first_line) else { continue };
+        let same = alone
+            .iter()
+            .filter(|(old, line)| d.node(*old).is_some_and(|n| steps::replaced_by(d, n.id).is_none()) && change::motion(line, &shape).is_some());
+        let same: Vec<NodeId> = same.filter(|(old, _)| bridge::name_of(d, *old) == bridge::name_of(d, *id)).map(|(old, _)| *old).collect();
+        if let Some(old) = same.last() {
+            set(d, *old, Some(*id));
+        }
+    }
+}
+
+/// `now` was made from an old state: it counts from here on, and the state that was the newest of that piece is an
+/// older one. Deleting the step of `now` brings that one back ([`mend`]).
+pub(super) fn takes_over(d: &mut Document, now: NodeId) {
+    let mut seen = HashSet::new();
+    let mut newest = None;
+    let mut next = steps::replaced_by(d, now);
+    while let Some(id) = next.filter(|id| *id != now && seen.insert(*id)) {
+        newest = Some(id);
+        next = steps::replaced_by(d, id);
+    }
+    set(d, now, None);
+    if let Some(newest) = newest {
+        set(d, newest, Some(now));
     }
 }
 
@@ -494,16 +567,60 @@ fn compared(d: &Document, index: usize) -> Vec<(String, Line, Line)> {
     all.collect()
 }
 
+/// A change by hand to a piece that stays in its step went through its former shape as well: that one is as it was.
+fn kept_shapes(before: &Document, d: &mut Document, changed: &[(Found, Found)]) -> Result<()> {
+    for (_, f) in changed {
+        let Some(group) = bridge::group_of(d, f.outline).filter(|_| steps::former_shape(d, f.outline).is_some()) else { continue };
+        if let Some(was) = steps::former_shape(before, f.outline) {
+            set_former_of(d, group, Some(was))?;
+        }
+    }
+    Ok(())
+}
+
+/// The objects `ids` show again: a step with one of them is no hidden one any more.
+pub(crate) fn shown_again(d: &mut Document, ids: &[NodeId]) {
+    let steps: HashSet<usize> = ids.iter().filter_map(|id| steps::noted(d, steps::object_of(d, *id)?)).collect();
+    for i in steps {
+        if let Some(BoardRole::Step(step)) = d.artboards.get_mut(i).map(|a| &mut a.role) {
+            step.hidden = false;
+        }
+    }
+}
+
+/// What a group held that is gone now belongs to the group's step.
+fn handed_down(before: &Document, d: &mut Document, gone: &[&Node]) {
+    let mut notes = vec![];
+    for group in gone.iter().filter(|n| d.node(n.id).is_none()) {
+        let Some(board) = steps::noted(before, group).and_then(|i| before.artboards.get(i)).map(|a| a.id) else { continue };
+        for n in group.children().into_iter().flatten() {
+            if d.parent_of(n.id).is_none_or(|p| d.node(p).is_some_and(Node::is_layer)) && d.node(n.id).is_some() {
+                notes.push((n.id, board));
+            }
+        }
+    }
+    for (id, board) in notes {
+        if let Some(n) = d.node_mut(id) {
+            steps::note(n, Some(board));
+        }
+    }
+}
+
 /// Put what `edit` made of `before` into the steps of `d`.
 pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result<Followed> {
     let (gone, new) = (touched(before, d), touched(d, before));
     if gone.is_empty() && new.is_empty() {
         return Ok(Followed::Not);
     }
-    let (was, now) = (pieces(before, &gone), pieces(d, &new));
+    let added: Vec<NodeId> = new.iter().filter(|n| before.node(n.id).is_none()).map(|n| n.id).collect();
+    let (gone, new): (Vec<Node>, Vec<NodeId>) = (gone.into_iter().cloned().collect(), new.iter().map(|n| n.id).collect());
+    let not = if edit.foreign && forget(d, &added, true) { Followed::Kept } else { Followed::Not };
     let first = !has_steps(d);
+    let new: Vec<&Node> = new.iter().filter_map(|id| d.node(*id)).collect();
+    let gone: Vec<&Node> = gone.iter().collect();
+    let (was, now) = (pieces(before, &gone), pieces(d, &new));
     if first && (!edit.kept || (was.is_empty() && now.is_empty()) || (edit.by_hand && !is_pattern(before))) {
-        return Ok(Followed::Not);
+        return Ok(not);
     }
     let shape = |w: &Found, f: &Found| match change::motion(&w.piece.outline, &f.piece.outline) {
         None => true,
@@ -518,11 +635,16 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
     }
     if edit.by_hand {
         // A shape that was only drawn is no piece yet, and a copy of an old state is one of its own.
-        changed.retain(|(_, f)| bridge::group_of(d, f.outline).is_some());
-        fresh.drain(..).for_each(|id| set(d, id, None));
+        let whole = |f: &Found| f.cutting.is_some() || f.given.is_some() || !f.lines.is_empty() || !f.others.is_empty();
+        changed.retain(|(_, f)| bridge::group_of(d, f.outline).is_some() || whole(f));
+        fresh.iter().for_each(|id| set(d, *id, None));
+        rejoin(d, &fresh);
+        fresh.clear();
+        kept_shapes(before, d, &changed)?;
+        handed_down(before, d, &gone);
     }
     if !edit.anew || (changed.is_empty() && fresh.is_empty()) {
-        mend(d, before);
+        mend(d, before, edit.cut);
         settle(d);
         return Ok(Followed::Kept);
     }
@@ -533,7 +655,7 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
     let added = |i: &usize| d.artboards.get(*i).is_some_and(|a| a.role != BoardRole::Sheet && before.artboards.iter().all(|b| b.id != a.id));
     let blank = |i: &usize| changed.is_empty() && d.artboards.get(*i).is_some_and(|a| a.role == BoardRole::Page);
     let own = boards.iter().flatten().copied().find(added).or_else(|| boards.iter().flatten().copied().find(blank));
-    let by_hand = steps::steps(d).next_back().filter(|(_, s)| edit.by_hand && s.by_hand).map(|(i, _)| i);
+    let by_hand = steps::steps(d).next_back().filter(|(_, s)| edit.by_hand && s.by_hand && !s.hidden).map(|(i, _)| i);
     let there = |i: usize, id: NodeId| steps::object_of(d, id).and_then(|n| steps::noted(d, n)) == Some(i);
     let stay: Vec<NodeId> = by_hand.map(|i| changed.iter().map(|(_, f)| f.outline).filter(|id| there(i, *id)).collect()).unwrap_or_default();
     changed.retain(|(_, f)| !stay.contains(&f.outline));
@@ -563,6 +685,11 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
             put_back(d, before, was, (parent, at), outline)?;
         }
         d.insert(layer, usize::MAX, n)?;
+        if was.is_some() {
+            takes_over(d, outline);
+        } else {
+            set(d, outline, None);
+        }
     }
     if !edit.by_hand
         && let Some(next) = all.first()
@@ -587,7 +714,7 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
             d.insert(parent, at, copy)?;
         }
     }
-    mend(d, before);
+    mend(d, before, edit.cut);
     settle(d);
 
     let compared = compared(d, index);

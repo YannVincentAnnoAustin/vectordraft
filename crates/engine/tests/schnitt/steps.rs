@@ -337,3 +337,162 @@ fn in_an_older_file_the_piece_on_the_last_page_is_the_newest() {
         assert_eq!(steps::newest(&doc, None), outlines_in(&all["steps"][1]), "{all}");
     }
 }
+
+fn newest(t: &Sheet) -> Vec<NodeId> {
+    let mut all = steps::newest(&t.doc(), None);
+    all.sort_unstable();
+    all
+}
+
+fn closed(t: &mut Sheet, points: &[(f64, f64)]) -> NodeId {
+    let d: Vec<String> =
+        points.iter().enumerate().map(|(i, (x, y))| format!("{}{} {}", if i == 0 { "M" } else { "L" }, cm(*x, *y).x, cm(*x, *y).y)).collect();
+    NodeId(t.run("path.create", json!({ "d": format!("{}Z", d.concat()) }))["id"].as_u64().unwrap())
+}
+
+/// The piece and a second one in one group: (group, second).
+fn grouped(t: &mut Sheet) -> (NodeId, NodeId) {
+    let other = closed(t, &[(60.0, 0.0), (80.0, 0.0), (80.0, 30.0), (60.0, 30.0)]);
+    let own = t.doc().parent_of(t.outline).unwrap();
+    t.run("select.set", json!({ "ids": [own.0, other.0] }));
+    t.run("object.group", json!({}));
+    (steps::object_of(&t.doc(), other).unwrap().id, other)
+}
+
+#[test]
+fn merging_leaves_the_other_pieces_of_a_group() {
+    let mut t = with_steps();
+    let (_, other) = grouped(&mut t);
+    let line = outline(&t, other);
+    t.turn("percent", 100.0);
+    let all = list(&mut t);
+    assert_eq!(all.len(), 2, "{all:?}");
+    t.run("schnitt.stepMerge", json!({ "step": all[1]["index"] }));
+    assert_eq!(outline(&t, other), line);
+    let mut both = vec![t.outline, other];
+    both.sort_unstable();
+    assert_eq!(newest(&t), both);
+}
+
+#[test]
+fn a_piece_goes_into_a_step_without_the_others_of_its_group() {
+    let mut t = with_steps();
+    let (_, other) = grouped(&mut t);
+    t.turn("percent", 100.0);
+    let all = list(&mut t);
+    let before = t.doc().node(other).unwrap().geometric_bounds();
+    let copied = t.run("schnitt.toStep", json!({ "ids": [other.0], "step": all[1]["index"], "copy": true }));
+    let now = list(&mut t);
+    assert_eq!((outlines_in(&now[0]).len(), outlines_in(&now[1]).len()), (2, 2), "{now:?} {copied}");
+    t.run("edit.undo", json!({}));
+    t.run("schnitt.toStep", json!({ "ids": [other.0], "step": all[1]["index"] }));
+    let now = list(&mut t);
+    assert_eq!((outlines_in(&now[0]).len(), outlines_in(&now[1]).len()), (1, 2), "{now:?}");
+    assert_eq!(t.doc().node(other).unwrap().geometric_bounds(), before);
+}
+
+#[test]
+fn a_change_to_an_old_state_counts_from_then_on() {
+    let mut t = with_steps();
+    t.turn("percent", 100.0);
+    let first = outlines_in(&list(&mut t)[0])[0];
+    let p = to_pt(outline(&t, first).nodes[0].p);
+    t.run("schnitt.round", json!({ "id": first.0, "corners": [[p.x, p.y]], "reach": 2.0 }));
+    let all = list(&mut t);
+    assert_eq!((all.len(), newest(&t)), (3, vec![first]), "{all:?}");
+    // Without that step the other way counts again.
+    t.run("schnitt.stepRemove", json!({ "step": all[2]["index"] }));
+    assert_eq!(newest(&t), [t.outline]);
+}
+
+#[test]
+fn a_piece_that_was_cut_and_pasted_is_still_the_newest_state() {
+    let mut t = with_steps();
+    t.turn("percent", 100.0);
+    let group = t.doc().parent_of(t.outline).unwrap();
+    t.run("select.set", json!({ "ids": [group.0] }));
+    t.run("edit.cut", json!({}));
+    assert_eq!(newest(&t).len(), 1);
+    t.run("edit.paste", json!({}));
+    let now = newest(&t);
+    assert_eq!(now.len(), 1, "{:?}", list(&mut t));
+    assert!(steps::former_shape(&t.doc(), now[0]).is_some());
+}
+
+#[test]
+fn a_piece_from_another_pattern_brings_no_notes() {
+    let mut t = with_steps();
+    t.turn("percent", 100.0);
+    let first = outlines_in(&list(&mut t)[0])[0];
+    let group = t.doc().parent_of(first).unwrap();
+    t.run("select.set", json!({ "ids": [group.0] }));
+    t.run("edit.copy", json!({}));
+    t.run("file.new", json!({}));
+    t.run("edit.paste", json!({}));
+    let doc = t.doc();
+    let own = steps::objects(&doc);
+    assert!(own.iter().all(|n| steps::noted(&doc, n).is_none_or(|i| i < doc.artboards.len())));
+    assert_eq!(newest(&t).len(), 1);
+}
+
+#[test]
+fn a_piece_scaled_twice_by_hand_shows_what_it_was_before_both() {
+    let mut t = with_steps();
+    t.turn("percent", 100.0);
+    let size = |n: &vectorcraft_doc::Node| n.path_data().unwrap().control_bounds().unwrap().width();
+    let was = size(t.doc().node(t.outline).unwrap());
+    let group = t.doc().parent_of(t.outline).unwrap();
+    for _ in 0..2 {
+        t.run("select.set", json!({ "ids": [group.0] }));
+        t.run("object.transform", json!({ "matrix": [1.1, 0, 0, 1.1, 0, 0] }));
+    }
+    assert_eq!(list(&mut t).len(), 3);
+    near(size(steps::former_shape(&t.doc(), t.outline).unwrap()), was, 1e-6);
+    near(size(t.doc().node(t.outline).unwrap()), 1.21 * was, 1e-6);
+}
+
+#[test]
+fn hidden_steps_take_no_changes_by_hand_and_show_all_brings_them_back() {
+    let mut t = with_steps();
+    t.turn("percent", 100.0);
+    let id = t.outline.0;
+    let nudge = |t: &mut Sheet, id: u64| {
+        t.run("select.anchors", json!({ "id": id, "anchors": [[0, 0]], "mode": "set" }));
+        t.run("path.moveAnchors", json!({ "dx": 0, "dy": -30 }));
+    };
+    nudge(&mut t, id);
+    let all = list(&mut t);
+    t.run("schnitt.stepSet", json!({ "step": all[2]["index"], "hidden": true }));
+    let second = outlines_in(&all[1])[0];
+    nudge(&mut t, second.0);
+    let all = list(&mut t);
+    assert_eq!((all.len(), outlines_in(&all[3])), (4, vec![second]), "{all:?}");
+    t.run("object.showAll", json!({}));
+    assert!(list(&mut t).iter().all(|s| s["hidden"] == false));
+    // Merged into one that shows, the pieces of a hidden step show.
+    t.run("schnitt.stepSet", json!({ "step": all[3]["index"], "hidden": true }));
+    t.run("schnitt.stepMerge", json!({ "step": all[3]["index"] }));
+    assert!(t.doc().is_visible(second));
+}
+
+#[test]
+fn a_batch_with_a_layout_makes_a_step_as_well() {
+    let mut t = with_steps();
+    let turn = json!({ "id": t.outline.0, "start": [t.armhole.x, t.armhole.y], "tip": [t.tip.x, t.tip.y], "percent": 100 });
+    let was = lengths(&outline(&t, t.outline));
+    t.run("command.batch", json!({ "commands": [{ "command": "schnitt.turn", "params": turn }, { "command": "schnitt.layout", "params": {} }] }));
+    let all = list(&mut t);
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert_eq!(lengths(&outline(&t, outlines_in(&all[0])[0])), was);
+}
+
+#[test]
+fn a_piece_keeps_the_step_of_the_group_it_was_in() {
+    let mut t = with_steps();
+    let (group, other) = grouped(&mut t);
+    let made = t.run("schnitt.toStep", json!({ "ids": [group.0] }));
+    t.run("select.set", json!({ "ids": [group.0] }));
+    t.run("object.ungroup", json!({}));
+    let index = made["index"].as_u64().map(|i| i as usize);
+    assert_eq!((steps::board_of_part(&t.doc(), other), steps::board_of_part(&t.doc(), t.outline)), (index, index));
+}

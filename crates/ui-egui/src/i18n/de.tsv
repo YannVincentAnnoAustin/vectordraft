@@ -16789,3 +16789,4 @@ file-filter	Applications	Anwendungen
 @msg	The step is gone	Den Schritt gibt es nicht mehr
 @msg	there is no pattern piece in this step	In diesem Schritt ist kein Schnittteil
 @msg	nothing to print: lay the pieces out first, as steps are not printed as pages	Zum Drucken zuerst die Teile auslegen. Schritte werden nicht als Seiten gedruckt
+@msg	there is nothing in this step yet	In diesem Schritt ist noch nichts

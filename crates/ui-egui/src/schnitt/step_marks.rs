@@ -63,6 +63,8 @@ pub(crate) struct Known {
     doc: u64,
     revision: u64,
     marks: Arc<Vec<Mark>>,
+    /// How many pieces belong to each artboard, hidden ones too.
+    counts: Arc<Vec<usize>>,
 }
 
 /// What a step is called where it shows.
@@ -95,21 +97,49 @@ fn marks_in(doc: &Document) -> Vec<Mark> {
     all
 }
 
-fn marks_of(app: &mut VectorcraftApp, win: Win) -> Option<Arc<Vec<Mark>>> {
-    let st = app.session.documents().get(win.0)?;
-    let (doc, revision) = (st.uid, st.revision);
-    if let Some(known) = app.canvas.step_marks.iter().find(|k| k.doc == doc && k.revision == revision) {
-        return Some(known.marks.clone());
+fn counts_in(doc: &Document) -> Vec<usize> {
+    let mut all = vec![0; doc.artboards.len()];
+    if steps::steps(doc).next().is_some() {
+        for n in steps::objects(doc) {
+            if let Some(count) = steps::board_of(doc, n).and_then(|i| all.get_mut(i)) {
+                *count += steps::pieces_in(doc, n).len();
+            }
+        }
     }
-    let marks = Arc::new(marks_in(&st.doc));
+    all
+}
+
+/// How many pieces belong to each artboard of the document in front.
+pub(super) fn piece_counts(app: &mut VectorcraftApp) -> Arc<Vec<usize>> {
+    app.session.active_index().and_then(|i| known(app, i)).map(|k| k.counts.clone()).unwrap_or_default()
+}
+
+fn marks_of(app: &mut VectorcraftApp, win: Win) -> Option<Arc<Vec<Mark>>> {
+    known(app, win.0).map(|k| k.marks.clone())
+}
+
+/// The steps of the document `index`, worked out once for each state of it.
+fn known(app: &mut VectorcraftApp, index: usize) -> Option<&Known> {
+    let st = app.session.documents().get(index)?;
+    let (doc, revision) = (st.uid, st.revision);
+    if let Some(at) = app.canvas.step_marks.iter().position(|k| k.doc == doc && k.revision == revision) {
+        return app.canvas.step_marks.get(at);
+    }
+    let (marks, counts) = (Arc::new(marks_in(&st.doc)), Arc::new(counts_in(&st.doc)));
     let open: Vec<u64> = app.session.documents().iter().map(|d| d.uid).collect();
     app.canvas.step_marks.retain(|k| k.doc != doc && open.contains(&k.doc));
-    app.canvas.step_marks.push(Known { doc, revision, marks: marks.clone() });
-    Some(marks)
+    app.canvas.step_marks.push(Known { doc, revision, marks, counts });
+    app.canvas.step_marks.last()
 }
 
 /// Shows the steps of window `win`'s document, and does what the tags are told.
 pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut Ui, space: &CanvasSpace, win: Win, kind: BodyKind) {
+    // A preview in a panel or window that was kept changed a piece without a command or tool event.
+    if kind == BodyKind::Live
+        && let super::step::Came::New(around) = super::step::came(app)
+    {
+        super::reveal(app, around);
+    }
     if app.ui.screen_mode == 3 || app.session.tool_id() == "artboard" {
         return;
     }
@@ -331,10 +361,12 @@ impl Component for StepMarks<'_> {
                     for (points, closed) in runs(&p.path) {
                         stroke_run(&draw, points, closed, false, DataWidth::points(1.5), rgba(mark.color, 255));
                     }
-                } else if self.colors {
-                    for (points, closed) in p.former.iter().flat_map(&runs) {
-                        stroke_run(&draw, points, closed, true, DataWidth::points(1.0), DataColor::new(FORMER));
-                    }
+                    continue;
+                }
+                for (points, closed) in p.former.iter().flat_map(&runs) {
+                    stroke_run(&draw, points, closed, true, DataWidth::points(1.0), DataColor::new(FORMER));
+                }
+                if self.colors {
                     for (points, closed) in runs(&p.path) {
                         // Without the soft edge of other fills, which makes faint lines across a piece with a dart; the
                         // outline is drawn over it.

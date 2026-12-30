@@ -279,7 +279,7 @@ fn notes(d: &Document, isolation: Option<NodeId>, before: &Earlier, chosen: &[No
     let mut elsewhere = vec![];
     let by_step = finished::in_steps(d);
     // With steps, an old state is no piece that is missing.
-    let all = if by_step { finished::newest(d, isolation) } else { bridge::outlines(d, isolation) };
+    let all = if by_step { finished::every_newest(d) } else { bridge::outlines(d, isolation) };
     for outline in all {
         let at = if by_step { steps::board_of_part(d, outline) } else { page(outline) };
         let Some(at) = at else { continue };

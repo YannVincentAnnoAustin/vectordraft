@@ -449,6 +449,8 @@ pub(super) fn show_all(s: &mut Session, p: &Value) -> Result<Value> {
                 n.visible = true;
             }
         }
+        // A hidden step whose pieces show again is no hidden one.
+        crate::cmd::pattern_steps::shown_again(d, &ids);
         select_changed(d, sel, &ids);
         Ok(())
     })?;

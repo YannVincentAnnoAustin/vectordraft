@@ -123,10 +123,56 @@ pub(super) fn pieces_of(d: &Document, index: usize) -> Vec<NodeId> {
     steps::members(d, index).into_iter().flat_map(|n| steps::pieces_in(d, n)).collect()
 }
 
-/// The objects of layers that `ids` are or lie in, once each.
-fn objects_of(d: &Document, ids: &[NodeId]) -> Vec<NodeId> {
+/// What `ids` mean, once each: a piece that shares its group with others by its own paths and objects, or its group in
+/// that one; everything else by the object of a layer that it is or lies in.
+fn units_of(d: &Document, ids: &[NodeId]) -> Vec<Vec<NodeId>> {
     let mut seen = HashSet::new();
-    ids.iter().filter_map(|id| steps::object_of(d, *id)).map(|n| n.id).filter(|id| seen.insert(*id)).collect()
+    let unit = |id: &NodeId| {
+        let object = steps::object_of(d, *id)?;
+        let alone = object.id == *id || steps::pieces_in(d, object).len() < 2;
+        let own = if alone { None } else { bridge::outline_of(d, *id).and_then(|o| bridge::piece_of(d, o)) };
+        Some(own.map_or_else(|| vec![object.id], |found| follow::roots(d, &found)))
+    };
+    ids.iter().filter_map(unit).filter(|u| u.first().is_some_and(|id| seen.insert(*id))).collect()
+}
+
+/// Take the pieces of `units` that share a group out of it: the objects of the layers that `units` are then.
+fn on_layers(d: &mut Document, units: &[Vec<NodeId>]) -> Result<Vec<NodeId>> {
+    let mut out = vec![];
+    for unit in units {
+        let Some(first) = unit.first().copied() else { continue };
+        if unit.len() == 1 && steps::object_of(d, first).is_some_and(|n| n.id == first) {
+            out.push(first);
+            continue;
+        }
+        let from = steps::object_of(d, first).and_then(|n| steps::board_of(d, n)).and_then(|i| d.artboards.get(i)).map(|a| a.id);
+        let outline = unit.iter().flat_map(|id| d.node(*id)).flat_map(|n| steps::pieces_in(d, n)).next();
+        let Some(found) = outline.and_then(|o| bridge::piece_of(d, o)) else { continue };
+        let layer = d.layer_containing(first).or_else(|| d.default_layer());
+        let Some((mut n, _, _)) = follow::take_out(d, &found)? else { continue };
+        steps::note(&mut n, from);
+        out.push(d.insert(layer, usize::MAX, n)?);
+    }
+    Ok(out)
+}
+
+/// Show or hide the objects `ids` as the step `index` they went into is.
+fn shown_as(d: &mut Document, ids: &[NodeId], from_hidden: bool, index: usize) {
+    let hidden = is_hidden(d, index);
+    for id in ids {
+        if let Some(n) = d.node_mut(*id).filter(|_| hidden || from_hidden) {
+            n.visible = !hidden;
+        }
+    }
+}
+
+fn is_hidden(d: &Document, index: usize) -> bool {
+    d.artboards.get(index).and_then(|a| a.role.step()).is_some_and(|s| s.hidden)
+}
+
+/// Is the object `id` in a hidden step?
+fn in_hidden(d: &Document, id: NodeId) -> bool {
+    steps::object_of(d, id).and_then(|n| steps::board_of(d, n)).is_some_and(|i| is_hidden(d, i))
 }
 
 fn box_of(d: &Document, ids: &[NodeId]) -> Option<Rect> {
@@ -148,26 +194,40 @@ fn right_of_all(d: &Document) -> f64 {
 
 /// Copy the objects `ids` into the step `index`, `by` away. A piece copied into a later step is the newest from then
 /// on; in an earlier one it is an older state.
-fn copy_into(d: &mut Document, ids: &[NodeId], index: usize, by: Vec2) -> Result<Vec<NodeId>> {
+fn copy_into(d: &mut Document, units: &[Vec<NodeId>], index: usize, by: Vec2) -> Result<Vec<NodeId>> {
     let Some(board) = d.artboards.get(index).map(|a| a.id) else { return Ok(vec![]) };
     let mut out = vec![];
-    for id in ids {
-        let Some(n) = d.node(*id).cloned() else { continue };
-        let from = steps::board_of(d, &n);
-        let layer = d.layer_containing(*id);
+    for unit in units {
+        let Some(first) = unit.first().copied() else { continue };
+        let own: Vec<Node> = unit.iter().filter_map(|id| d.node(*id).cloned()).collect();
+        let was_hidden = in_hidden(d, first);
+        let from = steps::object_of(d, first).and_then(|n| steps::board_of(d, n));
+        let layer = d.layer_containing(first);
+        let n = match <[Node; 1]>::try_from(own) {
+            Ok([only]) => only,
+            Err(all) => {
+                let id = d.alloc_id();
+                Node::group(id, all.into_iter().map(std::sync::Arc::new).collect())
+            }
+        };
         let mut copy = d.reid(&n);
         copy.transform(Affine::translate(by), Scaling::default());
         steps::note(&mut copy, Some(board));
         let mut both = vec![];
         n.walk(&mut |o: &Node| both.extend(follow::in_copy(&n, &copy, o.id).map(|c| (o.id, c))));
         both.retain(|(o, _)| bridge::outline_of(d, *o) == Some(*o) && !steps::is_aside(d, *o));
-        out.push(d.insert(layer, usize::MAX, copy)?);
+        let copy = d.insert(layer, usize::MAX, copy)?;
+        shown_as(d, &[copy], was_hidden, index);
+        out.push(copy);
         for (old, new) in both {
             if from.is_none_or(|i| i <= index) {
-                // It takes the place of the piece, also where that is an older state itself.
+                // It takes the place of the piece. Between two states it is an older one itself, after all it counts.
                 let next = steps::replaced_by(d, old);
                 follow::set(d, new, next);
                 follow::set(d, old, Some(new));
+                if next.and_then(|id| steps::board_of_part(d, id)).is_some_and(|i| i <= index) {
+                    follow::takes_over(d, new);
+                }
             } else {
                 follow::set(d, new, Some(old));
             }
@@ -190,7 +250,8 @@ pub(super) fn copy_step(d: &mut Document, index: usize) -> Result<Option<(usize,
     let Some(around) = box_of(d, &ids) else { return Ok(None) };
     let by = Vec2::new(right_of_all(d) + follow::BETWEEN * PT_PER_CM - around.x0, 0.0);
     let new = add(d, around + by);
-    copy_into(d, &ids, new, by)?;
+    let units: Vec<Vec<NodeId>> = ids.into_iter().map(|id| vec![id]).collect();
+    copy_into(d, &units, new, by)?;
     follow::settle(d);
     Ok(d.artboards.get(new).map(|a| (new, a.name.clone(), a.id)))
 }
@@ -200,7 +261,8 @@ fn to_step(s: &mut Session, p: &Value) -> Result<Value> {
     let copy = switch_or(p, "copy", false, TO_STEP)?;
     let d = &s.doc()?.doc;
     let step = if p.get("step").is_some_and(|v| !v.is_null()) { Some(step_of(d, p, TO_STEP)?) } else { None };
-    let objects = objects_of(d, &ids);
+    let units = units_of(d, &ids);
+    let objects: Vec<NodeId> = units.iter().flatten().copied().collect();
     if objects.is_empty() || objects.iter().any(|id| d.node(*id).is_none_or(|n| bridge::data(n, bridge::LAID).is_some())) {
         return Err(bad(TO_STEP, "`ids` must name pieces of the pattern"));
     }
@@ -229,15 +291,18 @@ fn to_step(s: &mut Session, p: &Value) -> Result<Value> {
             }
         };
         let made = if copy {
-            copy_into(d, &objects, index, by)?
+            copy_into(d, &units, index, by)?
         } else {
             let board = d.artboards.get(index).map(|a| a.id);
+            let objects = on_layers(d, &units)?;
             for id in &objects {
+                let was_hidden = in_hidden(d, *id);
                 if let Some(n) = d.node_mut(*id) {
                     steps::note(n, board);
                 }
+                shown_as(d, &[*id], was_hidden, index);
             }
-            objects.clone()
+            objects
         };
         follow::settle(d);
         if copy {
@@ -304,7 +369,7 @@ fn remove(s: &mut Session, p: &Value) -> Result<Value> {
         let before = d.clone();
         let own: Vec<NodeId> = steps::members(d, index).iter().map(|n| n.id).collect();
         drop_step(d, index, &own)?;
-        follow::mend(d, &before);
+        follow::mend(d, &before, false);
         sel.prune(d);
         Ok(own.len())
     })?;
@@ -336,6 +401,7 @@ fn merge(s: &mut Session, p: &Value) -> Result<Value> {
         let old = pieces_of(d, into);
         let mut around = box_of(d, &steps::members(d, into).iter().map(|n| n.id).collect::<Vec<_>>());
         let mut gone = vec![];
+        let hidden = is_hidden(d, index);
         for id in steps::members(d, index).iter().map(|n| n.id).collect::<Vec<_>>() {
             // The state it comes from, when that is in the step before.
             let mut inside = vec![];
@@ -355,12 +421,13 @@ fn merge(s: &mut Session, p: &Value) -> Result<Value> {
             };
             let was = source.and_then(|o| steps::former_shape(d, o)).cloned();
             if let Some(o) = source {
-                gone.extend(steps::object_of(d, o).map(|n| n.id));
+                gone.extend(bridge::piece_of(d, o).map(|f| follow::roots(d, &f)).into_iter().flatten());
             }
             if let Some(n) = d.node_mut(id) {
                 n.transform(Affine::translate(by), Scaling::default());
                 steps::note(n, Some(target));
             }
+            shown_as(d, &[id], hidden, into);
             if source.is_some() {
                 follow::set_former_of(d, id, was.as_ref())?;
             }
@@ -373,7 +440,7 @@ fn merge(s: &mut Session, p: &Value) -> Result<Value> {
             board.name = names.iter().filter(|n| !n.is_empty() && !follow::unnamed(n)).cloned().collect::<Vec<_>>().join(", ");
         }
         drop_step(d, index, &gone)?;
-        follow::mend(d, &before);
+        follow::mend(d, &before, false);
         follow::settle(d);
         sel.prune(d);
         Ok(target)

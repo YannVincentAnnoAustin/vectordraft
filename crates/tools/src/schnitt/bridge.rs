@@ -270,8 +270,20 @@ fn members(doc: &Document, id: NodeId) -> Vec<&Node> {
         .unwrap_or_default()
 }
 
-/// The group that is the piece with outline `id`: it holds no other piece.
+/// The group that is the piece with outline `id`: it holds no other piece, and no group with one beside this piece.
 pub fn group_of(doc: &Document, id: NodeId) -> Option<NodeId> {
+    let own = outline_path(doc.node(id)?);
+    let beside = |n: &Node| {
+        let mut any = false;
+        n.walk(&mut |n: &Node| {
+            let drawn = outline_path(n).filter(|_| !is_mark(n)).and_then(|_| n.path_data()?.control_bounds());
+            any |= drawn.zip(own).is_some_and(|(b, own)| !has(own, b.center()));
+        });
+        any
+    };
+    if members(doc, id).into_iter().any(|n| matches!(n.kind, NodeKind::Group { .. }) && !is_mark(n) && beside(n)) {
+        return None;
+    }
     let pieces = members(doc, id).into_iter().filter(|n| outline_path(n).is_some() && outline_of(doc, n.id) == Some(n.id)).count();
     doc.parent_of(id).filter(|_| pieces == 1)
 }

@@ -53,23 +53,25 @@ struct Line {
 struct Lines(Vec<Line>);
 
 impl Lines {
-    fn of(app: &VectorcraftApp) -> Self {
+    fn of(app: &mut VectorcraftApp) -> Self {
+        let counts = step_marks::piece_counts(app);
         let Some(doc) = app.session.active().map(|st| &st.doc) else { return Self(vec![]) };
-        let mut all: Vec<Line> = steps::steps(doc)
+        let all = steps::steps(doc)
             .enumerate()
             .filter_map(|(n, (index, step))| {
                 let board = doc.artboards.get(index)?;
                 let name = step_marks::name_of(&board.name, n + 1);
-                Some(Line { id: board.id, index, number: n + 1, name, color: steps::color_of(step), visible: !step.hidden, pieces: 0 })
+                Some(Line {
+                    id: board.id,
+                    index,
+                    number: n + 1,
+                    name,
+                    color: steps::color_of(step),
+                    visible: !step.hidden,
+                    pieces: counts.get(index).copied().unwrap_or(0),
+                })
             })
             .collect();
-        if !all.is_empty() {
-            for n in steps::objects(doc) {
-                if let Some(line) = steps::board_of(doc, n).and_then(|i| all.iter_mut().find(|l| l.index == i)) {
-                    line.pieces += steps::pieces_in(doc, n).len();
-                }
-            }
-        }
         Self(all)
     }
 

@@ -63,7 +63,7 @@ grau gestrichelt die Form davor. Gedruckt und gespeichert wird beides nicht.
   rechten Maustaste kannst du einen Schritt löschen oder mit dem Schritt davor zusammenlegen.
 - **„Neuer Schritt“** kopiert die ausgewählten Teile in einen neuen Schritt. Ist nichts ausgewählt, kopiert es den aktiven
   Schritt.
-- **„Für Mappe exportieren …“** speichert die Schritte in einen Ordner.
+- **„Für Mappe exportieren …“** speichert alle Schritte in eine Datei, jeden als eigene Seite. Vorher siehst du, welcher Schritt in welchem Maßstab passt.
 - **„Farben der Schritte zeigen“** und **„Jede Änderung wird ein neuer Schritt“** schaltest du im selben Fenster aus und
   ein.
 - **Werkzeug „Schritte“:** Wähle erst den Schritt, mit einem Klick auf sein Schild, in der Liste oder auf eines seiner
