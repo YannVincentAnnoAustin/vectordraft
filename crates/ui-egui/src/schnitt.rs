@@ -22,7 +22,7 @@ use craft::ui::pickers::Select;
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Env;
 use craft::ui::style::{TypeRole, Variant};
-use craft::ui::text::NumberField;
+use craft::ui::text::{NumberField, NumberKeys};
 use egui::Ui;
 use serde_json::{Value, json};
 use vectorcraft_tools::Overlay;
@@ -809,10 +809,11 @@ fn number(ui: &mut Ui, label: &'static str, value: Option<f64>, digits: usize) -
     number_named(ui, tl!(label).to_owned(), label, value, digits)
 }
 
-/// The same with a label that is translated already; `id` tells the fields apart.
+/// The same with a label that is translated already; `id` tells the fields apart. Enter takes the value and leaves the
+/// field, so that the next Enter draws.
 fn number_named(ui: &mut Ui, label: String, id: &'static str, value: Option<f64>, digits: usize) -> Option<f64> {
     let field = |ui: &mut Ui| {
-        let field = NumberField::new(label.clone(), Bind::given(value)).fixed_decimals(digits).id_salt(id);
+        let field = NumberField::new(label.clone(), Bind::given(value)).fixed_decimals(digits).id_salt(id).keys(NumberKeys::Bar);
         field.show(ui).events.landed().copied().flatten()
     };
     Field::new(label.clone()).id_salt(id).show(ui, |ui, _| field(ui)).inner.flatten()

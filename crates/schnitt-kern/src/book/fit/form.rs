@@ -194,12 +194,26 @@ impl<'a> Form<'a> {
         Ok(if outer { (b, Some(a)) } else { (a, Some(b)) })
     }
 
-    /// The shoulder is drawn anew: that can't be with a dart in it.
-    pub fn plain_shoulder(&self) -> Res<()> {
-        if (self.bare(SHOULDER) - self.long(SHOULDER)).abs() > 1e-6 {
-            return Err("There is an open dart in the shoulder: turn it to another place first".into());
-        }
-        Ok(())
+    /// The darts that are open in the part `i` of the edge: both ends of the mouth and the tip.
+    fn open(&self, i: usize) -> Vec<[Point; 3]> {
+        open_in(&self.line(), &self.run(i))
+    }
+
+    /// Is a dart open in the upper part of the piece, from the neck round to the underarm or in the centre above it?
+    pub fn open_above(&self) -> bool {
+        let under = self.finish(HOLE).y;
+        [SHOULDER, HOLE, NECK].iter().any(|i| !self.open(*i).is_empty()) || self.open(FRONT).iter().any(|[a, b, _]| a.y.min(b.y) < under)
+    }
+
+    /// Does an open dart lie across the height `y`? A cut there would run through it.
+    pub fn open_across(&self, y: f64) -> bool {
+        let across = |d: &[Point; 3]| d.iter().any(|p| p.y < y + 0.3) && d.iter().any(|p| p.y > y - 0.3);
+        [SHOULDER, HOLE, NECK, FRONT].iter().any(|i| self.open(*i).iter().any(across))
+    }
+
+    /// Is a dart open anywhere above but in the neck?
+    pub fn open_beside_neck(&self) -> bool {
+        !self.open(SHOULDER).is_empty() || !self.open(HOLE).is_empty()
     }
 
     /// Put a new line in place of a part of the edge. Its neighbours go along with its ends, each as a whole.

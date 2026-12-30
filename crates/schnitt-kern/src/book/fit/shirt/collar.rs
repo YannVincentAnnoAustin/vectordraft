@@ -29,7 +29,11 @@ pub fn kind() -> Kind {
         label: "Shirt Collar Doesn't Sit",
         chapter: SHIRTS,
         about: "The neck gets lower, closer or deeper in front, and collar and stand get as much longer or shorter at the centre back.",
-        asks: vec![FRONT_HOLE, BACK_HOLE, Ask { what: Pick::Seam, label: "Centre back edge of the collar and of the stand", least: 0, most: 2 }],
+        asks: vec![
+            FRONT_HOLE,
+            BACK_HOLE,
+            Ask { what: Pick::Seam, label: "Centre back edge of every collar part and of the stand", least: 0, most: 4 },
+        ],
         fields: vec![
             Field::choice("fault", "What Doesn't Sit", FAULTS),
             Field::cm("lower", "Neck of the Back Lower by", 0.5, 0.1, 2.0).with("fault", 0),
@@ -136,7 +140,8 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let mut out = Outcome::default();
     out.say("Half the neck before", was, Unit::Cm);
     out.say("Half the neck now", now, Unit::Cm);
-    out.say("Collar and stand longer at the centre back by", now - was, Unit::Cm);
+    let changed = if now < was { "Collar and stand shorter at the centre back by" } else { "Collar and stand longer at the centre back by" };
+    out.say(changed, (now - was).abs(), Unit::Cm);
     tell_pair(&mut out, ["Shoulder of the front", "Shoulder of the back"], [front.bare(SHOULDER), back.bare(SHOULDER)]);
     out.changes = vec![front.change(), back.change()];
     for t in w.all(2) {

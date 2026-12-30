@@ -47,7 +47,9 @@ fn work(input: &Input, all: &[(&str, f64)]) -> Result<Outcome, String> {
 
 fn all() -> Vec<Garment> {
     let straight = Garment { table: 2.0, name: "waistcoat with a straight edge", ..waistcoat() };
-    vec![shirt(), waistcoat(), straight, jacket(false), jacket(true), waistcoat_in_parts(), jacket_with_sleeve(), jacket_with_step(), blouse()]
+    let jackets = [jacket(false), jacket(true), jacket_with_sleeve(), jacket_with_step()];
+    let others = [shirt(), waistcoat(), straight, waistcoat_with_open_dart(), waistcoat_in_parts(), blouse()];
+    others.into_iter().chain(jackets).collect()
 }
 
 /// The sizes of `g`, three smaller and four larger, each with its pieces in their order.

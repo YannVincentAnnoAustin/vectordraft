@@ -2,7 +2,7 @@
 
 #![allow(clippy::unwrap_used)]
 
-use kurbo::{Affine, Point, Vec2};
+use kurbo::{Affine, Point, Shape, Vec2};
 use schnitt_kern::book::*;
 use schnitt_kern::closed::open_darts;
 use schnitt_kern::measure::{area, length, seams};
@@ -373,7 +373,8 @@ fn a_chest_only_moves_the_side_seam() {
 #[test]
 fn collar_and_stand_follow_the_neck() {
     for (c, o) in of("shirtCollarFit") {
-        let by = say(&o, "Collar and stand longer at the centre back by");
+        let shorter = said(&o, "Collar and stand shorter at the centre back by").map(|cm| -cm);
+        let by = shorter.unwrap_or_else(|| say(&o, "Collar and stand longer at the centre back by"));
         near(by, say(&o, "Half the neck now") - say(&o, "Half the neck before"));
         // The new outline begins at the shoulder and ends with the neck.
         let neck = |i: usize| *long(new(&o, i)).last().unwrap();
@@ -449,21 +450,54 @@ fn figure_side(c: &Case) -> f64 {
     length(&run)
 }
 
-/// A shoulder that has a dart is not drawn anew over it; what only moves it as a whole goes on.
+/// A dart that lies above the cut goes along as a whole. One that a cut would run through is named, with the function
+/// that moves it out of the way.
 #[test]
-fn a_dart_in_the_shoulder_is_named_or_kept() {
+fn a_dart_in_the_shoulder_is_kept_or_sent_out_of_the_way() {
     let mut c = of("posture").find(|(c, _)| c.set == [("stands", 0.0), ("garment", 1.0)]).unwrap().0;
-    let long = seams(old(&c, 1))[1].length;
-    c.pieces[1] = with_dart(c.pieces[1].clone(), 1);
-    c.clicks[1][0].1 = 5;
     let try_it = |c: &Case| {
         let (g, values) = values(c);
         g.work(g.kind(c.kind).unwrap(), &values, &input(c, Affine::IDENTITY, false))
     };
-    assert!(try_it(&c).is_err_and(|e| e.contains("dart in the shoulder")));
-    c.set = vec![("stands", 2.0), ("garment", 1.0)];
-    let o = try_it(&c).unwrap();
-    near(say(&o, "Shoulder of the back"), 0.9 * long);
+    let plain = c.pieces.clone();
+    let long = seams(old(&c, 1))[1].length;
+    c.pieces[1] = with_dart(plain[1].clone(), 1);
+    c.clicks[1][0].1 = 5;
+    for stands in [0.0, 1.0, 2.0] {
+        c.set = vec![("stands", stands), ("garment", 1.0)];
+        let o = try_it(&c).unwrap();
+        near(say(&o, "Shoulder of the back"), 0.9 * long);
+        near(open_darts(old(&c, 1))[0].mouth(), open_darts(new(&o, 1))[0].mouth());
+    }
+    c.pieces = vec![with_dart(plain[0].clone(), 1), plain[1].clone()];
+    c.clicks = vec![vec![(0, 5)], vec![(1, 2)]];
+    c.set = vec![("stands", 0.0), ("garment", 1.0)];
+    let front = try_it(&c).unwrap_err();
+    let blades = Case { kind: "roundBack", set: vec![], pieces: vec![with_dart(plain[1].clone(), 1)], clicks: vec![vec![(0, 5)]] };
+    for e in [front, try_it(&blades).unwrap_err()] {
+        let name = e.split(['“', '”']).nth(1).unwrap_or_default().to_owned();
+        assert!(groups().iter().flat_map(|g| &g.kinds).any(|k| k.label == name), "{e}");
+    }
+}
+
+/// Lines of the draft that meet just inside the armhole are no dart: nothing is cut out there, nor is one in the way.
+#[test]
+fn lines_of_the_draft_at_the_armhole_are_no_dart() {
+    let mut c = of("posture").find(|(c, _)| c.set == [("stands", 0.0), ("garment", 1.0)]).unwrap().0;
+    let (_, seam) = c.clicks[0][0];
+    let line = old(&c, 0).clone();
+    let work = |c: &Case| {
+        let (g, values) = values(c);
+        g.work(g.kind(c.kind).unwrap(), &values, &input(c, Affine::IDENTITY, false)).unwrap()
+    };
+    let without = work(&c);
+    let s = &seams(&line)[seam];
+    let [a, b] = [0.75, 0.78].map(|t| schnitt_kern::measure::place_on(&line, s, t * s.length));
+    let way = (line.to_path().bounding_box().center() - a).normalize();
+    let inside = a + way * 3.0;
+    let more = [inside + way * 4.0, inside + Vec2::new(-way.y, way.x) * 2.0];
+    c.pieces[0].inner.extend([a, b].into_iter().chain(more).map(|p| Line::polyline([inside, p])));
+    assert_eq!(new(&work(&c), 0), new(&without, 0));
 }
 
 /// Beside a dart in the shoulder only the stretch next to the armhole or the neck is drawn anew: the dart stays closed
@@ -499,4 +533,23 @@ fn with_dart(mut p: Piece, at: usize) -> Piece {
     let tip = Node::corner(a.lerp(b, 0.5) + Vec2::new(0.0, 8.0));
     nodes.splice(at + 1..at + 1, [mouth[0], tip, mouth[1]]);
     p
+}
+
+/// A cut for the pocket in the side seam of the front, with edges of two lengths, is no part of the seam that is sewn.
+#[test]
+fn a_cut_for_the_pocket_does_not_count_as_side_seam() {
+    let c = of("posture").find(|(c, _)| c.set == [("stands", 0.0)] && c.pieces.len() == 3).unwrap().0;
+    let label = "Seam of the front to the side panel";
+    let mut cut = Case { pieces: c.pieces.clone(), clicks: c.clicks.clone(), kind: c.kind, set: c.set.clone() };
+    let line = &mut cut.pieces[0].outline;
+    let side = seams(line)[3];
+    let (p, q) = (line.nodes[side.to].p, line.nodes[0].p.midpoint(line.nodes[line.nodes.len() / 2].p));
+    let i = side.to;
+    let before = line.nodes[(i + line.nodes.len() - 1) % line.nodes.len()].p;
+    let on = |t: f64| p.lerp(before, t / p.distance(before));
+    let into = if q.x < p.x { -1.0 } else { 1.0 };
+    let notch = [on(14.0), on(13.0) + kurbo::Vec2::new(9.0 * into, 1.0), on(13.0)].map(|p| schnitt_kern::Node::corner((p.x, p.y)));
+    line.nodes.splice(i..i, notch);
+    let off = say(&plain(&c), label) - say(&plain(&cut), label);
+    assert!((off - 1.0).abs() < 0.05, "{off}");
 }

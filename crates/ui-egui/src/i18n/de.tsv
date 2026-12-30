@@ -12774,10 +12774,10 @@ file-filter	Applications	Anwendungen
 	All pieces of the model	Alle Teile des Modells
 	Sleeves, if they were not found	Ärmel, falls sie nicht erkannt wurden
 	Collars, cuffs and facings, if they were not found	Kragen, Manschetten und Belege, falls sie nicht erkannt wurden
-	Size of the Pieces	Größe der Teile
-	From One Size to the Next	Von Größe zu Größe
-	Sizes Smaller	Größen kleiner
-	Sizes Larger	Größen größer
+	Size of the Pieces	Größe deiner Teile
+	From One Size to the Next	Abstand der Größen (38, 40 = 2)
+	Sizes Smaller	Wie viele kleinere Größen
+	Sizes Larger	Wie viele größere Größen
 	The Pieces Are	Die Teile sind
 	Half the Body	Halbes Modell
 	The Whole Body	Ganzes Modell
@@ -14211,8 +14211,10 @@ file-filter	Applications	Anwendungen
 @msg	Taken off at the armhole	Am Armloch weggenommen
 @msg	The armhole can't be opened so far	So weit lässt sich das Armloch nicht öffnen
 @msg	The armhole is longer now: fit the sleeve to it	Das Armloch ist jetzt länger: Passe den Ärmel an
+@msg	The armhole is longer now: fit the sleeve to it, if there is one	Das Armloch ist jetzt länger: Passe den Ärmel an, wenn es einen gibt
 @msg	The armhole is longer now: fit the sleeve to it, and use shoulder pads	Das Armloch ist jetzt länger: Passe den Ärmel an und nimm Schulterpolster
 @msg	The armhole is shorter now: fit the sleeve to it	Das Armloch ist jetzt kürzer: Passe den Ärmel an
+@msg	The armhole is shorter now: fit the sleeve to it, if there is one	Das Armloch ist jetzt kürzer: Passe den Ärmel an, wenn es einen gibt
 @msg	The armhole is too short below the seam for that	Unter der Naht ist das Armloch dafür zu kurz
 @msg	The armhole is too short for that	Das Armloch ist dafür zu kurz
 @msg	The back has to be another piece	Das Rückenteil muss ein anderes Teil sein
@@ -16021,7 +16023,7 @@ file-filter	Applications	Anwendungen
 	Width of the Welt	Breite der Leiste
 	Width on Each Piece	Breite je Teil
 	Yoke All Around	Passe rundum
-@msg	A fold runs over the side seam: begin the folds farther from the ends	Eine Falte läuft über die Seitennaht: Lass die Falten weiter von den Enden entfernt beginnen
+@msg	A fold runs over the side seam: enter more at “First Fold from the End”	Eine Falte läuft über die Seitennaht: Trage bei „Erste Falte vom Ende“ mehr ein
 @msg	Casing, each side	Gummibund, je Seite
 @msg	Centre seam of the roomier front	Mittelnaht der weiteren Vorderhose
 @msg	Click the shoulder of a bodice, next to the neck	Klicke die Schulter eines Oberteils an, neben dem Halsloch
@@ -16485,7 +16487,7 @@ file-filter	Applications	Anwendungen
 	Body Form	Körperform
 	Both seams of front and back turn below the crotch, so that the crease ends at the middle of the shoe.	Beide Nähte von Vorder- und Hinterhose drehen sich unter dem Schritt, damit die Bügelfalte auf der Mitte vom Schuh endet.
 	Cap of the sleeve, of both parts if there are two	Armkugel vom Ärmel, bei zwei Teilen beide
-	Centre back edge of the collar and of the stand	Kante von Kragen und Steg an der hinteren Mitte
+	Centre back edge of every collar part and of the stand	Kante jedes Kragenteils an der hinteren Mitte, auch vom Steg
 	Check the Balance of Front and Back	Balance von Vorder- und Rückenteil prüfen
 	Collar Stands Off the Neck	Kragen steht vom Hals ab
 	Compares the length of front and back with two measures of the body and says for which posture to change them, and by how much.	Vergleicht die Länge von Vorder- und Rückenteil mit zwei Körpermaßen und sagt, für welche Haltung du sie ändern musst und um wie viel.
@@ -16584,6 +16586,7 @@ file-filter	Applications	Anwendungen
 @msg	Click the short straight edge of the collar and of the stand that lies at the centre back	Klicke die kurze gerade Kante von Kragen und Steg an der hinteren Mitte an
 @msg	Click the side panel too if the jacket has one	Klicke auch das Seitenteil an, wenn die Jacke eins hat
 @msg	Collar and stand longer at the centre back by	Kragen und Steg an der hinteren Mitte länger um
+@msg	Collar and stand shorter at the centre back by	Kragen und Steg an der hinteren Mitte kürzer um
 @msg	Dart under the lapel	Abnäher unter dem Revers
 @msg	Difference in balance	Unterschied in der Balance
 @msg	Do this before you draw collar and sleeves, or fit them to the new lengths	Mach das, bevor du Kragen und Ärmel zeichnest, oder passe sie an die neuen Längen an
@@ -16629,7 +16632,9 @@ file-filter	Applications	Anwendungen
 @msg	The two parts of the sleeve don't lie on each other: check which way is up on both, and that you clicked the right ones	Die beiden Ärmelteile liegen nicht aufeinander: Prüfe, wo an beiden oben ist und ob du die richtigen angeklickt hast
 @msg	Then turn the sleeve backward, with Turn the Sleeve for the Posture	Drehe danach den Ärmel nach hinten, mit „Ärmel für die Haltung drehen“
 @msg	Then turn the sleeve forward, with Turn the Sleeve for the Posture	Drehe danach den Ärmel nach vorne, mit „Ärmel für die Haltung drehen“
-@msg	There is an open dart in the shoulder: turn it to another place first	In der Schulter ist ein offener Abnäher: Verlege ihn zuerst an eine andere Stelle
+@msg	A dart is open in the upper part of the front: first move it into the side seam, right below the armhole, with “Spread a Dart over Several Places”. Move it back afterwards	Im Vorderteil ist oben ein Abnäher offen: Verlege ihn zuerst mit „Abnäher auf mehrere Stellen verteilen“ in die Seitennaht, gleich unter das Armloch. Danach verlegst du ihn zurück
+@msg	An open dart of the back lies in the way: first move it into the side seam with “Spread a Dart over Several Places”. Move it back afterwards	Ein offener Abnäher im Rückenteil ist im Weg: Verlege ihn zuerst mit „Abnäher auf mehrere Stellen verteilen“ in die Seitennaht. Danach verlegst du ihn zurück
+@msg	A dart is open in the shoulder or armhole of the back: first move it into the neck, with “Spread a Dart over Several Places”. Move it back afterwards	In Schulter oder Armloch vom Rückenteil ist ein Abnäher offen: Verlege ihn zuerst mit „Abnäher auf mehrere Stellen verteilen“ ins Halsloch. Danach verlegst du ihn zurück
 @msg	This back has a shoulder: leave out the yoke	Dieser Rücken hat eine Schulter: Lass die Passe weg
 @msg	This back has a shoulder: use the function for a back without a yoke	Dieser Rücken hat eine Schulter: Nimm die Funktion für einen Rücken ohne Passe
 @msg	This back has no shoulder: click the armhole of the yoke instead	Dieser Rücken hat keine Schulter: Klicke stattdessen das Armloch der Passe an
@@ -16644,16 +16649,17 @@ file-filter	Applications	Anwendungen
 	Waistcoat, Men	Weste, Herren
 	Waistcoat with a Straight Edge, Men	Weste mit gerader Kante, Herren
 	Jacket, Men	Sakko, Herren
-	Blouse or Dress, Women	Bluse oder Kleid, Damen
-	Show the Steps For	Schritte zeigen für
-	Front, Larger Sizes	Vorne, größere Größen
-	Front, Smaller Sizes	Vorne, kleinere Größen
+	Blouse, Dress or Waistcoat, Women	Bluse, Kleid oder Weste, Damen
+	See and Change the Steps	Schritte ansehen und ändern
+	Not at the Moment	Gerade nicht
+	Front, Larger Sizes	Vorderteil, größere Größen
+	Front, Smaller Sizes	Vorderteil, kleinere Größen
 	Lengths of All Pieces	Längen aller Teile
 	Sleeve, Collar and Cuff	Ärmel, Kragen und Manschette
 	Neck Point Forwards	Halspunkt nach vorne
 	Neck Point Up	Halspunkt nach oben
-	Lower End of the Neck Forwards	Unteres Ende vom Halsloch nach vorne
-	Lower End of the Neck Up	Unteres Ende vom Halsloch nach oben
+	Lower End of the Neck Forwards	Halsloch vorne unten nach vorne
+	Lower End of the Neck Up	Halsloch vorne unten nach oben
 	Shoulder End Higher than at the Back	Schulterende höher als hinten
 	Front Armhole Outwards	Armloch vorne nach außen
 	Front Edge Forwards at the Chest	Vorderkante an der Brust nach vorne
@@ -16663,25 +16669,25 @@ file-filter	Applications	Anwendungen
 	Front Side Outwards at the Underarm	Seite vorne an der Achsel nach außen
 	Front Side Outwards at the Waist	Seite vorne an der Taille nach außen
 	Front Side Outwards at the Hem	Seite vorne am Saum nach außen
-	Front Dart, Pocket or Dividing Seam Forwards	Abnäher, Tasche oder Teilungsnaht vorne nach vorne
-	Tip of the Front Dart and Chest Pocket Up	Spitze vom vorderen Abnäher und Brusttasche nach oben
-	Pocket Cut in from the Side Up	Taschenschnitt an der Seite nach oben
-	Smaller: Neck Point Back	Kleiner: Halspunkt zurück
-	Smaller: Neck Point Down	Kleiner: Halspunkt nach unten
-	Smaller: Lower End of the Neck Back	Kleiner: Unteres Ende vom Halsloch zurück
-	Smaller: Lower End of the Neck Down	Kleiner: Unteres Ende vom Halsloch nach unten
-	Smaller: Shoulder End Lower than at the Back	Kleiner: Schulterende tiefer als hinten
-	Smaller: Front Armhole Inwards	Kleiner: Armloch vorne nach innen
-	Smaller: Front Edge Back at the Chest	Kleiner: Vorderkante an der Brust zurück
-	Smaller: Front Edge Back at the Waist	Kleiner: Vorderkante an der Taille zurück
-	Smaller: Front Edge Back at the Hem	Kleiner: Vorderkante am Saum zurück
-	Smaller: Lower End of the Front Edge Up	Kleiner: Unteres Ende der Vorderkante nach oben
-	Smaller: Front Side Inwards at the Underarm	Kleiner: Seite vorne an der Achsel nach innen
-	Smaller: Front Side Inwards at the Waist	Kleiner: Seite vorne an der Taille nach innen
-	Smaller: Front Side Inwards at the Hem	Kleiner: Seite vorne am Saum nach innen
-	Smaller: Front Dart, Pocket or Dividing Seam Back	Kleiner: Abnäher, Tasche oder Teilungsnaht vorne zurück
-	Smaller: Tip of the Front Dart and Chest Pocket Down	Kleiner: Spitze vom vorderen Abnäher und Brusttasche nach unten
-	Smaller: Pocket Cut in from the Side Down	Kleiner: Taschenschnitt an der Seite nach unten
+	Front Dart, Pocket or Dividing Seam Forwards	Abnäher, Tasche oder Teilungsnaht nach vorne
+	Tip of the Front Dart and Chest Pocket Up	Abnäherspitze und Brusttasche nach oben
+	Pocket Cut in from the Side Up	Taschenschnitt an der Seitennaht nach oben
+	Neck Point Back	Halspunkt zurück
+	Neck Point Down	Halspunkt nach unten
+	Lower End of the Neck Back	Halsloch vorne unten zurück
+	Lower End of the Neck Down	Halsloch vorne unten nach unten
+	Shoulder End Lower than at the Back	Schulterende tiefer als hinten
+	Front Armhole Inwards	Armloch vorne nach innen
+	Front Edge Back at the Chest	Vorderkante an der Brust zurück
+	Front Edge Back at the Waist	Vorderkante an der Taille zurück
+	Front Edge Back at the Hem	Vorderkante am Saum zurück
+	Lower End of the Front Edge Up	Unteres Ende der Vorderkante nach oben
+	Front Side Inwards at the Underarm	Seite vorne an der Achsel nach innen
+	Front Side Inwards at the Waist	Seite vorne an der Taille nach innen
+	Front Side Inwards at the Hem	Seite vorne am Saum nach innen
+	Front Dart, Pocket or Dividing Seam Back	Abnäher, Tasche oder Teilungsnaht zurück
+	Tip of the Front Dart and Chest Pocket Down	Abnäherspitze und Brusttasche nach unten
+	Pocket Cut in from the Side Down	Taschenschnitt an der Seitennaht nach unten
 	Back Neck Point Outwards	Halspunkt hinten nach außen
 	Back Neck Up	Halsloch hinten nach oben
 	Back Armhole Outwards	Armloch hinten nach außen
@@ -16691,21 +16697,21 @@ file-filter	Applications	Anwendungen
 	Back Side Outwards at the Waist	Seite hinten an der Taille nach außen
 	Smaller: Back Side Inwards at the Waist	Kleiner: Seite hinten an der Taille nach innen
 	Back Side Outwards at the Hem	Seite hinten am Saum nach außen
-	Back Dart or Dividing Seam Outwards	Abnäher oder Teilungsnaht hinten nach außen
-	Tip of the Back Dart Up	Spitze vom hinteren Abnäher nach oben
+	Back Dart or Dividing Seam Outwards	Abnäher oder Teilungsnaht nach außen
+	Tip of the Back Dart Up	Abnäherspitze nach oben
 	Side Panel Wider	Seitenteil breiter
 	Shoulder Longer	Schulter länger
 	Waist Up	Taille nach oben
-	Hem Down, Less than 0 for Up	Saum nach unten, unter 0 nach oben
-	Underarm down to the Waist, 0 to Find It	Von der Achsel bis zur Taille, 0 = selbst finden
-	Top of the Sleeve Up	Oberkante der Kugel nach oben
-	Each Side of the Sleeve Outwards at the Underarm	Jede Seite vom Ärmel an der Achsel nach außen
-	Each Side of the Sleeve Outwards at the Hem	Jede Seite vom Ärmel am Saum nach außen
-	Hem of the Sleeve Down	Ärmelsaum nach unten
+	Hem Down, Less than 0 for Up	Saum nach unten (unter 0: nach oben)
+	Underarm down to the Waist, 0 to Find It	Von der Achsel bis zur Taille (0: wird gefunden)
+	Top of the Sleeve Up	Ärmelkugel höher
+	Each Side of the Sleeve Outwards at the Underarm	Ärmel oben breiter, je Seite
+	Each Side of the Sleeve Outwards at the Hem	Ärmel am Saum breiter, je Seite
+	Hem of the Sleeve Down	Ärmel länger
 	Collar Longer at the Centre of the Back	Kragen in der hinteren Mitte länger
 	Cuff Longer	Manschette länger
 	Sizes by a Table	Größen nach Tabelle
-	Draws the pieces in smaller and larger sizes; each point moves by a step of its own that you can change.	Zeichnet die Teile in kleineren und größeren Größen. Jeder Punkt wandert um seinen eigenen Schritt, den du ändern kannst.
+	Draws the pieces in smaller and larger sizes; each point moves by a step of its own that you can change. A step below 0 goes the other way.	Zeichnet die Teile in kleineren und größeren Größen. Jeder Punkt wandert um seinen eigenen Schritt, den du ändern kannst. Unter 0 wandert er in die andere Richtung.
 	Fronts, one half	Vorderteile, eine Hälfte
 	Back, side panel and yoke, one half	Rückenteil, Seitenteil und Passe, eine Hälfte
 	Sleeves	Ärmel

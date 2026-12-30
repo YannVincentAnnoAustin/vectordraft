@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used)]
 
 use kurbo::{Affine, Point};
+use schnitt_kern::allowance::keep::{Given as Seamed, by_segment, first};
 use schnitt_kern::book::*;
 use schnitt_kern::measure::{length, seams};
 use schnitt_kern::shape::{backwards, crosses_itself, inside};
@@ -223,6 +224,14 @@ fn the_side_piece_joins_both_sides_without_a_seam() {
         near(said(&o, &format!("Curved seam, {side}")), said(&o, &format!("Side piece along it, {side}")) + stretch);
         assert!(stretch > 0.0 && stretch < 2.0, "{side} {stretch}");
     }
+    // Both legs of the dart at its top are without an allowance, as those of every dart.
+    let p = part(&o, "Seitenteil ohne Seitennaht");
+    let (piece, from) = p.from.clone().unwrap();
+    let was = [front_trousers(), back_trousers()][piece].outline.clone();
+    let given: Vec<Seamed> = seams(&was).iter().map(|s| Seamed::new(1.0, false, s.length)).collect();
+    let from: Vec<usize> = from.iter().map(|f| f.unwrap_or(usize::MAX)).collect();
+    let bare = |g: &[Seamed]| g.iter().filter(|g| g.width == 0.0).count();
+    assert_eq!((bare(&first(&p.outline)), bare(&by_segment((&was, &given), &p.outline, &from))), (2, 2));
 }
 
 #[test]

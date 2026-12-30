@@ -10,7 +10,7 @@ use craft::ui::form::Field;
 use craft::ui::pickers::Select;
 use craft::ui::runtime::env::Env;
 use craft::ui::style::TypeRole;
-use craft::ui::text::NumberField;
+use craft::ui::text::{NumberField, NumberKeys};
 use egui::Ui;
 use schnitt_kern::book::{self, Group, Kind, Pick, Unit, Values};
 use serde_json::{Value, json};
@@ -198,7 +198,7 @@ fn measure(ui: &mut Ui, f: &book::Field, unit: Unit, now: Option<f64>, digits: u
     Text::new(format!("{label}:")).show(ui);
     let hidden = Field::new(label.clone()).side(SideLabel::new().kind(LabelKind::Hidden)).id_salt(f.key);
     let number = |ui: &mut Ui| {
-        let field = NumberField::new(label.clone(), Bind::given(now)).fixed_decimals(digits).id_salt(f.key);
+        let field = NumberField::new(label.clone(), Bind::given(now)).fixed_decimals(digits).id_salt(f.key).keys(NumberKeys::Bar);
         field.show(ui).events.landed().copied().flatten()
     };
     let set = hidden.show(ui, |ui, _| number(ui));

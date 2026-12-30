@@ -4,11 +4,13 @@
 use kurbo::{ParamCurve, Point, Vec2};
 
 use crate::allowance::darts;
-use crate::measure::{directions, seams, segment_length};
+use crate::measure::{Seam, directions, seams, segment_length};
 use crate::shape::{Line, STRAIGHT};
 
 /// A side goes on over a corner that turns less than this (radians).
 const GOES_ON: f64 = 0.6;
+/// Parts of the two legs of a dart that differ by less are equally long (cm).
+const LIKE: f64 = 0.05;
 /// A step in a side is not longer than this (cm).
 pub(super) const STEP: f64 = 1.5;
 
@@ -69,6 +71,23 @@ pub(super) fn long(line: &Line, segs: &[usize]) -> f64 {
     segs.iter().map(|s| segment_length(line, *s)).sum()
 }
 
+/// The legs of a dart may run on over a bend, as over the waist down to the hem: so many seams beyond the first of
+/// each leg still belong to the dart with its tip after seam `corner`, because both are equally long.
+fn legs_below(line: &Line, all: &[Seam], corner: usize) -> usize {
+    let n = all.len();
+    let seam = |i: usize| all.get(i % n);
+    let bends = |at: usize| match directions(line, at) {
+        (Some(arrive), Some(leave)) => arrive.cross(leave).atan2(arrive.dot(leave)).abs(),
+        _ => f64::MAX,
+    };
+    let goes_on = |k: &usize| {
+        let (Some(a), Some(b)) = (seam(corner + n - k), seam(corner + 1 + k)) else { return false };
+        (a.length - b.length).abs() < LIKE && bends(a.to) < GOES_ON && bends(b.from) < GOES_ON
+    };
+    // An edge has to be left on both sides and between them.
+    (1..n.saturating_sub(4) / 2 + 1).take_while(goes_on).count()
+}
+
 impl Anatomy {
     pub fn of(line: &Line) -> Self {
         Self::found(line, false)
@@ -78,21 +97,27 @@ impl Anatomy {
         let n = line.nodes.len().max(1);
         let all = seams(line);
         let segs = |from: usize, to: usize| (0..if to > from { to - from } else { to + n - from }).map(|k| (from + k) % n).collect::<Vec<_>>();
-        let found: Vec<(usize, DartPoints)> = darts(line)
-            .iter()
-            .filter_map(|d| {
-                let (a, b) = (all.get(d.corner)?, all.get((d.corner + 1) % all.len())?);
-                Some((d.corner, DartPoints { mouth: [a.from, b.to], tip: a.to, legs: [segs(a.from, a.to), segs(b.from, b.to)] }))
-            })
-            .collect();
-        let leg = |i: usize| found.iter().any(|(c, _)| i == *c || i == (*c + 1) % all.len());
+        let count = all.len();
+        let mut leg = vec![false; count];
+        let mut found = vec![];
+        for d in darts(line) {
+            let far = legs_below(line, &all, d.corner);
+            let legs = [
+                (0..=far).rev().map(|k| (d.corner + count - k) % count).collect::<Vec<_>>(),
+                (1..=far + 1).map(|k| (d.corner + k) % count).collect(),
+            ];
+            let (Some(a), Some(b), Some(tip)) = (all.get(legs[0][0]), all.get(legs[1][far]), all.get(d.corner)) else { continue };
+            legs.iter().flatten().for_each(|i| leg[*i] = true);
+            let segs = legs.map(|l| l.iter().filter_map(|i| all.get(*i)).flat_map(|s| segs(s.from, s.to)).collect());
+            found.push(DartPoints { mouth: [a.from, b.to], tip: tip.to, legs: segs });
+        }
         let edges: Vec<Edge> = all
             .iter()
-            .enumerate()
-            .filter(|(i, _)| !leg(*i))
-            .map(|(_, s)| Edge { from: s.from, to: s.to, segs: segs(s.from, s.to), dart: found.iter().position(|(_, d)| d.mouth[0] == s.to) })
+            .zip(&leg)
+            .filter(|(_, leg)| !**leg)
+            .map(|(s, _)| Edge { from: s.from, to: s.to, segs: segs(s.from, s.to), dart: found.iter().position(|d| d.mouth[0] == s.to) })
             .collect();
-        let mut out = Self { edges, darts: found.into_iter().map(|(_, d)| d).collect(), keen, ..Self::default() };
+        let mut out = Self { edges, darts: found, keen, ..Self::default() };
         out.sort(line);
         out
     }

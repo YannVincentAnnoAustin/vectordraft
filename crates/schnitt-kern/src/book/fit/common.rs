@@ -8,7 +8,8 @@ use crate::book::clicks::seam_of;
 use crate::book::darts::shared::Res;
 use crate::book::{Ask, Outcome, Pick, Unit, Work};
 use crate::bridge::stretched;
-use crate::lay_on::run::{end, long, start};
+use crate::lay_on::run::{at, end, far_along, long, start};
+use crate::measure::is_corner;
 use crate::shape::{Line, backwards};
 
 pub const FRONT_HOLE: Ask = Ask::one(Pick::Seam, "Armhole of the front");
@@ -65,13 +66,29 @@ pub fn tell_holes(w: &Work<'_>, i: Option<usize>, out: &mut Outcome, before: f64
     }
     let by = after - before;
     if by.abs() > 0.1 {
-        out.notes.push(if by > 0.0 { "The armhole is longer now: fit the sleeve to it" } else { "The armhole is shorter now: fit the sleeve to it" });
+        // Without a cap clicked it may be a waistcoat.
+        out.notes.push(match (caps > 0.0, by > 0.0) {
+            (true, true) => "The armhole is longer now: fit the sleeve to it",
+            (true, false) => "The armhole is shorter now: fit the sleeve to it",
+            (false, true) => "The armhole is longer now: fit the sleeve to it, if there is one",
+            (false, false) => "The armhole is shorter now: fit the sleeve to it, if there is one",
+        });
     }
 }
 
-/// How long the side seam of a front or back is with its darts closed.
+/// How long the side seam of a front or back is with its darts closed, and without the edges of a cut for the pocket, which
+/// runs in from the seam and back to almost the same place.
 pub fn side(f: &Form<'_>) -> f64 {
-    f.bare(super::form::SIDEWAY)
+    let run = f.run(super::form::SIDEWAY);
+    let last = run.nodes.len().saturating_sub(1);
+    let corners: Vec<f64> = (1..last).filter(|i| is_corner(&run, *i)).filter_map(|i| run.nodes.get(i)).map(|n| far_along(&run, n.p)).collect();
+    let cut = corners.windows(3).filter_map(|c| {
+        let [a, tip, b] = c else { return None };
+        let mouth = at(&run, *a)?.distance(at(&run, *b)?);
+        (mouth < 0.35 * (tip - a).min(b - tip)).then_some(b - a)
+    });
+    let cut: f64 = cut.sum();
+    if cut > 0.0 { long(&run) - cut } else { f.bare(super::form::SIDEWAY) }
 }
 
 /// Two seams that are sewn together, once they changed.
