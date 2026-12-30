@@ -182,3 +182,14 @@ fn a_corner_between_curves_is_rounded_along_them() {
     }
     assert_eq!(seams(&made).len(), seams(&l).len() - 1);
 }
+
+/// The draft of a jacket has two lines from the corner of the chest up to the armhole, one behind the other: that is
+/// no dart, though one drawn askew from the edge is.
+#[test]
+fn lines_of_a_draft_along_the_edge_are_no_dart() {
+    let from = |tip: (f64, f64), ends: [(f64, f64); 2]| sheet(ends.map(|e| Line::polyline([tip, e])).to_vec());
+    let along = from((39.0, 30.0), [(40.0, 38.0), (40.0, 36.0)]);
+    let askew = from((33.0, 30.0), [(40.0, 38.0), (40.0, 36.0)]);
+    assert!(darts(&along).iter().all(|d| d.other.is_some()), "{:?}", darts(&along));
+    assert_eq!(darts(&askew).len(), 1);
+}

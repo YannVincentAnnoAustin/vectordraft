@@ -8,7 +8,7 @@ use crate::book::darts::shared::{Base, Res};
 use crate::book::shape::torso::{NO_WAIST, Read, Role, Torso};
 use crate::book::{Given, NO_ROOM, Taken, Work};
 use crate::lay_on::run::{between, end, far_along, long, start};
-use crate::measure::{place_on, seams};
+use crate::measure::{Seam, place_on, seams};
 use crate::over::{Seams, over};
 use crate::shape::{Line, SAME, backwards};
 
@@ -16,6 +16,12 @@ pub const HALF: &str = "Use half a front or back, from the centre to the side, w
 const PIECE: &str = "Click a seam of a closed piece";
 /// The centre leaves the way down by no more than this (the sine).
 const UPRIGHT: f64 = 0.27;
+/// A shoulder falls no more steeply than this (the sine): what does is a side seam seen upside down.
+const STEEP: f64 = 0.8;
+/// A seam this close to a line of the page is meant to follow it (the cosine).
+const SQUARE: f64 = 0.985;
+/// A piece without a grain whose long seams run down the page most likely lies upright on it.
+const SURER: f64 = 1.0;
 /// The shortest armhole and the shortest centre (cm).
 const LEAST: f64 = 8.0;
 
@@ -42,9 +48,9 @@ pub fn at<'a>(w: &Work<'a>, t: &Taken, given: &Given, role: Option<Role>) -> Res
 
 fn asked(role: Role) -> &'static str {
     match role {
-        Role::Armhole => "Click the armhole of half a front or back",
+        Role::Armhole => "Click the armhole of half a front or back; if its yoke is a piece of its own, lay the two together first",
         Role::Neck => "Click the neck of half a front or back",
-        Role::Shoulder => "Click the shoulder of half a front or back",
+        Role::Shoulder => "Click the shoulder of half a front or back; if its yoke is a piece of its own, lay the two together first",
         Role::Centre => "Click the centre of half a front or back",
         Role::Side => "Click the side seam of half a front or back",
         Role::Hem => "Click the hem of half a front or back",
@@ -53,16 +59,26 @@ fn asked(role: Role) -> &'static str {
 
 fn read(outline: &Line, up: Option<Vec2>, hint: Option<(Role, Point)>) -> Option<Read> {
     let up = up.filter(|u| u.hypot() > SAME && u.is_finite());
-    let page = [-up.unwrap_or(Vec2::new(0.0, -1.0)).normalize()];
-    // Without a grain a piece that lies aslant is as upright as its longest seams.
-    let mut along: Vec<_> = seams(outline).into_iter().filter(|s| up.is_none() && s.length > 25.0).collect();
+    let down = -up.unwrap_or(Vec2::new(0.0, -1.0)).normalize();
+    let first = best(outline, down, hint);
+    if up.is_some() && first.is_some() {
+        return first.map(|r| r.1);
+    }
+    // Without a grain a piece that lies aslant is as upright as its longest straight seams, and it may be turned by quarters.
+    let plain = |s: &Seam| s.length > 25.0 && s.start.distance(s.end) > 0.98 * s.length;
+    let mut along: Vec<_> = seams(outline).into_iter().filter(|s| up.is_none() && plain(s)).collect();
     along.sort_by(|a, b| b.length.total_cmp(&a.length));
-    let long = along.iter().take(4).map(|s| (s.end - s.start).normalize()).flat_map(|v| [v, -v]);
-    page.into_iter().chain(long).find_map(|down| best(outline, down, hint))
+    let square = |v: Vec2| [Vec2::new(v.x.signum(), 0.0), Vec2::new(0.0, v.y.signum())].into_iter().find(|q| q.dot(v) > SQUARE).unwrap_or(v);
+    let long: Vec<Vec2> = along.iter().take(4).map(|s| square((s.end - s.start).normalize())).collect();
+    let sure = if long.iter().any(|v| v.dot(down).abs() > SQUARE) { SURER } else { 0.0 };
+    let first = first.map(|(score, r)| (score + sure, r));
+    let long = long.into_iter().flat_map(|v| [v, -v]);
+    let all = first.into_iter().chain(long.filter_map(|down| best(outline, down, hint)));
+    all.reduce(|a, b| if b.0 > a.0 { b } else { a }).map(|r| r.1)
 }
 
-/// The best way to read the outline when this is the way down.
-fn best(outline: &Line, down: Vec2, hint: Option<(Role, Point)>) -> Option<Read> {
+/// The best way to read the outline when this is the way down, and how sure that is.
+fn best(outline: &Line, down: Vec2, hint: Option<(Role, Point)>) -> Option<(f64, Read)> {
     let mut best: Option<(f64, Read)> = None;
     for turned in [false, true] {
         let line = if turned { backwards(outline) } else { outline.clone() };
@@ -85,7 +101,7 @@ fn best(outline: &Line, down: Vec2, hint: Option<(Role, Point)>) -> Option<Read>
             best = Some((score, (whole.turned(Affine::translate(top)), ends, Affine::translate(top) * to, turned)));
         }
     }
-    best.map(|b| b.1)
+    best
 }
 
 /// Where the six parts begin when seam `i` is the armhole, and how sure that is.
@@ -104,7 +120,7 @@ fn parts(line: &Line, at: &Seams, i: usize, hint: Option<(Role, Point)>) -> Opti
     let first = over(line, last).and_then(|o| o.seams.first().copied()).unwrap_or(last);
     let tip = at.all.get(first)?;
     let wide = top - tip.start;
-    if !(2.0..32.0).contains(&wide.x) || wide.y < -1.0 {
+    if !(2.0..32.0).contains(&wide.x) || wide.y < -1.0 || wide.normalize().y > STEEP {
         return None;
     }
     // The armhole is hollow.

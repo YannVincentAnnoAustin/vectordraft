@@ -98,6 +98,14 @@ pub fn back() -> Piece {
     piece(nodes, vec![Line::polyline([(3.4, 47.0), (20.0, 47.0)])])
 }
 
+/// The same with a straight centre that is not parallel to the side seam: seen upside down along it, the side seam falls
+/// as a very steep shoulder would.
+pub fn slanted_back() -> Piece {
+    let mut p = back();
+    p.outline.nodes.truncate(7);
+    p
+}
+
 /// The front of a waistcoat: its hem comes to a point, and the dart is open there.
 pub fn vest() -> Piece {
     let nodes = vec![

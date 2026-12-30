@@ -16,6 +16,9 @@ const POINTED: f64 = FRAC_PI_3;
 /// A wedge is narrower, and its mouth no wider than this (cm).
 const WEDGE: f64 = 0.5 * FRAC_PI_3;
 const MOUTH: f64 = 12.0;
+/// The legs of a wedge differ by less than this part of its mouth: two lines of a draft that run along the edge from
+/// one point end on it one behind the other, and there is no cloth between them to be sewn away.
+const ALONG: f64 = 0.9;
 /// How far a tip may be from the end of a line that starts or ends at it (cm).
 const AT_END: f64 = 0.05;
 /// How many lines in a row a leg has at most.
@@ -176,7 +179,8 @@ fn made(net: &Net, outline: &Line, tip: usize, runs: [&Vec<(usize, CubicBez)>; 2
     let (a, b) = (a.get(..=on_edge(a)?)?, b.get(..=on_edge(b)?)?);
     let legs = [net.leg(tip, a), net.leg(tip, b)];
     let wide = legs.iter().filter_map(|l| l.nodes.last()).map(|n| n.p).reduce(|a, b| (a - b).to_point())?.to_vec2().hypot();
-    (angle <= WEDGE && wide > JOIN && wide < MOUTH).then_some(Dart { tip: p, other: None, legs })
+    let differ = legs.iter().map(crate::measure::length).reduce(|a, b| (a - b).abs())?;
+    (angle <= WEDGE && wide > JOIN && wide < MOUTH && differ < ALONG * wide).then_some(Dart { tip: p, other: None, legs })
 }
 
 /// The darts that are drawn on `piece` as lines, each once. A line down the middle of one is no leg.

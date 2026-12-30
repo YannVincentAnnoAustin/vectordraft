@@ -59,6 +59,7 @@ fn cases() -> Vec<Case> {
         case("sleeveless", "belly", &[], vec![belly(), back(), panel_of(&belly())], holes),
         case("sleeveless", "no_panel", &[], vec![vest(), vest_back()], vests),
         case("sleeveless", "no_panel_wide", &[("form", 1.0)], vec![shirt(), shirt_back()], &[&[(0, (21.5, 22.0))], &[(1, (23.6, 22.0))]]),
+        case("sleeveless", "slanted_back", &[], vec![jacket(), slanted_back(), panel_of(&jacket())], holes),
         case("noSidePanel", "start", &[], suit(), holes),
         case(
             "noSidePanel",
@@ -219,6 +220,35 @@ fn the_same_comes_out_mirrored_turned_and_drawn_backwards() {
             let off = now.iter().zip(plain.iter()).position(|(a, b)| (a - b).abs() > 2e-3);
             if now.len() != plain.len() || off.is_some() {
                 wrong.push(format!("{id} {way:?} {off:?}: {now:?} {plain:?}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The pieces of a draft have no grain yet: upside down or on their side they give the same, and aslant nearly that.
+#[test]
+fn without_a_grain_it_works_whichever_way_a_piece_lies() {
+    let mut wrong = vec![];
+    for c in cases() {
+        let clicks: Vec<&[Click]> = c.clicks.iter().map(Vec::as_slice).collect();
+        let mut plain: Option<Vec<f64>> = None;
+        for way in ways() {
+            let mut input = input(&c.pieces, &clicks, &[], way);
+            input.pieces.iter_mut().for_each(|p| p.up = None);
+            let sizes = work("tailored", c.kind, c.set, &input).map(|o| {
+                let changed = o.changes.iter().filter_map(|c| c.outline.as_ref());
+                changed.chain(o.parts.iter().map(|p| &p.outline)).map(|l| area(l).abs()).collect::<Vec<_>>()
+            });
+            let Ok(now) = sizes else {
+                wrong.push(format!("{} {} {way:?}: {sizes:?}", c.kind, c.name));
+                continue;
+            };
+            let plain = plain.get_or_insert_with(|| now.clone());
+            let turned = way.0.as_coeffs()[0].abs();
+            let most = if (0.01..0.99).contains(&turned) { 0.08 } else { 0.005 };
+            if now.len() != plain.len() || now.iter().zip(plain.iter()).any(|(a, b)| (a - b).abs() > most * b.max(100.0)) {
+                wrong.push(format!("{} {} {way:?}: {now:?} {plain:?}", c.kind, c.name));
             }
         }
     }
