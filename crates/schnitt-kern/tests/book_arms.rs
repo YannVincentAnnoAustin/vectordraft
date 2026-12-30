@@ -73,13 +73,14 @@ fn outlines(o: &Outcome) -> Vec<&Line> {
 }
 
 fn sound(key: &str, o: &Outcome) {
-    assert!(!outlines(o).is_empty(), "{key}");
+    assert!(!outlines(o).is_empty() || o.changes.iter().any(|c| !c.notches.is_empty()), "{key}");
     for l in outlines(o) {
         assert!(l.closed && !crosses_itself(l) && area(l) > 5.0, "{key}: {}", area(l));
     }
-    for c in &o.changes {
+    for c in o.changes.iter().filter(|c| c.outline.is_some()) {
         assert_eq!(c.segments.len(), c.outline.as_ref().unwrap().segments(), "{key}");
-        assert!(c.segments.iter().all(Option::is_some), "{key}");
+        // Beside its tab the front and the back get edges that are new.
+        assert!(key == "shoulderTab" || c.segments.iter().all(Option::is_some), "{key}");
     }
     for p in &o.parts {
         if let Some((_, from)) = &p.from {
@@ -98,7 +99,9 @@ fn work(k: &Kind, v: &Values, i: &Input) -> Outcome {
 /// Every function with the values it starts with, however the pieces lie, with notches and without.
 #[test]
 fn every_sleeve_comes_out_whole_whichever_way_the_pieces_lie() {
-    for k in &group().kinds {
+    // Functions that ask for other seams are tried where their pieces are.
+    let usual = |k: &&Kind| k.asks.iter().all(|a| a.label.starts_with("Cap of the sleeve") || a.label.starts_with("Armhole of the "));
+    for k in group().kinds.iter().filter(usual) {
         let arms = if k.key == "elbowDart" { arm_with_dart() } else { arm() };
         let mut first: Option<Vec<f64>> = None;
         for [f, b, a] in all_ways(&front()) {
@@ -135,7 +138,9 @@ fn reversed(a: &Marked, b: &Marked, by: Affine) -> bool {
 #[test]
 fn the_seams_of_a_laid_sleeve_are_told_and_agree() {
     let shoulders = laid::shoulders(&schnitt_kern::lay_on::Measures::default()).abs();
-    for k in group().kinds.iter().filter(|k| k.asks.len() == 3 && k.asks[2].label.starts_with("Cap") && k.asks[2].least == 1) {
+    // These two take a sleeve and both armholes, but lay nothing on.
+    let laid = |k: &&Kind| !["shoulderTab", "easeNotches"].contains(&k.key);
+    for k in group().kinds.iter().filter(|k| k.asks.len() == 3 && k.asks[2].label.starts_with("Cap") && k.asks[2].least == 1).filter(laid) {
         let made = work(k, &Values::default(), &input(k, &[front(), back(), arm()], true));
         for s in made.says.iter().filter(|s| s.label.contains("longer") || s.label.contains("difference")) {
             let upper = s.label.starts_with("Seam along the upper arm") || s.label.starts_with("Shoulder");

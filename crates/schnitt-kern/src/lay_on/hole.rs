@@ -20,6 +20,8 @@ pub struct Reshape {
     pub raise: f64,
     /// How much longer the shoulder gets; less than 0 shortens it.
     pub shoulder: f64,
+    /// What the side goes out at the hem; less than 0 takes it in. Between armhole and hem it moves by its share.
+    pub hem: f64,
 }
 
 /// The parts of an edge, one after the other. Of front and back: the shoulder from the neck, the armhole down
@@ -50,6 +52,13 @@ pub fn reshape([front, back]: [&Body; 2], sleeve: Option<&WholeSleeve>, r: &Resh
     let mut notes = vec![];
     let before = [Torso::of(front, &m, &mut notes)?, Torso::of(back, &m, &mut notes)?];
     let mut bodies = if r.deepen > 0.0 { deepened(before, &m)? } else { before };
+    if r.hem != 0.0 {
+        for b in &mut bodies {
+            let low = b.low.clone();
+            *b = b.deepen(0.0, 0.0, r.hem).ok_or(SleeveError::NoRoom)?;
+            b.low = low;
+        }
+    }
     for b in &mut bodies {
         let whole = long(&b.shoulder);
         if whole + r.shoulder < 1.0 {

@@ -9,7 +9,7 @@ use crate::book::{Ask, Change, Field, Kind, Look, Outcome, Pick, Unit, Work};
 use crate::measure::{directions, is_corner, length, seams};
 use crate::shape::{Line, inside};
 
-const CHAPTER: &str = "Marks on the Piece";
+pub const CHAPTER: &str = "Marks on the Piece";
 
 pub fn kinds() -> Vec<Kind> {
     vec![

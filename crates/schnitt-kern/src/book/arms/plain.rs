@@ -8,7 +8,7 @@ use super::walk::along;
 use super::{BACK, CAP, FRONT, found, fuller, notches, share, swapped};
 use crate::book::clicks::within;
 use crate::book::{Ask, Drawn, Field, Kind, Look, NO_ROOM, Outcome, Part, Pick, Unit, Work};
-use crate::cut::{Amount, divide_at};
+use crate::cut::divide_at;
 use crate::lay_on::run::{arrives, at, between, chain, close, curve, cut, end, far_along, long, pulled, pulled_at_start, solve, start, straight};
 use crate::shape::{Line, Node, backwards, bowed, crosses_itself, inside};
 use crate::split::meetings;
@@ -46,8 +46,8 @@ pub fn kinds() -> Vec<Kind> {
         one(
             "elbowDart",
             "Elbow Dart into the Sleeve Seam",
-            "The dart from the hem to the elbow is closed and opened in the back seam instead.",
-            vec![Field::cm("up", "Dart Above the Elbow", 0.0, -8.0, 8.0)],
+            "The dart from the hem to the elbow is closed and opened in the back seam instead, or its width goes into the hem.",
+            super::elbow::fields(),
         ),
         one(
             "twoPiece",
@@ -63,7 +63,13 @@ pub fn kinds() -> Vec<Kind> {
             "upperSeam",
             "Seam along the Upper Arm",
             "The sleeve is divided from the top to the hem, and the ease of the cap is taken out in the seam.",
-            vec![Field::cm("take", "Take Out at the Cap", 2.5, 0.0, 6.0), Field::cm("bow", "Seam Bends Out at the Upper Arm by", 0.4, 0.0, 2.0)],
+            vec![
+                Field::choice("fit", "How Much Is Taken Out", &[("take", "This Much"), ("ease", "As the Armholes Ask")]),
+                Field::cm("take", "Take Out at the Cap", 2.5, 0.0, 6.0).with("fit", 0),
+                Field::cm("ease", "Ease That Stays in the Cap", 1.5, 0.0, 6.0).with("fit", 1),
+                Field::cm("bow", "Seam Bends Out at the Upper Arm by", 0.4, 0.0, 2.0),
+                Field::cm("ahead", "Seam Ends Further Forward at the Hem by", 0.0, 0.0, 4.0),
+            ],
         ),
     ]);
     all.push(super::pad::kind());
@@ -92,10 +98,10 @@ pub fn run(w: &Work<'_>) -> Result<Outcome, String> {
     let mut out = match key {
         "trumpet" => trumpet(w, &mut arm)?,
         "capHeight" => cap_height(w, &mut arm)?,
-        "elbowDart" => elbow_dart(w, &mut arm)?,
+        "elbowDart" => super::elbow::run(w, &mut arm)?,
         super::pad::KEY => super::pad::run(w, &mut arm, around)?,
         "twoPiece" => two_piece(w, &arm)?,
-        _ => upper_seam(w, &arm)?,
+        _ => upper_seam(w, &arm, around)?,
     };
     // The parts of a divided sleeve say how long their caps are themselves.
     let cap = if out.parts.is_empty() { arm.cap_length() } else { out.says.iter().find(|s| s.label == CAPS).map_or(before, |s| s.value) };
@@ -221,20 +227,6 @@ fn open_part(line: &Line, from: usize, to: usize) -> Line {
     between(&Line { closed: true, ..line.clone() }, from, to)
 }
 
-fn elbow_dart(w: &Work<'_>, arm: &mut Arm) -> Result<Outcome, String> {
-    let i = dart_in(&arm.now.hem).ok_or("There is no elbow dart at the hem of this sleeve")?;
-    let tip = arm.now.hem.nodes.get(i).map(|n| n.p).ok_or(NO_ROOM)?;
-    let edge = &arm.now.back;
-    let level = far_along(edge, tip);
-    let to = at(edge, level - w.get("up")).ok_or(NO_ROOM)?;
-    let wide = arm.turn_dart(tip, to, Amount::Percent(100.0))?;
-    arm.new_hem(0.0);
-    let mut out = Outcome::default();
-    out.say("Dart in the seam", wide, Unit::Cm);
-    out.say("Hem", long(&arm.now.hem), Unit::Cm);
-    Ok(out)
-}
-
 /// The straight line from `a` to `b` bent `by` to the side of `to`.
 fn bent(a: Point, b: Point, by: f64, to: Vec2) -> Line {
     let v = b - a;
@@ -249,11 +241,11 @@ fn bent(a: Point, b: Point, by: f64, to: Vec2) -> Line {
 
 /// A seam that divides the sleeve: its edge on the part with the front and on the one with the back, each
 /// down from the cap, and what of the hem goes with each.
-struct Seam {
-    front: Line,
-    back: Line,
-    hem_front: Line,
-    hem_back: Line,
+pub struct Seam {
+    pub front: Line,
+    pub back: Line,
+    pub hem_front: Line,
+    pub hem_back: Line,
 }
 
 fn two_piece(w: &Work<'_>, arm: &Arm) -> Result<Outcome, String> {
@@ -284,10 +276,19 @@ fn two_piece(w: &Work<'_>, arm: &Arm) -> Result<Outcome, String> {
     divided(arm, &seam, &first, &last, ["Ärmel vorderes Teil", "Ärmel hinteres Teil"])
 }
 
-fn upper_seam(w: &Work<'_>, arm: &Arm) -> Result<Outcome, String> {
+fn upper_seam(w: &Work<'_>, arm: &Arm, armholes: Option<f64>) -> Result<Outcome, String> {
     let cap = &arm.now.cap;
     let top = along(cap, arm.top).ok_or(NO_ROOM)?;
-    let half = 0.5 * w.get("take");
+    let half = if w.count("fit") == 1 {
+        let hole = armholes.ok_or("Click both armholes too: the cap is made to fit them")?;
+        let much = long(cap) - hole - w.get("ease");
+        if much < 0.0 {
+            return Err("The cap has no more ease than that: nothing is left to take out".into());
+        }
+        0.5 * much
+    } else {
+        0.5 * w.get("take")
+    };
     let elbow = at(&arm.upper(), ELBOW * long(&arm.upper())).ok_or(NO_ROOM)?;
     // So far beside the top that both edges are equally long.
     let ends = |by: f64| Some((at(cap, top - half + by)?, at(cap, top + half + by)?));
@@ -296,8 +297,8 @@ fn upper_seam(w: &Work<'_>, arm: &Arm) -> Result<Outcome, String> {
     let (front, back) = ends(by).ok_or(NO_ROOM)?;
     let across = end(cap) - start(cap);
     let bow = w.get("bow");
-    let [hem_back, hem_front] = cut(&arm.now.hem, far_along(&arm.now.hem, arm.middle)).ok_or(NO_ROOM)?;
-    let low = straight(elbow, arm.middle);
+    let [hem_back, hem_front] = cut(&arm.now.hem, far_along(&arm.now.hem, arm.middle) + w.get("ahead")).ok_or(NO_ROOM)?;
+    let low = straight(elbow, end(&hem_back));
     let edge = |from: Point, to: Vec2| chain(&[&bent(from, elbow, bow, to), &low]);
     let seam = Seam { front: edge(front, across), back: edge(back, -across), hem_front, hem_back };
     let [first, _] = cut(cap, top - half + by).ok_or(NO_ROOM)?;
@@ -306,7 +307,7 @@ fn upper_seam(w: &Work<'_>, arm: &Arm) -> Result<Outcome, String> {
 }
 
 /// The two parts, the one with the front first.
-fn divided(arm: &Arm, seam: &Seam, cap_front: &Line, cap_back: &Line, names: [&str; 2]) -> Result<Outcome, String> {
+pub fn divided(arm: &Arm, seam: &Seam, cap_front: &Line, cap_back: &Line, names: [&str; 2]) -> Result<Outcome, String> {
     let front = close(&[cap_front, &seam.front, &seam.hem_front, &arm.now.front]);
     let back = close(&[cap_back, &arm.now.back, &seam.hem_back, &backwards(&seam.back)]);
     let edges = [&seam.front, &seam.back];

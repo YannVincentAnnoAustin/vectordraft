@@ -5,6 +5,7 @@ use kurbo::Point;
 
 use super::laid::sewn;
 use super::set_in::{Arm, dart_in};
+use super::top::Top;
 use super::walk::along;
 use crate::book::{Kind, NO_ROOM, Outcome, Unit, Work};
 use crate::cut::Amount;
@@ -14,6 +15,9 @@ use crate::spread::Opening;
 const LEFT_OUT: &str = "The elbow dart was left out: its width goes into the hem";
 const CLOSED: &str = "The elbow dart was closed: its width goes into the cap";
 const PART: &str = "Only a part of the elbow dart was needed for the cap: the rest of it is still at the hem";
+
+/// The two kinds that are gathered at the cap can be gathered at its top alone.
+const GATHER: &[(&str, &str)] = &[("all", "Along the Whole Cap"), ("top", "Only at the Top")];
 
 /// The kinds made here, with the cuts, the width at cap and hem, how far the cap goes up and the hem down.
 const KINDS: [(&str, &str, &str, [f64; 5]); 4] = [
@@ -30,19 +34,21 @@ const KINDS: [(&str, &str, &str, [f64; 5]); 4] = [
 
 pub fn kinds() -> Vec<Kind> {
     use crate::book::Field as F;
-    let one = |(key, label, about, [count, cap, hem, raise, drop]): (_, _, _, [f64; 5])| Kind {
-        key,
-        label,
-        chapter: super::plain::FULLER,
-        about,
-        asks: super::plain::asks(),
-        fields: vec![
-            F::cm("cap", "Widen the Cap by", cap, 0.0, 60.0),
-            F::cm("hem", "Widen the Hem by", hem, 0.0, 120.0),
-            F::count("cuts", "Number of Cuts", count, 1.0, 12.0),
-            F::cm("raise", "Raise the Cap by", raise, 0.0, 12.0),
-            F::cm("drop", "Lower the Hem in the Middle by", drop, 0.0, 8.0),
-        ],
+    let one = |(key, label, about, [count, cap, hem, raise, drop]): (_, _, _, [f64; 5])| {
+        let cuts = F::count("cuts", "Number of Cuts", count, 1.0, 12.0);
+        let mut fields = vec![F::cm("cap", "Widen the Cap by", cap, 0.0, 60.0), F::cm("hem", "Widen the Hem by", hem, 0.0, 120.0)];
+        if cap > 0.0 {
+            fields.extend([
+                F::choice("gather", "Gathers at the Cap", GATHER),
+                cuts.with("gather", 0),
+                F::count("cutsTop", "Number of Cuts at the Top", 3.0, 2.0, 8.0).with("gather", 1),
+                F::cm("apart", "Cuts Lie Apart by", 5.0, 1.0, 10.0).with("gather", 1),
+            ]);
+        } else {
+            fields.push(cuts);
+        }
+        fields.extend([F::cm("raise", "Raise the Cap by", raise, 0.0, 12.0), F::cm("drop", "Lower the Hem in the Middle by", drop, 0.0, 8.0)]);
+        Kind { key, label, chapter: super::plain::FULLER, about, asks: super::plain::asks(), fields }
     };
     KINDS.into_iter().map(one).collect()
 }
@@ -58,7 +64,12 @@ pub fn run(w: &Work<'_>, arm: &mut Arm, armholes: Option<f64>) -> Result<Outcome
     let before = (arm.cap_length(), sewn(&arm.now.hem));
     let mut open = cap;
     let mut turned = false;
-    if let Some(tip) = arm.dart().filter(|_| cap > 0.0) {
+    let top = if w.kind.field("gather").is_some() && w.count("gather") == 1 {
+        Some(Top::of(arm, w.count("cutsTop").max(2), w.get("apart"), [cap, hem])?)
+    } else {
+        None
+    };
+    if let Some(tip) = arm.dart().filter(|_| cap > 0.0 && top.is_none()) {
         let was = arm.across();
         let wide = arm.turn_dart(tip, arm.top, Amount::Cm(cap))?;
         arm.level(was);
@@ -67,7 +78,7 @@ pub fn run(w: &Work<'_>, arm: &mut Arm, armholes: Option<f64>) -> Result<Outcome
         turned = true;
         out.notes.push(if arm.dart().is_some() { PART } else { CLOSED });
     }
-    if dart_in(&arm.now.hem).is_some() && (hem > 0.0 || drop > 0.0) {
+    if dart_in(&arm.now.hem).is_some() && (hem > 0.0 || drop > 0.0 || top.is_some()) {
         Arm::fill(&mut arm.now.hem);
         out.notes.push(LEFT_OUT);
     }
@@ -75,11 +86,15 @@ pub fn run(w: &Work<'_>, arm: &mut Arm, armholes: Option<f64>) -> Result<Outcome
     if open < 0.01 {
         open = 0.0;
     }
-    if open > 0.0 || hem > 0.0 {
+    if let Some(top) = top.as_ref().filter(|_| open > 0.0 || hem > 0.0) {
+        arm.open(&top.cuts)?;
+    } else if open > 0.0 || hem > 0.0 {
         let lines = lines(arm, w.count("cuts").max(1), open, hem).ok_or(NO_ROOM)?;
         arm.open(&lines)?;
     }
-    if cap > 0.0 || raise > 0.0 {
+    if let Some(top) = &top {
+        top.drawn(arm, raise, None)?;
+    } else if cap > 0.0 || raise > 0.0 {
         arm.new_cap(raise)?;
     } else {
         arm.smooth_cap(before.0);
@@ -99,7 +114,15 @@ pub fn run(w: &Work<'_>, arm: &mut Arm, armholes: Option<f64>) -> Result<Outcome
     out.say("Hem", now.1, Unit::Cm);
     arm.seams_said(&mut out);
     let mut change = arm.change();
-    if cap > 0.0 {
+    if let Some(top) = &top {
+        let [from, to, shoulder] = top.on(arm).ok_or(NO_ROOM)?;
+        out.say("Gather between the new notches", to - from, Unit::Cm);
+        out.say("Gathered to", top.rest[1], Unit::Cm);
+        out.notes.push(
+            "Gather the cap only between the two new notches; beside them it is set in as it is. The notch between them meets the shoulder seam",
+        );
+        change.notches = [from, shoulder, to].into_iter().filter_map(|cm| at(&arm.now.cap, cm)).collect();
+    } else if cap > 0.0 {
         change.notches = marks(w, arm);
     }
     out.changes.push(change);

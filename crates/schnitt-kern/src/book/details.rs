@@ -10,6 +10,7 @@ mod fronts;
 mod hems;
 mod marks;
 mod pockets;
+mod press;
 mod slits;
 mod tabs;
 mod vent;
@@ -26,6 +27,7 @@ pub(super) fn group() -> Group {
         hems::kinds(),
         yoke::kinds(),
         marks::kinds(),
+        press::kinds(),
         fronts::kinds(),
     ];
     Group { key: "details", label: "Closures and Details", kinds: kinds.into_iter().flatten().collect(), run }
@@ -54,6 +56,7 @@ fn make(w: &Work<'_>) -> Result<Outcome, String> {
         "buttons" => marks::buttons(w),
         "drill" => marks::drills(w),
         "ease" => marks::ease(w),
+        press::KEY => press::run(w),
         "tab" => tabs::tab(w),
         "epaulette" => tabs::epaulette(w),
         "backBelt" => tabs::back_belt(w),

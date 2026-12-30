@@ -9,12 +9,14 @@ use crate::lay_on::{Reshape, reshape};
 use crate::shape::Line;
 
 pub const KEY: &str = "armhole";
+pub const CHAPTER: &str = "Armhole and Shoulder";
 
 pub fn kind() -> Kind {
     let mut fields = vec![
         Field::cm("deepen", "Lower the Armhole by", 3.0, 0.0, 9.0),
         Field::number("widen", "Widen the Side, Part of the Lowering", Unit::Percent, 33.0, 25.0, 50.0),
         Field::number("share", "Lower the Sleeve, Part of the Lowering", Unit::Percent, 50.0, 50.0, 67.0),
+        Field::cm("hem", "Widen the Side at the Hem by", 0.0, -3.0, 4.0),
         Field::cm("raise", "Raise the Shoulder by", 0.0, 0.0, 2.0),
         Field::cm("shoulder", "Make the Shoulder Longer by", 0.0, -4.0, 4.0),
         Field::cm("open", "Open the Sleeve at the Cap by", 0.0, 0.0, 6.0),
@@ -24,7 +26,7 @@ pub fn kind() -> Kind {
     Kind {
         key: KEY,
         label: "Lower or Widen the Armhole",
-        chapter: "Armhole and Shoulder",
+        chapter: CHAPTER,
         about: "Armhole and shoulder of front and back change together, and the sleeve is made to fit.",
         asks: vec![Ask::one(Pick::Seam, FRONT), Ask::one(Pick::Seam, BACK), Ask::maybe(Pick::Seam, CAP)],
         fields,
@@ -44,8 +46,15 @@ pub fn run(w: &Work<'_>) -> Result<Outcome, String> {
         a.loosen(open)?;
     }
     let share = |key| 0.01 * w.get(key);
-    let r = Reshape { deepen: w.get("deepen"), widen: share("widen"), share: share("share"), raise: w.get("raise"), shoulder: w.get("shoulder") };
-    let same = Reshape { deepen: 0.0, raise: 0.0, shoulder: 0.0, ..r };
+    let r = Reshape {
+        deepen: w.get("deepen"),
+        widen: share("widen"),
+        share: share("share"),
+        raise: w.get("raise"),
+        shoulder: w.get("shoulder"),
+        hem: w.get("hem"),
+    };
+    let same = Reshape { deepen: 0.0, raise: 0.0, shoulder: 0.0, hem: 0.0, ..r };
     let marks = arm.as_ref().map(Arm::whole);
     let of = |r: &Reshape| reshape([&at[0].body(), &at[1].body()], marks.as_ref(), r).map_err(|e| e.to_string());
     let ((old, _), (new, sleeve)) = (of(&same)?, of(&r)?);
