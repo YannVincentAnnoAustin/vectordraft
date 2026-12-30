@@ -12,7 +12,6 @@ use crate::book::shape::torso::{moved_on, restored};
 use crate::book::{Ask, Change, Field, Kind, NO_ROOM, Outcome, Pick, Taken, Unit, Work};
 use crate::bridge::stretched;
 use crate::lay_on::run::{arrives, between, chain, close, cut, end, leaves, long, right, start, straight};
-use crate::shape::Line;
 
 pub const KEY: &str = "shirtCollarFit";
 
@@ -40,24 +39,25 @@ pub fn kind() -> Kind {
     }
 }
 
-/// The neck point goes on by `cm` along the shoulder, the other end of the neck by `other`.
-fn neck_closer(f: &mut Form<'_>, cm: f64, other: Vec2) {
-    let shoulder = f.run(SHOULDER);
-    let by = -leaves(&shoulder) * cm;
-    let neck = shifted(&shifted(&f.run(NECK), other, false), by, true);
+/// The neck point moved by `by` and the shoulder, up to its dart if it has one, led there and `longer` by so much; the
+/// other end of the neck moved by `other`, and the centre with it.
+fn neck_moved(f: &mut Form<'_>, by: Vec2, longer: f64, other: Vec2) -> Res<()> {
+    let (old, rest) = f.shoulder_part(false)?;
+    let new = stretched(&shifted(&old, by, false), long(&old) + longer);
+    f.put(SHOULDER, rest.map_or_else(|| new.clone(), |r| chain(&[&new, &r])));
+    f.put(NECK, shifted(&shifted(&f.run(NECK), other, false), by, true));
     f.put(FRONT, shifted(&f.run(FRONT), other, true));
-    f.put(NECK, neck);
-    f.put(SHOULDER, stretched_at_start(&shoulder, by, long(&shoulder) + cm));
+    Ok(())
 }
 
-/// `line` with its start moved by `by`, `cm` long.
-fn stretched_at_start(line: &Line, by: Vec2, cm: f64) -> Line {
-    stretched(&shifted(line, by, false), cm)
+/// The neck point goes on by `cm` along the shoulder, the other end of the neck by `other`.
+fn neck_closer(f: &mut Form<'_>, cm: f64, other: Vec2) -> Res<()> {
+    neck_moved(f, -leaves(&f.run(SHOULDER)) * cm, cm, other)
 }
 
-/// The neck and the centre straight down, the shoulder as long as before up to its tip.
+/// The neck and the centre straight down, the shoulder as long as before.
 fn lowered(f: &mut Form<'_>, cm: f64) -> Res<()> {
-    let shoulder = f.run(SHOULDER);
+    let (shoulder, _) = f.shoulder_part(false)?;
     let (p, q) = (start(&shoulder), end(&shoulder));
     let far = p.distance(q);
     let high = p.y + cm - q.y;
@@ -65,11 +65,7 @@ fn lowered(f: &mut Form<'_>, cm: f64) -> Res<()> {
         return Err(NO_ROOM.into());
     }
     let to = Point::new(q.x - (far * far - high * high).sqrt(), p.y + cm);
-    let neck = shifted(&shifted(&f.run(NECK), down(cm), false), to - p, true);
-    f.put(FRONT, shifted(&f.run(FRONT), down(cm), true));
-    f.put(NECK, neck);
-    f.put(SHOULDER, stretched_at_start(&shoulder, to - p, long(&shoulder)));
-    Ok(())
+    neck_moved(f, to - p, 0.0, down(cm))
 }
 
 /// The piece with the edge `t`, its centre back, `cm` farther out: both edges beside it get exactly so much longer.
@@ -115,18 +111,14 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let (mut front, mut back) = (Form::body(w, 0)?, Form::body(w, 1)?);
     apart(&[&front, &back])?;
     with_shoulder(&back)?;
-    if w.count("fault") < 2 {
-        front.plain_shoulder()?;
-        back.plain_shoulder()?;
-    }
     let half = |f: &Form<'_>, b: &Form<'_>| f.long(NECK) + b.long(NECK);
     let was = half(&front, &back);
     match w.count("fault") {
         0 => lowered(&mut back, w.get("lower"))?,
         1 => {
             let cm = w.get("closer");
-            neck_closer(&mut front, cm, Vec2::ZERO);
-            neck_closer(&mut back, cm, down(-cm));
+            neck_closer(&mut front, cm, Vec2::ZERO)?;
+            neck_closer(&mut back, cm, down(-cm))?;
         }
         _ => {
             let by = down(PINNED * w.get("pinned"));

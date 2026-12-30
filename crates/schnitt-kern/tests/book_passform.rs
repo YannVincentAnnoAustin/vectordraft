@@ -453,12 +453,8 @@ fn figure_side(c: &Case) -> f64 {
 #[test]
 fn a_dart_in_the_shoulder_is_named_or_kept() {
     let mut c = of("posture").find(|(c, _)| c.set == [("stands", 0.0), ("garment", 1.0)]).unwrap().0;
-    let nodes = &mut c.pieces[1].outline.nodes;
-    let (a, b) = (nodes[1].p, nodes[2].p);
-    nodes[1] = Node { h_out: a, ..nodes[1] };
-    let mouth = [0.45, 0.55].map(|t| Node::corner(a.lerp(b, t)));
-    let tip = Node::corner(a.lerp(b, 0.5) + Vec2::new(0.0, 8.0));
-    nodes.splice(2..2, [mouth[0], tip, mouth[1]]);
+    let long = seams(old(&c, 1))[1].length;
+    c.pieces[1] = with_dart(c.pieces[1].clone(), 1);
     c.clicks[1][0].1 = 5;
     let try_it = |c: &Case| {
         let (g, values) = values(c);
@@ -467,5 +463,40 @@ fn a_dart_in_the_shoulder_is_named_or_kept() {
     assert!(try_it(&c).is_err_and(|e| e.contains("dart in the shoulder")));
     c.set = vec![("stands", 2.0), ("garment", 1.0)];
     let o = try_it(&c).unwrap();
-    near(say(&o, "Shoulder of the back"), 0.9 * a.distance(b));
+    near(say(&o, "Shoulder of the back"), 0.9 * long);
+}
+
+/// Beside a dart in the shoulder only the stretch next to the armhole or the neck is drawn anew: the dart stays closed
+/// as it was, and the shoulder as long.
+#[test]
+fn a_shoulder_moves_beside_its_dart() {
+    for (kind, set) in [
+        ("shoulderHeight", vec![]),
+        ("shoulderHeight", vec![("shoulders", 1.0)]),
+        ("shirtCollarFit", vec![]),
+        ("shirtCollarFit", vec![("fault", 1.0)]),
+    ] {
+        let front = with_dart(shirt_front(), 1);
+        let c = Case { kind, set, pieces: vec![front, bodies_back()], clicks: vec![vec![(0, 5)], vec![(1, 2)]] };
+        let o = plain(&c);
+        let (was, now) = (open_darts(old(&c, 0)), open_darts(new(&o, 0)));
+        assert_eq!(now.len(), 1);
+        near(was[0].mouth(), now[0].mouth());
+        assert!(was[0].tip.distance(now[0].tip) < 1e-6);
+        near(
+            say(&o, "Shoulder of the front") - say(&o, "Shoulder of the back"),
+            0.9 * seams(&shirt_front().outline)[1].length - seams(old(&c, 1))[1].length,
+        );
+    }
+}
+
+/// `p` with a dart open in the middle of its straight edge from point `at` on.
+fn with_dart(mut p: Piece, at: usize) -> Piece {
+    let nodes = &mut p.outline.nodes;
+    let (a, b) = (nodes[at].p, nodes[at + 1].p);
+    nodes[at].h_out = a;
+    let mouth = [0.45, 0.55].map(|t| Node::corner(a.lerp(b, t)));
+    let tip = Node::corner(a.lerp(b, 0.5) + Vec2::new(0.0, 8.0));
+    nodes.splice(at + 1..at + 1, [mouth[0], tip, mouth[1]]);
+    p
 }

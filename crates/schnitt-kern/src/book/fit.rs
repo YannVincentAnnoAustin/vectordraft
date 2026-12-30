@@ -6,6 +6,7 @@ use crate::shape::crosses_itself;
 mod body;
 mod common;
 mod form;
+mod hem;
 mod legs;
 mod shirt;
 

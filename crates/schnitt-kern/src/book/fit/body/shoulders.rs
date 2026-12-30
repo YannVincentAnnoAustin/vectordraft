@@ -33,24 +33,21 @@ pub fn kind() -> Kind {
     }
 }
 
-/// How the outer end of the shoulder moves when it goes down by `cm` and the shoulder stays as long as it is.
-fn tip_moves(f: &Form<'_>, cm: f64) -> Res<Vec2> {
-    let (p, q) = (f.begin(SHOULDER), f.finish(SHOULDER));
+/// The shoulder, from its dart on if it has one, with its outer end lower by `cm` and as long as before; and how that
+/// end moved.
+fn shoulder(f: &mut Form<'_>, cm: f64) -> Res<Vec2> {
+    let (old, rest) = f.shoulder_part(true)?;
+    let (p, q) = (start(&old), end(&old));
     let far = p.distance(q);
     let low = q.y + cm - p.y;
     if low.abs() > 0.8 * far || low < -1.0 {
         return Err("The shoulder can't get so much higher or lower".into());
     }
-    Ok(Point::new(p.x + (far * far - low * low).sqrt(), q.y + cm) - q)
-}
-
-/// The shoulder with its outer end moved by `by`, as long as before.
-fn shoulder(f: &mut Form<'_>, by: Vec2) -> Vec2 {
-    let old = f.run(SHOULDER);
-    let new = stretched(&shifted(&old, by, true), long(&old));
-    let by = end(&new) - end(&old);
-    f.put(SHOULDER, new);
-    by
+    let to = Point::new(p.x + (far * far - low * low).sqrt(), q.y + cm);
+    let new = stretched(&shifted(&old, to - q, true), long(&old));
+    let by = end(&new) - q;
+    f.put(SHOULDER, rest.map_or_else(|| new.clone(), |r| chain(&[&r, &new])));
+    Ok(by)
 }
 
 /// A seam that runs down from the armhole, its upper end moved by `by` and led there from the waist on, `long` as asked.
@@ -89,15 +86,12 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     if back.long(SIDEWAY) < 8.0 || yoke.as_ref().is_some_and(|y| below_yoke(y) || y.long(SIDEWAY) + y.long(HOLE) > 20.0) {
         return Err("Click the armhole of the back first and then that of the yoke".into());
     }
-    front.plain_shoulder()?;
-    yoke.as_ref().unwrap_or(&back).plain_shoulder()?;
     let cm = if w.count("shoulders") == 0 { -w.get("higher") } else { w.get("higher") };
     let by = down(cm);
     let was = [side(&front), side(&back)];
     let old = [front.long(SIDEWAY), back.long(SIDEWAY)];
 
-    let tip = tip_moves(&front, cm)?;
-    let tip = shoulder(&mut front, tip);
+    let tip = shoulder(&mut front, cm)?;
     front.put(HOLE, shifted(&shifted(&front.run(HOLE), tip, false), by, true));
     let waist = front.waist(SIDEWAY, front.finish(HOLE).y);
     let seam = from_waist(&front.run(SIDEWAY), waist, by, None)?;
@@ -106,8 +100,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
 
     let top = match &mut yoke {
         Some(y) => {
-            let tip = tip_moves(y, cm)?;
-            let tip = shoulder(y, tip);
+            let tip = shoulder(y, cm)?;
             // Higher shoulders come off the lower edge of the yoke and are added to the back; lower ones come off the shoulder alone.
             let edge = if cm < 0.0 { by } else { Vec2::ZERO };
             if y.long(FRONT) < edge.y.abs() + 2.0 || y.long(HOLE) < cm.abs() + 1.0 {
@@ -124,10 +117,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
             back.put(NECK, shifted(&neck, edge, true));
             edge
         }
-        None => {
-            let tip = tip_moves(&back, cm)?;
-            shoulder(&mut back, tip)
-        }
+        None => shoulder(&mut back, cm)?,
     };
     back.put(HOLE, shifted(&shifted(&back.run(HOLE), top, false), by, true));
 
@@ -154,7 +144,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let mut all = vec![&front, &back];
     all.extend(&panel);
     all.extend(&yoke);
-    tell_pair(&mut out, ["Shoulder of the front", "Shoulder of the back"], [front.long(SHOULDER), yoke.as_ref().unwrap_or(&back).long(SHOULDER)]);
+    tell_pair(&mut out, ["Shoulder of the front", "Shoulder of the back"], [front.bare(SHOULDER), yoke.as_ref().unwrap_or(&back).bare(SHOULDER)]);
     out.say("Side seam before", was[0], Unit::Cm);
     match &panel {
         Some(p) => {

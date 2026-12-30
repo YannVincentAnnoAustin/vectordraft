@@ -4,9 +4,10 @@ use kurbo::{Affine, Point, Vec2};
 
 use super::super::common::{CAPS, FRONT_HOLE, PANEL, apart, below_yoke, down, holes, side, tell_holes, tell_pair, to_length, with_shoulder};
 use super::super::form::{
-    BACK_SEAM, CURVED, FRONT, FRONT_SEAM, Form, HEM, HOLE, LOWER, Moves, NECK, Open, SHOULDER, SIDEWAY, across, all_across, eased_to, halves,
-    hem_moved, level, open_in, shifted, tilt,
+    BACK_SEAM, CURVED, FRONT, FRONT_SEAM, Form, HEM, HOLE, LOWER, Moves, NECK, Open, SHOULDER, SIDEWAY, across, all_across, eased_to, halves, level,
+    shifted, tilt,
 };
+use super::super::hem::{hem_moved, open_in};
 use super::POSTURE;
 use crate::book::arms::fitting::read::{bent, noded, soft};
 use crate::book::darts::shared::{Res, middle};

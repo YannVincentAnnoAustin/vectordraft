@@ -3,7 +3,8 @@
 use kurbo::{Affine, Vec2};
 
 use super::super::common::{BACK_HOLE, CAPS, FRONT_HOLE, apart, below_yoke, holes, side, tell_holes, tell_pair};
-use super::super::form::{Form, HEM, HOLE, SIDEWAY, hem_moved, open_in, wide};
+use super::super::form::{Form, HEM, HOLE, SIDEWAY, wide};
+use super::super::hem::{hem_moved, open_in};
 use super::SHIRTS;
 use crate::book::arms::fitting::read::{bent, noded, soft};
 use crate::book::darts::shared::Res;
