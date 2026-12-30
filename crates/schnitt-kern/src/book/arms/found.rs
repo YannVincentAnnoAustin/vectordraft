@@ -16,6 +16,7 @@ const NO_CAP: &str = "Click the cap of the sleeve: the curve that is sewn into t
 const ODD: &str = "The sleeve needs a cap, a hem and a seam on either side of them";
 const WHOLE: &str = "Use half of this piece, from the centre to the side seam";
 const STUCK: &str = "A dart lies in the armhole or in the shoulder: move it to the waist or to the side first";
+const UPPER: &str = "This is the upper part of a sleeve with two seams: use a sleeve in one piece, for example from a blouse";
 const HALVES: &str = "Click the caps of both halves of the sleeve";
 
 /// The book sets the notch about here on the armhole, as a part of its length from the underarm.
@@ -91,15 +92,25 @@ fn around(e: &Edge, seam: usize) -> Result<Around, String> {
         return Err(NO_ARMHOLE.into());
     }
     let two = |after: bool| e.whole(armhole.beside(after), CURVE);
+    // The next edge, past a dart with uneven legs, as the pocket of a tailored jacket has one in the side.
+    let next = |s: Stretch, after: bool| {
+        let past = |s: Stretch| {
+            let step = |i: usize| if after { (i + 1) % n } else { (i + n - 1) % n };
+            std::iter::successors(Some(s.beside(after)), |i| Some(step(*i))).take(n).find(|i| !e.at.is_leg(*i)).unwrap_or(s.beside(after))
+        };
+        let far = past(s);
+        let on = e.whole(far, SIDE);
+        if far != s.beside(after) && way(&e.run(s)).dot(way(&e.run(on))) > 0.9 { past(on) } else { far }
+    };
     // The side and the hem are longer than the shoulder and the neckline.
     let reach = |after: bool| {
         let near = two(after);
-        e.long(near) + e.long(e.whole(near.beside(after), CURVE))
+        e.long(near) + e.long(e.whole(next(near, after), CURVE))
     };
     let after = reach(true) > reach(false);
     let side = e.whole(armhole.beside(after), SIDE);
     let shoulder = e.whole(armhole.beside(!after), CURVE);
-    let (hem, neck) = (e.whole(side.beside(after), CURVE), e.whole(shoulder.beside(!after), CURVE));
+    let (hem, neck) = (e.whole(next(side, after), CURVE), e.whole(next(shoulder, !after), CURVE));
     let centre = e.whole(neck.beside(!after), CURVE);
     // From a neckline the same way leads to the armhole, which is longer.
     if e.long(armhole) < 14.0 && e.long(neck) > 1.2 * e.long(armhole) {
@@ -353,6 +364,11 @@ fn whole(taken: &Taken, given: &Given) -> Result<([HalfAt; 2], Option<Point>), S
     }
     if bulge(&run, outline) < 1.0 {
         return Err(NO_CAP.into());
+    }
+    // The upper part of a sleeve with two seams reaches much farther down at its back than at its front.
+    let down = (way(&ends[0]) + way(&ends[1])).normalize();
+    if ((b - a).normalize().dot(down)).abs() > 0.25 {
+        return Err(UPPER.into());
     }
     let hem = [end(&ends[0]), end(&ends[1])];
     let v = b - a;

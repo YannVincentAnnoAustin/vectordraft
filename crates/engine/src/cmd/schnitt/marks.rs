@@ -1,12 +1,12 @@
 //! Notches and grain lines in the document. A notch is a path in the piece's group whose first point
 //! is on the seam line; it is drawn anew when the allowance changes.
 
-use craft_geom::{PathData, Point, Vec2};
+use craft_geom::{Affine, PathData, Point, Vec2};
 use schnitt_kern::marks::Arrow;
 use schnitt_kern::{Line, marks};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Document, NodeId};
-use vectorcraft_tools::schnitt::bridge::{self, MARK, subpath_of, to_cm};
+use vectorcraft_doc::{Document, NodeId, Scaling};
+use vectorcraft_tools::schnitt::bridge::{self, MARK, PT_PER_CM, subpath_of, to_cm};
 
 use super::super::{CommandSpec, bad, cmd, has_doc, id_param, str_param};
 use super::{add_line, piece, point, set_geometry};
@@ -124,6 +124,48 @@ pub(super) fn add_grain(d: &mut Document, id: NodeId, outline: &Line, at: Point,
 
 pub(super) fn line_of(d: &Document, id: NodeId) -> Option<Line> {
     bridge::first_line(d.node(id)?)
+}
+
+/// The mark `id` of a piece whose outline becomes `new`, after it moved by `by`: a notch that its seam left behind
+/// goes along with the seam, or away when that part of the seam is gone; a grain line that reaches out of the piece
+/// is drawn anew within it.
+pub(super) fn keep_on(d: &mut Document, id: NodeId, (old, new): (&Line, &Line), segments: &[Option<usize>], by: Affine) -> Result<()> {
+    const ON: f64 = 0.05;
+    let Some((line, n)) = line_of(d, id).zip(d.node(id)) else { return Ok(()) };
+    let (notch, grain) = (bridge::is_notch(n), bridge::is_grain(n));
+    if notch && let Some(at) = line.nodes.first().map(|n| n.p) {
+        if new.nearest(at).is_some_and(|n| n.distance < ON) {
+            return Ok(());
+        }
+        match marks::follow(old, new, segments, by.inverse() * at) {
+            Some(to) => {
+                if let Some(n) = d.node_mut(id) {
+                    n.transform(Affine::translate((to - at) * PT_PER_CM), Scaling::default());
+                }
+            }
+            None => {
+                d.remove(id)?;
+            }
+        }
+    } else if grain && let Some((a, b)) = line.nodes.get(1).zip(line.nodes.get(4)).map(|(a, b)| (a.p, b.p)) {
+        let path = new.to_path();
+        let on = |p: Point| schnitt_kern::shape::inside(&path, p) || new.nearest(p).is_some_and(|n| n.distance < ON);
+        if on(a) && on(b) {
+            return Ok(());
+        }
+        let ends = [on(a), on(b)];
+        let within = if ends[0] == ends[1] {
+            a.midpoint(b)
+        } else if ends[0] {
+            a.lerp(b, 0.1)
+        } else {
+            b.lerp(a, 0.1)
+        };
+        if let Some(line) = marks::grain(new, schnitt_kern::shape::roomy(new, within), b - a) {
+            set_geometry(d, id, PathData::single(subpath_of(&line)))?;
+        }
+    }
+    Ok(())
 }
 
 /// Draw the notches of the piece with outline `id` anew, from where they are on its seam line to its

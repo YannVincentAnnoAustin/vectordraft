@@ -153,6 +153,11 @@ impl Room {
         self.free(skin, ways).or_else(|| ways.first().map(|w| w.0)).unwrap_or_default()
     }
 
+    /// Is there a free place for `skin` on one of `ways`?
+    pub(super) fn fits(&self, skin: &Line, ways: &[(Vec2, Vec2)]) -> bool {
+        self.free(skin, ways).is_some()
+    }
+
     /// As [`Self::place`], or nothing when no place is free.
     fn free(&self, skin: &Line, ways: &[(Vec2, Vec2)]) -> Option<Vec2> {
         let own = Taken::of(skin);

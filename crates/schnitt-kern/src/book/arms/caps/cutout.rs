@@ -74,12 +74,14 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
             return Err("The sleeve must be a piece of its own".into());
         }
         let b = found::body(t, given, i, None, 0)?;
-        if !b.shifts.is_empty() {
-            return Err("A dart lies in the armhole, the shoulder or the neck: move it to the waist or to the side first".into());
-        }
         let hole = given.piece.outline.clone();
         let e = crate::book::arms::walk::Edge::of(&hole);
-        let run = crate::book::arms::walk::from_end(e.run(e.whole(t.seam, crate::book::arms::walk::CURVE)), b.underarm);
+        let whole = e.whole(t.seam, crate::book::arms::walk::CURVE);
+        // One in the shoulder or the neck is not in the way of the mark.
+        if !e.darts(whole).is_empty() {
+            return Err("A dart lies in the armhole: move it to the waist or to the side first".into());
+        }
+        let run = crate::book::arms::walk::from_end(e.run(whole), b.back(b.underarm));
         let mark = b.armhole + share * (b.low - b.armhole);
         out.say(label, mark - b.low, Unit::Cm);
         out.changes.push(Change { piece: t.piece, notches: vec![on(&run, mark)?], ..Change::default() });

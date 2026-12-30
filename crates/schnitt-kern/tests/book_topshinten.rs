@@ -266,6 +266,21 @@ fn diamond_pleats_meet_at_the_seams() {
     }
 }
 
+/// Below a small yoke a long rest of the armhole is left, and of a short sleeve the seam under the arm is the shortest one:
+/// the pleats run towards the side seam all the same, and end in the armhole where it lies in between.
+#[test]
+fn diamond_pleats_find_the_side_seam_and_the_top_of_a_short_sleeve() {
+    let mut c = cases().into_iter().find(|c| c.kind == "diamondPleats").unwrap();
+    c.pieces[1].outline.nodes[2] = Node::new((28.0, 19.0), (17.0, 18.0), (28.0, 19.0));
+    let sleeve = &mut c.pieces[2].outline.nodes;
+    (sleeve[1], sleeve[2], sleeve[3]) = (Node::corner((16.0, 24.0)), Node::corner((2.0, 23.5)), Node::corner((0.0, 18.0)));
+    c.set = &[("downArm", 1.0)];
+    c.clicks[2] = vec![(2, Point::new(16.0, 12.0))];
+    let o = plain(&c);
+    near(say(&o, "Lower edge of the front yoke"), say(&o, "Upper edges of front and sleeve"));
+    assert!(o.notes.iter().any(|n| n.contains("end in the armhole")));
+}
+
 /// Every pattern lies wholly on its cloth, which is as much larger than the field as was asked for.
 #[test]
 fn a_smocking_pattern_fits_its_cloth() {

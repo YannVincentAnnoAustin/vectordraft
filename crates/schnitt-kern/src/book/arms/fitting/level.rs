@@ -28,7 +28,7 @@ fn inwards(seam: &Line, across: Vec2) -> f64 {
 }
 
 pub fn run(w: &Work<'_>) -> Res<Outcome> {
-    let mut arm = any(w, 0)?;
+    let mut arm = any(w, 0)?.in_one()?;
     let up = w.taken(0).and_then(|(_, g)| g.up).filter(|v| v.hypot() > 1e-6).map_or_else(|| arm.up(), Vec2::normalize);
     let up = if up.dot(arm.up()) < 0.0 { -up } else { up };
     // From the front to the back.
@@ -46,6 +46,9 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     out.say("Both seams come in by", half, Unit::Cm);
     out.say("Hem before", super::super::laid::sewn(&arm.now.hem), Unit::Cm);
     let length = long(&arm.now.back);
+    if (a - b).abs() < 0.05 && (length - long(&front)).abs() < 0.05 {
+        out.notes.push("Both seams were even already: only the hem is new, square to them");
+    }
     let back = seam_to(&arm.now.back, -across * (half - b), up, length)?;
     let front = seam_to(&front, across * (half - a), up, length)?;
     let (p, q): (Point, Point) = (end(&back), end(&front));

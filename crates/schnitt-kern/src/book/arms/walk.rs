@@ -54,9 +54,14 @@ impl<'a> Edge<'a> {
 
     /// The seam `i` with all that goes on from it with bends of less than `most` degrees, across darts too.
     pub fn whole(&self, i: usize, most: f64) -> Stretch {
+        self.towards(i, most, &[true, false])
+    }
+
+    /// The same, but only on after the seam (true) or before it (false).
+    pub fn towards(&self, i: usize, most: f64, ways: &[bool]) -> Stretch {
         let n = self.at.all.len().max(1);
         let mut s = Stretch { first: i, last: i, n };
-        for after in [true, false] {
+        for after in ways.iter().copied() {
             loop {
                 let end = if after { s.last } else { s.first };
                 let next = s.beside(after);

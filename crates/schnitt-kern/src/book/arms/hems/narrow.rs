@@ -71,7 +71,11 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     out.say("Hem", long(&hem), Unit::Cm);
     out.say("Hem without the fold", long(&hem) - free, Unit::Cm);
     out.say("Edge of the cuff", sewn, Unit::Cm);
-    out.say("Each sleeve seam swings out at the hem by", out_by, Unit::Cm);
+    out.say(
+        if out_by < 0.0 { "Each sleeve seam comes in at the hem by" } else { "Each sleeve seam swings out at the hem by" },
+        out_by.abs(),
+        Unit::Cm,
+    );
     arm.seams_said(&mut out);
     out.notes.push("Sew the cuff on from one notch round to the other; the hem between them is only neatened");
     Ok(out)

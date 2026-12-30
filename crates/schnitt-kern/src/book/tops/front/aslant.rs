@@ -18,6 +18,8 @@ use crate::shape::backwards;
 /// The pleats end at the other side this far above the hem, or this far up the armhole (cm).
 const ENDS: [f64; 2] = [11.0, 2.0];
 
+const OFF: &str = "The pleats run off the piece at the waist: set the seam at the side higher, or cut the front at the waist first";
+
 pub fn run(w: &Work<'_>, b: &Bust<'_>) -> Res<Outcome> {
     let o = worn(b)?;
     let side = up_side(&o, w.get("side"))?;
@@ -99,7 +101,7 @@ pub fn run(w: &Work<'_>, b: &Bust<'_>) -> Res<Outcome> {
         pleats.push(Pleat::new(from, to, Kind::OneWay { under }, [w.get("deep"), 0.0]));
     }
     if !pleats.is_empty() {
-        on_part(&mut whole_front, &pleats, hold)?;
+        on_part(&mut whole_front, &pleats, hold).map_err(|_| OFF)?;
     }
     let mut out = Outcome::default();
     out.say(GATHER_TO, n2 - n1, Unit::Cm);

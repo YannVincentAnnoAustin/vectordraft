@@ -6,11 +6,11 @@ use super::CHAPTER;
 use crate::book::arms::fitting::read::{Res, at_seams, finished, piece_of, whole};
 use crate::book::arms::plain::{Seam, divided};
 use crate::book::arms::top::Top;
+use crate::book::arms::walk::{CURVE, Edge};
 use crate::book::arms::{CAP, swapped};
 use crate::book::details::draw::{button, fold, hole, rect};
 use crate::book::{Ask, Field, Kind, NO_ROOM, Outcome, Part, Pick, Unit, Work};
 use crate::lay_on::run::{at, cut, end, far_along, hit, long, start, straight};
-use crate::measure::{seam_line, seams};
 use crate::shape::{Line, Node};
 
 pub const KEY: &str = "strapPuff";
@@ -89,7 +89,11 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         out.say(label, much, Unit::Cm);
         out.parts.push(part);
     }
-    let shoulder = w.taken(1).and_then(|(t, g)| Some(long(&seam_line(&g.piece.outline, seams(&g.piece.outline).get(t.seam)?))));
+    let shoulder = w.taken(1).map(|(t, g)| {
+        // On both sides of a dart in the shoulder.
+        let e = Edge::of(&g.piece.outline);
+        e.long(e.whole(t.seam, CURVE))
+    });
     if shoulder.is_none() {
         out.notes.push("Click the shoulder seam of the front too, and the strap reaches just to the neck");
     }

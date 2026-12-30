@@ -116,3 +116,18 @@ fn a_place_is_as_far_along_its_edge_as_measured() {
         }
     }
 }
+
+/// Of a seam that gets longer at one end, a notch keeps its distance from the other end; where the seam is gone, so is the
+/// notch.
+#[test]
+fn a_notch_goes_along_with_its_seam() {
+    let square = |low: f64, wide: f64| Line::polygon([(0.0, 0.0), (20.0, 0.0), (wide, low), (0.0, low)].map(Point::from));
+    let old = square(30.0, 20.0);
+    let same = [Some(0), Some(1), Some(2), Some(3)];
+    let new = square(30.0, 26.0);
+    let at = marks::follow(&old, &new, &same, Point::new(20.0, 10.0)).unwrap();
+    assert!((at.distance(Point::new(20.0, 0.0)) - 10.0).abs() < 1e-3 && new.nearest(at).unwrap().distance < 1e-6 && at.x > 21.0, "{at:?}");
+    let shorter = square(8.0, 20.0);
+    assert_eq!(marks::follow(&old, &shorter, &same, Point::new(20.0, 10.0)), None);
+    assert_eq!(marks::follow(&old, &new, &[Some(0), None, Some(2), Some(3)], Point::new(20.0, 10.0)), None);
+}

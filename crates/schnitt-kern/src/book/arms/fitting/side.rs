@@ -48,22 +48,26 @@ struct Body {
     old: [Line; 4],
     /// How far the notch is from the seam.
     low: f64,
+    /// A dart with uneven legs, as for a pocket, ends the seam above the hem.
+    pocket: bool,
 }
 
 fn front(w: &Work<'_>) -> Res<Body> {
     let (t, given) = w.taken(0).ok_or(NO_ROOM)?;
     let b = found::body(t, given, 0, None, 0)?;
-    if !b.shifts.is_empty() {
-        return Err("A dart lies in the armhole, the shoulder or the neck of the front: move it first".into());
-    }
     let line = &given.piece.outline;
     let e = Edge::of(line);
     let armhole = e.whole(t.seam, CURVE);
-    let after = start(&e.run(e.whole(armhole.beside(true), SIDE))).distance(b.underarm) < 0.01;
+    if !e.darts(armhole).is_empty() {
+        return Err("A dart lies in the armhole of the front: move it to the shoulder or to the side first".into());
+    }
+    let underarm = b.back(b.underarm);
+    let after = start(&e.run(e.whole(armhole.beside(true), SIDE))).distance(underarm) < 0.01;
     let side = e.whole(armhole.beside(after), SIDE);
     let hem = e.whole(side.beside(after), CURVE);
-    let hole = from_end(e.run(armhole), b.underarm);
-    let side = from_end(e.run(side), b.underarm);
+    let pocket = e.at.is_leg(hem.first);
+    let hole = from_end(e.run(armhole), underarm);
+    let side = from_end(e.run(side), underarm);
     let hem = from_end(e.run(hem), end(&side));
     // What is left runs from the shoulder round to the other end of the hem.
     let node = |p: Point| line.nodes.iter().enumerate().min_by(|a, b| a.1.p.distance(p).total_cmp(&b.1.p.distance(p))).map(|(i, _)| i);
@@ -71,7 +75,7 @@ fn front(w: &Work<'_>) -> Res<Body> {
     let rest = if after { backwards(&crate::lay_on::run::between(line, k, i)) } else { crate::lay_on::run::between(line, i, k) };
     let inner = given.piece.inner.iter().enumerate().map(|(from, l)| Inner { line: l.clone(), from, divided: false }).collect();
     let old = [&hole, &rest, &hem, &side].map(Clone::clone);
-    Ok(Body { number: t.piece, was: line.clone(), inner, hole, rest, hem, side, old, low: b.low })
+    Ok(Body { number: t.piece, was: line.clone(), inner, hole, rest, hem, side, old, low: b.low, pocket })
 }
 
 /// The place `d` cm down the seam from its top, as a way from there.
@@ -135,6 +139,9 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     panel.now.cap = bent(&cap, |u| turning(u) * depth(u));
     let shorter = |l: &Line| cut(l, at_seam).map(|[_, l]| l).ok_or(NO_ROOM);
     let slim = w.get("slim");
+    if front.pocket && slim > 0.0 {
+        return Err("A pocket is cut into this seam of the front: leave out what is taken off at the hem".into());
+    }
     let body_up = -way(&side);
     let in_front = into(&side, end(&front.hem));
     [front.side, front.hem] = slimmer(&shorter(&side)?, &front.hem, in_front, slim, body_up)?;
@@ -144,7 +151,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let after = long(&front.hole) + panel.cap_length();
     out.say("Armhole, front and side panel, before", before, Unit::Cm);
     out.say("Armhole, front and side panel", after, Unit::Cm);
-    out.say("Seam of the front to the side panel", long(&front.side), Unit::Cm);
+    out.say(if front.pocket { "Seam of the front down to the pocket" } else { "Seam of the front to the side panel" }, long(&front.side), Unit::Cm);
     out.say("The same seam on the side panel", long(&seam), Unit::Cm);
     out.changes.push(front.change()?);
     out.changes.push(finished(&mut panel)?);
@@ -170,7 +177,13 @@ fn open(arm: &mut Arm, low: f64, [top, hem]: [f64; 2]) -> Res<()> {
     }
     let from = on(&arm.now.cap, low)?;
     let to = hit(&arm.now.hem, from, -arm.up()).and_then(|cm| at(&arm.now.hem, cm));
-    let to = to.or_else(|| at(&arm.now.hem, 0.5 * long(&arm.now.hem))).ok_or(NO_ROOM)?;
+    // Where a seam comes in below the armhole, straight down leaves the piece: the cut then leans to the middle of the hem.
+    let area = arm.now.outline().to_path();
+    let whole = long(&arm.now.hem);
+    let ways = to.into_iter().chain([0.75, 0.5, 0.25].into_iter().filter_map(|part| at(&arm.now.hem, part * whole)));
+    let clear = |to: &Point| (1..40).all(|k| crate::shape::inside(&area, from.lerp(*to, f64::from(k) / 40.0)));
+    let near = |p: &Point| (*p - from).normalize().dot(arm.up());
+    let to = ways.filter(clear).min_by(|p, q| near(p).total_cmp(&near(q))).ok_or(NO_ROOM)?;
     arm.open(&[Opening { start: from, end: to, at_start: top, at_end: hem }])
 }
 

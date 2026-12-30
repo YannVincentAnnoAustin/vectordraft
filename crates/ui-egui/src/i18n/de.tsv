@@ -12103,6 +12103,7 @@ file-filter	Applications	Anwendungen
 @msg	Click the cap of the sleeve: the curve that is sewn into the armhole	Klicke die Armkugel an: den Bogen, der ins Armloch genäht wird
 @msg	The sleeve needs a cap, a hem and a seam on either side of them	Der Ärmel braucht eine Kugel, einen Saum und an beiden Seiten eine Naht
 @msg	Use half of this piece, from the centre to the side seam	Nimm das halbe Teil, von der Mitte bis zur Seitennaht
+@msg	A dart lies in the armhole: move it to the waist or to the side first	Im Armloch liegt ein Abnäher: Verlege ihn zuerst in die Taille oder in die Seite
 @msg	A dart lies in the armhole or in the shoulder: move it to the waist or to the side first	Im Armloch oder in der Schulter liegt ein Abnäher: Verlege ihn zuerst in die Taille oder in die Seite
 @msg	Click the caps of both halves of the sleeve	Klicke die Kugeln beider Ärmelhälften an
 @msg	The armhole and the cap of the sleeve do not go together	Armloch und Armkugel passen nicht zusammen
@@ -14999,7 +15000,14 @@ file-filter	Applications	Anwendungen
 	Width of the Tab on Each Side of the Shoulder	Breite des Riegels je Seite der Schulter
 	Width of the Ties	Breite der Bänder
 	With This Much Ease	Mit so viel Einhalteweite
-@msg	A dart lies in the armhole, the shoulder or the neck of the front: move it first	Am Vorderteil liegt ein Abnäher in Armloch, Schulter oder Halsloch. Verlege ihn zuerst
+@msg	A pocket is cut into this seam of the front: leave out what is taken off at the hem	In diese Naht vom Vorderteil ist eine Tasche eingeschnitten. Lass das Wegnehmen am Saum auf 0
+@msg	Seam of the front down to the pocket	Naht vom Vorderteil bis zur Tasche
+@msg	An open dart is in the way of the pleats: use a loose front and back without darts, or close the dart first	Ein offener Abnäher ist den Falten im Weg. Nimm ein lockeres Vorderteil und Rückenteil ohne Abnäher, oder schließe den Abnäher zuerst
+@msg	Both seams were even already: only the hem is new, square to them	Beide Nähte waren schon gleich. Neu ist nur der Saum: Er steht jetzt rechtwinklig auf ihnen
+@msg	The seam of the yoke runs through a dart: make the yoke higher, in front or behind, until the whole dart lies in it	Die Passennaht läuft durch einen Abnäher. Mach die Passe vorne oder hinten höher, bis der ganze Abnäher in ihr liegt
+@msg	Some pleats end in the armhole, because it reaches far down below the yoke	Manche Falten enden im Armloch, weil es weit unter die Passe reicht
+@msg	A dart lies in the armhole of the front: move it to the shoulder or to the side first	Am Vorderteil liegt ein Abnäher im Armloch. Verlege ihn zuerst in die Schulter oder die Seite
+@msg	This is the upper part of a sleeve with two seams: use a sleeve in one piece, for example from a blouse	Das ist der Oberärmel eines Zweinahtärmels. Nimm einen Ärmel aus einem Stück, zum Beispiel von einer Bluse
 @msg	A dart lies in the hem: close it or move it first	Im Saum liegt ein Abnäher. Schließe oder verlege ihn zuerst
 @msg	A tie is loose for	Ein Band ist lose auf
 @msg	Armhole from the back notch to the mark	Armloch vom hinteren Passzeichen bis zur Marke
@@ -15385,7 +15393,8 @@ file-filter	Applications	Anwendungen
 @msg	This back does not allow the width that you asked for: the pleat got the nearest one	Dieses Rückenteil lässt die gewünschte Breite nicht zu: Die Falte bekam die nächstmögliche
 @msg	This front has darts that end far apart. Turn them to one point first	Die Abnäher dieses Vorderteils enden weit auseinander. Dreh sie erst zu einem Punkt
 @msg	This front has no open dart. A dart that is only drawn inside the piece has to be turned to an edge first	Dieses Vorderteil hat keinen offenen Abnäher. Einen Abnäher, der nur im Teil gezeichnet ist, musst du erst an eine Kante drehen
-@msg	This needs a front with a dart in the waist and another one at the bust	Dafür braucht es ein Vorderteil mit einem Abnäher in der Taille und einem an der Brust
+@msg	This needs two open darts, one in the hem at the waist and one at the bust: move a part of the bust dart into the hem first	Dafür braucht es zwei offene Abnäher: einen im Saum an der Taille und einen an der Brust. Verlege zuerst einen Teil vom Brustabnäher in den Saum
+@msg	The pleats run off the piece at the waist: set the seam at the side higher, or cut the front at the waist first	Die Falten laufen an der Taille über das Teil hinaus. Setz die Naht an der Seite höher oder schneide das Vorderteil zuerst an der Taille durch
 @msg	Try on paper if the free edge goes through the slits before you cut them	Probier an Papier aus, ob die freie Kante durch die Schlitze geht, bevor du sie einschneidest
 @msg	Upper edge of the insert	Obere Kante des Einsatzes
 @msg	Upper edge of the slash	Obere Kante des Einschnitts

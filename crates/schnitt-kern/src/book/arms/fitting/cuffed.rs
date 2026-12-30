@@ -36,7 +36,7 @@ pub fn kind() -> Kind {
 }
 
 pub fn run(w: &Work<'_>) -> Res<Outcome> {
-    let mut arm = any(w, 0)?;
+    let mut arm = any(w, 0)?.in_one()?;
     let mut out = Outcome::default();
     while Arm::fill(&mut arm.now.hem) {
         if out.notes.is_empty() {
@@ -62,7 +62,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         out.notes.push("The hem fits the cuff already");
     } else if over < 0.0 || w.count("way") == 2 {
         let by = hem_to(&mut arm, open)?;
-        out.say("Each sleeve seam swings out at the hem by", by, Unit::Cm);
+        out.say(if by < 0.0 { "Each sleeve seam comes in at the hem by" } else { "Each sleeve seam swings out at the hem by" }, by.abs(), Unit::Cm);
     } else {
         let sewn_up = w.count("way") == 0;
         let (count, high) = if sewn_up { (w.count("darts"), w.get("dartHigh")) } else { (w.count("pleats"), w.get("pleatHigh")) };

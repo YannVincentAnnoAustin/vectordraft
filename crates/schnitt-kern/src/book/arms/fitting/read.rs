@@ -5,7 +5,7 @@ use kurbo::{Affine, Point, Vec2};
 
 use super::super::found;
 use super::super::set_in::{Arm, Runs};
-use super::super::walk::{CURVE, Edge, bulge, origins};
+use super::super::walk::{bulge, origins};
 use crate::book::{Change, Drawn, Inner, Look, NO_ROOM, Part, Taken, Work};
 use crate::lay_on::run::{at, chain, close, cut, end, long, start, straight};
 use crate::measure::seams;
@@ -18,7 +18,6 @@ pub fn any(w: &Work<'_>, i: usize) -> Res<Arm> {
     const NONE: &str = "Click a sleeve: it needs a cap, a hem and a seam on either side";
     let (t, given) = w.taken(i).ok_or(NONE)?;
     let outline = &given.piece.outline;
-    let e = Edge::of(outline);
     let mut best: Option<(f64, Arm)> = None;
     let mut why = None;
     for seam in 0..seams(outline).len() {
@@ -27,8 +26,8 @@ pub fn any(w: &Work<'_>, i: usize) -> Res<Arm> {
         match whole.or_else(|e| Arm::over(t.piece, given, seam, w.on("swapped")).map_err(|_| e)) {
             Ok(arm) => {
                 // The cap is rounder than any other seam.
-                let cap = e.run(e.whole(seam, CURVE));
-                let round = bulge(&cap, outline) / start(&cap).distance(end(&cap)).max(1e-6);
+                let cap = &arm.now.cap;
+                let round = bulge(cap, &arm.now.outline()) / start(cap).distance(end(cap)).max(1e-6);
                 if best.as_ref().is_none_or(|b| round > b.0 + 1e-9) {
                     best = Some((round, arm));
                 }
@@ -248,10 +247,7 @@ pub fn bowed(a: Point, b: Point, off: Vec2) -> Line {
 
 /// A sleeve in one piece; an elbow dart at its hem is left out.
 pub fn whole(w: &Work<'_>, i: usize, out: &mut crate::book::Outcome) -> Res<Arm> {
-    let mut arm = any(w, i)?;
-    if arm.is_part() {
-        return Err("Use a sleeve in one piece for this".into());
-    }
+    let mut arm = any(w, i)?.in_one()?;
     if Arm::fill(&mut arm.now.hem) {
         out.notes.push(super::DARTED);
     }

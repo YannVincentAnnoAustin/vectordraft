@@ -27,6 +27,9 @@ fn cases() -> Vec<Case> {
     let hem2 = seam_at(&upper, |p| p.y);
     let [jacket, panel] = panelled();
     let [blouse, behind] = cut_on();
+    let (pocket, dart) = (with_pocket(), in_shoulder());
+    let [rough, rough_under] = by_hand();
+    let (rough_cap, rough_curve) = (Point::new(13.0, 5.0), Point::new(47.0, 23.0));
     let (hole, side) = (Point::new(18.0, 10.0), Point::new(45.0, 21.0));
     vec![
         case("capEase", &[], &[&whole, &front, &back], &[&[(0, cap)], &[], &[(1, holes[0])], &[(2, holes[1])]]),
@@ -75,6 +78,13 @@ fn cases() -> Vec<Case> {
         case("hemToCuff", &[("way", 1.0)], &[&darted], &[&[(0, cap)]]),
         case("hemToCuff", &[("way", 2.0)], &[&whole], &[&[(0, hem)]]),
         case("hemToCuff", &[("cuffEdge", 36.0)], &[&whole], &[&[(0, hem)]]),
+        case("deepenSide", &[], &[&pocket, &panel, &rough, &rough_under], &[&[(0, hole)], &[(1, side)], &[(2, rough_cap)], &[(3, rough_curve)]]),
+        case("capEase", &[], &[&rough, &rough_under], &[&[(0, rough_cap)], &[(1, rough_curve)]]),
+        case("longerCap", &[], &[&rough], &[&[(0, rough_cap)]]),
+        case("boxCap", &[], &[&rough], &[&[(0, rough_cap)]]),
+        case("openShoulder", &[], &[&rough, &dart], &[&[(0, rough_cap)], &[(1, holes[0])]]),
+        case("flaredCuff", &[], &[&rough, &rough_under], &[&[(0, Point::new(9.0, 65.0))], &[(1, rough_curve)]]),
+        case("strapPuff", &[], &[&whole, &dart], &[&[(0, cap)], &[(1, Point::new(9.0, 0.7))]]),
     ]
 }
 
@@ -306,6 +316,40 @@ fn gathers_at_the_top_leave_the_rest_of_the_cap() {
     let rest = say(&o, "Cap of the sleeve") - say(&o, "Gather between the new notches");
     assert!(say(&o, "Gathered to") > 9.0 && say(&o, "Gather between the new notches") > say(&o, "Gathered to") + 5.0);
     assert!((rest + say(&o, "Gathered to") - say(&o, "Cap before")).abs() < 0.3, "{:?}", o.says);
+}
+
+/// Some of the cuts would end on the dart in the hem, which falls away.
+#[test]
+fn a_sleeve_is_opened_at_the_top_beside_its_elbow_dart() {
+    for (cuts, apart) in [(3.0, 5.0), (3.0, 7.0), (4.0, 3.0), (4.0, 4.0), (5.0, 3.0)] {
+        for kind in ["clubSleeve", "puffSleeve"] {
+            let c = case(kind, &[("gather", 1.0), ("cutsTop", cuts), ("apart", apart)], &[&darted()], &[&[(0, on_cap())]]);
+            let o = made(&c);
+            assert!(say(&o, "Cap longer by") > 8.0, "{kind} {cuts} {apart}: {:?}", o.says);
+        }
+    }
+}
+
+#[test]
+fn a_strap_runs_over_the_dart_in_a_shoulder() {
+    let with = |front: Bit| made(&case("strapPuff", &[], &[&whole(), &front], &[&[(0, on_cap())], &[(1, Point::new(9.0, 0.7))]]));
+    let long = |o: &Outcome| say(o, "Strap on the shoulder");
+    let (darted, plain) = (long(&with(in_shoulder())), long(&with(body(0))));
+    assert!((darted - plain).abs() < SAME, "{darted} {plain}");
+}
+
+#[test]
+fn the_upper_part_alone_is_not_taken_for_a_whole_sleeve() {
+    let [upper, _] = by_hand();
+    let cap = Point::new(13.0, 5.0);
+    for kind in ["evenSeams", "hemDarts", "hemToCuff", "blouson"] {
+        let e = tried(&case(kind, &[], &[&upper], &[&[(0, cap)]]), ways()[0]).unwrap_err();
+        assert!(e.contains("in one piece"), "{kind}: {e}");
+    }
+    let holes = [on_hole(0), on_hole(1)];
+    let raglan = case("raglanToCentre", &[], &[&body(0), &body(1), &upper], &[&[(0, holes[0])], &[(1, holes[1])], &[(2, cap)]]);
+    let e = tried(&raglan, ways()[0]).unwrap_err();
+    assert!(e.contains("upper part"), "{e}");
 }
 
 #[test]
