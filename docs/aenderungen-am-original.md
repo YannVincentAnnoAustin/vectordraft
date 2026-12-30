@@ -233,6 +233,20 @@ Funktion braucht nur einen Eintrag im Ordner `book/` und ihre deutschen Texte. D
 | `crates/engine/src/tooling.rs`, `session/documents.rs` | Eine Meldung des Werkzeugs verschwindet nach Rückgängig und beim Wechsel in ein anderes Dokument. |
 | `crates/ui-egui/src/menus/tests.rs` | Test an das neue Menü angepasst. |
 
+## Schritte in der Oberfläche
+
+Die eigenen Teile sind `crates/tools/src/schnitt/step.rs` (das Werkzeug) und
+`crates/ui-egui/src/schnitt/{step,step_marks,steps_panel}.rs` (die Ansicht geht mit, Farben und Schilder, die Liste).
+
+| Datei | Was und warum |
+|---|---|
+| `crates/ui-egui/src/state.rs` | Zeichenflächen sind normalerweise ausgeblendet. Die Einstellung heißt in der Datei jetzt `show_artboards`, damit ein früher gespeichertes „an“ nicht weiter gilt. |
+| `crates/ui-egui/src/canvas/artboards.rs` | Ausgeblendete Zeichenflächen zeigen nur noch die Blätter aus dem Auslegen. Statt des Namens eines Schritts steht sein Schild. |
+| `crates/ui-egui/src/canvas/tool_adapter.rs`, `app/commands.rs` | Nach jeder Änderung geht die Ansicht mit dem Teil in den neuen Schritt, bei Rückgängig und Wiederholen auch. |
+| `crates/ui-egui/src/app.rs`, `caches.rs` | Schritte sind im Fenster immer an, ihre Namen sind in der Sprache der Oberfläche. |
+| `crates/ui-egui/src/panel_docking.rs`, `panels.rs` | Das Fenster „Schritte“ neben den Ebenen in den Arbeitsbereichen für den Schnitt. |
+| `crates/ui-egui/src/menus/{model,run,state,ui_commands}.rs`, `crates/mcp/src/ui_catalog.rs` | Der Befehl „Farben der Schritte zeigen“. |
+
 ## Ein Fehler in der Geometrie-Bibliothek
 
 Die Bibliothek `kurbo` (0.13.1, auch 0.13.2) rechnet ungenau, wo eine Gerade eine gleichmäßig

@@ -17,7 +17,7 @@ Ein **Schnittteil** ist eine geschlossene Form. Linien, die mit ihr in einer Gru
 
 **Direkt am Grundschnitt arbeiten:** Ein Grundschnitt besteht aus losen Linien. Du musst trotzdem nichts
 vorbereiten. Fahr mit einem Werkzeug darüber: Die Teile, die es nehmen wird, leuchten blau auf. Sobald du
-drückst, legt das Programm Kopien dieser Teile auf eine neue Zeichenfläche („Schritt 2“), geht mit der Ansicht
+drückst, legt das Programm Kopien dieser Teile in einen neuen Schritt, geht mit der Ansicht
 dorthin und arbeitet unter deiner Maus gleich weiter. Der Grundschnitt bleibt unverändert stehen. ⌘Z nimmt erst
 die Änderung zurück, dann die Kopie.
 
@@ -41,10 +41,37 @@ die Änderung zurück, dann die Kopie.
 | Ärmel | Die Ärmelart wählen (siehe „Ärmelarten“). Dann erst das vordere Armloch anklicken, dann das hintere. Das Fenster zeigt Einhalteweite, Ärmelbreite, Kugelhöhe und Oberarmweite mit den üblichen Werten, während du die Maße änderst. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche und setzt die passenden Knipse an die Armlöcher. |
 | Tasche | Erst die Taschenart wählen, dann anhaken, was dazugehört (siehe „Taschen“). Paspel, Leiste, Klappe und aufgesetzte Tasche: drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Eingriff vorne: erst auf die Taille klicken, dann auf die Seitennaht. Nahttasche: die Naht anklicken. Enter zeichnet. |
 | Grundschnitt einfügen … | Menü „Datei“ → „Importieren“ (oder der Knopf links). Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe auf eine eigene Zeichenfläche, mit Hilfslinien und Punktnamen. Hat die Datei Schnittteile, liegen sie auf der Zeichenfläche daneben, mit Abnähern, Knipsen und Hilfslinien, bereit zum Abändern. |
-| Neuer Schritt | Kopiert die Zeichenfläche nach rechts und springt dorthin. Der Schritt davor bleibt stehen. |
+| Schritte | Legt Teile in einen anderen Schritt (siehe „Schritte“). |
+| Neuer Schritt | Kopiert den Schritt nach rechts und springt dorthin. Der Schritt davor bleibt stehen. |
 | Teile auslegen | Blatt wählen: A0 bis A3 hoch oder quer, A0 Überlänge von der Rolle, eigene Größe oder Stoffbreite. Rand und Abstand sind einstellbar. Die Teile werden als Kopien auf neue Zeichenflächen gelegt. Das Fenster sagt, wie viele Blätter es sind, wie lang die Rolle wird und welche Teile auf kein Blatt passen. Es warnt auch, wenn Teile auf anderen Seiten nicht mit ausgelegt werden oder ein Teil keine Nahtzugabe hat; ausgelegt wird trotzdem. |
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
 | Drucken … | Öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. Ist ein Blatt größer als dein Papier, kommt es in Teilen, die sich zum Kleben 1 cm überlappen. |
+
+## Schritte
+
+Jede Änderung an einem Schnittteil wird ein eigener Schritt. Das Teil geht nach rechts weiter, der Stand davor
+bleibt daneben stehen. Die Ansicht geht mit, das Teil bleibt also unter deiner Maus. ⌘Z nimmt die Änderung und den
+Schritt zusammen zurück. Was du von Hand änderst, sammelt sich in einem Schritt, bis du wieder eine Funktion benutzt.
+
+Jeder Schritt hat eine Farbe. Seine Teile sind leicht in ihr eingefärbt, und unter einem geänderten Teil siehst du
+grau gestrichelt die Form davor. Gedruckt und gespeichert wird beides nicht.
+
+- **Schild auf der Zeichenfläche:** Oben links am Schritt stehen Nummer und Name. Ein Klick macht den Schritt aktiv.
+  Ziehen verschiebt den ganzen Schritt. Liegt das Schild auf einem Teil, gilt der Klick dem Werkzeug.
+- **Fenster „Schritte“** (rechts neben den Ebenen, auch im Menü „Schnitt“): Ein Klick springt zum Schritt, ein Doppelklick
+  ändert den Namen, das Auge blendet ihn aus. Die Reihenfolge änderst du durch Ziehen oder mit den Pfeilen. Mit der
+  rechten Maustaste kannst du einen Schritt löschen oder mit dem Schritt davor zusammenlegen.
+- **„Neuer Schritt“** kopiert die ausgewählten Teile in einen neuen Schritt. Ist nichts ausgewählt, kopiert es den aktiven
+  Schritt.
+- **„Für Mappe exportieren …“** speichert die Schritte in einen Ordner.
+- **„Farben der Schritte zeigen“** und **„Jede Änderung wird ein neuer Schritt“** schaltest du im selben Fenster aus und
+  ein.
+- **Werkzeug „Schritte“:** Wähle erst den Schritt, mit einem Klick auf sein Schild, in der Liste oder auf eines seiner
+  Teile. Klicke dann ein Teil an oder ziehe einen Rahmen um mehrere: Sie kommen in diesen Schritt. Mit ⌥ kommt eine Kopie
+  hinein. Esc lässt den Schritt wieder los.
+
+Zeichenflächen siehst du normalerweise nicht, der Hintergrund ist weiß. Nur Blätter aus „Teile auslegen“ zeigen ihren
+Rand. „Ansicht“ → „Zeichenflächen einblenden“ zeigt alle.
 
 ## Linien-Profile
 
