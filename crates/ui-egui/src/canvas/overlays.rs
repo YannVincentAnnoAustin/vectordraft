@@ -563,7 +563,7 @@ impl Component for KeptLines<'_> {
 }
 
 /// Strokes `points`, closed back to the first when `closed`, solid or in the theme's dashes.
-fn stroke_run(
+pub(crate) fn stroke_run(
     draw: &Draw<'_>,
     mut points: Vec<Pos2>,
     closed: bool,

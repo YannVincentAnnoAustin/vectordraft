@@ -1072,6 +1072,7 @@ fn other_panes_draw_through_their_documents_profiles() {
 fn tiled_documents_blend_translucent_art_over_their_own_paper_before_display_conversion() {
     use crate::display_profile::{Found, Reading};
     let mut app = app_with(2);
+    app.ui.view.artboards = true;
     let (front_paper, back_paper) = ([0x20, 0x40, 0xc0], [0xe0, 0xc0, 0x20]);
     app.run("document.activate", json!({"index": 0})).unwrap();
     app.run("document.setup", json!({"gridColors": ["#2040c0", "#ffffff"], "simulatePaper": true})).unwrap();

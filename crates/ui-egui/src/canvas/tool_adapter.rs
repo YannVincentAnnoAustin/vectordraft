@@ -1332,13 +1332,18 @@ fn released_with(app: &mut VectorcraftApp) {
 /// document's active one, as the Artboard tool's does: Paste in Place and in Front or Back then paste onto it, Align
 /// to Artboard aligns to it, and All on Active Artboard selects on it.
 fn pressed_with(app: &mut VectorcraftApp, index: Option<usize>, pos: Point, tool: &str) {
+    use vectorcraft_tools::schnitt::steps;
     let cuts = vectorcraft_tools::schnitt::TOOLS.iter().any(|t| t.id == tool);
     if !cuts && !vectorcraft_tools::catalog::is_selection_tool(tool) {
         return;
     }
     app.sync_views();
+    let board_at = |d: &vectorcraft_engine::DocState| if cuts { steps::board_at(&d.doc, pos) } else { d.doc.artboard_at(pos) };
+    if tool == vectorcraft_tools::schnitt::step::ID {
+        return;
+    }
     if let Some(i) = index
-        && let Some(board) = app.session.documents().get(i).and_then(|d| d.doc.artboard_at(pos))
+        && let Some(board) = app.session.documents().get(i).and_then(board_at)
         && let Some(v) = app.views.get_mut(i)
     {
         v.artboard = board;
@@ -1352,8 +1357,21 @@ pub fn apply_requests(app: &mut VectorcraftApp, r: vectorcraft_engine::Result<Ve
     match r {
         Ok(reqs) => {
             let mut sampler_return = None;
+            // The view goes with a piece that went on in a new step: what the change shows is in it then.
+            let came = crate::schnitt::step::came(app);
+            let along = crate::schnitt::step::went_along(app);
+            app.canvas.stepped = None;
+            let shows = |r: &vectorcraft_engine::UiRequest| {
+                matches!(r, vectorcraft_engine::UiRequest::Artboard(_) | vectorcraft_engine::UiRequest::Reveal(_))
+            };
+            if let crate::schnitt::step::Came::New(around) = came
+                && !reqs.iter().any(shows)
+            {
+                crate::schnitt::reveal(app, around);
+            }
             for r in reqs {
                 match r {
+                    r if along && shows(&r) => {}
                     vectorcraft_engine::UiRequest::Dialog(kind, p) => {
                         let back = if kind == "imageTraceIgnoreColor" && p["cancel"] == true {
                             app.ui.trace_ignore_sampler.as_ref().map(|sampler| sampler.back.clone())
@@ -1378,7 +1396,7 @@ pub fn apply_requests(app: &mut VectorcraftApp, r: vectorcraft_engine::Result<Ve
                             app.status("");
                         }
                     }
-                    vectorcraft_engine::UiRequest::Artboard(index) => crate::schnitt::show_board(app, index),
+                    vectorcraft_engine::UiRequest::Artboard(index) => crate::schnitt::drawn_on(app, index),
                     vectorcraft_engine::UiRequest::Reveal(around) => crate::schnitt::reveal(app, around),
                     vectorcraft_engine::UiRequest::Place(p) => crate::place::place_from_cursor(app, &p),
                     // In the document the press was made in, which may no longer be the active one.

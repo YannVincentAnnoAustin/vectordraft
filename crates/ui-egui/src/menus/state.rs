@@ -67,6 +67,8 @@ pub fn checked(app: &VectorcraftApp, id: &str, p: &Value) -> Option<bool> {
         "type.pathOptions" if p.get("effect").is_some() => selected_text(|k| matches!(k, vectorcraft_engine::doc::TextKind::OnPath { .. }))
             .is_some_and(|t| p.get("effect").and_then(Value::as_str) == Some(t.path_effect.id())),
         "view.smartGuides" => v.smart_guides,
+        crate::schnitt::steps_panel::COLORS => v.step_colors,
+        crate::schnitt::steps_panel::AUTO => app.session.makes_steps(),
         "edit.autoSpellCheck" => v.auto_spell_check,
         "view.snapToGrid" => v.snap_to_grid,
         "view.snapToPoint" => v.snap_to_point,

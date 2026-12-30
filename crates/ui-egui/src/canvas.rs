@@ -36,7 +36,7 @@ mod hide_grid;
 mod home;
 pub(crate) mod marks;
 mod outline;
-mod overlays;
+pub(crate) mod overlays;
 pub(crate) mod panes;
 pub(crate) mod plugin_overlays;
 mod quick_pen_bar;
@@ -529,6 +529,7 @@ fn show_body(
         find_shown_tool(app, ui.ctx(), space);
     }
     marks::show(app, ui, space, win, kind);
+    crate::schnitt::step_marks::show(app, ui, space, win, kind);
     if !presenting {
         crate::panels::tabs::stop_guide(app, ui, space);
         crate::dialogs::simplify_slider::show(app, ui, &space.view);

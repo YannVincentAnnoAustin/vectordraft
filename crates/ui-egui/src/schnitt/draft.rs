@@ -143,18 +143,17 @@ pub(crate) fn leave(app: &mut VectorcraftApp) {
 pub(crate) fn undone(app: &mut VectorcraftApp) {
     let Some((doc, boards)) = app.session.active().map(|d| (d.uid, d.doc.artboards.len())) else { return };
     let Some(shown) = app.view().map(|v| v.artboard) else { return };
-    if shown < boards {
-        // The step had moved the view to pieces that are gone.
-        let steps = app.session.active().map(|d| d.history.undo.len() + 1);
-        if let Some(left) = app.canvas.left.take_if(|l| l.doc == doc && Some(l.steps) >= steps)
-            && Some(left.steps) == steps
-            && let Some(v) = app.view_mut()
-        {
-            (v.zoom, v.center) = (left.zoom, left.center);
-        }
+    // The step had moved the view to pieces that are gone.
+    let steps = app.session.active().map(|d| d.history.undo.len() + 1);
+    if let Some(left) = app.canvas.left.take_if(|l| l.doc == doc && Some(l.steps) >= steps)
+        && Some(left.steps) == steps
+        && let Some(v) = app.view_mut()
+    {
+        (v.zoom, v.center) = (left.zoom, left.center);
+        v.artboard = shown.min(boards.saturating_sub(1));
         return;
     }
-    if boards == 0 {
+    if shown < boards || boards == 0 {
         return;
     }
     match app.canvas.taken.take().filter(|t| t.doc == doc && t.board == shown && t.before < boards) {

@@ -48,6 +48,9 @@ mod pocket;
 mod points;
 pub mod profiles;
 mod smooth;
+pub(crate) mod step;
+pub(crate) mod step_marks;
+pub mod steps_panel;
 use label::label_section;
 use lapel::lapel_section;
 use layout::layout_section;
@@ -72,6 +75,8 @@ pub fn menu(line_profiles: &[String]) -> Vec<Node> {
     items.extend([
         Sep,
         c("New Step", "schnitt.step"),
+        c(steps_panel::EVERY_CHANGE, steps_panel::AUTO),
+        c(steps_panel::SHOW_COLORS, steps_panel::COLORS),
         c("Lay Out Pieces", layout::LAY_OUT),
         c("Save Sheets as PDF…", layout::SAVE_PDF),
         c("Print Sheets…", layout::PRINT),
@@ -80,6 +85,7 @@ pub fn menu(line_profiles: &[String]) -> Vec<Node> {
         profiles::submenu(line_profiles),
         Sep,
         cp("Pattern Cutting Panel", "window.panel", json!({ "panel": ID })),
+        cp("Pattern Steps Panel", "window.panel", json!({ "panel": steps_panel::ID })),
     ]);
     items
 }
@@ -258,6 +264,10 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
     if id == "edit.undo" {
         draft::undone(app);
     }
+    let came = step::came(app);
+    if came == step::Came::Along {
+        return;
+    }
     let index = match id {
         "schnitt.step" | "schnitt.testPiece" | "schnitt.insertBlock" | "schnitt.macro" | "schnitt.copyOut" => &done["index"],
         "schnitt.layout" => {
@@ -268,7 +278,14 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
             &done["artboards"][0]["index"]
         }
         "schnitt.partsList" => &done["artboard"],
-        _ => return,
+        // A press on a draft moves the view itself.
+        "schnitt.take" => return,
+        _ => {
+            if let step::Came::New(around) = came {
+                reveal(app, around);
+            }
+            return;
+        }
     };
     if let Some(index) = index.as_u64().and_then(|i| usize::try_from(i).ok()) {
         show_board(app, index);
@@ -277,17 +294,33 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
 
 /// Zoom to `around` unless all of it is in view.
 pub(crate) fn reveal(app: &mut VectorcraftApp, around: craft_geom::Rect) {
+    if !in_view(app, around) {
+        draft::leave(app);
+        zoom_to(app, around);
+    }
+}
+
+fn in_view(app: &VectorcraftApp, around: craft_geom::Rect) -> bool {
     let scaling = app.ui_scaling();
-    let seen = app.view().is_some_and(|v| {
+    app.view().is_some_and(|v| {
         let cv = v.canvas(scaling, v.rect);
         [(around.x0, around.y0), (around.x1, around.y0), (around.x0, around.y1), (around.x1, around.y1)]
             .iter()
             .all(|p| v.rect.contains(cv.to_screen((*p).into())))
-    });
-    if !seen {
-        draft::leave(app);
-        let margin = 0.04 * around.width().max(around.height());
-        app.request_view(ViewRequest::Command(ViewCommands::FitLayers), Some(around.inflate(margin, margin)));
+    })
+}
+
+fn zoom_to(app: &mut VectorcraftApp, around: craft_geom::Rect) {
+    let margin = 0.04 * around.width().max(around.height());
+    app.request_view(ViewRequest::Command(ViewCommands::FitLayers), Some(around.inflate(margin, margin)));
+}
+
+/// A tool drew on the artboard `index`: show it. The Steps tool leaves the view where the pieces are.
+pub(crate) fn drawn_on(app: &mut VectorcraftApp, index: usize) {
+    if app.session.tool_id() == vectorcraft_tools::schnitt::step::ID {
+        crate::panels::artboards::select(app, index);
+    } else {
+        show_board(app, index);
     }
 }
 
@@ -316,6 +349,7 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
         copy::ID => copy_section(app, ui),
         vectorcraft_tools::schnitt::point::ID => point_section(app, ui),
         vectorcraft_tools::schnitt::curve::ID => curve_section(ui),
+        vectorcraft_tools::schnitt::step::ID => steps_panel::section(app, ui),
         split::ID => split_section(app, ui),
         spread::ID => spread_section(app, ui),
         unfold::ID => {

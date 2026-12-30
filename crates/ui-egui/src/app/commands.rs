@@ -417,8 +417,12 @@ impl VectorcraftApp {
 
     fn execute_engine_command(&mut self, id: &str, params: &Value, for_download: bool) -> Result<Value, String> {
         let at = self.session.journal.len();
+        let seen = matches!(id, "edit.undo" | "edit.redo").then(|| crate::schnitt::step::in_sight(self));
         let result = crate::print::execute_listing_printers(self, id, params);
         if let Ok(done) = &result {
+            if let Some(seen) = seen {
+                crate::schnitt::step::turned(self, &seen);
+            }
             crate::schnitt::follow(self, id, done);
         }
         // Remove the provisional entry before counting recorded steps.

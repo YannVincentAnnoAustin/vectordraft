@@ -225,6 +225,13 @@ pub struct CanvasCache {
     pub(crate) taken: Option<crate::schnitt::draft::Taken>,
     /// The view before it moved to new pieces, for their undo.
     pub(crate) left: Option<crate::schnitt::draft::Left>,
+    /// The moves of the view with pieces into a new step, for their undo.
+    pub(crate) shifts: Vec<crate::schnitt::step::Shift>,
+    /// The steps of the open patterns as the canvas shows them, and whether a tag of one is held.
+    pub(crate) step_marks: Vec<crate::schnitt::step_marks::Known>,
+    pub(crate) step_held: bool,
+    /// The document and its revision when the view last moved so.
+    pub(crate) stepped: Option<(u64, u64)>,
     /// The last drag the tool was sent and the screen point it was at: when the view scrolls under the held
     /// pointer, the drag goes on at that point in the scrolled view.
     pub last_drag: Option<(egui::Pos2, vectorcraft_tools::PointerEvent)>,

@@ -2642,6 +2642,7 @@ fn an_edit_while_a_mask_is_viewed_renders_all_of_the_canvas() {
 fn preview_picker_samples_one_raster_pixel_for_paper() {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 40, "height": 40})).unwrap();
+    app.ui.view.artboards = true;
     app.run(
         "prefs.set",
         json!({"values": {
@@ -2780,6 +2781,7 @@ fn translucent_art_around_the_artboards() {
     use crate::display_profile::{Found, Reading};
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+    app.ui.view.artboards = true;
     app.ui.task_bar = false;
     app.ui.view.rulers = false;
     app.canvas.worker_started = true; // every frame on this thread
@@ -2864,6 +2866,7 @@ fn translucent_art_over_the_paper() {
     use crate::display_profile::{Found, Reading};
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
+    app.ui.view.artboards = true;
     app.ui.task_bar = false;
     app.ui.view.rulers = false;
     app.canvas.worker_started = true; // every frame on this thread
@@ -10526,6 +10529,7 @@ fn alt_wheel_zoom_off_the_artboard_keeps_the_point_under_the_pointer() {
 fn touching_artboards_cast_no_shadow_on_each_other() {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200, "artboards": 2, "artboardLayout": {"layout": "column", "spacing": 0}})).unwrap();
+    app.ui.view.artboards = true;
     let boards: Vec<_> = app.session.active().unwrap().doc.artboards.iter().map(|ab| ab.rect).collect();
     assert_eq!(boards[0].y1, boards[1].y0, "the artboards touch");
     app.ui.task_bar = false;
@@ -10552,6 +10556,7 @@ fn artboard_shadow_preference_changes_only_normal_preview() {
     let _proof = crate::testing::DefaultProofView::new();
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 180, "artboards": 2, "artboardLayout": {"layout": "column", "spacing": 20}})).unwrap();
+    app.ui.view.artboards = true;
     app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 60, "height": 40})).unwrap();
     let names: Vec<_> = app
         .session

@@ -887,6 +887,7 @@ fn run_ui_part6(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
         crate::touch::TOGGLE_MODE => crate::touch::toggle_mode(app),
         crate::schnitt::COMMAND => crate::schnitt::open(app, p),
         crate::schnitt::CHOOSE_BLOCK => crate::schnitt::choose_block(app, p),
+        crate::schnitt::steps_panel::COLORS => crate::schnitt::steps_panel::show_colors(app, p),
         crate::schnitt::macro_window::OPEN => crate::schnitt::macro_window::open(app, p),
         crate::schnitt::macro_menu::BLOCK => crate::schnitt::macro_menu::open_block(app, p),
         crate::schnitt::macro_menu::FOLDER => crate::schnitt::macro_menu::choose_folder(app, p),

@@ -39,7 +39,7 @@ fn each_area_shows_its_own_tools_one_to_a_button() {
         for id in ["paintbrush", "blobBrush", "gradient", "mesh", "symbolSprayer", "columnGraph", "eyedropper", "shapeBuilder"] {
             assert!(tool_info(id).is_some() && !shown.contains(&id), "{area:?} has {id}");
         }
-        assert_eq!(panels(&app.ui), (vec!["schnitt".to_owned(), "properties".into(), "layers".into()], false), "{area:?}");
+        assert_eq!(panels(&app.ui), (vec!["schnitt".to_owned(), "properties".into(), "patternSteps".into(), "layers".into()], false), "{area:?}");
         seen.push(shown);
     }
     assert!(!seen[1].contains(&turn::ID) && !seen[2].contains(&allowance::ID), "an area leaves the tools of the others out");

@@ -78,6 +78,9 @@ impl VectorcraftApp {
     /// once, gives Data Recovery the host's store and makes a view for each open document.
     pub fn new(mut session: Session, mut services: Services) -> Self {
         session.subscribe_swatch_changes();
+        // In the window a change to a pattern makes a step, named in the interface language.
+        session.steps_by_default = true;
+        session.words = crate::schnitt::step::words();
         // Every entry point (desktop, web, tests) makes the app before its first pass.
         super::icons::register();
         craft::ui::primitives::register_app_icons(&super::icons::CLASSIC_ICONS);
@@ -193,6 +196,10 @@ impl VectorcraftApp {
                 said: None,
                 taken: None,
                 left: None,
+                shifts: vec![],
+                step_marks: vec![],
+                step_held: false,
+                stepped: None,
                 last_drag: None,
                 escaped_press: false,
                 press_selection: None,

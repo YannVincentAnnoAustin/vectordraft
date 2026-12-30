@@ -224,11 +224,11 @@ pub(crate) fn builtin_workspace(fronts: &[&str], tools_steps: u16) -> Workspace<
     Workspace::new(Layout::new(Some(root), Vec::new()))
 }
 
-/// How high the chosen tool's settings are in an area as it ships. The layers below fill the rest.
+/// How high the chosen tool's settings are in an area as it ships. The steps and layers below fill the rest.
 const SETTINGS_HEIGHT: f32 = 530.0;
 
 /// The workspace of an area: its Tools panel at the start edge, the canvas, and at the end edge one column
-/// with Pattern Cutting and Properties above Layers. Every other panel is closed and comes back, from the Window
+/// with Pattern Cutting and Properties above Pattern Steps and Layers. Every other panel is closed and comes back, from the Window
 /// menu, as a tab beside Properties.
 pub(crate) fn area_workspace(area: Area) -> Workspace<String> {
     let owned = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
@@ -243,7 +243,7 @@ pub(crate) fn area_workspace(area: Area) -> Workspace<String> {
     tabs.extend(closed.iter().cloned());
     let mut settings = Group::new(tabs, 0);
     settings.height = Some(SETTINGS_HEIGHT);
-    let panels = Column::new(vec![settings, Group::new(owned(&["layers"]), 0)]);
+    let panels = Column::new(vec![settings, Group::new(owned(&[crate::schnitt::steps_panel::ID, "layers"]), 0)]);
     let tools = Column::new(vec![Group::new(owned(&[crate::toolbar::TOOLS]), 0)]).with_steps(area.columns());
     let centre = Node::split(Axis::X, BESIDE_DOCK, Node::tabs(owned(&[CANVAS]), 0), Node::dock(DockEdge::End, vec![panels]));
     let root = Node::split(Axis::X, BESIDE_DOCK, Node::dock(DockEdge::Start, vec![tools]), centre);
@@ -255,7 +255,7 @@ pub(crate) fn area_workspace(area: Area) -> Workspace<String> {
 }
 
 /// The panels an area shows beside the canvas.
-const AREA_PANELS: [&str; 3] = [crate::schnitt::ID, "properties", "layers"];
+const AREA_PANELS: [&str; 4] = [crate::schnitt::ID, "properties", crate::schnitt::steps_panel::ID, "layers"];
 
 /// Fits a loaded or switched-to workspace to the panels the app knows now ([`registered`]):
 /// unknown panels go back to hidden, missing default panels come back, the canvas always shows.

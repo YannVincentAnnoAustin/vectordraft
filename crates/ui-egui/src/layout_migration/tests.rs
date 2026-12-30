@@ -83,8 +83,9 @@ fn a_layout_saved_before_the_canvas_joined_keeps_its_arrangement() {
     assert_eq!(columns.len(), 3, "{columns:#?}");
 
     let main = &columns[0];
-    assert_eq!(groups(main), [vec!["properties", "layers"], vec!["swatches"]]);
-    assert_eq!(main.groups[0].active, 1, "Layers in front");
+    // The steps of a pattern, which came later, stand beside Layers as in a new window.
+    assert_eq!(groups(main), [vec!["properties", "patternSteps", "layers"], vec!["swatches"]]);
+    assert_eq!(main.groups[0].active, 2, "Layers in front");
     assert!(main.groups[1].minimized, "Swatches collapsed to its tab");
     assert!(!main.groups[0].minimized && !main.iconic);
     assert_eq!(main.width, Some(380.0), "dock width");
@@ -185,7 +186,7 @@ fn a_file_from_before_the_shared_dock_converts_and_remembered_changes_too() {
     assert!(columns[0].iconic, "collapsed dock");
     assert_eq!(columns[0].width, Some(400.0));
     assert_eq!(groups(&columns[1])[0], ["properties"]);
-    assert_eq!(window_groups(&workspace.layout().floating[0]), [vec!["layers"]]);
+    assert_eq!(window_groups(&workspace.layout().floating[0]), [vec!["patternSteps", "layers"]]);
     assert_eq!(workspace.layout().floating[0].rect, Rect::from_min_size(pos2(10.0, 20.0), vec2(300.0, 400.0)));
 
     let (changed, _) = legacy_layout(&saved["workspace_changes"][0], &tab_order(&saved));
@@ -304,7 +305,7 @@ fn a_production_preferences_file_loads_into_the_same_arrangement() {
     let toolbar = floating.iter().find(|w| window_groups(w) == [vec!["toolbar:1"]]).expect("the floating toolbar");
     assert_eq!(toolbar.rect.min, pos2(500.0, 200.0));
     assert_eq!(floating.iter().filter(|w| w.panels().any(|p| p.starts_with("strip:"))).count(), 1, "one torn-off strip");
-    assert!(floating.iter().any(|w| window_groups(w) == [vec!["layers"]]), "the floating panel");
+    assert!(floating.iter().any(|w| window_groups(w) == [vec!["patternSteps", "layers"]]), "the floating panel");
 
     assert!(slot_of("nosuchtool").is_none());
     let slot = slot_of("pen").unwrap();

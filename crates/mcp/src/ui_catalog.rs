@@ -11,6 +11,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{tool?: a pattern-cutting tool's id (default schnittTurn, Cut and Turn)} choose the tool and show the Pattern Cutting panel with its values",
     ),
     (
+        "schnitt.stepColors",
+        "Show the Colors of the Steps",
+        "",
+        "{on?: bool (the other way round by default)} tint the pieces on the canvas in the colours of their steps and show the former shape under a piece that changed → {on}",
+    ),
+    (
         "schnitt.chooseBlock",
         "Choose Basic Block",
         "",

@@ -773,6 +773,16 @@ fn hint_for(tool: &str) -> Option<&'static [(&'static str, bool)]> {
             ("Esc", true),
             (" starts anew", false),
         ],
+        "schnittSteps" => &[
+            ("Click", true),
+            (" the name of a step or one of its pieces, then the pieces that go into it  |  ", false),
+            ("Drag", true),
+            (" a frame around several  |  ", false),
+            ("Alt+Click", true),
+            (" puts copies into it  |  ", false),
+            ("Esc", true),
+            (" chooses no step", false),
+        ],
         "schnittTurn" => &[
             ("Drag", true),
             (" from the edge to the tip of a dart to cut, then drag the piece to turn it  |  ", false),

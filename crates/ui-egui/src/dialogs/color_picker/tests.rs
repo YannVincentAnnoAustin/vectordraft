@@ -1655,6 +1655,7 @@ fn the_canvas_stays_open_under_the_picker() {
 #[test]
 fn the_color_picker_samples_exposed_artboard_paper_without_screen_capture() {
     let (mut app, ctx) = app();
+    app.ui.view.artboards = true;
     app.run("artboard.setProps", json!({"index": 0, "color": "#336699"})).unwrap();
     app.run("view.setZoom", json!({"zoom": 1200, "center": [100, 100]})).unwrap();
     let step = |app: &mut VectorcraftApp, events: Vec<egui::Event>| {
@@ -1760,6 +1761,7 @@ fn click_canvas(app: &mut VectorcraftApp, ctx: &egui::Context, pos: egui::Pos2) 
 fn the_color_picker_samples_screen_checker_cells_with_pixel_preview() {
     for (angle, colors) in [(0, ["#884422", "#cceeff"]), (90, ["#cceeff", "#884422"])] {
         let (mut app, ctx) = app();
+        app.ui.view.artboards = true;
         app.run(
             "prefs.set",
             json!({"values": {

@@ -3,6 +3,8 @@ use crate::tests::panel_harness::Panel;
 use craft::ui::contract::Role;
 use vectorcraft_tools::{Mods, Overlay, PointerEvent, PointerKind};
 
+mod steps;
+
 /// The test piece with a cut from its armhole to the dart's tip.
 fn app() -> VectorcraftApp {
     let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
@@ -73,7 +75,9 @@ fn every_text_has_a_german_translation() {
         include_str!("smooth.rs"),
         include_str!("points.rs"),
         include_str!("profiles.rs"),
-        include_str!("dxf.rs")
+        include_str!("dxf.rs"),
+        include_str!("step_marks.rs"),
+        include_str!("steps_panel.rs")
     );
     // Every text of the panel, in `tl!(…)` or in a list of buttons, and every tool's and menu item's name.
     let mut texts: Vec<&str> = source.split("tl!(\"").skip(1).filter_map(|s| s.split('"').next()).collect();
@@ -91,6 +95,11 @@ fn every_text_has_a_german_translation() {
         "New Step",
         "Pattern Cutting Panel",
         "Pattern Cutting",
+        "Pattern Steps Panel",
+        steps_panel::NAME,
+        steps_panel::SHOW_COLORS,
+        steps_panel::EVERY_CHANGE,
+        "Changed by hand",
         "Export Pattern Pieces as DXF…",
         "Main Line",
         "Construction Line",

@@ -40,13 +40,18 @@ pub(crate) fn transparency_grid_preview(label: &'static str, size: GridSize, col
         .extent(PictureSize::Sample(ThumbSize::Medium))
 }
 
-/// The page frames of document `st` seen through `view`: one per artboard, named "01 - name" with the
-/// Artboard tool or several boards, filled with its paper or the transparency grid (white in Outline).
-/// Empty while the artboards are hidden.
+/// The indices of the artboards of document `st` that have a frame: all of them, or only the sheets that pattern
+/// pieces are laid out on while the artboards are hidden.
+fn framed(app: &VectorcraftApp, st: &vectorcraft_engine::DocState) -> Vec<usize> {
+    let all = shows_artboards(app);
+    let sheet = |a: &vectorcraft_doc::Artboard| a.role == vectorcraft_doc::BoardRole::Sheet && app.ui.screen_mode < 3;
+    st.doc.artboards.iter().enumerate().filter(|(_, a)| all || sheet(a)).map(|(i, _)| i).collect()
+}
+
+/// The page frames of document `st` seen through `view`: one per artboard that shows ([`framed`]), named "01 - name"
+/// with the Artboard tool or several boards, filled with its paper or the transparency grid (white in Outline). The
+/// tag of a pattern step stands in for its name.
 pub(super) fn frames(app: &VectorcraftApp, st: &vectorcraft_engine::DocState, view: &View, outline: bool) -> Vec<PageFrame> {
-    if !shows_artboards(app) {
-        return Vec::new();
-    }
     let setup = &st.doc.setup;
     let paper = paper_color(setup);
     let grid = shows_transparency_grid(st);
@@ -54,14 +59,14 @@ pub(super) fn frames(app: &VectorcraftApp, st: &vectorcraft_engine::DocState, vi
         let (size, colors) = app.session.prefs.transparency_grid_appearance(setup);
         checker_of(size, colors.map(|c| crate::panels::c32(&c)))
     });
-    let named = app.session.tool_id() == "artboard" || st.doc.artboards.len() > 1;
-    st.doc
-        .artboards
-        .iter()
-        .enumerate()
+    let tool = app.session.tool_id() == "artboard";
+    let named = tool || st.doc.artboards.len() > 1;
+    framed(app, st)
+        .into_iter()
+        .filter_map(|i| Some((i, st.doc.artboards.get(i)?)))
         .map(|(i, ab)| {
             let mut frame = PageFrame::new(ab.rect).active(i == view.artboard).renames(!ab.locked);
-            if named {
+            if named && (tool || ab.role.step().is_none()) {
                 frame = frame.name(format!("{:02} - {}", i + 1, crate::panels::artboards::shown_name(&ab.name)));
             }
             if outline {
@@ -77,7 +82,7 @@ pub(super) fn frames(app: &VectorcraftApp, st: &vectorcraft_engine::DocState, vi
 
 /// Normal Preview respects Show Artboard Shadows. Other view modes keep their own border treatment.
 pub(super) fn border(app: &VectorcraftApp, outline: bool) -> PageBorder {
-    if outline {
+    if outline || !shows_artboards(app) {
         PageBorder::Line
     } else if vectorcraft_render::proof::overprint_preview_on() {
         PageBorder::None
@@ -109,13 +114,16 @@ pub(super) fn pasteboard_color(app: &VectorcraftApp, st: &vectorcraft_engine::Do
 }
 
 /// Applies what the pasteboard reported: a click on a name selects its artboard, a committed rename
-/// renames it. Returns the document point for the pasteboard menu. `Begin` and `Cancel` change nothing.
-pub(super) fn apply(app: &mut VectorcraftApp, out: &PasteboardOutput) -> Option<Point> {
-    if let Some((i, mods)) = out.name_clicked {
+/// renames it. The pasteboard counts the frames, whose artboards are `boards`. Returns the document point for the
+/// pasteboard menu. `Begin` and `Cancel` change nothing.
+pub(super) fn apply(app: &mut VectorcraftApp, out: &PasteboardOutput, boards: &[usize]) -> Option<Point> {
+    if let Some((i, mods)) = out.name_clicked.and_then(|(i, mods)| Some((*boards.get(i)?, mods))) {
         select_named_artboard(app, i, mods);
     }
-    if let Some(EditEvent::Commit { after: Rename { key, name, .. }, .. }) = &out.rename {
-        commit_artboard_name(app, *key, name);
+    if let Some(EditEvent::Commit { after: Rename { key, name, .. }, .. }) = &out.rename
+        && let Some(index) = boards.get(*key)
+    {
+        commit_artboard_name(app, *index, name);
     }
     out.context_at
 }
@@ -125,6 +133,7 @@ pub(super) fn apply(app: &mut VectorcraftApp, out: &PasteboardOutput) -> Option<
 pub(super) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui, space: &CanvasSpace, win: Win, kind: BodyKind) -> Option<Point> {
     let (Some(st), Some(view)) = (app.session.documents().get(win.0), crate::doc_windows::view(app, win)) else { return None };
     let outline = view.outline;
+    let boards = framed(app, st);
     let list = frames(app, st, view, outline);
     // The pasteboard's colour is the canvas's (`Canvas::pasteboard`).
     let out = Pasteboard::new("Artboards", &list)
@@ -133,7 +142,7 @@ pub(super) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui, space: &CanvasSp
         .shows_outside()
         .show_at(ui, space.view.rect);
     match kind {
-        BodyKind::Live => apply(app, &out),
+        BodyKind::Live => apply(app, &out, &boards),
         BodyKind::Pane => None,
     }
 }
@@ -182,7 +191,7 @@ pub(super) fn mark_paths(st: &vectorcraft_engine::DocState, zoom: f64) -> Vec<Be
     paths
 }
 
-/// Do the artboards show? View › Hide Artboards hides them, except for the Artboard tool, which
+/// Do the artboards show? They are hidden until View › Show Artboards, except for the Artboard tool, which
 /// edits them.
 pub(super) fn shows_artboards(app: &VectorcraftApp) -> bool {
     app.ui.view.artboards || app.session.tool_id() == "artboard"

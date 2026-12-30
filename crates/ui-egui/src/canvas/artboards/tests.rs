@@ -6,9 +6,11 @@ use vectorcraft_engine::Session;
 use super::*;
 use crate::menus;
 
+/// A document whose artboards are switched on.
 fn app_with(boards: usize) -> VectorcraftApp {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200, "artboards": boards})).unwrap();
+    app.ui.view.artboards = true;
     app
 }
 
@@ -138,6 +140,25 @@ fn hidden_artboards_leave_a_paper_canvas_and_the_artboard_tool_brings_them_back(
     assert_eq!(frames_of(&app, false).len(), 2);
 }
 
+/// The pages do not show until they are switched on, in the first document as in every other. What will be printed
+/// shows its edge and its name, and a click on that name means this page and not the first one.
+#[test]
+fn only_sheets_show_until_the_artboards_are_switched_on() {
+    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    app.run("file.new", json!({"width": 200, "height": 200, "artboards": 3})).unwrap();
+    assert!(!app.ui.view.artboards && frames_of(&app, false).is_empty() && frames_of(&app, true).is_empty());
+    let mut doc = vectorcraft_doc::Document::clone(&app.session.active().unwrap().doc);
+    doc.artboards[2].role = vectorcraft_doc::BoardRole::Sheet;
+    app.session.active_mut().unwrap().doc = std::sync::Arc::new(doc);
+    let sheets = frames_of(&app, false);
+    assert_eq!(sheets.len(), 1);
+    assert!(sheets[0].name.as_deref().is_some_and(|n| n.starts_with("03 - ")));
+    assert_eq!(framed(&app, app.session.active().unwrap()), [2]);
+    assert_eq!(border(&app, false), PageBorder::Line, "without a shadow");
+    app.run("view.artboards", json!({})).unwrap();
+    assert_eq!(frames_of(&app, false).len(), 3);
+}
+
 #[test]
 fn the_fade_follows_the_tool_presentation_mode_and_drag_state() {
     let mut app = app_with(1);
@@ -226,6 +247,7 @@ fn marks_follow_the_artboard_options_at_any_zoom() {
 fn the_transparency_grid_follows_each_document_and_the_view_menu_label() {
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
+    app.ui.view.artboards = true;
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     assert!(!shows_transparency_grid(app.session.active().unwrap()));
     assert_eq!(menus::dynamic_label(&app, "view.transparencyGrid", ""), "Show Transparency Grid");

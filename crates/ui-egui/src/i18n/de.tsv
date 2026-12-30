@@ -16731,3 +16731,41 @@ file-filter	Applications	Anwendungen
 @msg	Click the pieces of one half: this needs a front with its centre and a back with its centre	Klicke die Teile einer Hälfte an. Nötig sind ein Vorderteil mit seiner Mitte und ein Rückenteil mit seiner Mitte
 @msg	Skirts and trousers are no part of these tables; use Other Sizes for them	Röcke und Hosen gehören nicht zu diesen Tabellen. Nimm dafür „Andere Größen“
 @msg	No shoulder was found on the front or on the back; click a yoke that belongs to them as well	Vorne oder hinten wurde keine Schulter gefunden. Klicke auch eine Passe an, die dazugehört
+	Steps Tool	Schritte
+	Puts pattern pieces into another step, or copies of them with Alt held.	Legt Schnittteile in einen anderen Schritt. Mit Alt nur Kopien davon.
+	Pattern Steps	Schritte
+	Pattern Step	Schritt
+	Pattern Step {n}	Schritt {n}
+	Pattern Steps Panel	Schritte zeigen
+	Steps of the Pattern	Schritte vom Schnitt
+	Put into Step	In Schritt legen
+	Change Step	Schritt ändern
+	Delete Step	Schritt löschen
+	Merge with Step Before	Mit Schritt davor zusammenlegen
+	Move Step	Schritt verschieben
+	Move Step Up	Schritt nach oben
+	Move Step Down	Schritt nach unten
+	Every Change Makes a New Step	Jede Änderung wird ein neuer Schritt
+	Show the Colors of the Steps	Farben der Schritte zeigen
+	Show or hide the step	Schritt ein- oder ausblenden
+	Every change to a pattern piece becomes a step of its own. The steps are listed here.	Jede Änderung an einem Schnittteil wird ein eigener Schritt. Hier stehen dann alle Schritte.
+	Click the name of a step, on the canvas or in the list, or one of its pieces.	Klicke den Namen von einem Schritt an, auf der Fläche oder in der Liste, oder eins von seinen Teilen.
+	Pieces go into step {n}:	Teile kommen in Schritt {n}:
+	Click a piece, or drag a frame around several. With Alt copies go into the step and the pieces stay where they are.	Klicke ein Teil an oder ziehe einen Rahmen um mehrere. Mit Alt kommen nur Kopien in den Schritt, und die Teile bleiben, wo sie sind.
+	Choose Another Step	Anderen Schritt wählen
+@plural	{n} pattern piece|{n} pattern pieces	{n} Teil|{n} Teile
+	Changed by hand	Von Hand geändert
+	{cm} cm longer	{cm} cm länger
+	{cm} cm shorter	{cm} cm kürzer
+	{cm} cm wider	{cm} cm breiter
+	{cm} cm narrower	{cm} cm schmaler
+	 the name of a step or one of its pieces, then the pieces that go into it  |  	 den Namen von einem Schritt oder eins von seinen Teilen, dann die Teile, die hinein sollen  |  
+	 a frame around several  |  	 einen Rahmen um mehrere  |  
+	 puts copies into it  |  	 legt Kopien hinein  |  
+	 chooses no step	 wählt keinen Schritt
+@msg	Choose a step first: click its name or one of its pieces	Wähle zuerst einen Schritt: Klicke seinen Namen oder eins von seinen Teilen an
+@msg	Click a piece, or drag a frame around several	Klicke ein Teil an oder ziehe einen Rahmen um mehrere
+@msg	The piece is in this step already	Das Teil ist schon in diesem Schritt
+@msg	there is no step before this one	Vor diesem Schritt gibt es keinen anderen
+@msg	`ids` must name pieces of the pattern	Wähle Teile vom Schnitt aus
+@msg	the step is gone	Den Schritt gibt es nicht mehr

@@ -375,6 +375,7 @@ pub const ICON_PANELS: &[(&str, &str, &str)] = &[
     (crate::addons::pen::ID, "Smart Pen", "spline-pointer"),
     (crate::addons::units::ID, "Unit Converter", "ruler"),
     (crate::schnitt::ID, crate::schnitt::NAME, "scissors"),
+    (crate::schnitt::steps_panel::ID, crate::schnitt::steps_panel::NAME, "dc-schnitt-steps"),
 ];
 
 /// Groups of icon panels separated by dividers in the collapsed column.
@@ -408,6 +409,10 @@ pub struct ViewFlags {
     pub pixel_preview: bool,
     pub snap_to_grid: bool,
     pub snap_to_point: bool,
+    /// View › Show Artboards: the edges, names and shadows of the artboards. Off, the page is white all over, and only
+    /// the sheets that pieces are laid out on show their edge. The key is one of its own, so that a window saved
+    /// when they were on by default starts without them, too.
+    #[serde(rename = "show_artboards", default)]
     pub artboards: bool,
     pub edges: bool,
     /// View → Trim View: hide everything outside the artboards.
@@ -434,6 +439,9 @@ pub struct ViewFlags {
     /// View → Show/Hide Curvature Comb: draw the curvature comb of the selected paths.
     #[serde(default)]
     pub curvature_comb: bool,
+    /// The colours of the steps of a pattern on the canvas, with the former shapes of the pieces.
+    #[serde(default = "yes")]
+    pub step_colors: bool,
     /// Type → Show Hidden Characters.
     pub hidden_chars: bool,
     /// Edit › Spelling › Auto Spell Check: a red underline under the words of the type its
@@ -457,7 +465,7 @@ impl Default for ViewFlags {
             pixel_preview: false,
             snap_to_grid: false,
             snap_to_point: true,
-            artboards: true,
+            artboards: false,
             edges: true,
             trim_view: false,
             corner_widgets: true,
@@ -468,6 +476,7 @@ impl Default for ViewFlags {
             gradient_annotator: true,
             live_paint_gaps: false,
             curvature_comb: false,
+            step_colors: true,
             hidden_chars: false,
             auto_spell_check: false,
             templates: true,
