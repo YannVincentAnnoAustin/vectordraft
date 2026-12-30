@@ -3,10 +3,10 @@
 use kurbo::{Affine, Point, Vec2};
 
 use super::super::common::{CAPS, FRONT_HOLE, PANEL, apart, below_yoke, down, holes, side, tell_holes, tell_pair, to_length, with_shoulder};
-use super::super::form::*;
+use super::super::form::{BACK_SEAM, CURVED, FRONT, FRONT_SEAM, Form, HEM, HOLE, LOWER, Moves, NECK, Open, SHOULDER, SIDEWAY, across, all_across, eased_to, halves, hem_moved, level, open_in, shifted, tilt};
 use super::POSTURE;
 use crate::book::arms::fitting::read::{bent, noded, soft};
-use crate::book::darts::shared::Res;
+use crate::book::darts::shared::{Res, middle};
 use crate::book::shape::legs::hem_between;
 use crate::book::shape::torso::level as height;
 use crate::book::{Field, Kind, NO_ROOM, Outcome, Unit, Work};
@@ -376,9 +376,13 @@ fn hollow(w: &Work<'_>, c: &mut Coat<'_>, garment: usize) -> Res<()> {
     let under = f.finish(HOLE).y;
     let waist = f.waist(SIDEWAY, under);
     let was = f.long(SIDEWAY);
+    let mut darts = open_in(&f.line(), &f.run(HEM));
     if belly > 0.01 {
-        let ([upper, lower], [a, b]) = across(&f.line(), waist)?;
-        f.slice(vec![(upper, tilt(a, belly, b, 0.0)), (lower, Affine::IDENTITY)], &[])?;
+        let (parts, [a, b]) = all_across(&f.line(), waist)?;
+        let up = tilt(a, belly, b, 0.0);
+        let moves = parts.into_iter().map(|l| if middle(&l).y < waist { (l, up) } else { (l, Affine::IDENTITY) }).collect();
+        f.slice(moves, &[])?;
+        darts.iter_mut().flatten().filter(|p| p.y < waist).for_each(|p| *p = up * *p);
     }
     // Opened at the waist the side seam got a little longer or shorter: what it is sewn to follows.
     let more = f.long(SIDEWAY) - was;
@@ -396,7 +400,7 @@ fn hollow(w: &Work<'_>, c: &mut Coat<'_>, garment: usize) -> Res<()> {
         _ => swung(&edge, None, -by)?,
     };
     let hem = f.run(HEM);
-    let moved = hem_moved(&f.line(), &hem, end(&side) - start(&hem), start(&edge) - end(&hem))?;
+    let moved = hem_moved(&hem, &darts, end(&side) - start(&hem), start(&edge) - end(&hem))?;
     f.put(HEM, moved);
     f.put(SIDEWAY, side);
     f.put(FRONT, edge);
@@ -415,7 +419,7 @@ fn hollow(w: &Work<'_>, c: &mut Coat<'_>, garment: usize) -> Res<()> {
     let square = Some((start(&centre), Some(-leaves(&centre))));
     b.put(
         HEM,
-        if garment == 2 { hem_moved(&b.line(), &hem, end(&side) - start(&hem), start(&centre) - end(&hem))? } else { hem_between(&hem, Some((end(&side), None)), square) },
+        if garment == 2 { hem_moved(&hem, &open_in(&b.line(), &hem), end(&side) - start(&hem), start(&centre) - end(&hem))? } else { hem_between(&hem, Some((end(&side), None)), square) },
     );
     b.put(SIDEWAY, side);
     if long(&edge) < 5.0 {
@@ -431,7 +435,7 @@ fn hollow(w: &Work<'_>, c: &mut Coat<'_>, garment: usize) -> Res<()> {
         let front = swung(&to_length(&front, long(&front) + more)?, None, -by)?;
         let back = swung(&p.run(BACK_SEAM), chest.map(|_| y), -by)?;
         let hem = p.run(LOWER);
-        let moved = hem_moved(&p.line(), &hem, end(&back) - start(&hem), start(&front) - end(&hem))?;
+        let moved = hem_moved(&hem, &open_in(&p.line(), &hem), end(&back) - start(&hem), start(&front) - end(&hem))?;
         p.put(LOWER, moved);
         p.put(CURVED, shifted(&p.run(CURVED), end(&front) - p.begin(CURVED), false));
         p.put(FRONT_SEAM, front);

@@ -1,7 +1,7 @@
 //! How much longer or shorter front and back have to be for a posture, from two measures taken on the body.
 
 use super::super::common::{BACK_HOLE, FRONT_HOLE, apart, with_shoulder};
-use super::super::form::*;
+use super::super::form::{Form, HOLE, NECK, SHOULDER, SIDEWAY};
 use super::POSTURE;
 use crate::book::darts::shared::Res;
 use crate::book::{Field, Kind, Outcome, Unit, Work};

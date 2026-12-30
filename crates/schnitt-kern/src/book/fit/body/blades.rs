@@ -3,7 +3,7 @@
 use kurbo::{Affine, Point, Vec2};
 
 use super::super::common::{BACK_HOLE, tell_holes, with_shoulder};
-use super::super::form::*;
+use super::super::form::{FRONT, Form, HOLE, NECK, Open, SHOULDER, across, halves, level, shifted, tilt};
 use super::BACK;
 use crate::book::darts::shared::Res;
 use crate::book::shape::torso::level as height;

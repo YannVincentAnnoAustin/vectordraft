@@ -3,7 +3,7 @@
 use kurbo::{Affine, Vec2};
 
 use super::super::common::{BACK_HOLE, CAPS, FRONT_HOLE, apart, below_yoke, holes, side, tell_holes, tell_pair};
-use super::super::form::*;
+use super::super::form::{Form, HEM, HOLE, SIDEWAY, hem_moved, level, open_in};
 use super::SHIRTS;
 use crate::book::arms::fitting::read::{bent, noded, soft};
 use crate::book::darts::shared::Res;
@@ -42,7 +42,7 @@ fn moved(f: &mut Form<'_>, by: f64) -> Res<()> {
     let new = bent(&noded(&hole, &[0.33 * full, 0.67 * full, full]), |cm| Vec2::new(by * soft(cm / full), 0.0));
     let out = Affine::translate((by, 0.0));
     let (side, hem) = (f.run(SIDEWAY), f.run(HEM));
-    let hem = hem_moved(&f.line(), &hem, Vec2::new(by, 0.0), Vec2::ZERO)?;
+    let hem = hem_moved(&hem, &open_in(&f.line(), &hem), Vec2::new(by, 0.0), Vec2::ZERO)?;
     f.along(&side, out);
     f.put(HOLE, new);
     f.put(SIDEWAY, side.turned(out));

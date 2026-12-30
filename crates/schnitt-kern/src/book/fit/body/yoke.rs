@@ -3,7 +3,7 @@
 use kurbo::{Affine, Point, Vec2};
 
 use super::super::common::{apart, below_yoke, tell_holes};
-use super::super::form::*;
+use super::super::form::{Form, HEM, HOLE, SHOULDER, SIDEWAY, halves, shifted};
 use super::BACK;
 use crate::book::darts::shared::Res;
 use crate::book::{Ask, Field, Kind, NO_ROOM, Outcome, Pick, Unit, Work};

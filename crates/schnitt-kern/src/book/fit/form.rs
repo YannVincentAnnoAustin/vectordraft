@@ -369,6 +369,24 @@ pub fn across(region: &Line, y: f64) -> Res<([Line; 2], [Point; 2])> {
     Ok((halves(region, ends[0], ends[1], |p| p.y)?, ends))
 }
 
+/// The parts of the region above and below the height `y`, though a dart may divide them; and the ends of the cut.
+pub fn all_across(region: &Line, y: f64) -> Res<(Vec<Line>, [Point; 2])> {
+    let (mut open, mut done, mut ends) = (vec![region.clone()], vec![], vec![]);
+    while let Some(part) = open.pop() {
+        let beyond = |up: f64| part.nodes.iter().any(|n| (n.p.y - y) * up > 0.01);
+        match level(&part, y).ok().filter(|_| beyond(1.0) && beyond(-1.0) && ends.len() < 12) {
+            Some([a, b]) => {
+                open.extend(halves(&part, a, b, |p| p.y)?);
+                ends.extend([a, b]);
+            }
+            _ => done.push(part),
+        }
+    }
+    ends.sort_by(|a, b| a.x.total_cmp(&b.x));
+    let (Some(a), Some(b)) = (ends.first(), ends.last()) else { return Err(NO_ROOM.into()) };
+    Ok((done, [*a, *b]))
+}
+
 /// The motion that takes `p` up by `high` and turns so that `q` goes up by `low`. `p` lies to the left of `q`.
 pub fn tilt(p: Point, high: f64, q: Point, low: f64) -> Affine {
     let v = q - p;
@@ -377,24 +395,30 @@ pub fn tilt(p: Point, high: f64, q: Point, low: f64) -> Affine {
     Affine::translate((0.0, -high)) * Affine::rotate_about(sine(v.y + high - low) - sine(v.y), p)
 }
 
-/// `hem`, a part of the edge `line`, with its ends moved: the darts that are open in it turn about their tips and stay
-/// as they are, what lies between them moves by its share.
-pub fn hem_moved(line: &Line, hem: &Line, first: Vec2, last: Vec2) -> Res<Line> {
+/// The darts that are open in `run`, a part of the edge `line`: both ends of the mouth and the tip.
+pub fn open_in(line: &Line, run: &Line) -> Vec<[Point; 3]> {
+    let on = |p: Point| run.nearest(p).filter(|n| n.distance < 0.02).map(|_| far_along(run, p));
+    let ends = |d: &crate::closed::OpenDart| {
+        let (a, b, _) = (on(d.ends[0])?, on(d.ends[1])?, on(d.tip)?);
+        let (a, b) = whole_dart(run, a.min(b), a.max(b));
+        Some([at(run, a)?, at(run, b)?, d.tip])
+    };
+    crate::closed::open_darts(line).iter().filter_map(ends).collect()
+}
+
+/// `hem` with its ends moved: the `darts` that are open in it turn about their tips and stay as they are, what lies
+/// between them moves by its share.
+pub fn hem_moved(hem: &Line, darts: &[[Point; 3]], first: Vec2, last: Vec2) -> Res<Line> {
     let whole = long(hem);
-    let on = |p: Point| hem.nearest(p).filter(|n| n.distance < 0.02).map(|_| far_along(hem, p));
-    let mut darts: Vec<(f64, f64, Point)> = crate::closed::open_darts(line)
-        .iter()
-        .filter_map(|d| {
-            let (a, b, _) = (on(d.ends[0])?, on(d.ends[1])?, on(d.tip)?);
-            Some(whole_dart(hem, a.min(b), a.max(b), d.tip))
-        })
-        .collect();
+    let mut darts: Vec<(f64, f64, Point)> = darts.iter().map(|[a, b, tip]| (far_along(hem, *a), far_along(hem, *b), *tip)).collect();
     darts.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut parts: Vec<Line> = vec![];
     let (mut rest, mut from, mut by) = (hem.clone(), 0.0, first);
     for (a, b, tip) in darts {
         let [before, after] = cut(&rest, a - from).ok_or(NO_ROOM)?;
         let [legs, after] = cut(&after, b - a).ok_or(NO_ROOM)?;
+        let (legs, more) = alike(legs, tip);
+        let after = shifted(&after, more, false);
         let (p, q) = (start(&legs), end(&legs));
         let share = a / whole;
         let middle = p.midpoint(q);
@@ -408,15 +432,34 @@ pub fn hem_moved(line: &Line, hem: &Line, first: Vec2, last: Vec2) -> Res<Line> 
     Ok(chain(&parts.iter().collect::<Vec<_>>()))
 }
 
+/// The legs of a dart, the second one as the mirror of the first if a cut across left it a little longer or shorter; and
+/// how that moved its end.
+fn alike(legs: Line, tip: Point) -> (Line, Vec2) {
+    let whole = long(&legs);
+    let Some([first, second]) = cut(&legs, far_along(&legs, tip)) else { return (legs, Vec2::ZERO) };
+    let (p, q) = (start(&first), end(&second));
+    let off = long(&first) - long(&second);
+    if !(1e-4..0.3).contains(&off.abs()) {
+        return (legs, Vec2::ZERO);
+    }
+    let (v, w) = (p - tip, q - tip);
+    let half = (0.5 * p.distance(q) / v.hypot().max(0.01 * whole)).clamp(0.0, 1.0).asin();
+    let axis = Affine::rotate(if v.cross(w) > 0.0 { half } else { -half }) * v.to_point();
+    let mirror = Affine::reflect(tip, axis.to_vec2());
+    let made = chain(&[&first, &backwards(&first.turned(mirror))]);
+    let by = end(&made) - q;
+    (made, by)
+}
+
 /// The dart in `hem` between these places with what its legs run on in below a bend, as long as both are alike.
-fn whole_dart(hem: &Line, mut a: f64, mut b: f64, tip: Point) -> (f64, f64, Point) {
+fn whole_dart(hem: &Line, mut a: f64, mut b: f64) -> (f64, f64) {
     let marks: Vec<f64> = hem.nodes.iter().map(|n| far_along(hem, n.p)).collect();
     let mouth = |a: f64, b: f64| at(hem, a).zip(at(hem, b)).map_or(0.0, |(p, q)| p.distance(q));
     loop {
         let up = marks.iter().copied().filter(|m| *m < a - 0.05).fold(f64::NAN, f64::max);
         let on = marks.iter().copied().filter(|m| *m > b + 0.05).fold(f64::NAN, f64::min);
         if !((a - up - on + b).abs() < 0.05 && mouth(up, on) < 1.6 * mouth(a, b)) {
-            return (a, b, tip);
+            return (a, b);
         }
         (a, b) = (up, on);
     }

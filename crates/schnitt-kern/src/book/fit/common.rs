@@ -63,7 +63,7 @@ pub fn tell_holes(w: &Work<'_>, i: Option<usize>, out: &mut Outcome, before: f64
         }
     }
     let by = after - before;
-    if by.abs() > 0.05 {
+    if by.abs() > 0.1 {
         out.notes.push(if by > 0.0 { "The armhole is longer now: fit the sleeve to it" } else { "The armhole is shorter now: fit the sleeve to it" });
     }
 }

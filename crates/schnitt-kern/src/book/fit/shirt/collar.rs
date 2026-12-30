@@ -3,7 +3,7 @@
 use kurbo::{Affine, Point, Vec2};
 
 use super::super::common::{BACK_HOLE, FRONT_HOLE, apart, down, tell_pair, with_shoulder};
-use super::super::form::*;
+use super::super::form::{FRONT, Form, NECK, SHOULDER, shifted};
 use super::SHIRTS;
 use crate::book::arms::walk::Edge;
 use crate::book::clicks::seam_of;

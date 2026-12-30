@@ -3,7 +3,7 @@
 use kurbo::{Affine, Point};
 
 use super::super::common::to_length;
-use super::super::form::*;
+use super::super::form::{BACK_SEAM, CURVED, FRONT_SEAM, Form, LOWER, shifted};
 use super::POSTURE;
 use crate::book::darts::shared::{Res, middle};
 use crate::book::shape::torso::level as height;
