@@ -192,7 +192,11 @@ fn pairs(l: &Lines<'_>, pieces: &[usize], whole: bool) -> Vec<Pair> {
             let twins = !centres && (l.lines[a.0].signed_area() - l.lines[b.0].signed_area()).abs() < 0.01;
             // The inner sides of a leg end at the crotch, far below the outer ones.
             let inner = [(*a, x), (*b, y)].iter().all(|((i, h), own)| l.side((*i, h.other())) - own > ARMHOLE);
+            // Both begin near the neck, as the centres do; a side begins at the underarm.
+            let high = |s: &SideOf| l.end(*s).0 - l.lines[s.0].to_path().bounding_box().y0 < ARMHOLE;
+            let necks = l.parts[a.0].keen && high(a) && high(b);
             let cost = off
+                + if necks { 1.0 } else { 0.0 }
                 + if twins { 0.5 } else { 0.0 }
                 + 0.05 * ((u - t) - (w - v)).abs()
                 + if centres { 1.0 } else { 0.0 }
@@ -205,7 +209,7 @@ fn pairs(l: &Lines<'_>, pieces: &[usize], whole: bool) -> Vec<Pair> {
     let mut out: Vec<Pair> = vec![];
     for (_, p, sure) in found {
         let ring = group[p.a.0] == group[p.b.0];
-        if out.iter().any(|o| o.holds(p.a) || o.holds(p.b)) || (ring && !whole && !sure) {
+        if out.iter().any(|o| o.holds(p.a) || o.holds(p.b)) || (ring && !whole && (!sure || l.parts[p.a.0].keen)) {
             continue;
         }
         let (keep, gone) = (group[p.a.0], group[p.b.0]);

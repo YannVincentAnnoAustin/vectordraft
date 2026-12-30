@@ -44,8 +44,8 @@ pub(super) struct Plan {
 }
 
 impl Plan {
-    pub fn of(lines: &[Line], said: &[Option<Class>], whole: bool) -> Result<Self, GradeError> {
-        let mut parts: Vec<Anatomy> = lines.iter().map(Anatomy::of).collect();
+    pub fn of(lines: &[Line], said: &[Option<Class>], whole: bool, keen: bool) -> Result<Self, GradeError> {
+        let mut parts: Vec<Anatomy> = lines.iter().map(|l| Anatomy::found(l, keen)).collect();
         matched(lines, &mut parts, EQUAL);
         let copies = copies(lines, &parts, said);
         let l = Lines { lines, parts: &parts };

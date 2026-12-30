@@ -47,7 +47,11 @@ pub(super) fn yokes(l: &Lines<'_>, classes: &[Class], said: &[Option<Class>], co
     let mut out = vec![];
     for i in (0..n).filter(|i| said[*i].is_none() && copies[*i].is_none() && classes[*i] != Class::Sleeve && high(*i) < 25.0) {
         let count = l.parts[i].edges.len();
-        let below = (0..count).filter(|m| edge(i, *m) > 8.0).find_map(|m| {
+        let mut order: Vec<usize> = (0..count).filter(|m| edge(i, *m) > 8.0).collect();
+        if l.parts[i].keen {
+            order.sort_by(|a, b| edge(i, *b).total_cmp(&edge(i, *a)));
+        }
+        let below = order.into_iter().find_map(|m| {
             let tops = (0..n)
                 .filter(|k| *k != i && classes[*k] == Class::Body && high(*k) > high(i))
                 .flat_map(|k| l.parts[k].top.iter().map(move |e| (k, *e)));
