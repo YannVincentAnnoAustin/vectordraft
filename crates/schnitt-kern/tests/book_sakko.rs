@@ -58,6 +58,10 @@ fn cases() -> Vec<Case> {
         case("noSidePanel", "start", &[], suit(), holes),
         case("noSidePanel", "plain", &[("holeDeeper", 0.0), ("holeFront", 0.0), ("holeBack", 0.0), ("backLength", 0.0), ("bladeDart", 0.0)], suit(), holes),
         case("noSidePanel", "belly", &[], vec![belly(), back(), panel_of(&belly())], holes),
+        case("dartSquare", "start", &[], vec![jacket()], &[&[(0, (12.6, 45.0))]]),
+        case("slitLower", "start", &[], vec![jacket()], &[&[(0, (17.0, 54.1))]]),
+        case("slitLower", "dart", &[("slitBy", 2.0)], vec![jacket()], &[&[(0, (12.6, 45.0))]]),
+        case("slitLower", "belly", &[], vec![belly()], &[&[(0, (17.0, 53.3))]]),
         case("noPad", "start", &[], suit(), shoulders),
         case("noPad", "dropped", &[("padForm", 1.0)], suit(), shoulders),
         case("noPad", "vest", &[], vec![vest_side_dart(), vest_back()], &[&[(0, (18.0, 5.0))], &[(1, (13.0, 1.8))]]),
@@ -91,6 +95,7 @@ const EQUAL: &[(&str, &str)] = &[
     ("Seam of the front to the side piece", "Seam of the side piece to the front"),
     ("Seam of the back to the side piece", "Seam of the side piece to the back"),
     ("Side seam of the front", "Side seam of the back"),
+    ("Upper edge of the slit", "Lower edge of the slit"),
     ("New side seam of the front", "New side seam of the back without the slit's extra length"),
 ];
 

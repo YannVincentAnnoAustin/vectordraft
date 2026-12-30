@@ -25,12 +25,7 @@ pub fn half<'a>(w: &Work<'a>, i: usize, role: Role) -> Res<Torso<'a>> {
     at(w, t, given, Some(role))
 }
 
-/// The piece of the click for ask `i`, wherever on it.
-pub fn any<'a>(w: &Work<'a>, i: usize) -> Res<Torso<'a>> {
-    let (t, given) = w.taken(i).ok_or(NO_ROOM)?;
-    at(w, t, given, None)
-}
-
+/// The piece of the click `t`, which was on its part `role` if one is named.
 pub fn at<'a>(w: &Work<'a>, t: &Taken, given: &Given, role: Option<Role>) -> Res<Torso<'a>> {
     let place = seam_of(t, given).map_or(t.at, |s| place_on(&given.piece.outline, &s, 0.5 * s.length));
     let hint = role.map(|r| (r, place));
@@ -190,6 +185,12 @@ pub fn broken_side(side: &Line) -> Option<Broken> {
 /// How long the side seam is without the slit in it.
 pub fn side_length(t: &Torso<'_>) -> f64 {
     broken(t).map_or_else(|| t.bare(Role::Side), |b| b.length())
+}
+
+/// Where two straight lines without ends meet, each through a point in a direction.
+pub fn lines_meet(p: Point, u: Vec2, q: Point, v: Vec2) -> Option<Point> {
+    let cross = u.normalize().cross(v.normalize());
+    (cross.abs() > 0.02).then(|| p + u * ((q - p).cross(v) / u.cross(v)))
 }
 
 /// The height of the waist on the common drawing: at the place clicked for ask `i`, at a notch where the side comes in, or
