@@ -101,6 +101,8 @@ fn every_text_has_a_german_translation() {
         steps_panel::SHOW_COLORS,
         steps_panel::EVERY_CHANGE,
         "Changed by hand",
+        "Pieces of the Basic Block",
+        "Only lines",
         "Export Pattern Pieces as DXF…",
         "Main Line",
         "Construction Line",

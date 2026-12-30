@@ -603,7 +603,9 @@ fn add_boards(d: &mut Document, sheet: &Sheet, laid: &Layout, size: &str) -> Vec
     let top = d.artboards.first().map_or(0.0, |a| a.rect.y0);
     let mut out = vec![];
     for length in &laid.lengths {
-        let right = beside_artboards(d, Rect::ZERO).x + if out.is_empty() { BESIDE } else { 0.0 };
+        // The name of a step reaches beyond it.
+        let beside = if steps::steps(d).next().is_some() { super::steps::BETWEEN * PT_PER_CM } else { BESIDE };
+        let right = beside_artboards(d, Rect::ZERO).x + if out.is_empty() { beside } else { 0.0 };
         let rect = Rect::from_origin_size((right, top), (sheet.width * PT_PER_CM, length * PT_PER_CM));
         let taken = |name: &str| d.artboards.iter().any(|a| a.name == name);
         let of = if size.is_empty() { String::new() } else { format!(" {size}") };

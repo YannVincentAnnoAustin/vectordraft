@@ -117,6 +117,10 @@ pub(crate) fn text_of(id: &str, params: &Value, label: &str, by_hand: bool, word
     if by_hand {
         return Some((words.say)("Changed by hand"));
     }
+    // What came is the draft, which has a step of its own, and its pieces.
+    if matches!(id, "schnitt.insertBlock" | "schnitt.macro") {
+        return Some((words.say)("Pieces of the Basic Block"));
+    }
     let own = (words.say)(label);
     if id != "schnitt.book" {
         return Some(own);

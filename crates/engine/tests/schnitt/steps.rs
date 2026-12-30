@@ -533,3 +533,17 @@ fn new_pieces_go_into_the_row_of_the_steps() {
     near(new.rect.y0, last.rect.y0, 1e-6);
     assert!(new.rect.x0 > last.rect.x1);
 }
+
+#[test]
+fn a_new_step_copies_the_last_one_while_a_blank_page_is_active() {
+    let mut t = with_steps();
+    t.turn("percent", 100.0);
+    let r = t.run("artboard.new", json!({ "x": 0, "y": -2000, "width": 300, "height": 300 }));
+    let blank = t.doc().artboards.last().unwrap().id;
+    t.s.doc_mut().unwrap().active_artboard = Some(blank);
+    let was = lengths(&outline(&t, t.outline));
+    t.run("schnitt.step", json!({}));
+    let all = list(&mut t);
+    assert_eq!(all.len(), 3, "{r}");
+    lengths(&outline(&t, outlines_in(&all[2])[0])).into_iter().zip(was).for_each(|(now, was)| near(now, was, 1e-6));
+}

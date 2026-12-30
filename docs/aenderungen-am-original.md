@@ -258,7 +258,7 @@ Die eigenen Teile sind `crates/tools/src/schnitt/step.rs` (das Werkzeug) und
 | Datei | Was und warum |
 |---|---|
 | `crates/ui-egui/src/state.rs` | Zeichenflächen sind normalerweise ausgeblendet. Die Einstellung heißt in der Datei jetzt `show_artboards`, damit ein früher gespeichertes „an“ nicht weiter gilt. |
-| `crates/ui-egui/src/canvas/artboards.rs` | Ausgeblendete Zeichenflächen zeigen nur noch die Blätter aus dem Auslegen. Statt des Namens eines Schritts steht sein Schild. |
+| `crates/ui-egui/src/canvas/artboards.rs` | Ausgeblendete Zeichenflächen zeigen nur noch die Blätter aus dem Auslegen. Statt des Namens eines Schritts oder Blatts steht sein Schild. |
 | `crates/ui-egui/src/canvas/tool_adapter.rs`, `app/commands.rs` | Nach jeder Änderung geht die Ansicht mit dem Teil in den neuen Schritt, bei Rückgängig und Wiederholen auch. |
 | `crates/ui-egui/src/app.rs`, `caches.rs` | Schritte sind im Fenster immer an, ihre Namen sind in der Sprache der Oberfläche. |
 | `crates/ui-egui/src/panel_docking.rs`, `panels.rs` | Das Fenster „Schritte“ neben den Ebenen in den Arbeitsbereichen für den Schnitt. |

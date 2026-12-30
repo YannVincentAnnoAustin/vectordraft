@@ -18,7 +18,7 @@ use craft::ui::style::{ComponentStyle, DataColor, StyleCx, TypeRole};
 use craft_geom::{BezPath, Rect as DocRect, Vec2 as DocVec};
 use egui::{Color32, CornerRadius, Pos2, Rect, Response, Ui, Vec2, vec2};
 use serde_json::json;
-use vectorcraft_doc::Document;
+use vectorcraft_doc::{BoardRole, Document};
 use vectorcraft_tools::schnitt::steps;
 
 use crate::VectorcraftApp;
@@ -47,11 +47,15 @@ struct Piece {
     former: Option<BezPath>,
 }
 
-/// A step that shows.
+/// The colour of the tag of a sheet, which is no step.
+const SHEET: [u8; 3] = [100, 100, 100];
+
+/// A step that shows, or a sheet that pieces are laid out on.
 pub(crate) struct Mark {
     /// The index of its artboard.
     pub index: usize,
-    pub number: usize,
+    /// None for a sheet, whose tag only says its name.
+    pub number: Option<usize>,
     pub name: String,
     pub color: [u8; 3],
     pub rect: DocRect,
@@ -79,7 +83,7 @@ fn marks_in(doc: &Document) -> Vec<Mark> {
         .filter_map(|(n, (index, step))| {
             let board = doc.artboards.get(index)?;
             let name = name_of(&board.name, n + 1);
-            Some(Mark { index, number: n + 1, name, color: steps::color_of(step), rect: board.rect, pieces: vec![] })
+            Some(Mark { index, number: Some(n + 1), name, color: steps::color_of(step), rect: board.rect, pieces: vec![] })
         })
         .collect();
     if all.is_empty() {
@@ -94,6 +98,8 @@ fn marks_in(doc: &Document) -> Vec<Mark> {
             mark.pieces.push(Piece { path, bounds, former });
         }
     }
+    let sheets = doc.artboards.iter().enumerate().filter(|(_, a)| a.role == BoardRole::Sheet);
+    all.extend(sheets.map(|(index, a)| Mark { index, number: None, name: a.name.trim().to_owned(), color: SHEET, rect: a.rect, pieces: vec![] }));
     all
 }
 
@@ -290,7 +296,7 @@ impl Component for StepMarks<'_> {
             .map(|m| {
                 let frame = frame_of(&space, m.rect);
                 let high = cx.layout_at(&name_run("0"), f32::INFINITY).size().y;
-                let round = high.max(cx.layout_at(&name_run(&m.number.to_string()), f32::INFINITY).size().x + 6.0);
+                let round = m.number.map_or(0.0, |n| high.max(cx.layout_at(&name_run(&n.to_string()), f32::INFINITY).size().x + 6.0));
                 let room = (frame.width() + BEYOND).max(LEAST) - round - 5.0 * PAD;
                 let name = (frame.width() >= LEAST / 3.0).then(|| cx.layout_at(&name_run(&m.name), room).size().x);
                 let size = vec2(round + 2.0 * PAD + name.map_or(0.0, |w| w + 3.0 * PAD), high + 2.0 * PAD);
@@ -306,7 +312,7 @@ impl Component for StepMarks<'_> {
             return;
         }
         for (i, tag) in self.tags.iter().enumerate() {
-            let Some(tag) = tag else { continue };
+            let Some(tag) = tag.filter(|_| self.marks.get(i).is_some_and(|m| m.number.is_some())) else { continue };
             cx.part(TAG.at(i as u64), tag.rect.intersect(rect))
                 .sense(Sense::DRAG | Sense::CLICK)
                 .priority(HitPriority::new(HitLevel::Body, 0))
@@ -387,13 +393,15 @@ impl Component for StepMarks<'_> {
                 draw.stroke(&around, DataWidth::points(1.5), tag_color(mark.color));
             }
             draw.data_fill(&PaintShape::Rect(rect, radius), tag_color(mark.color));
-            let number = mark.number.to_string();
-            let run = TextRun::new(&number).role(TypeRole::BodyStrong).data_color(tag_color(mark.color));
-            let layout = draw.layout(&run, f32::INFINITY);
             let high = rect.height() - 2.0 * PAD;
-            let round = Rect::from_min_size(rect.min + Vec2::splat(PAD), vec2(high.max(layout.size().x + 6.0), high));
-            draw.data_fill(&PaintShape::Rect(round, CornerRadius::same((high / 2.0) as u8)), DataColor::new(Color32::WHITE));
-            draw.galley(round.center() - layout.size() / 2.0, &layout);
+            let mut round = Rect::from_min_size(rect.min + Vec2::splat(PAD), vec2(0.0, high));
+            if let Some(number) = mark.number.map(|n| n.to_string()) {
+                let run = TextRun::new(&number).role(TypeRole::BodyStrong).data_color(tag_color(mark.color));
+                let layout = draw.layout(&run, f32::INFINITY);
+                round.set_width(high.max(layout.size().x + 6.0));
+                draw.data_fill(&PaintShape::Rect(round, CornerRadius::same((high / 2.0) as u8)), DataColor::new(Color32::WHITE));
+                draw.galley(round.center() - layout.size() / 2.0, &layout);
+            }
             if let Some(width) = tag.name {
                 let at = Rect::from_min_size(Pos2::new(round.max.x + 1.5 * PAD, round.min.y), vec2(width + 0.5, high));
                 draw.text(at, &name_run(&mark.name));
@@ -406,8 +414,8 @@ impl Component for StepMarks<'_> {
             return;
         }
         for (i, (mark, tag)) in self.marks.iter().zip(&self.tags).enumerate() {
-            if tag.is_some() {
-                access.node(TAG.at(i as u64), Role::BUTTON).name = Name::Text(format!("{} {}", mark.number, mark.name));
+            if let (Some(_), Some(number)) = (tag, mark.number) {
+                access.node(TAG.at(i as u64), Role::BUTTON).name = Name::Text(format!("{number} {}", mark.name));
             }
         }
     }

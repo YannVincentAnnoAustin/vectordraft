@@ -13,6 +13,9 @@ use super::super::{CommandSpec, bad, cmd, has_doc, ids_param, str_param, switch_
 use super::{layout, parts, point, take};
 use crate::{EngineError, Result, Session};
 
+/// Between two steps, and between them and the sheets (cm).
+pub(super) const BETWEEN: f64 = follow::BETWEEN;
+
 pub(crate) mod follow;
 
 const TO_STEP: &str = "schnitt.toStep";
@@ -248,7 +251,7 @@ pub(super) fn adopt_page(d: &mut Document, index: usize) {
 pub(super) fn copy_step(d: &mut Document, index: usize) -> Result<Option<(usize, String, u32)>> {
     let ids: Vec<NodeId> = steps::members(d, index).iter().map(|n| n.id).collect();
     let Some(around) = box_of(d, &ids) else { return Ok(None) };
-    let by = Vec2::new(right_of_all(d) + follow::BETWEEN * PT_PER_CM - around.x0, 0.0);
+    let by = Vec2::new(right_of_all(d) + BETWEEN * PT_PER_CM - around.x0, 0.0);
     let new = add(d, around + by);
     let units: Vec<Vec<NodeId>> = ids.into_iter().map(|id| vec![id]).collect();
     copy_into(d, &units, new, by)?;
@@ -286,7 +289,7 @@ fn to_step(s: &mut Session, p: &Value) -> Result<Value> {
                 (i, next.filter(free).unwrap_or_else(|| beside(d, BESIDE)))
             }
             None => {
-                let by = if copy { beside(d, follow::BETWEEN) } else { Vec2::ZERO };
+                let by = if copy { beside(d, BETWEEN) } else { Vec2::ZERO };
                 (add(d, around + by), by)
             }
         };

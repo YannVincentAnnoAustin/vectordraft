@@ -17,6 +17,7 @@ use vectorcraft_doc::{Appearance, BoardRole, Document, Node, NodeId, NodeKind, S
 use vectorcraft_tools::schnitt::bridge::{self, Found, PT_PER_CM, subpath_of, to_cm, to_pt};
 use vectorcraft_tools::schnitt::copy::{NO_AREA, draft_lines};
 use vectorcraft_tools::schnitt::draft::{DraftPiece, copyable_at};
+use vectorcraft_tools::schnitt::steps;
 
 use super::super::panelcmds::{artboards_art, beside_artboards, copy_artboard};
 use super::super::{CommandSpec, bad, cmd, finite_numbers, has_doc, id_param, number_or, switch_or};
@@ -434,8 +435,12 @@ pub(super) fn active_artboard(st: &crate::DocState) -> usize {
 }
 
 fn step(s: &mut Session, _p: &Value) -> Result<Value> {
-    let index = active_artboard(s.doc()?);
-    let board = s.doc()?.doc.artboards.get(index).map(|a| a.role);
+    let st = s.doc()?;
+    let index = active_artboard(st);
+    // A file opens on its first page, which may have nothing on it: the last step is meant then.
+    let blank = s.keeps_steps() && steps::members(&st.doc, index).is_empty();
+    let index = steps::steps(&st.doc).next_back().filter(|_| blank).map_or(index, |(i, _)| i);
+    let board = st.doc.artboards.get(index).map(|a| a.role);
     if board.is_some_and(|r| r.step().is_some() || (r == BoardRole::Page && s.keeps_steps())) {
         let made = s.edit("New Step", |d, sel| {
             sel.clear();

@@ -10,6 +10,7 @@ use craft_geom::{BezPath, Point};
 use egui::Color32;
 use serde_json::json;
 use vectorcraft_doc::GridSize;
+use vectorcraft_tools::schnitt::steps;
 
 use super::{BodyKind, CanvasSpace, VectorcraftApp};
 use crate::View;
@@ -50,7 +51,7 @@ fn framed(app: &VectorcraftApp, st: &vectorcraft_engine::DocState) -> Vec<usize>
 
 /// The page frames of document `st` seen through `view`: one per artboard that shows ([`framed`]), named "01 - name"
 /// with the Artboard tool or several boards, filled with its paper or the transparency grid (white in Outline). The
-/// tag of a pattern step stands in for its name.
+/// tag of a pattern step or of its sheet stands in for its name.
 pub(super) fn frames(app: &VectorcraftApp, st: &vectorcraft_engine::DocState, view: &View, outline: bool) -> Vec<PageFrame> {
     let setup = &st.doc.setup;
     let paper = paper_color(setup);
@@ -61,12 +62,16 @@ pub(super) fn frames(app: &VectorcraftApp, st: &vectorcraft_engine::DocState, vi
     });
     let tool = app.session.tool_id() == "artboard";
     let named = tool || st.doc.artboards.len() > 1;
+    // A pattern in steps names its sheets with tags, too ([`crate::schnitt::step_marks`]).
+    let tagged = |a: &vectorcraft_doc::Artboard| {
+        a.role.step().is_some() || (a.role == vectorcraft_doc::BoardRole::Sheet && steps::steps(&st.doc).next().is_some())
+    };
     framed(app, st)
         .into_iter()
         .filter_map(|i| Some((i, st.doc.artboards.get(i)?)))
         .map(|(i, ab)| {
             let mut frame = PageFrame::new(ab.rect).active(i == view.artboard).renames(!ab.locked);
-            if named && (tool || ab.role.step().is_none()) {
+            if named && (tool || !tagged(ab)) {
                 frame = frame.name(format!("{:02} - {}", i + 1, crate::panels::artboards::shown_name(&ab.name)));
             }
             if outline {
