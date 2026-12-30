@@ -94,8 +94,8 @@ pub const INNER: [Click; 2] = [(0, (11.0, 80.0)), (1, (12.5, 80.0))];
 
 /// The front and the back of an overall.
 pub fn whole() -> [Bit; 2] {
-    let front = Bit { notches: vec![Point::new(18.9, 13.6)], piece: super::bodies::overall_front() };
-    [front, bit(super::bodies::overall_back())]
+    let front = Bit { notches: vec![Point::new(18.9, 13.6)], piece: super::overalls::overall_front() };
+    [front, bit(super::overalls::overall_back())]
 }
 
 pub const NECK: Click = (0, (4.6, -0.9));

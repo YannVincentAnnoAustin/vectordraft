@@ -11,7 +11,10 @@ use schnitt_kern::{Line, Node, Piece};
 
 #[path = "book/bodies.rs"]
 mod bodies;
+#[path = "book/overalls.rs"]
+mod overalls;
 use bodies::*;
+use overalls::*;
 
 const NEAR: f64 = 1e-3;
 

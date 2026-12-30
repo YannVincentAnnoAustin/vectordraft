@@ -11,6 +11,8 @@ use schnitt_kern::{Line, Node, Piece};
 #[path = "book/bodies.rs"]
 mod bodies;
 mod laid;
+#[path = "book/overalls.rs"]
+mod overalls;
 #[path = "book_overall/pieces.rs"]
 mod pieces;
 #[path = "book/show.rs"]
