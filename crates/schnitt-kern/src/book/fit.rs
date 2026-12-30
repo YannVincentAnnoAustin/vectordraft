@@ -4,6 +4,8 @@ use super::{Group, NO_ROOM, Outcome, Work};
 use crate::shape::crosses_itself;
 
 mod body;
+mod common;
+mod form;
 mod legs;
 mod shirt;
 

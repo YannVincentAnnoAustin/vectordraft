@@ -7,7 +7,7 @@ use crate::lay_on::{self, Key};
 mod caps;
 mod cut_on;
 mod elbow;
-mod fitting;
+pub(super) mod fitting;
 mod found;
 mod fuller;
 mod hems;
