@@ -320,9 +320,9 @@ Hat das Teil einen Fadenlauf, hängt der Beutel danach. Ohne Fadenlauf hängt er
 
 ## Funktionen aus den Büchern
 
-Unter „Funktionen“, links und oben im Menü, stehen 213 Funktionen aus deinen drei Büchern in elf Gruppen: Kragen und Kapuzen,
-Abnäher, Falten, Ärmelformen, Röcke, Hosen, Verschlüsse und Details, Teile aus Maßen, Futter und Belege, Nähte vergleichen,
-Größen. Sie werden alle gleich bedient: Funktion wählen, der Reihe nach anklicken, was im Fenster steht, Maße ändern, Enter.
+Unter „Funktionen“, links und oben im Menü, stehen 350 Funktionen aus deinen Büchern und Heften in 15 Gruppen: Kragen und Kapuzen,
+Form und Länge, Abnäher, Falten, Ärmelformen, Blusen und Tops, Jacken, Westen und Hemden, Röcke, Hosen, Verschlüsse und
+Details, Teile aus Maßen, Futter und Belege, Nähte vergleichen, Passform, Größen. Sie werden alle gleich bedient: Funktion wählen, der Reihe nach anklicken, was im Fenster steht, Maße ändern, Enter.
 Neue Teile liegen neben deinem Teil. Sind es sechs oder mehr, bekommen sie eine eigene Zeichenfläche.
 Jede einzelne ist in „Funktionen aus den Büchern“ (Funktionen.md) beschrieben.
 
