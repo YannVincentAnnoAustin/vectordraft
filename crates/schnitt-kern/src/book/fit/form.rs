@@ -213,8 +213,8 @@ impl<'a> Form<'a> {
         let near = under + 19.0;
         let run = self.run(i);
         let run = if start(&run).y > end(&run).y { backwards(&run) } else { run };
-        let notch = self.notch(i, near).filter(|p| (p.y - near).abs() < 5.0).map(|p| p.y);
-        let drawn = || crate::book::shape::torso::waist_of(&run).map(|p| p.y).filter(|y| (y - near).abs() < 7.0);
+        let notch = self.notch(i, near).filter(|p| (p.y - near).abs() < 8.0).map(|p| p.y);
+        let drawn = || crate::book::shape::torso::waist_of(&run).map(|p| p.y).filter(|y| (y - near).abs() < 9.0);
         notch.or_else(drawn).unwrap_or(near).min(end(&run).y - 1.0)
     }
 
