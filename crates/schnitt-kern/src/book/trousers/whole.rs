@@ -50,7 +50,7 @@ pub(super) fn kinds() -> Vec<Kind> {
                         ("plain", "Plain"),
                         ("adjusted", "Loose, the Straps Can Be Adjusted"),
                         ("fixed", "Loose, with Fixed Straps"),
-                        ("close", "Close"),
+                        ("close", "Close to the Body"),
                     ],
                 ),
                 Field::cm("longer", "Longer at the Waist by", 0.0, 0.0, 10.0).starting("wear", &[0.0, 1.0, 2.5, 3.0]),

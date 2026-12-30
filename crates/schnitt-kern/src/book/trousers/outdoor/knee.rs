@@ -36,9 +36,9 @@ pub fn kind() -> Kind {
             corner("seamDrop", "It Drops to the Seams by", 5.0, 0.0, 12.0),
             corner("cornerOpen", "Longer at the Darts and at the Seam, Each", 2.0, 0.3, 4.0),
             three("topIn", "Knee Part Begins above the Knee, Inner Seam", 9.0, 2.0, 25.0),
-            three("topSide", "And at the Side", 5.0, 2.0, 25.0),
+            three("topSide", "Knee Part Begins above the Knee, Side Seam", 5.0, 2.0, 25.0),
             three("lowIn", "Knee Part Ends below the Knee, Inner Seam", 15.0, 4.0, 30.0),
-            three("lowSide", "And at the Side", 11.0, 4.0, 30.0),
+            three("lowSide", "Knee Part Ends below the Knee, Side Seam", 11.0, 4.0, 30.0),
             Field::count("dartCount", "Darts at Each Seam", 3.0, 1.0, 5.0).with(FORM, 1),
             three("dartFirst", "First Dart below the Upper Edge", 2.5, 1.0, 12.0),
             three("dartApart", "Next Dart below It", 4.0, 1.5, 10.0),
@@ -47,8 +47,10 @@ pub fn kind() -> Kind {
             three("dartOpen", "Width of Each Dart", 1.5, 0.3, 3.0),
             Field::choice(HOLLOW, "Back", &[("lens", "A Strip Taken Out at a Seam"), ("arch", "A Seam Bent on One Side"), ("none", "Leave It")])
                 .starting(FORM, &[0.0, 1.0]),
-            Field::cm("hollowLow", "Seam of the Back below the Knee by", 15.0, 2.0, 25.0).starting(HOLLOW, &[15.0, 5.5]),
-            Field::cm("hollowDeep", "Back Shorter in the Middle by", 2.0, 0.3, 4.0),
+            Field::cm("hollowLow", "Seam of the Back below the Knee by", 15.0, 2.0, 25.0)
+                .with(HOLLOW, Field::but(2))
+                .starting(HOLLOW, &[15.0, 5.5, 15.0]),
+            Field::cm("hollowDeep", "Back Shorter in the Middle by", 2.0, 0.3, 4.0).with(HOLLOW, Field::but(2)),
         ],
     }
 }

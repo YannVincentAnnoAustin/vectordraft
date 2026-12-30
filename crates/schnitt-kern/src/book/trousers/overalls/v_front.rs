@@ -35,7 +35,7 @@ pub fn kind() -> Kind {
         fields: vec![
             Field::cm("vDeep", "Depth of the V at the Centre", 29.0, 10.0, 45.0),
             Field::cm("strapFrom", "Strap Begins beside the Neck by", 7.5, 0.0, 14.0),
-            Field::cm("strapWide", "Width of the Strap", 5.0, 1.5, 12.0),
+            Field::cm("strapWide", "Width of the Shoulder Strap", 5.0, 1.5, 12.0),
             Field::cm("centreIn", "Centre Taken In at the Waist by", 1.0, 0.0, 2.5),
             Field::cm("sideLow", "Armhole Ends below the Waist by", 1.0, -15.0, 8.0),
             Field::cm("dartUp", "Waist Dart Shorter by", 4.0, 0.0, 8.0),
