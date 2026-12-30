@@ -67,6 +67,15 @@ pub struct NewStep {
     pub bounds: Rect,
 }
 
+/// What [`follow`] did to the document.
+pub(crate) enum Followed {
+    /// Nothing: the edit has nothing to do with a pattern.
+    Not,
+    /// The pieces stay in the steps they are in.
+    Kept,
+    Step(NewStep),
+}
+
 /// Whether the command `id` changes pieces by hand rather than as a function does. None for one that leaves the steps
 /// to themselves, or takes the document back or forth.
 pub(crate) fn how(id: &str, params: &Value) -> Option<bool> {
@@ -445,15 +454,15 @@ fn compared(d: &Document, index: usize) -> Vec<(String, Line, Line)> {
 }
 
 /// Put what `edit` made of `before` into the steps of `d`.
-pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result<Option<NewStep>> {
+pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result<Followed> {
     let (gone, new) = (touched(before, d), touched(d, before));
     if gone.is_empty() && new.is_empty() {
-        return Ok(None);
+        return Ok(Followed::Not);
     }
     let (was, now) = (pieces(before, &gone), pieces(d, &new));
     let first = !has_steps(d);
     if first && (!edit.kept || (was.is_empty() && now.is_empty()) || (edit.by_hand && !is_pattern(before))) {
-        return Ok(None);
+        return Ok(Followed::Not);
     }
     let shape = |w: &Found, f: &Found| match change::motion(&w.piece.outline, &f.piece.outline) {
         None => true,
@@ -474,7 +483,7 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
     if !edit.anew || (changed.is_empty() && fresh.is_empty()) {
         mend(d, before);
         settle(d);
-        return Ok(None);
+        return Ok(Followed::Kept);
     }
 
     // The step they go into: one that the command made for them, a page nothing was on, the last step made by hand, or a new one.
@@ -497,7 +506,7 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
     let index =
         own.or(by_hand).unwrap_or_else(|| layout::add_artboard(d, String::new(), around(d, &moving).unwrap_or_default() + by.unwrap_or_default()));
     make_step(d, index, edit.by_hand);
-    let Some(board) = d.artboards.get(index).map(|a| a.id) else { return Ok(None) };
+    let Some(board) = d.artboards.get(index).map(|a| a.id) else { return Ok(Followed::Kept) };
 
     let by = by.unwrap_or_default();
     let moved: Vec<(Option<&Found>, NodeId)> =
@@ -532,5 +541,6 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
         board.name = told(text, &compared, edit.words);
     }
     let bounds = around(d, &all).unwrap_or_default();
-    Ok(Some(NewStep { index, board, by: (!changed.is_empty()).then_some(by), moved: changed.iter().map(|(_, f)| f.outline).collect(), bounds }))
+    let moved = changed.iter().map(|(_, f)| f.outline).collect();
+    Ok(Followed::Step(NewStep { index, board, by: (!changed.is_empty()).then_some(by), moved, bounds }))
 }

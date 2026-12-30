@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use super::{Arc, Document, Session};
-use crate::cmd::pattern_steps::{Edit, NewStep, follow, how, open, text_of};
+use crate::cmd::pattern_steps::{Edit, Followed, NewStep, follow, how, open, text_of};
 
 /// The active document before something that may edit it.
 pub(super) struct Before {
@@ -63,7 +63,11 @@ impl Session {
         let st = self.active_mut()?;
         let mut doc = Document::clone(&st.doc);
         // What cannot be put into steps stays as the command left it.
-        let made = follow(&before.doc, &mut doc, &edit).ok()?;
+        let made = match follow(&before.doc, &mut doc, &edit).ok()? {
+            Followed::Not => return None,
+            Followed::Kept => None,
+            Followed::Step(made) => Some(made),
+        };
         if !super::doc_sane(&doc, &st.selection) {
             return None;
         }

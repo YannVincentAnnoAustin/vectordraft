@@ -112,6 +112,22 @@ fn a_shape_that_is_only_drawn_is_no_piece() {
     assert!(list(&mut t).len() <= 1);
 }
 
+/// What is no pattern stays exactly as a command left it: the same document in the same revision as without steps.
+#[test]
+fn an_edit_of_an_ordinary_drawing_is_left_alone() {
+    let revisions = |steps: bool| {
+        let mut s = Session::new();
+        s.steps_by_default = steps;
+        s.execute("file.new", &json!({ "width": 300, "height": 300 })).unwrap();
+        let id = s.execute("shape.rectangle", &json!({ "x": 20, "y": 20, "width": 100, "height": 100 })).unwrap()["id"].clone();
+        s.execute("select.set", &json!({ "ids": [id] })).unwrap();
+        let before = s.active().unwrap().revision;
+        s.execute("object.move", &json!({ "dx": 5, "dy": 5 })).unwrap();
+        s.active().unwrap().revision - before
+    };
+    assert_eq!(revisions(true), revisions(false));
+}
+
 #[test]
 fn deleting_a_step_makes_the_one_before_the_newest_again() {
     let mut t = with_steps();
