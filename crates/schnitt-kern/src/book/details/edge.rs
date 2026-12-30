@@ -197,6 +197,14 @@ impl Edge {
         if Self::is_straight(&self.seam) { Ok(()) } else { Err("This seam must be straight here".into()) }
     }
 
+    /// The centre front is straight, so that a placket can be folded along it.
+    pub fn foldable(&self) -> Res<()> {
+        self.straight().map_err(|_| {
+            "The centre front of this piece bends, and cloth is only folded along a straight edge: take the attached front band, or a front with a straight centre such as a shirt's"
+                .into()
+        })
+    }
+
     pub fn index(&self, p: Point) -> Option<usize> {
         self.line.nodes.iter().position(|n| n.p.distance(p) < 10.0 * SAME)
     }

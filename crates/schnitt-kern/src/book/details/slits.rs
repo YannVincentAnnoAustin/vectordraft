@@ -2,6 +2,7 @@
 
 use kurbo::{Affine, Point, Vec2};
 
+use super::super::collars::bent::along;
 use super::draw::{FOLD, MOVE, Res, button, cut, drawn, fold, frame, hole, kind, on_piece, other, rect, rounded, spaced, stitch};
 use super::edge::{Bit, Edge, End, around, bit, mirrored, reversed, walk, way};
 use crate::book::{Ask, Change, Field, Kind, Look, Outcome, Part, Pick, Unit, Work};
@@ -9,6 +10,7 @@ use crate::measure::length;
 use crate::shape::{Line, SAME, backwards, inside};
 
 const CHAPTER: &str = "Slits and Plackets";
+const CURVED: &str = "This edge is curved: take a facing of the same shape, or draw the front edge straight first";
 /// The shortest closed cloth that has to be left beyond a slit (cm).
 const LEFT: f64 = 1.0;
 /// What is cut open between the placket and the binding that are one piece (cm).
@@ -179,7 +181,7 @@ fn places(w: &Work<'_>, top: Point, down: Vec2, end: f64) -> Res<Vec<Point>> {
 pub fn neck(w: &Work<'_>) -> Res<Outcome> {
     let (t, given) = w.taken(0).ok_or(MOVE)?;
     let mut e = Edge::clicked((t, given), End::Upper, w.on("other"))?;
-    e.straight()?;
+    e.foldable()?;
     let (long, half) = (w.get("length"), 0.5 * w.get("width"));
     let point = if w.on("pointed") { w.get("point") } else { 0.0 };
     if long + point + LEFT > e.length {
@@ -306,6 +308,21 @@ fn slanted(w: &Work<'_>, piece: usize, mut half: Bit, centre: [Point; 2], (chang
 
 pub fn band(w: &Work<'_>) -> Res<Outcome> {
     let (t, given) = w.taken(0).ok_or(MOVE)?;
+    let e = Edge::clicked((t, given), End::Upper, w.on("other"))?;
+    if e.straight().is_ok() {
+        return layered(w, false);
+    }
+    // Along a centre that bends there is no fold: the band gets a seam at its free edge.
+    let made = along(w, 0.5 * w.get("width") + 0.1, |w| layered(w, true)).ok_or(CURVED)?;
+    made.map(|mut out| {
+        out.notes.push("The centre front bends, and cloth cannot be folded there: the band is cut in two layers with a seam at its free edge");
+        out
+    })
+}
+
+/// The band on a straight centre, folded at its free edge, or `sewn` there.
+fn layered(w: &Work<'_>, sewn: bool) -> Res<Outcome> {
+    let (t, given) = w.taken(0).ok_or(MOVE)?;
     let mut e = Edge::clicked((t, given), End::Upper, w.on("other"))?;
     e.straight()?;
     let half = 0.5 * w.get("width");
@@ -327,20 +344,21 @@ pub fn band(w: &Work<'_>) -> Res<Outcome> {
     };
     let whole = way(upper.into_iter().chain([reversed(hem.clone()), image(&hem)]).collect());
     let round = w.get("round");
-    let (outline, from) = if round > SAME {
+    let sewn = sewn || round > SAME;
+    let (outline, from) = if sewn {
         // Rounded corners need an edge with a seam, not a fold.
         // Its ends consist of two halves that meet at the centre front.
-        if 2.0 * round > over.distance(under) || round > half - 0.02 {
+        if round > SAME && (2.0 * round > over.distance(under) || round > half - 0.02) {
             return Err("The corners can be rounded by less than half the width of the band".into());
         }
         let (line, from) = around(vec![whole, bit(Line::polyline([under, over]), None)]);
-        rounded((line, from), &[over, under], round)?
+        if round > SAME { rounded((line, from), &[over, under], round)? } else { (line, from) }
     } else {
         doubled(whole, (over, under))
     };
     let mut part = Part::new("Blende", outline);
     part.from = Some((t.piece, from));
-    if round <= SAME {
+    if !sewn {
         part.lines.push(fold(over, under));
     }
     part.lines.push(drawn(Line::polyline([a + up, b]), "Vordere Mitte", Look::Plain));
@@ -376,6 +394,8 @@ pub fn band(w: &Work<'_>) -> Res<Outcome> {
         out.say("Edge of the front and the collar", top.distance(low) + collar, Unit::Cm);
     }
     out.say("Edge of the band", (top + up).distance(low), Unit::Cm);
-    out.parts.push(cut(part, if w.count("way") == 0 || round > SAME { 2 } else { 1 }, down));
+    // On top of the front only one side is covered; on its edge both fronts have a band.
+    let layers = if sewn { 2 } else { 1 };
+    out.parts.push(cut(part, if w.count("way") == 0 { 2 * layers } else { layers }, down));
     Ok(out)
 }

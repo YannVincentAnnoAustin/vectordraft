@@ -141,3 +141,42 @@ fn a_dart_in_the_shoulder_is_told() {
         }
     }
 }
+
+/// The band along the front edge bends with the centre: it covers the edge from the neck to the hem.
+#[test]
+fn a_band_goes_along_a_bent_centre() {
+    let group = Group::of("details").unwrap();
+    let k = group.kind("frontBand").unwrap();
+    let band = |bent: bool, values: &[(&str, f64)], way: Way| {
+        let [f, _] = jacket(bent);
+        let input = variants::input(&[laid(&f, way)], vec![vec![click(0, &f, CENTRE, 0.5, way)]]);
+        (group.work(k, &set(k, values), &input).unwrap(), input)
+    };
+    for (n, values) in [&[][..], &[("way", 1.0)], &[("round", 1.0)]].into_iter().enumerate() {
+        for (i, way) in ways().into_iter().enumerate() {
+            let ((straight, _), (bent, input)) = (band(false, values, way), band(true, values, way));
+            if i == 0 {
+                show::show(&format!("bent-band{n}"), &input, &bent);
+            }
+            let (a, b) = (&straight.parts[0], &bent.parts[0]);
+            let wide = |p: &Part| seams(&p.outline).iter().map(|s| s.length).fold(0.0, f64::max);
+            assert!(!crosses_itself(&b.outline) && (wide(a) - wide(b)).abs() < 1.0, "{n} {i}: {} {}", wide(a), wide(b));
+            // Two layers with a seam in place of the fold.
+            assert!(b.outline.nodes.len() > a.outline.nodes.len() && !bent.notes.is_empty(), "{n} {i}");
+            let folded = |p: &Part| p.lines.iter().any(|l| l.look == Look::Fold);
+            assert!(!folded(b), "{n} {i}");
+        }
+    }
+}
+
+/// Plackets that are folded along the centre need a straight one, and say what to do instead.
+#[test]
+fn a_placket_on_a_bent_centre_is_told() {
+    let group = Group::of("details").unwrap();
+    let [f, _] = jacket(true);
+    let input = variants::input(&[f.clone()], vec![vec![click(0, &f, CENTRE, 0.5, ways()[0])]]);
+    for key in ["hiddenPlacket", "neckSlit"] {
+        let told = group.work(group.kind(key).unwrap(), &Values::default(), &input).map(|_| ()).unwrap_err();
+        assert!(told.contains("bends") && told.contains("front band"), "{key}: {told}");
+    }
+}

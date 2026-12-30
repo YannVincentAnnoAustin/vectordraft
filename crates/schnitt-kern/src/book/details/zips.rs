@@ -79,7 +79,7 @@ pub fn kinds() -> Vec<Kind> {
 pub fn hidden(w: &Work<'_>) -> Res<Outcome> {
     let (t, given) = w.taken(0).ok_or(MOVE)?;
     let first = Edge::clicked((t, given), End::Upper, w.on("other"))?;
-    first.straight()?;
+    first.foldable()?;
     let (wide, less) = (w.get("width"), w.get("less"));
     let set = Measures { overlap: 0.5 * wide, facing: 0.0, buttons: 0, ..Measures::default() };
     let on = placket(&given.piece, t.seam, &set).map_err(|e| e.to_string())?;

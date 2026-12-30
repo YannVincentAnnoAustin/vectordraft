@@ -1,5 +1,6 @@
-//! A front whose centre bends, as those for men do at the chest and at the waist. Collars and lapels are drawn on a
-//! straight centre; here it is laid straight for them, and what they made of the front edge is bent back.
+//! A front whose centre bends, as those for men do at the chest and at the waist. Collars, lapels and the band along
+//! the front edge are drawn on a straight centre; here it is laid straight for them, and what they made of the front
+//! edge is bent back.
 
 use kurbo::{Affine, Point, Vec2};
 
@@ -9,12 +10,12 @@ use super::more::common::{Res, from_shoulder};
 use crate::book::{Drawn, Input, Look, Outcome};
 use crate::collar::CollarError;
 use crate::lapel::LapelError;
-use crate::measure::seams;
+use crate::measure::{Seam, seams};
 use crate::shape::{Line, Node, STRAIGHT, bend};
 
-/// What lies no farther than this from the centre goes along with the edge, and what is farther than that stays (cm).
+/// What lies no farther than this from the centre goes along with the edge, and what is this much farther stays (cm).
 const NEAR: f64 = 1.5;
-const FAR: f64 = 6.0;
+const FADE: f64 = 4.5;
 /// A hem may rise or fall by this much from the centre to the edge (cm).
 const HEM: f64 = 4.0;
 
@@ -33,6 +34,20 @@ struct Bent {
     old: Vec<usize>,
     /// The way of the piece's grain: down along the centre at the hem.
     grain: Vec2,
+    /// What lies no farther than this from the centre goes along with it (cm).
+    near: f64,
+}
+
+/// The centre that is laid straight.
+struct Centre {
+    seam: Seam,
+    /// The outline runs from the neck down along it.
+    down: bool,
+    /// A place on the piece beside its upper end.
+    aside: Point,
+    /// The bends begin this far down.
+    level: f64,
+    near: f64,
 }
 
 /// Where the front edge of this collar begins below the neck; above that the lapel or the neck takes its place.
@@ -43,13 +58,33 @@ fn begins(w: &Work<'_>) -> f64 {
 }
 
 impl Bent {
-    /// The input with the centre of the front laid straight.
-    fn of(w: &Work<'_>) -> Option<(Self, Input)> {
-        let (taken, given, neck) = w.seam(0)?;
+    /// The input with the centre laid straight that lies before the neck that was clicked first.
+    fn beside_neck(w: &Work<'_>) -> Option<(Self, Input)> {
+        let (_, given, neck) = w.seam(0)?;
+        let down = from_shoulder(given, &neck);
+        let seam = seams(&given.piece.outline).into_iter().find(|s| if down { s.from == neck.to } else { s.to == neck.from })?;
+        let aside = if down { neck.start } else { neck.end };
+        Self::of(w, &Centre { seam, down, aside, level: begins(w), near: NEAR })
+    }
+
+    /// The input with the centre laid straight that was clicked first; `near` goes along with it.
+    fn clicked(w: &Work<'_>, near: f64) -> Option<(Self, Input)> {
+        let (_, given, seam) = w.seam(0)?;
+        let down = (seam.start.y <= seam.end.y) != w.on("other");
+        let all = seams(&given.piece.outline);
+        let beside = all.iter().find(|s| if down { s.to == seam.from } else { s.from == seam.to })?;
+        let aside = if down { beside.start } else { beside.end };
+        Self::of(w, &Centre { seam, down, aside, level: 0.0, near: near.max(NEAR) })
+    }
+
+    /// The input with this centre laid straight.
+    fn of(w: &Work<'_>, own: &Centre) -> Option<(Self, Input)> {
+        let (taken, given) = w.taken(0)?;
+        let Centre { seam: centre, down, aside, level, near } = own;
+        let (level, down) = (*level, *down);
         let old = &given.piece.outline;
-        let (n, down) = (old.nodes.len(), from_shoulder(given, &neck));
+        let n = old.nodes.len();
         let all = seams(old);
-        let centre = all.iter().find(|s| if down { s.from == neck.to } else { s.to == neck.from })?;
         // Its points from the neck down.
         let count = if centre.to > centre.from { centre.to - centre.from } else { centre.to + n - centre.from };
         let segments = |k: usize| old.segment((centre.from + k) % n);
@@ -62,13 +97,11 @@ impl Bent {
         }
         let points: Vec<Point> = on.iter().filter_map(|i| old.nodes.get(*i)).map(|n| n.p).collect();
         let (top, low) = (*points.first()?, *points.last()?);
-        let level = begins(w);
         let at_level = points.windows(2).find_map(|p| if let [a, b] = p { crossing(top, level, *a, *b) } else { None });
         let through = if level > 0.0 { at_level.unwrap_or(low) } else { *points.get(1)? };
         let down = (through - top).normalize();
         let across = Vec2::new(down.y, -down.x);
-        let shoulder = if neck.from == *on.first()? { neck.end } else { neck.start };
-        let across = if across.dot(shoulder - top) < 0.0 { -across } else { across };
+        let across = if across.dot(*aside - top) < 0.0 { -across } else { across };
         let to = Affine::new([across.x, across.y, down.x, down.y, top.x, top.y]).inverse();
         let mut off = vec![(level, 0.0)];
         off.extend(points.iter().map(|p| to * *p).filter(|p| p.y > level + 1e-6).map(|p| (p.y, p.x)));
@@ -95,7 +128,7 @@ impl Bent {
         let same = |a: Point, b: Point| a.distance(b) < 1e-6 || a.distance(low) < 1e-6 && b.distance(foot) < 1e-6;
         let ends = |t: &crate::book::Taken| Some((seam_of(t, given)?, seam_of(t, straight)?));
         let found = |t: &crate::book::Taken| t.piece != taken.piece || ends(t).is_some_and(|(a, b)| same(a.start, b.start) && same(a.end, b.end));
-        w.input.taken.iter().flatten().all(found).then_some((Self { piece: taken.piece, to, off, old: kept, grain }, input))
+        w.input.taken.iter().flatten().all(found).then_some((Self { piece: taken.piece, to, off, old: kept, grain, near: *near }, input))
     }
 
     /// How far the centre is off at the height `y`.
@@ -111,7 +144,7 @@ impl Bent {
     /// Where `p` goes.
     fn by(&self, p: Point) -> Vec2 {
         let q = self.to * p;
-        let share = ((FAR - q.x) / (FAR - NEAR)).clamp(0.0, 1.0);
+        let share = ((self.near + FADE - q.x) / FADE).clamp(0.0, 1.0);
         let on = self.to.inverse();
         on * Point::new(share * self.at(q.y), 0.0) - on * Point::ZERO
     }
@@ -124,7 +157,7 @@ impl Bent {
     fn along(&self, a: Point, b: Point) -> bool {
         let (a, b) = (self.to * a, self.to * b);
         let level = self.off.first().map_or(0.0, |o| o.0);
-        a.x < NEAR && b.x < NEAR && a.y.max(b.y) > level + 0.5 && (a.x - b.x).abs() < 0.05 * (a.y - b.y).abs()
+        a.x < self.near && b.x < self.near && a.y.max(b.y) > level + 0.5 && (a.x - b.x).abs() < 0.05 * (a.y - b.y).abs()
     }
 
     /// `line` bent back, and for each of its segments what `from` has for it.
@@ -223,7 +256,15 @@ fn crossing(top: Point, far: f64, a: Point, b: Point) -> Option<Point> {
 
 /// What `made` makes of the front with a straight centre, bent back. None when its centre is no line that only bends.
 pub fn run(w: &Work<'_>, made: impl Fn(&Work<'_>) -> Res<Outcome>) -> Option<Res<Outcome>> {
-    let (bent, input) = Bent::of(w)?;
+    bent_back(w, Bent::beside_neck(w)?, made)
+}
+
+/// As [`run`], for what is made along the centre itself, which was clicked first, up to `near` from it.
+pub fn along(w: &Work<'_>, near: f64, made: impl Fn(&Work<'_>) -> Res<Outcome>) -> Option<Res<Outcome>> {
+    bent_back(w, Bent::clicked(w, near)?, made)
+}
+
+fn bent_back(w: &Work<'_>, (bent, input): (Bent, Input), made: impl Fn(&Work<'_>) -> Res<Outcome>) -> Option<Res<Outcome>> {
     let own = w.input.pieces.get(bent.piece).map(|g| g.piece.inner.clone()).unwrap_or_default();
     Some(made(&Work { kind: w.kind, values: w.values, input: &input }).and_then(|out| bent.back(out, &own)))
 }

@@ -7,7 +7,7 @@ use super::{Ask, Change, Drawn, Entry, Field, Group, Inner, Kind, Look, NO_ROOM,
 use crate::collar::{self, Changed, CollarError, Half, Mark, Settings, Tick, What, collar};
 use crate::shape::Line;
 
-mod bent;
+pub(in crate::book) mod bent;
 mod lapels;
 mod more;
 
