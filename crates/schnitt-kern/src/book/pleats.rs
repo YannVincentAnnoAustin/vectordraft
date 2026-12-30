@@ -1,6 +1,6 @@
 //! Pleats, tucks and gathers, from [`crate::pleats`].
 
-mod common;
+pub(super) mod common;
 mod darts;
 mod edges;
 mod lines;

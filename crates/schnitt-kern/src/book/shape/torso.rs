@@ -139,6 +139,12 @@ impl<'a> Torso<'a> {
         if self.turned { backwards(&line) } else { line }
     }
 
+    /// An outline of the page on the common drawing.
+    pub fn common(&self, line: &Line) -> Line {
+        let line = line.turned(self.to);
+        if self.turned { backwards(&line) } else { line }
+    }
+
     /// `new`, an outline on the common drawing, back on the page. What is as it was is so to the last digit.
     pub fn outline(&self, new: &Line) -> Line {
         restored(self.page(new), &self.base.given.piece.outline)
@@ -159,20 +165,9 @@ impl<'a> Torso<'a> {
     /// The change to this outline when `parts` of the piece moved, each as it was on the common drawing.
     pub fn moved(&self, new: &Line, parts: &[(Line, Affine)]) -> Change {
         let outline = self.outline(new);
-        let old = &self.base.given.piece.outline;
         let back = self.to.inverse();
         let parts: Vec<(Line, Affine)> = parts.iter().map(|(l, m)| (l.turned(back), back * *m * self.to)).collect();
-        let ways: Vec<Affine> = parts.iter().map(|(_, m)| m.inverse()).collect();
-        let mut segments = crate::book::darts::shared::origins(&outline, old, &|p| ways.iter().map(|m| *m * p).collect());
-        fill(&mut segments, &outline, old, &parts);
-        Change {
-            piece: self.base.index,
-            segments,
-            inner: Some(trimmed(inner(self.base.inner(&self.base.piece.outline), &parts), &outline)),
-            moved: parts.iter().filter(|(_, m)| !still(m)).map(|(l, m)| (l.turned(*m), *m)).collect(),
-            outline: Some(outline),
-            ..Change::default()
-        }
+        moved_on(&self.base, outline, &parts)
     }
 
     /// The outline on the common drawing with one part replaced; the new one has the same ends or moves those
@@ -180,6 +175,22 @@ impl<'a> Torso<'a> {
     pub fn with(&self, new: &[(Role, Line)]) -> Line {
         let runs: Vec<Line> = ROLES.iter().map(|r| new.iter().find(|n| n.0 == *r).map_or_else(|| self.run(*r), |n| n.1.clone())).collect();
         crate::lay_on::run::close(&runs.iter().collect::<Vec<_>>())
+    }
+}
+
+/// What becomes of the piece of `base` with the new `outline` when `parts` of it moved, each as it was.
+pub(crate) fn moved_on(base: &Base<'_>, outline: Line, parts: &[(Line, Affine)]) -> Change {
+    let old = &base.given.piece.outline;
+    let ways: Vec<Affine> = parts.iter().map(|(_, m)| m.inverse()).collect();
+    let mut segments = crate::book::darts::shared::origins(&outline, old, &|p| ways.iter().map(|m| *m * p).collect());
+    fill(&mut segments, &outline, old, parts);
+    Change {
+        piece: base.index,
+        segments,
+        inner: Some(trimmed(inner(base.inner(&base.piece.outline), parts), &outline)),
+        moved: parts.iter().filter(|(_, m)| !still(m)).map(|(l, m)| (l.turned(*m), *m)).collect(),
+        outline: Some(outline),
+        ..Change::default()
     }
 }
 
@@ -201,7 +212,7 @@ fn fill(segments: &mut [Option<usize>], new: &Line, old: &Line, parts: &[(Line, 
 }
 
 /// The lines on a piece whose `parts`, as they were, moved.
-fn inner(lines: Vec<Inner>, parts: &[(Line, Affine)]) -> Vec<Inner> {
+pub(crate) fn inner(lines: Vec<Inner>, parts: &[(Line, Affine)]) -> Vec<Inner> {
     let areas: Vec<_> = parts.iter().map(|(l, _)| l.to_path()).collect();
     let moves = parts.iter().any(|(_, m)| !still(m));
     let place = |bit: &Line| {
@@ -230,7 +241,7 @@ fn inner(lines: Vec<Inner>, parts: &[(Line, Affine)]) -> Vec<Inner> {
 }
 
 /// The lines without what lies on no cloth any more.
-fn trimmed(lines: Vec<Inner>, outline: &Line) -> Vec<Inner> {
+pub(crate) fn trimmed(lines: Vec<Inner>, outline: &Line) -> Vec<Inner> {
     let area = outline.to_path();
     let on = |p: Point| inside(&area, p) || outline.nearest(p).is_some_and(|n| n.distance < 0.02);
     let mut out = vec![];

@@ -29,6 +29,9 @@ const NEXT: Field = Field::choice("next", "Further Lines Go Toward", &[("wide", 
 const TAKE_IN: Field = Field::cm("takeIn", "Each Pleat Takes In at the Start", 0.0, 0.0, 10.0);
 const OVER: Field = Field::cm("over", "Taking In Fades Out Over", 12.0, 1.0, 60.0);
 const FLARE: Field = Field::cm("flare", "Each Pleat Flares at the End by", 0.0, 0.0, 10.0);
+const LOOSE: Field = Field::tick("loose", "Second End Falls Open", false);
+/// A pleat that falls open is folded over this length, or half its line (cm).
+const FOLDED: f64 = 12.0;
 const TUCK_WIDE: Field = Field::cm("depth", "Cloth in Each Tuck", 1.0, 0.1, 10.0);
 const TUCK_SIDE: Field = Field::choice("toward", "Tuck Lies Toward", SIDES);
 
@@ -41,7 +44,7 @@ pub(super) fn kinds() -> Vec<Kind> {
             PLEATS,
             "One pleat along a line from edge to edge; the edge is cut as it lies folded.",
             two(),
-            vec![WAY, TOWARD, depth(8.0), depth_end(8.0), stitched(0.0)],
+            vec![WAY, TOWARD, depth(8.0), depth_end(8.0), stitched(0.0), LOOSE],
         ),
         kind(
             "row",
@@ -49,7 +52,20 @@ pub(super) fn kinds() -> Vec<Kind> {
             PLEATS,
             "Several pleats side by side; draw the first one and say how many and how far apart.",
             two(),
-            vec![WAY, TOWARD, count("Number of Pleats", 3.0), spacing(4.5), NEXT, depth(6.0), depth_end(6.0), stitched(0.0), TAKE_IN, OVER, FLARE],
+            vec![
+                WAY,
+                TOWARD,
+                count("Number of Pleats", 3.0),
+                spacing(4.5),
+                NEXT,
+                depth(6.0),
+                depth_end(6.0),
+                stitched(0.0),
+                TAKE_IN,
+                OVER,
+                FLARE,
+                LOOSE,
+            ],
         ),
         kind(
             "between",
@@ -190,7 +206,9 @@ pub(super) fn run(w: &Work<'_>) -> Result<Outcome, String> {
             // It begins about a hand below the start.
             Taper { narrower: -w.get("flare"), over: over(long - 9.0) },
         ];
-        Pleat { taper, stitched: w.get("stitched"), ..Pleat::new(*a, *b, kind, depth) }
+        // There are no folds below a place inside the piece, and the edge beyond stays open.
+        let to = if w.on("loose") { a.lerp(*b, (FOLDED / long).min(0.5)) } else { *b };
+        Pleat { taper, stitched: w.get("stitched"), ..Pleat::new(*a, to, kind, depth) }
     };
     let pleats: Vec<Pleat> = lines.iter().map(pleat).collect();
     let outline = &given.piece.outline;
@@ -209,6 +227,9 @@ pub(super) fn run(w: &Work<'_>) -> Result<Outcome, String> {
     } else {
         say_cloth(&mut out, &made.pleats);
         out.notes.push("Fold the pleats as the arrows show before you cut the edge");
+    }
+    if w.on("loose") {
+        out.notes.push("The second end is not folded: round off the edge there");
     }
     match w.kind.key {
         "waistPleats" => out.notes.push("The hem turns a little at each pleat: smooth it, and narrow it at both seams if the model asks for it"),

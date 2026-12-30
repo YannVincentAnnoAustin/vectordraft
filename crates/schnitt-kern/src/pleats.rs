@@ -19,6 +19,7 @@ use kurbo::{Affine, Point, Vec2};
 
 pub use cross::{Crossed, cross};
 pub use edge::{Folded, at_fold, edge_folds};
+pub(crate) use fold::Fold;
 pub use marks::{Laid, Layer, Mark};
 pub use more::{rough, row, share_dart};
 pub use skirt::{Panel, Skirt, SkirtMeasures, skirt};
