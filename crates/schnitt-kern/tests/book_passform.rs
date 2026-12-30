@@ -401,7 +401,10 @@ fn hips_pushed_forward_leave_waist_and_seams() {
         near(say(&o, ["Inner seam, front", "Inner seam, back"][i]), was[c.clicks[i][0].1].length);
         let (a, b) = (open_darts(old(&c, i)), open_darts(now));
         near(a[0].mouth(), b[0].mouth());
-        assert!((b[0].ends[0].distance(b[0].tip) - b[0].ends[1].distance(b[0].tip)).abs() < (a[0].ends[0].distance(a[0].tip) - a[0].ends[1].distance(a[0].tip)).abs() + 1e-3);
+        assert!(
+            (b[0].ends[0].distance(b[0].tip) - b[0].ends[1].distance(b[0].tip)).abs()
+                < (a[0].ends[0].distance(a[0].tip) - a[0].ends[1].distance(a[0].tip)).abs() + 1e-3
+        );
     }
 }
 
@@ -444,4 +447,25 @@ fn figure_side(c: &Case) -> f64 {
     let l = old(c, 1);
     let run = Line { nodes: [9, 10, 11, 0].iter().map(|i| l.nodes[*i]).collect(), closed: false };
     length(&run)
+}
+
+/// A shoulder that has a dart is not drawn anew over it; what only moves it as a whole goes on.
+#[test]
+fn a_dart_in_the_shoulder_is_named_or_kept() {
+    let mut c = of("posture").find(|(c, _)| c.set == [("stands", 0.0), ("garment", 1.0)]).unwrap().0;
+    let nodes = &mut c.pieces[1].outline.nodes;
+    let (a, b) = (nodes[1].p, nodes[2].p);
+    nodes[1] = Node { h_out: a, ..nodes[1] };
+    let mouth = [0.45, 0.55].map(|t| Node::corner(a.lerp(b, t)));
+    let tip = Node::corner(a.lerp(b, 0.5) + Vec2::new(0.0, 8.0));
+    nodes.splice(2..2, [mouth[0], tip, mouth[1]]);
+    c.clicks[1][0].1 = 5;
+    let try_it = |c: &Case| {
+        let (g, values) = values(c);
+        g.work(g.kind(c.kind).unwrap(), &values, &input(c, Affine::IDENTITY, false))
+    };
+    assert!(try_it(&c).is_err_and(|e| e.contains("dart in the shoulder")));
+    c.set = vec![("stands", 2.0), ("garment", 1.0)];
+    let o = try_it(&c).unwrap();
+    near(say(&o, "Shoulder of the back"), 0.9 * a.distance(b));
 }

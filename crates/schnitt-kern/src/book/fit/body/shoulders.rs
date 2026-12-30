@@ -79,11 +79,18 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let before = holes(&all);
     let below = below_yoke(&back);
     if below != yoke.is_some() {
-        return Err(if below { "This back has no shoulder: click the armhole of the yoke too" } else { "This back has a shoulder: leave out the yoke" }.into());
+        return Err(if below {
+            "This back has no shoulder: click the armhole of the yoke too"
+        } else {
+            "This back has a shoulder: leave out the yoke"
+        }
+        .into());
     }
     if back.long(SIDEWAY) < 8.0 || yoke.as_ref().is_some_and(|y| below_yoke(y) || y.long(SIDEWAY) + y.long(HOLE) > 20.0) {
         return Err("Click the armhole of the back first and then that of the yoke".into());
     }
+    front.plain_shoulder()?;
+    yoke.as_ref().unwrap_or(&back).plain_shoulder()?;
     let cm = if w.count("shoulders") == 0 { -w.get("higher") } else { w.get("higher") };
     let by = down(cm);
     let was = [side(&front), side(&back)];

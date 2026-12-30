@@ -171,7 +171,15 @@ pub fn yoke() -> Piece {
 /// A shirt collar and its stand: the centre back is seam 1, on the right.
 pub fn collar(stand: bool) -> Piece {
     let (a, b) = if stand { ((0.0, 1.0), 3.0) } else { ((-3.0, -1.0), 4.4) };
-    piece(vec![node(a, a, (a.0 + 7.0, 0.0)), node((20.5, 0.0), (13.0, 0.0), (20.5, 0.0)), node((20.5, b), (20.5, b), (13.0, b)), node((0.5, b - 0.8), (7.0, b), (0.5, b - 0.8))], vec![])
+    piece(
+        vec![
+            node(a, a, (a.0 + 7.0, 0.0)),
+            node((20.5, 0.0), (13.0, 0.0), (20.5, 0.0)),
+            node((20.5, b), (20.5, b), (13.0, b)),
+            node((0.5, b - 0.8), (7.0, b), (0.5, b - 0.8)),
+        ],
+        vec![],
+    )
 }
 
 pub struct Case {

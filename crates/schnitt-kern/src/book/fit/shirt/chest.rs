@@ -3,7 +3,7 @@
 use kurbo::{Affine, Vec2};
 
 use super::super::common::{BACK_HOLE, CAPS, FRONT_HOLE, apart, below_yoke, holes, side, tell_holes, tell_pair};
-use super::super::form::{Form, HEM, HOLE, SIDEWAY, hem_moved, level, open_in};
+use super::super::form::{Form, HEM, HOLE, SIDEWAY, hem_moved, open_in, wide};
 use super::SHIRTS;
 use crate::book::arms::fitting::read::{bent, noded, soft};
 use crate::book::darts::shared::Res;
@@ -57,16 +57,16 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         return Err("Click the armholes of the pieces that reach down to the side seam, not that of the yoke".into());
     }
     let before = holes(&[&front, &back]);
-    let wide = |f: &Form<'_>| level(&f.line(), f.finish(HOLE).y + 0.5).map(|[a, b]| a.distance(b));
-    let was = [wide(&front)?, wide(&back)?];
+    let wide = |f: &Form<'_>| wide(&f.line(), f.finish(HOLE).y + 0.5);
+    let was = [wide(&front), wide(&back)];
     let by = if w.count("bodyChest") == 0 { w.get("shift") } else { -w.get("shift") };
     moved(&mut front, -by)?;
     moved(&mut back, by)?;
     let mut out = Outcome::default();
     out.say("Front at the underarm before", was[0], Unit::Cm);
-    out.say("Front at the underarm", wide(&front)?, Unit::Cm);
+    out.say("Front at the underarm", wide(&front), Unit::Cm);
     out.say("Back at the underarm before", was[1], Unit::Cm);
-    out.say("Back at the underarm", wide(&back)?, Unit::Cm);
+    out.say("Back at the underarm", wide(&back), Unit::Cm);
     tell_pair(&mut out, ["Side seam, front", "Side seam, back"], [side(&front), side(&back)]);
     // Below a yoke a part of the armhole is missing here.
     tell_holes(w, (!below_yoke(&back)).then_some(2), &mut out, before, holes(&[&front, &back]));

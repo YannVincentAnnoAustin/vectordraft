@@ -3,7 +3,10 @@
 use kurbo::{Affine, Point, Vec2};
 
 use super::super::common::{CAPS, FRONT_HOLE, PANEL, apart, below_yoke, down, holes, side, tell_holes, tell_pair, to_length, with_shoulder};
-use super::super::form::{BACK_SEAM, CURVED, FRONT, FRONT_SEAM, Form, HEM, HOLE, LOWER, Moves, NECK, Open, SHOULDER, SIDEWAY, across, all_across, eased_to, halves, hem_moved, level, open_in, shifted, tilt};
+use super::super::form::{
+    BACK_SEAM, CURVED, FRONT, FRONT_SEAM, Form, HEM, HOLE, LOWER, Moves, NECK, Open, SHOULDER, SIDEWAY, across, all_across, eased_to, halves,
+    hem_moved, level, open_in, shifted, tilt,
+};
 use super::POSTURE;
 use crate::book::arms::fitting::read::{bent, noded, soft};
 use crate::book::darts::shared::{Res, middle};
@@ -38,7 +41,12 @@ pub fn kind() -> Kind {
         label: "Posture: Upright, Stooped, Hollow Back",
         chapter: POSTURE,
         about: "Front and back get longer or shorter for the way somebody stands, and the side panel follows so that the seams still fit.",
-        asks: vec![FRONT_HOLE, crate::book::Ask::one(crate::book::Pick::Seam, "Armhole of the back, of a shirt with a yoke that of the yoke"), PANEL, CAPS],
+        asks: vec![
+            FRONT_HOLE,
+            crate::book::Ask::one(crate::book::Pick::Seam, "Armhole of the back, of a shirt with a yoke that of the yoke"),
+            PANEL,
+            CAPS,
+        ],
         fields: vec![
             Field::choice("garment", "Garment", GARMENTS),
             Field::choice("stands", "Posture", POSTURES),
@@ -100,6 +108,10 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     if stands < 2 || garment < 2 {
         with_shoulder(&c.back)?;
     }
+    if stands < 2 && garment < 2 {
+        c.front.plain_shoulder()?;
+        c.back.plain_shoulder()?;
+    }
     let before = c.holes();
     let edges = |c: &Coat<'_>| [c.front.long(FRONT), c.back.long(FRONT)];
     let sides = |c: &Coat<'_>| [c.front.long(SIDEWAY), c.back.long(SIDEWAY)];
@@ -135,6 +147,10 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
         }
     }
     told(w, &mut out, &c, old, before);
+    if garment == 1 {
+        // No sleeve is sewn into a waistcoat.
+        out.notes.clear();
+    }
     notes(&mut out, &c, garment, stands);
     out.changes = [Some(&c.front), Some(&c.back), c.panel.as_ref()].into_iter().flatten().map(Form::change).collect();
     Ok(out)
@@ -157,9 +173,9 @@ fn told(w: &Work<'_>, out: &mut Outcome, c: &Coat<'_>, old: [f64; 2], before: f6
         None if yoke => out.say("Side seam, front", side(&c.front), Unit::Cm),
         None => tell_pair(out, ["Side seam, front", "Side seam, back"], [side(&c.front), side(&c.back)]),
     }
-    out.say("Shoulder of the front", c.front.long(SHOULDER), Unit::Cm);
+    out.say("Shoulder of the front", c.front.bare(SHOULDER), Unit::Cm);
     if !below {
-        out.say("Shoulder of the back", c.back.long(SHOULDER), Unit::Cm);
+        out.say("Shoulder of the back", c.back.bare(SHOULDER), Unit::Cm);
     }
     // The armhole goes on in the piece that wasn't clicked, so that a cap can't be compared.
     tell_holes(w, (!yoke && !below).then_some(3), out, before, c.holes());
@@ -421,7 +437,11 @@ fn hollow(w: &Work<'_>, c: &mut Coat<'_>, garment: usize) -> Res<()> {
     let square = Some((start(&centre), Some(-leaves(&centre))));
     b.put(
         HEM,
-        if bowed { hem_moved(&hem, &open_in(&b.line(), &hem), end(&side) - start(&hem), start(&centre) - end(&hem))? } else { hem_between(&hem, Some((end(&side), None)), square) },
+        if bowed {
+            hem_moved(&hem, &open_in(&b.line(), &hem), end(&side) - start(&hem), start(&centre) - end(&hem))?
+        } else {
+            hem_between(&hem, Some((end(&side), None)), square)
+        },
     );
     b.put(SIDEWAY, side);
     if long(&edge) < 5.0 {

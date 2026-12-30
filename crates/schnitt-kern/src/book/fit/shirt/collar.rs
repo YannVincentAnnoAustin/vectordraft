@@ -30,11 +30,7 @@ pub fn kind() -> Kind {
         label: "Shirt Collar Doesn't Sit",
         chapter: SHIRTS,
         about: "The neck gets lower, closer or deeper in front, and collar and stand get as much longer or shorter at the centre back.",
-        asks: vec![
-            FRONT_HOLE,
-            BACK_HOLE,
-            Ask { what: Pick::Seam, label: "Centre back edge of the collar and of the stand", least: 0, most: 2 },
-        ],
+        asks: vec![FRONT_HOLE, BACK_HOLE, Ask { what: Pick::Seam, label: "Centre back edge of the collar and of the stand", least: 0, most: 2 }],
         fields: vec![
             Field::choice("fault", "What Doesn't Sit", FAULTS),
             Field::cm("lower", "Neck of the Back Lower by", 0.5, 0.1, 2.0).with("fault", 0),
@@ -119,6 +115,10 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let (mut front, mut back) = (Form::body(w, 0)?, Form::body(w, 1)?);
     apart(&[&front, &back])?;
     with_shoulder(&back)?;
+    if w.count("fault") < 2 {
+        front.plain_shoulder()?;
+        back.plain_shoulder()?;
+    }
     let half = |f: &Form<'_>, b: &Form<'_>| f.long(NECK) + b.long(NECK);
     let was = half(&front, &back);
     match w.count("fault") {
@@ -145,7 +145,7 @@ pub fn run(w: &Work<'_>) -> Res<Outcome> {
     out.say("Half the neck before", was, Unit::Cm);
     out.say("Half the neck now", now, Unit::Cm);
     out.say("Collar and stand longer at the centre back by", now - was, Unit::Cm);
-    tell_pair(&mut out, ["Shoulder of the front", "Shoulder of the back"], [front.long(SHOULDER), back.long(SHOULDER)]);
+    tell_pair(&mut out, ["Shoulder of the front", "Shoulder of the back"], [front.bare(SHOULDER), back.bare(SHOULDER)]);
     out.changes = vec![front.change(), back.change()];
     for t in w.all(2) {
         if out.changes.iter().any(|c| c.piece == t.piece) {

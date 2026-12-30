@@ -37,6 +37,9 @@ const KINK: f64 = 0.045;
 /// How deep the band along an edge is whose notches move with it (cm).
 const BAND: f64 = 1.5;
 
+/// An armhole or a cap ends above this part of the height of its piece.
+const DEEP: f64 = 0.55;
+
 /// A region as it was, and how it moves.
 pub type Moves = Vec<(Line, Affine)>;
 
@@ -91,17 +94,14 @@ impl<'a> Form<'a> {
         let s = seen(w, i, side)?;
         let e = Edge::of(&s.line);
         let clicked = e.at(s.place).ok_or(NOT_HOLE)?;
-        let lowest = s.line.nodes.iter().map(|n| n.p.y).fold(f64::NEG_INFINITY, f64::max);
-        // Behind, the armhole of a jacket may run on into the side seam almost without a corner.
-        let far = |s: Stretch| end(&e.run(s)).y > lowest - 0.25 * (lowest - start(&e.run(s)).y);
-        let hole = Some(e.whole(clicked, CURVE)).filter(|h| !far(*h)).unwrap_or_else(|| e.whole(clicked, 0.0));
+        let hole = curve(&e, clicked, Vec2::new(0.0, 1.0));
         let run = e.run(hole);
         // A curve that is hollow on the whole runs down from the shoulder.
         if hole.seams().count() + 2 > e.at.all.len() || bulge(&run, &s.line) > 0.05 || end(&run).y < start(&run).y + 3.0 {
             return Err(NOT_HOLE.into());
         }
         let shoulder = e.whole(hole.beside(false), SIDE);
-        let neck = e.whole(shoulder.beside(false), CURVE);
+        let neck = curve(&e, shoulder.beside(false), Vec2::new(0.0, 1.0));
         let node = |i: usize, last: bool| e.at.all.get(i).map_or(0, |s| if last { s.to } else { s.from });
         let corner = |x: f64| {
             let far = |i: &usize| s.line.nodes.get(*i).map_or(f64::NEG_INFINITY, |n| n.p.y + x * n.p.x);
@@ -116,18 +116,18 @@ impl<'a> Form<'a> {
         const NONE: &str = "Click the curve at the top of the side panel or of the sleeve part";
         let side = |l: &Line, p: Point, across: Vec2| {
             let e = Edge::of(l);
-            let run = e.run(e.whole(e.at(p)?, CURVE));
+            let down = Vec2::new(-across.y, across.x);
+            let whole = curve(&e, e.at(p)?, down);
+            let run = e.run(whole);
             let (a, b) = (start(&run), end(&run));
-            let up = Vec2::new(across.y, -across.x);
             // The back end is the higher one. At the same height it is the end of the longer seam.
-            let up = if across.x * up.y - across.y * up.x < 0.0 { up } else { -up };
-            let high = (b - a).dot(up);
-            let high = if high.abs() > 0.5 { high } else { neighbours(&e, e.whole(e.at(p)?, CURVE)) };
+            let high = (a - b).dot(down);
+            let high = if high.abs() > 0.5 { high } else { neighbours(&e, whole) };
             Some((b - a).dot(across) * high > 0.0)
         };
         let s = seen(w, i, side).map_err(|_| NONE)?;
         let e = Edge::of(&s.line);
-        let curve = e.whole(e.at(s.place).ok_or(NONE)?, CURVE);
+        let curve = curve(&e, e.at(s.place).ok_or(NONE)?, Vec2::new(0.0, 1.0));
         let round = bulge(&e.run(curve), &s.line);
         if curve.seams().count() + 3 > e.at.all.len() || (hollow && round > -0.1) || (!hollow && round < 0.5) {
             return Err(NONE.into());
@@ -175,6 +175,19 @@ impl<'a> Form<'a> {
 
     pub fn long(&self, i: usize) -> f64 {
         self.runs.get(i).map_or(0.0, long)
+    }
+
+    /// The same with the darts in it closed.
+    pub fn bare(&self, i: usize) -> f64 {
+        crate::book::shape::torso::bare(&self.line(), &self.run(i))
+    }
+
+    /// The shoulder is drawn anew: that can't be with a dart in it.
+    pub fn plain_shoulder(&self) -> Res<()> {
+        if (self.bare(SHOULDER) - self.long(SHOULDER)).abs() > 1e-6 {
+            return Err("There is an open dart in the shoulder: turn it to another place first".into());
+        }
+        Ok(())
     }
 
     /// Put a new line in place of a part of the edge. Its neighbours go along with its ends, each as a whole.
@@ -312,6 +325,15 @@ impl<'a> Form<'a> {
     }
 }
 
+/// The armhole, the neck or the cap that seam `i` belongs to. A side seam may go on from it almost without a corner: what ends far
+/// down belongs to that.
+pub fn curve(e: &Edge<'_>, i: usize, down: Vec2) -> Stretch {
+    let low = |i: usize| at_node(e.line, i).to_vec2().dot(down);
+    let all = 0..e.line.nodes.len();
+    let (top, foot) = all.map(low).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), y| (a.min(y), b.max(y)));
+    e.whole_while(i, CURVE, |s| low(s.from).max(low(s.to)) < top + DEEP * (foot - top))
+}
+
 /// Which seam beside a curve is the longer one: more than 0 for the one after it.
 fn neighbours(e: &Edge<'_>, curve: Stretch) -> f64 {
     e.long(e.whole(curve.beside(true), SIDE)) - e.long(e.whole(curve.beside(false), SIDE))
@@ -353,14 +375,22 @@ pub fn halves(region: &Line, a: Point, b: Point, key: impl Fn(Point) -> f64) -> 
     <[Line; 2]>::try_from(parts).map_err(|_| "The piece can't be cut across there. Check that you clicked the right piece".into())
 }
 
+/// How wide `region` is at the height `y`, without what lies in open darts.
+pub fn wide(region: &Line, y: f64) -> f64 {
+    stretches(region, y).iter().map(|[a, b]| a.distance(*b)).sum()
+}
+
 /// The widest stretch of `region` at the height `y`, from left to right.
 pub fn level(region: &Line, y: f64) -> Res<[Point; 2]> {
+    stretches(region, y).into_iter().max_by(|p, q| p[0].distance(p[1]).total_cmp(&q[0].distance(q[1]))).ok_or_else(|| NO_ROOM.into())
+}
+
+fn stretches(region: &Line, y: f64) -> Vec<[Point; 2]> {
     let ray = Line::polyline([(-1e3, y), (1e3, y)]);
     let mut hits = crate::split::crossings(region, &ray);
     hits.sort_by(|a, b| a.x.total_cmp(&b.x));
     let area = region.to_path();
-    let pairs = hits.windows(2).filter_map(|p| if let [a, b] = p { Some([*a, *b]) } else { None }).filter(|[a, b]| inside(&area, a.midpoint(*b)));
-    pairs.max_by(|p, q| p[0].distance(p[1]).total_cmp(&q[0].distance(q[1]))).ok_or_else(|| NO_ROOM.into())
+    hits.windows(2).filter_map(|p| if let [a, b] = p { Some([*a, *b]) } else { None }).filter(|[a, b]| inside(&area, a.midpoint(*b))).collect()
 }
 
 /// The region above the height `y` and the one below it, and the ends of the cut from left to right.

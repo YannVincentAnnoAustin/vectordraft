@@ -42,6 +42,7 @@ pub fn kind() -> Kind {
 pub fn run(w: &Work<'_>) -> Res<Outcome> {
     let mut b = Form::body(w, 0)?;
     with_shoulder(&b)?;
+    b.plain_shoulder()?;
     let form = w.count("bodyForm");
     let rest = if form == 0 { w.count("rest") } else { 2 };
     let (open, wedge, over) = (w.get("open"), if form == 0 { w.get("wedge") } else { w.get("open") }, if form == 0 { 0.0 } else { w.get("over") });
@@ -125,7 +126,8 @@ fn taken_off(b: &mut Form<'_>, turning: Point, hole: f64, centre: f64) -> Res<()
     let narrow = chain(&[&shifted(&upper, Vec2::new(-hole, 0.0), false), &lower]);
     let edge = b.run(FRONT);
     let p = height(&edge, b.finish(HOLE).y).ok_or(NO_ROOM)?;
-    let bend = (0..edge.nodes.len()).rev().filter(|i| *i > 0 && is_corner(&edge, *i)).filter_map(|i| edge.nodes.get(i)).map(|n| far_along(&edge, n.p));
+    let bend =
+        (0..edge.nodes.len()).rev().filter(|i| *i > 0 && is_corner(&edge, *i)).filter_map(|i| edge.nodes.get(i)).map(|n| far_along(&edge, n.p));
     let from = bend.filter(|cm| *cm < long(&edge) - 0.1).fold(far_along(&edge, p), f64::max);
     let [still, moved] = cut(&edge, from).ok_or(NO_ROOM)?;
     let by = Vec2::new(centre, 0.0);
