@@ -952,9 +952,12 @@ pub(crate) fn ui_command_needs_params(id: &str) -> bool {
 /// Is engine command `c` listed in Edit › Keyboard Shortcuts whether or not an item of the menu bar
 /// runs it? A command with a menu path of its own is. One without (a panel menu item) is when a key
 /// alone can run it: it has a default key, or it is an undoable command, not an alias, whose params
-/// doc names no field a call must give ([`runs_without_params`]).
+/// doc names no field a call must give ([`runs_without_params`]). `schnitt.layout` is not: the menu's
+/// Lay Out Pieces (`schnitt.layOut`) runs it with the panel's sheet, and has the entry.
 fn listed_on_its_own(c: &vectorcraft_engine::CommandSpec) -> bool {
-    !c.menu.is_empty() || c.shortcut.is_some() || (c.journal && !vectorcraft_engine::cmd::is_alias(c.id) && runs_without_params(c.params))
+    !c.menu.is_empty()
+        || c.shortcut.is_some()
+        || (c.journal && c.id != "schnitt.layout" && !vectorcraft_engine::cmd::is_alias(c.id) && runs_without_params(c.params))
 }
 
 /// Is UI command `id` (default key `sc`, params doc `params`) listed in Edit › Keyboard Shortcuts

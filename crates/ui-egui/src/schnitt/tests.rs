@@ -421,6 +421,23 @@ fn a_press_on_a_loose_draft_goes_on_on_a_copy_of_its_pieces() {
 }
 
 #[test]
+fn the_undo_of_new_pieces_brings_the_view_back() {
+    let mut app = loose_draft();
+    let was = app.view().unwrap().center;
+    let draw = |app: &mut VectorcraftApp| app.run("path.create", json!({ "d": "M0 0 L50 50" })).unwrap();
+    draw(&mut app);
+    reveal(&mut app, craft_geom::Rect::new(9e3, 9e3, 9.5e3, 9.5e3));
+    let there = was + craft_geom::Vec2::new(9e3, 9e3);
+    app.view_mut().unwrap().center = there;
+    // A later step is undone where it is.
+    draw(&mut app);
+    app.run("edit.undo", json!({})).unwrap();
+    assert_eq!(app.view().unwrap().center, there);
+    app.run("edit.undo", json!({})).unwrap();
+    assert_eq!(app.view().unwrap().center, was);
+}
+
+#[test]
 fn a_click_on_a_line_drawn_across_a_loose_draft_takes_one_piece_and_cuts_along_it() {
     let mut app = loose_draft();
     let (from, tip) = (at(5.0, 25.0), at(15.0, 15.0));

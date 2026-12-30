@@ -245,6 +245,10 @@ pub(crate) fn follow(app: &mut VectorcraftApp, id: &str, done: &Value) {
             _ => {}
         }
     }
+    if matches!(id, "schnitt.insertBlock" | "schnitt.macro") {
+        // New pieces to work on: what the tool said was about others.
+        app.session.forget_tool_said();
+    }
     if matches!(id, "edit.undo" | "edit.redo") {
         if app.session.tool_said().is_some() {
             app.status("");
@@ -281,6 +285,7 @@ pub(crate) fn reveal(app: &mut VectorcraftApp, around: craft_geom::Rect) {
             .all(|p| v.rect.contains(cv.to_screen((*p).into())))
     });
     if !seen {
+        draft::leave(app);
         let margin = 0.04 * around.width().max(around.height());
         app.request_view(ViewRequest::Command(ViewCommands::FitLayers), Some(around.inflate(margin, margin)));
     }

@@ -182,7 +182,8 @@ fn menu_access_custom_shortcut_typing_tool_altgr_and_cancel_ownership() {
     s.frame(vec![key(Key::F10, false, Modifiers::NONE)]);
     s.settle();
     assert!(is_focused(&s.ctx), "F10 gives the bar the keys");
-    s.letter(Key::P, "p", Modifiers::NONE);
+    // B is no menu's mnemonic (P opens Pattern), so the bar stays as it is.
+    s.letter(Key::B, "b", Modifiers::NONE);
     assert_eq!(s.app.session.tool_id(), "selection", "a focused bar takes the letter");
     s.click(outside);
     assert!(!is_focused(&s.ctx), "an outside pointer click releases the bar");

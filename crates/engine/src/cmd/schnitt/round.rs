@@ -22,7 +22,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Round Corners",
         [],
         None,
-        "{id: the outline of a pattern piece, corners: [[x, y] pt…], corners of it, reach?: cm=3 (how far before and behind the corner the curve begins and ends; half of the way to the next corner at most)} puts a smooth curve in place of each corner → {id, was: cm around the piece before, length: cm now}",
+        "{id: the outline of a pattern piece, corners: [[x, y] pt…] (corners of it), reach?: cm=3 (how far before and behind the corner the curve begins and ends; half of the way to the next corner at most)} puts a smooth curve in place of each corner → {id, was: cm around the piece before, length: cm now}",
         has_doc,
         run
     )]

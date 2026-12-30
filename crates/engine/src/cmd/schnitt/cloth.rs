@@ -55,7 +55,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Parts List",
             [],
             None,
-            "{as schnitt.cloth} writes the list of the pieces and the cloth they need on a page of its own, right of all others; a list that is there is written anew → {artboard: its index, pieces, materials: as schnitt.cloth}",
+            "{…as schnitt.cloth} writes the list of the pieces and the cloth they need on a page of its own, right of all others; a list that is there is written anew → {artboard: its index, pieces, materials: as schnitt.cloth}",
             has_doc,
             list
         ),

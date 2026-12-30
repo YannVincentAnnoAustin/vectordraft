@@ -429,6 +429,14 @@ fn a_bodice_cut_to_the_hip_ends_at_the_waist_as_a_dirndl() {
     }
 }
 
+/// Measured at a lower edge far below the waist, the piece is too wide, not too narrow.
+#[test]
+fn a_waist_out_of_reach_is_told_the_right_way_round() {
+    let made = |waist: f64| make(Kind::Dirndl, &Values::default().with("waist", waist), &bodice(43.0, false));
+    assert_eq!(made(40.0), Err(MadeError::Wide));
+    assert_eq!(made(200.0), Err(MadeError::Narrow));
+}
+
 #[test]
 fn the_corset_has_the_waist_wanted_and_an_edge_that_runs_on_over_its_seams() {
     for front in others(&front(43.0)) {

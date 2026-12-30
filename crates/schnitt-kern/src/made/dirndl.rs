@@ -161,7 +161,7 @@ fn widened(half: &Half, m: &Mouth, goal: f64) -> Result<(Line, Mouth), MadeError
         let made = drawn(by).and_then(|(l, new)| Some(length(&run(&l, half.side, new.first)?) + length(&run(&l, new.second, Point::ORIGIN)?)));
         made.unwrap_or(f64::NAN)
     };
-    let by = solved(-0.2, 0.5, |by| goal - edge(by)).ok_or(MadeError::Narrow)?;
+    let by = solved(-0.2, 0.5, |by| goal - edge(by)).ok_or(if edge(0.0) > goal { MadeError::Wide } else { MadeError::Narrow })?;
     drawn(by).ok_or(MadeError::NoRoom)
 }
 

@@ -10,9 +10,12 @@
 /// Matches the `.desktop` file and hicolor icon name, so Wayland docks pick up the icon.
 pub const APP_ID: &str = "de.vectordraft.app";
 
-/// The craft-settings app id, which the runtime keys a theme's `[apps.<id>]` pins on: neither the
-/// window id nor the channel, so it stays the same in both, and a user's theme keeps applying.
+/// The craft-settings app id: neither the window id nor the channel, so it stays the same in both.
 pub const SETTINGS_APP_ID: &str = "vectordraft";
+
+/// The app id the runtime keys a theme's `[apps.<id>]` pins on. The built-in themes have pins for
+/// VectorCraft, such as the color of selected text in a field, and this app has the same look.
+pub const THEME_APP_ID: &str = "vectorcraft";
 
 /// The package, macOS bundle and Linux archive identity of a nightly-v1 build; the window and the
 /// Windows AUMID end in `.nightly-v1` instead (see [`NIGHTLY_APP_ID`]), so the two stay apart.

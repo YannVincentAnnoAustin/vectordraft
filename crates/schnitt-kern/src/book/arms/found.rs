@@ -12,6 +12,7 @@ use crate::meet::hits;
 use crate::shape::{Line, Piece, backwards};
 
 const NO_ARMHOLE: &str = "Click the armhole: the curve between the shoulder and the side seam";
+const NO_YOKE: &str = "Click the armhole of half a front or back; if its yoke is a piece of its own, lay the two together first";
 const NO_CAP: &str = "Click the cap of the sleeve: the curve that is sewn into the armhole";
 const ODD: &str = "The sleeve needs a cap, a hem and a seam on either side of them";
 const WHOLE: &str = "Use half of this piece, from the centre to the side seam";
@@ -118,6 +119,10 @@ fn around(e: &Edge, seam: usize) -> Result<Around, String> {
     }
     if side.has(armhole.first) || side == shoulder || hem == neck || shoulder.has(armhole.first) {
         return Err(NO_ARMHOLE.into());
+    }
+    // Below a yoke of its own a back has neither shoulder nor neckline, so the edge after "the neck" is the hem.
+    if hem.has(centre.first) {
+        return Err(NO_YOKE.into());
     }
     Ok(Around { armhole, shoulder, neck, side, hem, centre })
 }

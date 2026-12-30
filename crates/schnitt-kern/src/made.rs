@@ -236,6 +236,8 @@ pub enum MadeError {
     NoDart,
     #[error("The piece is already as narrow at the waist as it should become")]
     Narrow,
+    #[error("The lower edge of the piece is too wide for this waist. If the piece goes on below the waist, enter how far")]
+    Wide,
     #[error("The side seams of front and back are not equally long")]
     Sides,
     #[error("There is a dart in the way that cannot be closed here")]

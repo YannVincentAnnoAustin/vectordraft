@@ -42,7 +42,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Pattern Function",
             [],
             None,
-            "{group, kind: a function as schnitt.bookList names it, clicks: for each of its `asks`, in their order, a list of what is clicked: {piece: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, at?: [x, y] pt}, {piece, at: [x, y] pt} for a place on a piece or its edge or the piece itself, or {line: the id of an open path, at?}; values?: {the function's fields by their keys; those left out are as they start}} changes the pieces clicked and draws the new ones beside them, each with its name, grain and notches. The pieces stay free → {changed: [the outlines changed], pieces: [{id, outline, name}], bounds?: [x0, y0, x1, y1] around both when there are new pieces or one had to move, says: [{label, value}], notes: [what to look out for], warning?}",
+            "{group, kind: a function as schnitt.bookList names it, clicks?: [for each of its `asks` in their order a list of what is clicked: {piece: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, at?: [x, y] pt}, {piece, at: [x, y] pt} for a place on a piece or its edge or the piece itself, or {line: the id of an open path, at?}], values?: {the function's fields by their keys; those left out are as they start}} changes the pieces clicked and draws the new ones beside them, each with its name, grain and notches. The pieces stay free → {changed: [the outlines changed], pieces: [{id, outline, name}], bounds?: [x0, y0, x1, y1] around both when there are new pieces or one had to move, says: [{label, value}], notes: [what to look out for], warning?}",
             has_doc,
             run
         ),
@@ -255,9 +255,7 @@ fn change(d: &mut Document, found: &Found, c: &Change) -> Result<Vec<NodeId>> {
         }
     }
     let cut = cutting.and_then(|id| marks::line_of(d, id));
-    for at in &c.notches {
-        marks::add_notch(d, found.outline, outline, cut.as_ref(), *at)?;
-    }
+    marks::add_notches(d, found.outline, outline, cut.as_ref(), &c.notches)?;
     if c.outline.is_some() {
         settle(d, found.outline, &skin(&found.piece.outline, found.given.as_deref()))?;
     }
@@ -351,6 +349,17 @@ fn has_room(d: &Document, near: &Found, skins: &[Line]) -> bool {
     skins.iter().all(|s| room.fits(s, &Room::sides(s, own.to_path().bounding_box(), GAP)))
 }
 
+/// Is there room on that artboard, as it is or grown, for new pieces that belong to no other one?
+fn has_page(d: &Document, board: usize, skins: &[Line]) -> bool {
+    let mut room = Room::on_page(d, board);
+    skins.iter().all(|s| {
+        let ways = room.corner(s, GAP);
+        let fits = room.fits(s, &ways);
+        room.add(&s.turned(Affine::translate(room.place(s, &ways))));
+        fits
+    })
+}
+
 /// Put the new pieces beside those they belong to, or many on an artboard of their own, in rows, each as a group of its own. Returns groups and outlines.
 fn beside(
     d: &mut Document,
@@ -367,7 +376,7 @@ fn beside(
     let skins: Vec<Line> = made.parts.iter().zip(&givens).map(|(part, given)| skin(&part.outline, given.as_deref())).collect();
     let near = found.first().and_then(|f| bridge::piece_of(d, f.outline));
     // Pieces wider than the artboard have no room beside those they belong to when another artboard is next to it.
-    let many = skins.len() >= MANY || near.is_some_and(|f| !has_room(d, &f, &skins));
+    let many = skins.len() >= MANY || !near.map_or_else(|| has_page(d, board, &skins), |f| has_room(d, &f, &skins));
     let (many, board) = if many { (true, own_board(d, &made.parts, &skins)) } else { (false, board) };
     let first = found.first().filter(|_| !many).and_then(|f| bridge::piece_of(d, f.outline));
     let (mut room, mut around, mut fresh) = match &first {
@@ -420,9 +429,7 @@ fn beside(
         if let Some((middle, along)) = part.grain {
             marks::add_grain(d, at, &part.outline, middle, along)?;
         }
-        for p in &part.notches {
-            marks::add_notch(d, at, &part.outline, cut.as_ref(), *p)?;
-        }
+        marks::add_notches(d, at, &part.outline, cut.as_ref(), &part.notches)?;
         out.push((group, at));
     }
     Ok(out)

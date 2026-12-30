@@ -6,7 +6,7 @@ use super::{BACK_LEG, FRONT_LEG, TOO_SHORT, TROUSERS};
 use crate::book::darts::shared::Res;
 use crate::book::trousers::{both, drawn, pair};
 use crate::book::{Field, Kind, Look, Outcome, Unit, Work};
-use crate::shape::Line;
+use crate::shape::{Line, Node};
 use crate::trousers::{Leg, Run, set_hem};
 
 pub const KEY: &str = "feet";
@@ -40,11 +40,29 @@ fn moved(before: &Leg, by: f64, at: f64) -> Option<(Leg, Line)> {
     // Turned along with the seams the hem stays as it is.
     leg.hem = leg.hem.moved(inseam.end() - leg.hem.start());
     set_hem(&mut leg, side, inseam);
+    carry_drawn(&mut leg, before, by);
     let through = Point::new(0.0, at);
     let beyond = through + (through - middle);
     let top = crate::split::crossings(&leg.waist.line, &Line::polyline([through, beyond])).into_iter().next()?;
     leg.fit_lines();
     Some((leg, Line::polyline([middle, top])))
+}
+
+/// What is drawn on the leg below the crotch goes along with it, the farther down the more. A line from one edge to
+/// the other is not moved here: it is fitted to the new edges.
+fn carry_drawn(leg: &mut Leg, before: &Leg, by: f64) {
+    let (top, foot) = (before.crotch().y, before.hem.start().y);
+    let edge = before.outline();
+    let on = |n: Option<&Node>| n.and_then(|n| edge.nearest(n.p)).is_some_and(|n| n.distance < 0.05);
+    let to = |p: Point| Point::new(p.x + by * ((p.y - top) / (foot - top)).clamp(0.0, 1.0), p.y);
+    for i in &mut leg.inner {
+        if is_crease(&i.line) || on(i.line.nodes.first()) && on(i.line.nodes.last()) {
+            continue;
+        }
+        for n in &mut i.line.nodes {
+            (n.p, n.h_in, n.h_out) = (to(n.p), to(n.h_in), to(n.h_out));
+        }
+    }
 }
 
 /// Is this the old crease?

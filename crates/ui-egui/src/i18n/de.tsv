@@ -11714,6 +11714,7 @@ file-filter	Applications	Anwendungen
 @msg	The piece has no bust dart. Draw one first	Das Teil hat keinen Brustabnäher. Zeichne zuerst einen
 @msg	The piece has no closed outline, or no neck between its centre and its shoulder	Das Teil ist nicht geschlossen oder hat kein Halsloch zwischen Mitte und Schulter
 @msg	The piece is already as narrow at the waist as it should become	Das Teil ist an der Taille schon so schmal, wie es werden soll
+@msg	The lower edge of the piece is too wide for this waist. If the piece goes on below the waist, enter how far	Die Unterkante des Teils ist für diese Taille zu weit. Geht das Teil unter der Taille weiter, trage bei „Taille über der Unterkante“ ein, wie weit
 @msg	The piece would lie on itself with these measures	Mit diesen Maßen läge das Teil auf sich selbst
 @msg	The seam between collar and lapel must leave the neckline where that is straight: begin it lower	Die Spiegelnaht muss dort beginnen, wo der Ausschnitt gerade ist: Lass sie tiefer beginnen
 @msg	The seam it is sewn to has no length	Die Naht, an die es kommt, hat keine Länge

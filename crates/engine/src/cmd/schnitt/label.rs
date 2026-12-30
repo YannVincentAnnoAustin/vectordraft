@@ -21,7 +21,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Label Piece",
         [],
         None,
-        "{id: the outline of a pattern piece, at?: [x, y] pt, where the text's middle goes (default: where the label is; a piece without one needs it), name?, count?: how often it is cut (0: not said), cut?: \"plain\"|\"fold\"|\"mirrored\", material?, garmentSize?, model?, note?: more lines, height?: cm of the capital letters=0.8 (values not given stay as the label has them), or text: its lines as they are (the first one names the piece too) with size?: pt=24, or remove?: true} writes on the piece. The label is plain text, one to a piece, keeps its look when it is changed, and goes along with the piece; its name becomes the name of the piece's group → {id: the text, or null}",
+        "{id: the outline of a pattern piece, at?: [x, y] pt (where the text's middle goes; default: where the label is; a piece without one needs it), name?, count?: how often it is cut (0: not said), cut?: \"plain\"|\"fold\"|\"mirrored\", material?, garmentSize?, model?, note?: more lines, height?: cm of the capital letters=0.8 (values not given stay as the label has them), text?: its lines as they are instead (the first one names the piece too), size?: pt=24 (with text), remove?: true} writes on the piece. The label is plain text, one to a piece, keeps its look when it is changed, and goes along with the piece; its name becomes the name of the piece's group → {id: the text, or null}",
         has_doc,
         label
     )]

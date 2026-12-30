@@ -223,6 +223,8 @@ pub struct CanvasCache {
     /// What such a press said, until its release.
     pub(crate) said: Option<String>,
     pub(crate) taken: Option<crate::schnitt::draft::Taken>,
+    /// The view before it moved to new pieces, for their undo.
+    pub(crate) left: Option<crate::schnitt::draft::Left>,
     /// The last drag the tool was sent and the screen point it was at: when the view scrolls under the held
     /// pointer, the drag goes on at that point in the scrolled view.
     pub last_drag: Option<(egui::Pos2, vectorcraft_tools::PointerEvent)>,

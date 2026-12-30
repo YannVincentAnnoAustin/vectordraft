@@ -217,6 +217,23 @@ fn the_cloth_counts_every_piece_as_often_as_it_is_cut() {
     assert_eq!(piece_of(&t.doc(), front).unwrap().piece, piece_of(&before, front).unwrap().piece);
 }
 
+/// On a small page with another next to it a piece from measures has no room: it gets an artboard of its own.
+#[test]
+fn a_piece_from_measures_lies_on_no_other_page() {
+    let mut s = Session::new();
+    s.execute("file.new", &json!({ "width": "20 cm", "height": "28 cm" })).unwrap();
+    s.execute("artboard.new", &json!({ "x": 21.0 * PT, "y": 0, "width": 50.0 * PT, "height": 50.0 * PT })).unwrap();
+    let st = s.doc_mut().unwrap();
+    st.active_artboard = st.doc.artboards.first().map(|a| a.id);
+    let made = s.execute("schnitt.book", &json!({ "group": "skirts", "kind": "block" })).unwrap();
+    let doc = &s.doc().unwrap().doc;
+    for p in made["pieces"].as_array().unwrap() {
+        let b = doc.node(NodeId(p["outline"].as_u64().unwrap())).unwrap().geometric_bounds().unwrap();
+        let on: Vec<usize> = (0..doc.artboards.len()).filter(|i| doc.artboards[*i].rect.intersect(b).area() > 0.0).collect();
+        assert!(on.len() == 1 && doc.artboards[on[0]].rect.contains_rect(b), "{on:?}");
+    }
+}
+
 /// Every piece of a function with many is beside the others or in a row below, not all in one column.
 #[test]
 fn many_new_pieces_stand_in_rows() {

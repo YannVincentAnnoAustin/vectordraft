@@ -13,7 +13,7 @@ Damit VectorDraft neben einem VectorCraft installiert sein kann und keine Einste
 
 | Datei | Was und warum |
 |---|---|
-| `crates/ui-egui/src/os_window.rs` | Name „VectorDraft“ und Kennung `de.vectordraft.app` für Fenster und System. Die wichtigste Stelle. |
+| `crates/ui-egui/src/os_window.rs` | Name „VectorDraft“ und Kennung `de.vectordraft.app` für Fenster und System. Die wichtigste Stelle. Für die Farbschemata meldet sich das Programm weiter als `vectorcraft` (`THEME_APP_ID`), sonst fehlt zum Beispiel die kräftigere Farbe für markierten Text. |
 | `crates/ui-egui/src/settings.rs` | Eigener Ordner für die Einstellungen der Oberfläche. |
 | `crates/ui-egui/src/agents.rs` | Eigener Name für den Start von KI-Helfern und ihren Arbeitsordner. |
 | `crates/mcp/src/agents.rs` | Dasselbe für den Steuerungs-Server; er sucht auf dem Mac das Programm `VectorDraft`. |
@@ -129,6 +129,7 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/tools/src/catalog.rs` | Ihre Beschreibungen. |
 | `crates/tools/src/settings.rs` | Merkt sich, was „Beschriften“ zuletzt geschrieben hat. |
 | `crates/engine/src/cmd.rs` | Meldet die Schnitt-Befehle an. |
+| `crates/engine/src/cmd/plugin_call/reviewed.rs` | Plug-ins dürfen die Schnitt-Befehle nicht aufrufen. |
 | `crates/engine/Cargo.toml` (Tests) | `roxmltree` liest in den Tests die SVG-Sammlung. |
 | `crates/ui-egui/src/palette.rs` | Die Befehlssuche öffnet bei „SVG-Sammlung“, „Datei für die Mappe“ und „Schnittteile als DXF“ den Speichern-Dialog. |
 | `crates/engine/src/cmd/draw2.rs`, `cmd/draw2/common.rs` | Zwei Hilfsfunktionen auch für die Schnitt-Befehle freigegeben. |
@@ -156,8 +157,8 @@ Neu und ganz eigen sind `crates/schnitt-kern/`, `crates/tools/src/schnitt*`,
 | `crates/engine/src/prefs.rs`, `cmd.rs` | Merkt sich die Linien-Profile bei den Einstellungen, damit sie in jedem Dokument gelten. |
 | `crates/ui-egui/src/menus/context.rs`, `menus/tree.rs`, `menus/state.rs`, `menus/labels.rs`, `menus/invoke.rs`, `menus/run.rs`, `menus/ui_commands.rs`, `palette.rs` | Das Untermenü „Linien-Profil“ im Rechtsklick-Menü und im Menü „Schnitt“, mit Haken am Profil der Auswahl. |
 | `crates/ui-egui/src/dialogs/preset_manager.rs`, `dialogs/pdf_presets.rs`, `dialogs/print_presets.rs`, `dialogs/flattener_presets.rs`, `dialogs.rs` | „Profile verwalten …“ nutzt die Vorgaben-Liste des Originals; neu ist dort der Knopf „Zurücksetzen“. |
-| `crates/ui-egui/src/shortcut_editor.rs`, `menus/tests.rs` | Tests an den neuen Namen und den neuen ersten Reiter angepasst. |
-| `crates/ui-egui/src/panel_docking/native_tests.rs`, `tests/selectall.rs`, `tests/scrub.rs`, `tests/type_keys.rs`, `tests/numfields.rs`, `panels/properties/tests.rs`, `panels/tests_selected_text.rs` | Tests an den neuen ersten Reiter angepasst. |
+| `crates/ui-egui/src/shortcut_editor.rs`, `menus/tests.rs` | „Teile auslegen“ steht nur einmal in den Tastenkürzeln. Tests an den neuen Namen und den neuen ersten Reiter angepasst. |
+| `crates/ui-egui/src/panel_docking/native_tests.rs`, `tests/selectall.rs`, `tests/scrub.rs`, `tests/type_keys.rs`, `tests/numfields.rs`, `tests/dimension_extension_properties.rs`, `tests/menu_access_keys.rs`, `panels/properties/tests.rs`, `panels/tests_selected_text.rs` | Tests an den neuen ersten Reiter und das neue Menü angepasst. |
 | `crates/ui-egui/src/edit_toolbar/tests.rs` | Test kennt die Schnitt-Werkzeuge in der Liste aller Werkzeuge. |
 | `crates/ui-egui/src/panels/learn/catalog.rs` | Überschrift ohne den Namen des Originals. |
 

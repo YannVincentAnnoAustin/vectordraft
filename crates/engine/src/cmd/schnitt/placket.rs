@@ -29,7 +29,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Button Stand",
             [],
             None,
-            "{id: the outline of a pattern piece, seam: the number of its centre front, a straight seam, in schnitt.measure's `seams`, from 0, overlap?: cm=1.5 (how far the piece goes on past it), facing?: cm=7 (the facing's width from the centre front; 0 for none), shoulder?: cm=2 (how much of the shoulder it takes; 0 for none), attached?: bool=true (the facing is cut in one with the piece, mirrored at the fold; else it is a piece of its own beside), buttons?: number=5, first?: cm=1.5 (from the upper end to the first button), spacing?: cm=8, hole?: cm=2 (a buttonhole's length; 0 for none)} gives the piece a button stand → {id, buttons: how many have room, facing?: the outline of the facing beside, bounds?: [x0, y0, x1, y1] pt around both when there is a facing or the piece had to move}",
+            "{id: the outline of a pattern piece, seam: the number of its centre front (a straight seam) in schnitt.measure's `seams` (from 0), overlap?: cm=1.5 (how far the piece goes on past it), facing?: cm=7 (the facing's width from the centre front; 0 for none), shoulder?: cm=2 (how much of the shoulder it takes; 0 for none), attached?: bool=true (the facing is cut in one with the piece, mirrored at the fold; else it is a piece of its own beside), buttons?: number=5, first?: cm=1.5 (from the upper end to the first button), spacing?: cm=8, hole?: cm=2 (a buttonhole's length; 0 for none)} gives the piece a button stand → {id, buttons: how many have room, facing?: the outline of the facing beside, bounds?: [x0, y0, x1, y1] pt around both when there is a facing or the piece had to move}",
             has_doc,
             stand
         ),
@@ -38,7 +38,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Facing",
             [],
             None,
-            "{id: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams`, from 0, width: cm} copies the strip along this seam, as wide everywhere, as a piece of its own beside the draft; a dart it runs over counts as closed. The piece stays as it is → {id: the group, outline, bounds?: [x0, y0, x1, y1] pt around both pieces}",
+            "{id: the outline of a pattern piece, seam: the number of a seam in schnitt.measure's `seams` (from 0), width: cm} copies the strip along this seam, as wide everywhere, as a piece of its own beside the draft; a dart it runs over counts as closed. The piece stays as it is → {id: the group, outline, bounds?: [x0, y0, x1, y1] pt around both pieces}",
             has_doc,
             strip
         ),

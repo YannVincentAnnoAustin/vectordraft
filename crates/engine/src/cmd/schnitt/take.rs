@@ -34,7 +34,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Take Pieces from Draft",
         [],
         None,
-        "{at: [x, y] pt, anywhere on the artboard of a loose draft, lines?: bool=true (the draft's construction lines on the pieces come along), cut?: the id of a line of the draft that a piece is to be cut along, so that it bounds no piece} copies all pieces of the draft onto a new artboard for the next step, in the same arrangement, and makes it the active artboard. A basic block from a file knows its pieces exactly; otherwise they are what the solid lines enclose. The draft stays as it is → {index: the new artboard's, by: [x, y] pt (how far the copies are from the draft), pieces: [{id: the group, outline, name}], warning?}",
+        "{at: [x, y] pt (anywhere on the artboard of a loose draft), lines?: bool=true (the draft's construction lines on the pieces come along), cut?: the id of a line of the draft that a piece is to be cut along (so it bounds no piece)} copies all pieces of the draft onto a new artboard for the next step, in the same arrangement, and makes it the active artboard. A basic block from a file knows its pieces exactly; otherwise they are what the solid lines enclose. The draft stays as it is → {index: the new artboard's, by: [x, y] pt (how far the copies are from the draft), pieces: [{id: the group, outline, name}], warning?}",
         has_doc,
         take
     )]

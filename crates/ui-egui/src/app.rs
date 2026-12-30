@@ -53,11 +53,11 @@ pub(crate) mod view;
 
 pub use fonts::MAX_RECENT_FONTS;
 
-/// VectorCraft as the framework's services know it: the settings id, the name and the version.
+/// VectorCraft as the framework's services know it: the id its themes name, the name and the version.
 /// A nightly build gives its own name and feed version; the id stays the stable one, since the
 /// runtime keys a theme's `[apps.<id>]` pins on it.
 fn app_info() -> AppInfo {
-    AppInfo { id: crate::os_window::SETTINGS_APP_ID, name: crate::os_window::name(), version: crate::os_window::version() }
+    AppInfo { id: crate::os_window::THEME_APP_ID, name: crate::os_window::name(), version: crate::os_window::version() }
 }
 
 /// Monotonic seconds of the app's clock, which recovery, the clipboard look and the frame rate
@@ -192,6 +192,7 @@ impl VectorcraftApp {
                 draft_center: None,
                 said: None,
                 taken: None,
+                left: None,
                 last_drag: None,
                 escaped_press: false,
                 press_selection: None,

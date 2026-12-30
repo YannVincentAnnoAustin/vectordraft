@@ -69,7 +69,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save as New Line Profile…",
             [],
             None,
-            "{name (unique, 60 letters at most), id?: a path, or ids?: [paths or groups] (default: the selected lines; all of them must look alike)} saves the look of the line (stroke colour, width, dashes, caps and joins) as a new line profile, with what the line is for: a line without a profile is a construction line when it is dashed, else a main line. Kept with the preferences; the line stays as it is → {name, role}",
+            "{name (unique, 60 letters at most), id?: a path | ids?: [paths or groups] (default: the selected lines; all of them must look alike)} saves the look of the line (stroke colour, width, dashes, caps and joins) as a new line profile, with what the line is for: a line without a profile is a construction line when it is dashed, else a main line. Kept with the preferences; the line stays as it is → {name, role}",
             has_doc,
             save
         ),

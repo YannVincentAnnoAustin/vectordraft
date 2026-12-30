@@ -1093,7 +1093,7 @@ fn main() -> std::process::ExitCode {
                 let (files, file_panels) = file_service(wake, folders);
                 let files = Arc::new(files);
                 let host = craft::host::Host::builder(AppInfo {
-                    id: vectorcraft_ui_egui::os_window::SETTINGS_APP_ID,
+                    id: vectorcraft_ui_egui::os_window::THEME_APP_ID,
                     name: vectorcraft_ui_egui::os_window::name(),
                     version: vectorcraft_ui_egui::os_window::version(),
                 })

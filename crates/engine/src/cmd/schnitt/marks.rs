@@ -103,15 +103,30 @@ fn add_mark(d: &mut Document, outline: NodeId, line: &Line, kind: &str, name: &s
     Ok(id)
 }
 
-/// A notch at `at` on the piece whose outline is `id`, unless there is one already.
-pub(super) fn add_notch(d: &mut Document, id: NodeId, outline: &Line, cutting: Option<&Line>, at: Point) -> Result<()> {
+/// Notches at `places` on the piece whose outline is `id`, but no second one where there is one already.
+pub(super) fn add_notches(d: &mut Document, id: NodeId, outline: &Line, cutting: Option<&Line>, places: &[Point]) -> Result<()> {
+    if places.is_empty() {
+        return Ok(());
+    }
+    // Read once: to find what belongs to a piece with hundreds of folds takes long.
     let others = bridge::piece_of(d, id).map(|f| f.others).unwrap_or_default();
-    let on = |other: NodeId| line_of(d, other).and_then(|l| l.nodes.first().map(|n| n.p));
-    let there = others.iter().any(|(o, _)| d.node(*o).is_some_and(bridge::is_notch) && on(*o).is_some_and(|p| p.distance(at) < SAME_NOTCH));
-    if let Some(line) = marks::notch(outline, cutting, at).filter(|_| !there) {
-        add_mark(d, id, &line, bridge::NOTCH, "Knips")?;
+    let notches = others.into_iter().filter(|(o, _)| d.node(*o).is_some_and(bridge::is_notch));
+    let mut taken: Vec<Point> = notches.filter_map(|(o, _)| Some(line_of(d, o)?.nodes.first()?.p)).collect();
+    for at in places {
+        if taken.iter().any(|p| p.distance(*at) < SAME_NOTCH) {
+            continue;
+        }
+        if let Some(line) = marks::notch(outline, cutting, *at) {
+            taken.extend(line.nodes.first().map(|n| n.p));
+            add_mark(d, id, &line, bridge::NOTCH, "Knips")?;
+        }
     }
     Ok(())
+}
+
+/// A notch at `at` on the piece whose outline is `id`, unless there is one already.
+pub(super) fn add_notch(d: &mut Document, id: NodeId, outline: &Line, cutting: Option<&Line>, at: Point) -> Result<()> {
+    add_notches(d, id, outline, cutting, &[at])
 }
 
 /// The grain line of a new piece.

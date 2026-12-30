@@ -126,10 +126,37 @@ pub(crate) fn told(app: &mut VectorcraftApp, kind: PointerKind) {
     }
 }
 
+/// Where the view was in a document before it moved to the pieces of its last step.
+pub struct Left {
+    doc: u64,
+    steps: usize,
+    zoom: f64,
+    center: craft_geom::Point,
+}
+
+pub(crate) fn leave(app: &mut VectorcraftApp) {
+    let at = app.session.active().map(|d| (d.uid, d.history.undo.len()));
+    app.canvas.left = at.zip(app.view()).map(|((doc, steps), v)| Left { doc, steps, zoom: v.zoom, center: v.center });
+}
+
 /// After an undo: when it took the artboard on show away, go back to where the work came from.
 pub(crate) fn undone(app: &mut VectorcraftApp) {
     let Some((doc, boards)) = app.session.active().map(|d| (d.uid, d.doc.artboards.len())) else { return };
-    let Some(shown) = app.view().map(|v| v.artboard).filter(|shown| *shown >= boards && boards > 0) else { return };
+    let Some(shown) = app.view().map(|v| v.artboard) else { return };
+    if shown < boards {
+        // The step had moved the view to pieces that are gone.
+        let steps = app.session.active().map(|d| d.history.undo.len() + 1);
+        if let Some(left) = app.canvas.left.take_if(|l| l.doc == doc && Some(l.steps) >= steps)
+            && Some(left.steps) == steps
+            && let Some(v) = app.view_mut()
+        {
+            (v.zoom, v.center) = (left.zoom, left.center);
+        }
+        return;
+    }
+    if boards == 0 {
+        return;
+    }
     match app.canvas.taken.take().filter(|t| t.doc == doc && t.board == shown && t.before < boards) {
         Some(taken) => {
             if let Some(v) = app.view_mut() {

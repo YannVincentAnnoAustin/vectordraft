@@ -6,7 +6,7 @@ use craft::ui::dialog::DialogId;
 use craft::ui::runtime::env::WindowKey;
 use craft::ui::shell::WindowDialogs;
 use craft::ui::testing::Fixture;
-use egui::{Key, Modifiers, vec2};
+use egui::{Event, Key, Modifiers, vec2};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -70,6 +70,22 @@ impl Driver {
         self.input();
         self.fx.click(&target);
         self.idle(3);
+    }
+
+    /// Turns the wheel over the panel to its end, where the buttons are, and presses the button `name`.
+    fn click_at_the_end(&mut self, name: &str) {
+        let field = self.fx.by_label("Extension Line Weight").expect("the panel shows the Dimension section");
+        self.fx.frame(vec![Event::PointerMoved(field.center())]);
+        self.input();
+        self.fx.frame(vec![Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -2000.0),
+            modifiers: Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+        }]);
+        self.idle(20);
+        self.click(name);
     }
 
     /// Types `text` into the number field `name` and commits it with Enter.
@@ -307,7 +323,7 @@ fn properties_apply_all_copies_full_style_to_editable_dimensions_and_undoes_as_o
     let before = d.app.borrow().session.active().unwrap().doc.clone();
     let undo = d.app.borrow().session.active().unwrap().history.undo.len();
     let paint = d.app.borrow().session.paint.clone();
-    d.click("Apply to All");
+    d.click_at_the_end("Apply to All");
     assert_eq!(recipe(&d.app.borrow(), other).options, selected.options, "Apply to All copies the complete style, not only extensions");
     assert_eq!(geometry(&recipe(&d.app.borrow(), other)), geometry(&other_original));
     assert_eq!(recipe(&d.app.borrow(), locked), locked_original, "the locked control is untouched");
@@ -338,7 +354,7 @@ fn properties_set_default_is_inherited_by_an_options_free_new_dimension() {
         (state.history.undo.len(), state.history.redo.len())
     };
     let paint = d.app.borrow().session.paint.clone();
-    d.click("Set as Default");
+    d.click_at_the_end("Set as Default");
     {
         let app = d.app.borrow();
         let state = app.session.active().unwrap();

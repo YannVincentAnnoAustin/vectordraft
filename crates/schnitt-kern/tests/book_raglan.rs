@@ -5,7 +5,7 @@
 use kurbo::{Affine, Point};
 use schnitt_kern::book::*;
 use schnitt_kern::measure::{area, seam_line, seams};
-use schnitt_kern::shape::crosses_itself;
+use schnitt_kern::shape::{Node, crosses_itself};
 use schnitt_kern::{Line, Piece};
 
 mod laid;
@@ -305,6 +305,17 @@ fn the_new_values_change_only_what_they_say() {
     let straight = |waist: f64| made("princess", &[("waist", waist)], &[front(), back(), arm()]).unwrap();
     let sum = |o: &Outcome| areas(o).iter().sum::<f64>();
     assert!(sum(&straight(2.0)) < sum(&straight(0.0)) - 10.0);
+}
+
+/// A back whose yoke is a piece of its own has no shoulder: say to lay the two together.
+#[test]
+fn a_back_without_its_yoke_is_sent_to_be_put_together() {
+    let mut pieces = [front(), back(), arm()];
+    // Neck, shoulder and the top of the armhole are on the yoke.
+    pieces[1].piece.outline.nodes.splice(0..3, [Node::corner((60.0, 7.5)), Node::corner((41.0, 7.5))]);
+    for key in ["raglan", "raglanToCentre", "bat"] {
+        assert!(made(key, &[], &pieces).unwrap_err().contains("yoke"), "{key}");
+    }
 }
 
 #[test]

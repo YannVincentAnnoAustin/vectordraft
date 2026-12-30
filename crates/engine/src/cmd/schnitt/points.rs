@@ -27,7 +27,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Set Point",
             [],
             None,
-            "{id: a path (the outline of a pattern piece or any line), at: [x, y] pt on it, distance?: cm along the line (without it the point goes to `at`), from?: [x, y] pt on the line (or up to 1 mm beside it), where the distance is measured from, past any corners, the shorter way towards `at` (the corner nearer to `at` by default, and up to the next corner)} puts a point on the line that divides it as a corner does: one seam ends there and the next begins. The line keeps its shape, and seam allowances run on as they are. One undo step → {id, at: [x, y] pt, distances: [cm, cm] (to the corners before and after)}",
+            "{id: a path (the outline of a pattern piece or any line), at: [x, y] pt on it, distance?: cm along the line (without it the point goes to `at`), from?: [x, y] pt on the line (or up to 1 mm beside it; where the distance is measured from, past any corners, the shorter way towards `at`; the corner nearer to `at` by default, and up to the next corner)} puts a point on the line that divides it as a corner does: one seam ends there and the next begins. The line keeps its shape, and seam allowances run on as they are. One undo step → {id, at: [x, y] pt, distances: [cm, cm] (to the corners before and after)}",
             has_doc,
             set
         ),
@@ -36,7 +36,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Change Point Kind",
             [],
             None,
-            "{id: a path, at: [x, y] pt, one of its points} makes a point that divides its line one that only shapes the curve, or the other way round. The line keeps its shape and runs through a point that shapes it: such a point shows and moves with the Curve tool only. A sharp corner and the ends of a line stay as they are. One undo step → {id, at, divides}",
+            "{id: a path, at: [x, y] pt (one of its points)} makes a point that divides its line one that only shapes the curve, or the other way round. The line keeps its shape and runs through a point that shapes it: such a point shows and moves with the Curve tool only. A sharp corner and the ends of a line stay as they are. One undo step → {id, at, divides}",
             has_doc,
             kind
         ),
@@ -45,7 +45,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Bend Line",
             [],
             None,
-            "{id: a path, at: [x, y] pt, one of its points, to: [x, y] pt, handle?: \"in\"|\"out\"} moves a point that only shapes the line, with its handles, or with `handle` the handle before or after any point; where the line runs through that point without a corner, the other handle turns along. One undo step → {id, was: cm, length: cm (of the whole line)}",
+            "{id: a path, at: [x, y] pt (one of its points), to: [x, y] pt, handle?: \"in\"|\"out\"} moves a point that only shapes the line, with its handles, or with `handle` the handle before or after any point; where the line runs through that point without a corner, the other handle turns along. One undo step → {id, was: cm, length: cm (of the whole line)}",
             has_doc,
             curve
         ),

@@ -32,7 +32,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Basic Blocks in File",
             [],
             None,
-            "{path: a pattern file (.sm2d), or data: its text} → {blocks: [{index, name, lines, pieces, points, free: whether it can be inserted (nothing in it hangs on a formula or on another object), width, height: cm}]}",
+            "{path: a pattern file (.sm2d) | data: its text} → {blocks: [{index, name, lines, pieces, points, free: whether it can be inserted (nothing in it hangs on a formula or on another object), width, height: cm}]}",
             always,
             list
         ),
@@ -41,7 +41,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Insert Basic Block",
             [],
             None,
-            "{path: a pattern file (.sm2d), or data: its text, block?: index=0, names?: whether the names of its points are written (true), pieces?: whether the pieces the file takes from the block are drawn, too (true)} draws the lines of an independent draft block at their true size, in a group on an artboard of its own; an empty active artboard that is large enough is taken. Without an open document it makes one in centimetres first. Lines that lie twice on each other are drawn once, and ends that miss a line by less than 1 mm are moved onto it. The pieces go onto a second artboard beside the draft, each a closed outline in a group with its darts, notches and the construction lines on it, ready to be changed → {id: the draft's group, index: the artboard to show (the pieces', if there are any), draft: the draft's artboard, pieces: [{id: the group, outline, name}], doubles, moved: how many ends were moved, farthest: cm, warning?}",
+            "{path: a pattern file (.sm2d) | data: its text, block?: index=0, names?: whether the names of its points are written (true), pieces?: whether the pieces the file takes from the block are drawn as well (true)} draws the lines of an independent draft block at their true size, in a group on an artboard of its own; an empty active artboard that is large enough is taken. Without an open document it makes one in centimetres first. Lines that lie twice on each other are drawn once, and ends that miss a line by less than 1 mm are moved onto it. The pieces go onto a second artboard beside the draft, each a closed outline in a group with its darts, notches and the construction lines on it, ready to be changed → {id: the draft's group, index: the artboard to show (the pieces', if there are any), draft: the draft's artboard, pieces: [{id: the group, outline, name}], doubles, moved: how many ends were moved, farthest: cm, warning?}",
             always,
             insert
         ),

@@ -456,6 +456,25 @@ fn turned_feet_move_the_hems_and_the_crease() {
     }
 }
 
+/// A line drawn at the hem goes along with the hem.
+#[test]
+fn what_is_drawn_on_the_leg_turns_with_it() {
+    for (mut c, _) in of("feet") {
+        let hem = |l: &Line| l.nodes.iter().filter(|n| n.p.y > 102.0).map(|n| n.p).fold(Vec2::ZERO, |a, p| a + p.to_vec2() * 0.5);
+        let was = [hem(old(&c, 0)), hem(old(&c, 1))];
+        for (i, was) in was.iter().enumerate() {
+            let p = (*was + Vec2::new(4.0, 0.0)).to_point();
+            c.pieces[i].inner.push(Line::polyline([p, p - Vec2::new(0.0, 8.0)]));
+        }
+        let o = plain(&c);
+        for i in 0..2 {
+            let drawn = o.changes[i].inner.as_ref().and_then(|l| l.last()).unwrap();
+            let by = (drawn.line.nodes[0].p.to_vec2() - was[i]) - (hem(new(&o, i)) - was[i]);
+            assert!((by.x - 4.0).abs() < 0.1, "{by:?}");
+        }
+    }
+}
+
 /// The side seam of the back of the trousers, in two stretches.
 fn figure_side(c: &Case) -> f64 {
     let l = old(c, 1);
