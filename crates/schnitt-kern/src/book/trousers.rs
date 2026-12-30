@@ -54,24 +54,24 @@ const fn percent(key: &'static str, label: &'static str, start: f64) -> Field {
 }
 
 /// The leg whose inner seam was clicked for the ask `i`, and the number of its piece.
-fn leg(w: &Work<'_>, i: usize) -> Result<(usize, Leg), TrouserError> {
+pub(in crate::book) fn leg(w: &Work<'_>, i: usize) -> Result<(usize, Leg), TrouserError> {
     let (t, given) = w.taken(i).ok_or(TrouserError::NotInner)?;
     Ok((t.piece, Leg::read(&given.piece, t.seam)?))
 }
 
 /// Front and back, for the first two asks.
-fn pair(w: &Work<'_>) -> Result<([usize; 2], Pair), TrouserError> {
+pub(in crate::book) fn pair(w: &Work<'_>) -> Result<([usize; 2], Pair), TrouserError> {
     let ((f, front), (b, back)) = (leg(w, 0)?, leg(w, 1)?);
     if f == b { Err(TrouserError::OnePiece) } else { Ok(([f, b], Pair { front, back })) }
 }
 
 /// Lines in the frame of a leg, drawn on its piece.
-fn drawn(leg: &Leg, lines: impl IntoIterator<Item = Line>, name: &'static str, look: Look) -> Vec<Drawn> {
+pub(in crate::book) fn drawn(leg: &Leg, lines: impl IntoIterator<Item = Line>, name: &'static str, look: Look) -> Vec<Drawn> {
     lines.into_iter().map(|l| Drawn { line: l.turned(leg.home()), name, look }).collect()
 }
 
 /// What became of piece `piece`, which was `before`.
-fn change(w: &Work<'_>, piece: usize, before: &Leg, mut leg: Leg) -> Change {
+pub(in crate::book) fn change(w: &Work<'_>, piece: usize, before: &Leg, mut leg: Leg) -> Change {
     let notches = w.input.pieces.get(piece).map_or(&[][..], |g| &g.notches);
     leg.carry_notches(before, notches);
     let made = leg.write();
@@ -80,7 +80,7 @@ fn change(w: &Work<'_>, piece: usize, before: &Leg, mut leg: Leg) -> Change {
 }
 
 /// The seams of front and back that are sewn together, and how wide the leg is.
-fn tell(out: &mut Outcome, now: &Pair) {
+pub(in crate::book) fn tell(out: &mut Outcome, now: &Pair) {
     out.say("Side seam, front", now.front.side.length(), Unit::Cm);
     out.say("Side seam, back", now.back.side.length(), Unit::Cm);
     out.say("Inner seam, front", now.front.inseam.length(), Unit::Cm);
@@ -92,7 +92,7 @@ fn tell(out: &mut Outcome, now: &Pair) {
 }
 
 /// The changes of both pieces and the numbers of the whole leg.
-fn both(w: &Work<'_>, pieces: [usize; 2], before: &Pair, now: Pair) -> Outcome {
+pub(in crate::book) fn both(w: &Work<'_>, pieces: [usize; 2], before: &Pair, now: Pair) -> Outcome {
     let mut out = Outcome::default();
     tell(&mut out, &now);
     out.changes = vec![change(w, pieces[0], &before.front, now.front), change(w, pieces[1], &before.back, now.back)];

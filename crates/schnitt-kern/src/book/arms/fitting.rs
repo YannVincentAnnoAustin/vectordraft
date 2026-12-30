@@ -6,7 +6,7 @@ mod cuffed;
 mod ease;
 mod level;
 mod longer;
-pub mod read;
+pub(in crate::book) mod read;
 mod share;
 mod side;
 

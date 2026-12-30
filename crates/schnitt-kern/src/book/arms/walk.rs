@@ -54,11 +54,20 @@ impl<'a> Edge<'a> {
 
     /// The seam `i` with all that goes on from it with bends of less than `most` degrees, across darts too.
     pub fn whole(&self, i: usize, most: f64) -> Stretch {
-        self.towards(i, most, &[true, false])
+        self.going(i, most, &[true, false], |_| true)
     }
 
     /// The same, but only on after the seam (true) or before it (false).
     pub fn towards(&self, i: usize, most: f64, ways: &[bool]) -> Stretch {
+        self.going(i, most, ways, |_| true)
+    }
+
+    /// The same as [`Self::whole`], but it goes on only over seams that `goes` says yes to.
+    pub fn whole_while(&self, i: usize, most: f64, goes: impl Fn(&Seam) -> bool) -> Stretch {
+        self.going(i, most, &[true, false], goes)
+    }
+
+    fn going(&self, i: usize, most: f64, ways: &[bool], goes: impl Fn(&Seam) -> bool) -> Stretch {
         let n = self.at.all.len().max(1);
         let mut s = Stretch { first: i, last: i, n };
         for after in ways.iter().copied() {
@@ -67,7 +76,14 @@ impl<'a> Edge<'a> {
                 let next = s.beside(after);
                 let far = match self.at.beyond(end, after) {
                     Some((_, far)) if over(self.line, end).is_some_and(|o| o.seams.contains(&far)) => far,
-                    _ if s.has(next) || self.at.is_leg(next) || self.at.is_leg(end) || self.bend(end, after) > most => break,
+                    _ if s.has(next)
+                        || self.at.is_leg(next)
+                        || self.at.is_leg(end)
+                        || self.bend(end, after) > most
+                        || !self.seam(next).is_some_and(&goes) =>
+                    {
+                        break;
+                    }
                     _ => next,
                 };
                 if s.has(far) {

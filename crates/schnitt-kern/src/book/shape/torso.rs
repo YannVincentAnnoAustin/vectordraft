@@ -284,7 +284,7 @@ pub(crate) fn trimmed(lines: Vec<Inner>, outline: &Line) -> Vec<Inner> {
 }
 
 /// The points of `old` wherever `new` has them.
-fn restored(mut new: Line, old: &Line) -> Line {
+pub(in crate::book) fn restored(mut new: Line, old: &Line) -> Line {
     for n in &mut new.nodes {
         let Some(o) = old.nodes.iter().find(|o| o.p.distance(n.p) < 1e-9) else { continue };
         let p = n.p;
