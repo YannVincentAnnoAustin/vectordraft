@@ -54,6 +54,15 @@ pub(crate) fn curve(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
     Line { nodes, closed: false }
 }
 
+/// A curve like a quarter of an ellipse from `a` in direction `out` to `b`, where it arrives in direction
+/// `into`: each handle is as long as the way in its direction asks for.
+pub(crate) fn quarter(a: Point, out: Vec2, b: Point, into: Vec2) -> Line {
+    let (chord, out, into) = (b - a, out.normalize(), into.normalize());
+    let handle = |v: Vec2| (0.55 * chord.dot(v)).max(0.15 * chord.hypot());
+    let nodes = vec![Node::new(a, a, a + out * handle(out)), Node::new(b, b - into * handle(into), b)];
+    Line { nodes, closed: false }
+}
+
 /// A curve from `a` to `b` that arrives in direction `into` and lies `bow` to the right of the straight
 /// line halfway (to the left when less than 0).
 pub(crate) fn bow_to(a: Point, b: Point, into: Vec2, bow: f64) -> Line {

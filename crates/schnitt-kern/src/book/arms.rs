@@ -75,9 +75,11 @@ fn laid_kind(k: lay_on::Kind) -> Kind {
             }
             lay_on::Unit::Share => Field::number(key, label, Unit::Percent, percent(m.start), percent(m.range.0), percent(m.range.1)),
             lay_on::Unit::Yes => Field::tick(key, label, m.start > 0.5),
+            lay_on::Unit::Choice => Field::choice(key, label, names::ways(k, m.key)),
         }
     };
-    let mut fields: Vec<Field> = k.measures().iter().map(field).collect();
+    let measures = k.measures().iter().map(|m| cut_on::suited(k, m.key, field(m)));
+    let mut fields: Vec<Field> = cut_on::wear(k).into_iter().chain(measures).collect();
     if k.needs_sleeve() {
         fields.extend(notches(k.needs_body()));
         fields.push(swapped());

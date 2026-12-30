@@ -10,7 +10,7 @@ use super::{Ends, SleeveError, lay_seam};
 use crate::cut::place;
 use crate::points::ON_LINE;
 use crate::shape::{Line, Piece, SAME, backwards};
-use crate::spread::{Opening, spread};
+use crate::spread::{Opening, Spread, spread};
 
 /// A dart that is less open than this at the neck is left out (cm).
 const LEAST_OPEN: f64 = 1.0;
@@ -59,6 +59,7 @@ pub(super) fn whole(front: &Draft, back: &Draft, dart: [f64; 2], m: &Measures) -
     marks.dedup_by(|a, b| a.distance(*b) < 0.02);
     let mut made = Draft::new(Role::Sleeve, outline, marks, seams);
     made.inner = front.inner.iter().chain(&back.inner).cloned().collect();
+    made.folds = front.folds.iter().chain(&back.folds).cloned().collect();
     if top > 0.0 {
         let middle = straight(on.start.midpoint(seam.start), on.end.midpoint(seam.end));
         made.inner.extend([straight(on.start, on.end), middle, straight(seam.start, seam.end)]);
@@ -76,6 +77,12 @@ fn rest(outline: &Line, seam: Ends) -> Result<Line, SleeveError> {
     Ok(super::run::between(&line, find(a)?, find(b)?))
 }
 
+/// How the part of an opened piece moved that is nearest to a place.
+pub(super) fn moved(made: &Spread, p: Point) -> Affine {
+    let near = |l: &Line| l.nearest(p).map_or(f64::INFINITY, |n| n.distance);
+    made.parts.iter().min_by(|a, b| near(&a.0).total_cmp(&near(&b.0))).map_or(Affine::IDENTITY, |(_, by)| *by)
+}
+
 /// `draft` opened by `cm` for gathers from the middle of its seam `joint` straight down to `low`, where it
 /// turns. The part that `hold` lies on stays. The seam is drawn anew as one curve across the opening.
 pub(super) fn gathered(draft: &Draft, joint: Joint, low: Point, hold: Point, cm: f64) -> Result<Draft, SleeveError> {
@@ -84,11 +91,7 @@ pub(super) fn gathered(draft: &Draft, joint: Joint, low: Point, hold: Point, cm:
     let piece = Piece { outline: draft.outline.clone(), inner: draft.inner.clone() };
     let opening = Opening { start: top, end: low, at_start: cm, at_end: 0.0 };
     let made = spread(&piece, &[opening], Some(hold), false, ON_LINE).map_err(|_| SleeveError::NoRoom)?;
-    // How the part moved that is nearest to a place.
-    let motion = |p: Point| {
-        let near = |l: &Line| l.nearest(p).map_or(f64::INFINITY, |n| n.distance);
-        made.parts.iter().min_by(|a, b| near(&a.0).total_cmp(&near(&b.0))).map_or(Affine::IDENTITY, |(_, by)| *by)
-    };
+    let motion = |p: Point| moved(&made, p);
     let ends = |l: &Line| Some((at(l, 0.02)?, at(l, long(l) - 0.02)?));
     let (a, b) = ends(seam).ok_or(SleeveError::NoRoom)?;
     let (first, last) = (seam.turned(motion(a)), seam.turned(motion(b)));

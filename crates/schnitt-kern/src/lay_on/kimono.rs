@@ -3,13 +3,13 @@
 
 use kurbo::{CubicBez, Point};
 
-use super::SleeveError;
 use super::gusset::{Edges, kite, panel, underside};
 use super::kind::{Key, Kind, Measures};
 use super::made::{Joint, Made, Note};
 use super::parts::{ALLOWANCES, Draft, From, Laid, Seam, Which, carry, darts, divided, finished, laid, off, on_upper, prepared, prepared_and_fitted};
 use super::run::{arrives, at, bow_to, chain, close, cut, end, hit, long, right, start, straight};
 use super::side::{Arm, Body, Sleeve, Torso, swung};
+use super::{SleeveError, square};
 use crate::shape::{Line, Node, bowed};
 
 /// On how much of the sleeve's seam the gusset's lean is measured (cm).
@@ -27,13 +27,15 @@ pub(super) fn kimono(front: &Body, back: &Body, sleeve: &Sleeve, m: &Measures) -
         swung(arm, corner_on(arm, which, width, m).ok_or(SleeveError::NoRoom)?, corner, body, gap)
     })?;
     let along = m.get(Key::Along);
-    let dart = darts(&sides, |_| along);
+    let dart = darts(&sides, |s| if m.kind == Kind::SquareKimono { square::begins(s, m) } else { along });
     let mut edges = vec![];
     let mut pairs = vec![];
     for side in &sides {
         let (corner, width) = corner(&side.body, side.which, m).ok_or(SleeveError::NoRoom)?;
         let drafts = if m.kind == Kind::SeamToCorner {
             seam_to_corner(side, corner, m)?
+        } else if m.kind == Kind::SquareKimono {
+            square::to_gusset(side, corner, m)?
         } else {
             let (draft, edge) = with_gusset(side, corner, width, m, &mut notes)?;
             edges.push(edge);
@@ -56,14 +58,14 @@ pub(super) fn kimono(front: &Body, back: &Body, sleeve: &Sleeve, m: &Measures) -
 
 /// The gusset's corner on the piece: as high as the underarm, straight below the notch, at the back a
 /// little outside of it. Also how far it is from the side.
-fn corner(body: &Torso, which: Which, m: &Measures) -> Option<(Point, f64)> {
+pub(super) fn corner(body: &Torso, which: Which, m: &Measures) -> Option<(Point, f64)> {
     let width = (body.underarm() - body.notch()).dot(body.out) - which.of(0.0, m.get(Key::Corner));
     (width >= NARROWEST).then(|| (body.underarm() - body.out * width, width))
 }
 
 /// The same corner on the sleeve: as far from its underarm, square to the middle of the gusset, which
 /// leans to the front against the sleeve's seam.
-fn corner_on(arm: &Arm, which: Which, width: f64, m: &Measures) -> Option<Point> {
+pub(super) fn corner_on(arm: &Arm, which: Which, width: f64, m: &Measures) -> Option<Point> {
     let whole = long(&arm.under);
     let down = (at(&arm.under, (whole - LEANS_ON).max(0.0))? - arm.underarm()).normalize();
     let lean = (m.get(Key::Lean) / LEANS_ON).atan() * which.of(1.0, -1.0);
@@ -83,7 +85,7 @@ fn seam_to_corner(laid: &Laid, corner: Point, m: &Measures) -> Result<Vec<Draft>
 }
 
 /// The piece with its sleeve and without what goes into the gusset, and the gusset's edges on its side.
-fn with_gusset(laid: &Laid, corner: Point, width: f64, m: &Measures, notes: &mut Vec<Note>) -> Result<(Draft, Edges), SleeveError> {
+pub(super) fn with_gusset(laid: &Laid, corner: Point, width: f64, m: &Measures, notes: &mut Vec<Note>) -> Result<(Draft, Edges), SleeveError> {
     let (body, arm, which) = (&laid.body, &laid.arm, laid.which);
     let mut edges = Edges { width, corner, ..Edges::default() };
     // Up the sleeve from its hem to the corner, and from there down the piece to its hem.
@@ -105,7 +107,7 @@ fn with_gusset(laid: &Laid, corner: Point, width: f64, m: &Measures, notes: &mut
         }
     };
     let (down, side, rest) = if m.kind == Kind::SidePanel {
-        let far = hit(&body.rest, corner, body.down).ok_or(SleeveError::NoRoom)?;
+        let far = hit(&body.rest, corner, body.down * waist_of(body) - body.out * m.get(Key::Wider)).ok_or(SleeveError::NoRoom)?;
         let [strip, rest] = cut(&body.rest, far).ok_or(SleeveError::NoRoom)?;
         edges.below = [long(&strip); 2];
         let down = shaped(body, corner, end(&strip));
@@ -142,6 +144,14 @@ fn with_gusset(laid: &Laid, corner: Point, width: f64, m: &Measures, notes: &mut
     carry(laid, &mut drafts);
     let [draft] = drafts;
     Ok((draft, edges))
+}
+
+/// How far below the underarm the waist is: where the side lies farthest in.
+pub(super) fn waist_of(body: &Torso) -> f64 {
+    let whole = long(&body.side);
+    let places = (4..37).filter_map(|k| at(&body.side, f64::from(k) / 40.0 * whole));
+    let deepest = places.min_by(|a, b| a.to_vec2().dot(body.out).total_cmp(&b.to_vec2().dot(body.out)));
+    deepest.map_or(0.4 * whole, |p| (p - body.underarm()).dot(body.down)).max(1.0)
 }
 
 /// Say so when there is no room for two seam allowances.

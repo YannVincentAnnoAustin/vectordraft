@@ -215,6 +215,21 @@ impl Torso {
         start(&self.side)
     }
 
+    /// The same with a straight centre from the neckline to the hem.
+    pub fn straightened(mut self) -> Self {
+        let neck = neck_of(&self.rest);
+        let before = (1..neck).find(|i| is_corner(&self.rest, *i)).unwrap_or(0);
+        if before + 1 < neck {
+            let (head, tail) = (between(&self.rest, 0, before), between(&self.rest, neck, self.rest.nodes.len() - 1));
+            self.rest = chain(&[&head, &straight(end(&head), start(&tail)), &tail]);
+        }
+        if let Some((a, b)) = self.rest.nodes.get(before).zip(self.rest.nodes.get(before + 1)).filter(|_| before > 0) {
+            self.down = (a.p - b.p).normalize();
+            self.out = -right(self.down);
+        }
+        self
+    }
+
     /// The end of the shoulder goes up; shoulder and armhole go along.
     fn raise(&mut self, cm: f64) {
         if cm > 0.0 {
