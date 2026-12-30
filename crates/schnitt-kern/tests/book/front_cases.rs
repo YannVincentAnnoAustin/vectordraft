@@ -200,6 +200,8 @@ pub fn cases() -> Vec<Case> {
         lined("facing", &[("pocket", 1.0), ("width", 8.0)], jacket(), &[(0, CENTRE, 0.4)]),
         lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 1.0)], jacket(), &[(0, CENTRE, 0.4), (0, 0, 0.5)]),
         lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 2.0), ("reach", 7.0)], jacket(), &[(0, CENTRE, 0.4)]),
+        lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 3.0)], jacket(), &[(0, CENTRE, 0.4)]),
+        lined("facing", &[("pocket", 1.0), ("width", 8.0), ("shape", 4.0)], jacket(), &[(0, CENTRE, 0.4)]),
         Case { group: "lining", ..case("allInOne", &[("form", 1.0)], vec![bib()], &[&[(0, 0, 0.5)], &[(0, 2, 0.5)]]) },
         case("ribbing", &[("shorten", 1.0), ("corner", 5.0)], vec![front(), back()], &[&[(0, 4, 0.8), (1, 4, 0.8)]]),
         case("ribbing", &[("share", 88.0), ("height", 1.5), ("ends", 1.0)], vec![vee_neck(), back()], &[&[(0, 0, 0.5), (1, 0, 0.5)]]),
