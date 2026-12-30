@@ -132,6 +132,39 @@ impl Run {
         self
     }
 
+    /// The closed line through `all`, one after the other. The last of them ends where the first begins.
+    pub fn ring(all: impl IntoIterator<Item = Self>) -> Self {
+        let mut out = all.into_iter().filter(|r| !r.line.nodes.is_empty()).fold(Self::default(), Self::then);
+        if let Some(last) = out.line.nodes.pop()
+            && let Some(first) = out.line.nodes.first_mut()
+        {
+            first.h_in = if last.h_in == last.p { first.p } else { first.p + (last.h_in - last.p) };
+        }
+        out.line.closed = true;
+        out
+    }
+
+    /// The part between the places `from` and `to`, so many cm along it.
+    pub fn part(&self, from: f64, to: f64) -> Self {
+        self.split_along(to).0.split_along(from).1
+    }
+
+    /// How far along it the place nearest to `p` is.
+    pub fn far(&self, p: Point) -> f64 {
+        crate::lay_on::run::far_along(&self.line, p)
+    }
+
+    /// Its line from the corner nearest to `a` on to the one nearest to `b`; it must be closed.
+    pub fn from_to(&self, a: Point, b: Point) -> Self {
+        let nodes = &self.line.nodes;
+        let n = nodes.len().max(1);
+        let near = |p: Point| (0..nodes.len()).min_by(|i, k| at(nodes, *i).distance(p).total_cmp(&at(nodes, *k).distance(p))).unwrap_or(0);
+        let (i, k) = (near(a), near(b));
+        let line = crate::lay_on::run::between(&self.line, i, k);
+        let from = (0..line.segments()).map(|s| self.from.get((i + s) % n).copied().flatten()).collect();
+        Self { line, from }
+    }
+
     /// The two parts before and behind `at`.
     pub fn split(&self, at: &Place) -> (Self, Self) {
         let mut line = self.line.clone();
@@ -234,6 +267,10 @@ impl Run {
         }
         ((long - out.length()).abs() < 1e-6).then_some(out)
     }
+}
+
+fn at(nodes: &[Node], i: usize) -> Point {
+    nodes.get(i).map(|n| n.p).unwrap_or_default()
 }
 
 /// Where `f`, which rises or falls between `low` and `high`, is 0.

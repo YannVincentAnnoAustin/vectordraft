@@ -1,0 +1,277 @@
+//! Folds, waistbands, straps and pockets of trousers on invented pieces.
+
+#![allow(clippy::unwrap_used, dead_code)]
+
+use kurbo::{Affine, Point};
+use schnitt_kern::book::*;
+use schnitt_kern::measure::{length, seams};
+use schnitt_kern::shape::{backwards, crosses_itself, inside};
+use schnitt_kern::{Line, Node, Piece};
+
+#[path = "book/bodies.rs"]
+mod bodies;
+use bodies::*;
+#[path = "book/show.rs"]
+mod show;
+
+const NEAR: f64 = 1e-3;
+type Seam = ((f64, f64), (f64, f64));
+const FRONT_INNER: Seam = ((16.0, 26.5), (10.5, 104.0));
+const BACK_INNER: Seam = ((21.0, 27.3), (12.0, 104.0));
+
+/// Unturned, mirrored, a quarter, a half and an odd turn, each also with its outline the other way round.
+fn lies() -> Vec<(Affine, bool)> {
+    let mirrored = Affine::scale_non_uniform(-1.0, 1.0);
+    let turned = |d: f64| Affine::translate((31.0, -12.0)) * Affine::rotate(d.to_radians());
+    [Affine::IDENTITY, mirrored, turned(90.0), turned(180.0), turned(74.0), turned(74.0) * mirrored]
+        .into_iter()
+        .flat_map(|a| [(a, false), (a, true)])
+        .collect()
+}
+
+fn laid(p: &Piece, (by, against): (Affine, bool)) -> Piece {
+    let outline = p.outline.turned(by);
+    let outline = if against { backwards(&outline) } else { outline };
+    Piece { outline, inner: p.inner.iter().map(|l| l.turned(by)).collect() }
+}
+
+fn clicked(all: &[(Piece, Seam)], lie: (Affine, bool)) -> Input {
+    let laid: Vec<(Piece, [usize; 1])> = all
+        .iter()
+        .map(|(p, (a, b))| {
+            let p = laid(p, lie);
+            let on = |(x, y): (f64, f64)| {
+                let q = lie.0 * Point::new(x, y);
+                (q.x, q.y)
+            };
+            let seam = seam_between(&p, on(*a), on(*b));
+            (p, [seam])
+        })
+        .collect();
+    let refs: Vec<(&Piece, &[usize])> = laid.iter().map(|(p, s)| (p, &s[..])).collect();
+    let mut i = input(&refs);
+    i.pieces.iter_mut().for_each(|g| g.up = Some(lie.0 * Point::new(0.0, -1.0) - lie.0 * Point::ZERO));
+    i
+}
+
+fn work(key: &str, set: &[(&str, f64)], input: &Input) -> Result<Outcome, String> {
+    let group = Group::of("trousers").unwrap();
+    let k = group.kind(key).unwrap();
+    let mut values = Values::default();
+    set.iter().for_each(|(name, v)| values.set(k.field(name).unwrap_or_else(|| panic!("{name}")), *v));
+    group.work(k, &values, input)
+}
+
+fn said(o: &Outcome, label: &str) -> f64 {
+    o.says.iter().find(|s| s.label == label).ok_or_else(|| format!("{label} in {:?}", o.says)).unwrap().value
+}
+
+#[track_caller]
+fn near(a: f64, b: f64) {
+    assert!((a - b).abs() < NEAR, "{a} is not {b}");
+}
+
+fn part<'a>(o: &'a Outcome, name: &str) -> &'a Part {
+    o.parts.iter().find(|p| p.name.contains(name)).ok_or_else(|| format!("{name} in {:?}", o.parts.iter().map(|p| &p.name).collect::<Vec<_>>())).unwrap()
+}
+
+/// A whole outline with its segments accounted for, and all its lines and notches on it.
+fn sound(what: &str, line: &Line, from: Option<&[Option<usize>]>, lines: &[&Line], notches: &[Point]) {
+    assert!(line.closed && !crosses_itself(line), "{what} crosses itself");
+    assert!(line.nodes.iter().all(|n| n.p.is_finite()), "{what}");
+    assert!(from.is_none_or(|f| f.len() == line.segments()), "{what}");
+    let short = seams(line).iter().map(|s| s.length).fold(f64::INFINITY, f64::min);
+    assert!(short > 0.05, "{what} has a seam of {short}");
+    let edge = |p: Point| line.nearest(p).is_some_and(|n| n.distance < 0.06) || inside(&line.to_path(), p);
+    for l in lines {
+        assert!(l.nodes.iter().all(|n| edge(n.p)), "{what} {l:?}");
+    }
+    assert!(notches.iter().all(|p| line.nearest(*p).is_some_and(|n| n.distance < 0.05)), "{what} {notches:?}");
+}
+
+fn whole(key: &str, o: &Outcome, input: &Input) {
+    assert!(!o.changes.is_empty() || !o.parts.is_empty(), "{key}");
+    for c in &o.changes {
+        let old = &input.pieces[c.piece].piece;
+        let line = c.outline.as_ref().unwrap_or(&old.outline);
+        let from = c.outline.as_ref().map(|_| &c.segments[..]);
+        let mut lines: Vec<&Line> = c.inner.iter().flatten().map(|i| &i.line).collect();
+        lines.extend(c.lines.iter().map(|d| &d.line));
+        sound(&format!("{key}, piece {}", c.piece), line, from, &lines, &c.notches);
+        assert!(c.segments.iter().flatten().all(|s| *s < old.outline.segments()), "{key}");
+    }
+    for p in &o.parts {
+        let what = format!("{key} {}", p.name);
+        assert!(p.count > 0 && p.grain.is_some_and(|(at, way)| way.hypot() > 0.5 && inside(&p.outline.to_path(), at)), "{what}");
+        let lines: Vec<&Line> = p.lines.iter().map(|d| &d.line).collect();
+        sound(&what, &p.outline, p.from.as_ref().map(|(_, f)| &f[..]), &lines, &p.notches);
+    }
+    assert!(o.says.iter().all(|s| s.value.is_finite()), "{key}");
+}
+
+/// The outcome for unturned pieces, after a look at all the ways they can lie: the numbers and sizes are the same.
+#[track_caller]
+fn everywhere(key: &str, set: &[(&str, f64)], all: &[(Piece, Seam)]) -> Outcome {
+    let sizes = |o: &Outcome| -> Vec<f64> {
+        let lines = o.changes.iter().filter_map(|c| c.outline.as_ref()).chain(o.parts.iter().map(|p| &p.outline));
+        lines.flat_map(|l| [l.signed_area().abs(), length(l)]).chain(o.says.iter().map(|s| s.value)).collect()
+    };
+    let mut first: Option<Outcome> = None;
+    for lie in lies() {
+        let input = clicked(all, lie);
+        let o = work(key, set, &input).unwrap_or_else(|e| panic!("{key} {set:?}: {e}"));
+        whole(key, &o, &input);
+        if let Some(f) = &first {
+            let (a, b) = (sizes(f), sizes(&o));
+            assert_eq!(a.len(), b.len(), "{key}");
+            a.iter().zip(&b).for_each(|(a, b)| assert!((a - b).abs() < 0.01, "{key} {set:?} {a} {b}"));
+        } else {
+            let name = set.iter().fold(key.to_owned(), |n, (k, v)| format!("{n}_{k}{v}"));
+            show::show(&name, &input, &o);
+            first = Some(o);
+        }
+    }
+    first.unwrap()
+}
+
+fn fronts() -> Vec<(Piece, Seam)> {
+    vec![(front_trousers(), FRONT_INNER)]
+}
+
+fn backs() -> Vec<(Piece, Seam)> {
+    vec![(back_trousers(), BACK_INNER)]
+}
+
+fn both() -> Vec<(Piece, Seam)> {
+    vec![(front_trousers(), FRONT_INNER), (back_trousers(), BACK_INNER)]
+}
+
+#[test]
+fn the_front_reaches_over_the_centre() {
+    let o = everywhere("diagonalFold", &[], &fronts());
+    near(said(&o, "Slanted edge"), said(&o, "Slanted edge of the piece under it"));
+    near(said(&o, "Waist over the centre"), 7.5);
+}
+
+#[test]
+fn a_fold_runs_from_the_waist_to_the_side() {
+    for band in [4.0, 0.0] {
+        let o = everywhere("diagonalFold", &[("run", 1.0), ("band", band)], &fronts());
+        near(said(&o, "Waist before, front"), said(&o, "Waist with the fold laid"));
+        near(said(&o, "Side seam before"), said(&o, "Side seam up to the waist"));
+    }
+}
+
+#[test]
+fn pleats_open_at_the_hem_and_keep_the_seams() {
+    let o = everywhere("hemPleats", &[], &both());
+    for side in ["front", "back"] {
+        near(said(&o, &format!("Hem before, {side}")), said(&o, &format!("Hem with the pleat laid, {side}")));
+    }
+    for shift in [0.0, 1.0] {
+        let o = everywhere("hemPleats", &[("pleat", 1.0), ("shift", shift)], &both());
+        let [f, b] = ["front", "back"].map(|s| said(&o, &format!("Seam below the top of the fan, {s}")));
+        near(f, b);
+        let open = ["front", "back"].map(|s| said(&o, &format!("Hem with the fan open, {s}")));
+        assert!((open[0] + open[1] - 21.0 - 24.0 - 20.0).abs() < 0.05, "{open:?}");
+    }
+    everywhere("hemPleats", &[], &fronts());
+}
+
+#[test]
+fn pockets_across_the_darts_are_straight_once_they_are_sewn() {
+    let o = everywhere("dartPocket", &[], &backs());
+    near(said(&o, "Opening once the darts are sewn"), said(&o, "Length of the welts"));
+    let o = everywhere("bentWelt", &[], &backs());
+    near(said(&o, "Opening once the darts are sewn"), said(&o, "Length of the welt"));
+}
+
+#[test]
+fn pockets_in_a_fold_or_a_dart_leave_the_waist_as_it_was() {
+    let o = everywhere("foldPocket", &[], &fronts());
+    near(said(&o, "Waist before, front"), said(&o, "Waist of the front and the hip piece"));
+    near(said(&o, "Opening on the front"), said(&o, "Length of the welt"));
+    let o = everywhere("levelPocket", &[], &fronts());
+    near(said(&o, "Waist before, front"), said(&o, "Waist of the front and the side piece"));
+    assert!(said(&o, "Opening on the front") > said(&o, "Opening on the side piece"));
+}
+
+#[test]
+fn a_band_below_the_waist_fits_the_trousers_under_it() {
+    let o = everywhere("doubleBand", &[], &both());
+    for side in ["front", "back"] {
+        near(said(&o, &format!("Lower edge of the band, {side}")), said(&o, &format!("Trousers under it, {side}")));
+    }
+}
+
+#[test]
+fn the_elastic_is_as_long_as_the_band_it_stands_for() {
+    let o = everywhere("sideElastic", &[], &both());
+    near(said(&o, "Casing, each side"), 2.0 * said(&o, "Elastic, each side"));
+    near(said(&o, "Lower edge of the back band"), said(&o, "Edge of the back it is sewn to"));
+}
+
+#[test]
+fn the_side_piece_joins_both_sides_without_a_seam() {
+    let o = everywhere("sideInset", &[], &both());
+    for side in ["front", "back"] {
+        let stretch = said(&o, &format!("Stretch the side piece at the knee, {side}"));
+        near(said(&o, &format!("Curved seam, {side}")), said(&o, &format!("Side piece along it, {side}")) + stretch);
+        assert!(stretch > 0.0 && stretch < 2.0, "{side} {stretch}");
+    }
+}
+
+#[test]
+fn a_strip_is_as_long_as_its_seam() {
+    for set in [&[][..], &[("other", 1.0), ("straight", 0.0)], &[("high", 3.0)]] {
+        let o = everywhere("trimStrip", set, &fronts());
+        near(said(&o, "Seam on the piece"), said(&o, "Edge of the strip that is sewn in"));
+        let long = seams(&part(&o, "Zierstreifen").outline).iter().filter(|s| (s.length - said(&o, "Seam on the piece")).abs() < NEAR).count();
+        assert!(long > 0);
+    }
+}
+
+#[test]
+fn one_front_gets_more_room_and_keeps_its_inner_seam() {
+    let o = everywhere("roomierFront", &[], &fronts());
+    near(said(&o, "Inner seam before"), said(&o, "Inner seam of the roomier front"));
+    let area = part(&o, "Vorderhose links").outline.signed_area().abs() - front_trousers().outline.signed_area().abs();
+    assert!(area > 20.0 && o.changes.is_empty(), "{area}");
+}
+
+#[test]
+fn a_buttoned_strip_fills_its_opening() {
+    let o = everywhere("buttonStrip", &[], &fronts());
+    near(said(&o, "Waist before, front"), said(&o, "Waist with the strip in place"));
+    near(said(&o, "Edge of the opening"), said(&o, "Length of the strip"));
+}
+
+fn bodies() -> Vec<(Piece, Seam)> {
+    let shoulder = ((7.0, 0.0), (19.0, 4.0));
+    vec![(back(), shoulder), (front(), shoulder)]
+}
+
+#[test]
+fn straps_meet_at_the_back() {
+    let o = everywhere("backStraps", &[], &bodies());
+    near(said(&o, "End of the strap at the back"), said(&o, "Edge of the triangle"));
+    near(said(&o, "Strap at the shoulder, front"), said(&o, "Strap at the shoulder, back"));
+    let o = everywhere("backStraps", &[("ends", 1.0)], &bodies());
+    near(said(&o, "Strap at the shoulder, front"), said(&o, "Strap at the shoulder, back"));
+}
+
+#[test]
+fn the_hammer_loop_is_one_straight_strap_when_it_is_laid_open() {
+    let o = everywhere("hammerLoop", &[], &backs());
+    near(said(&o, "Length of the finished loop along its outer edge") + 2.0, said(&o, "Length of the piece along its fold"));
+}
+
+#[test]
+fn a_draped_front_fits_its_yoke_and_the_back() {
+    let o = everywhere("drapedYoke", &[], &both());
+    near(said(&o, "Waist before, front and back"), said(&o, "Waist now, front and back"));
+    near(said(&o, "Lower edge of the yoke"), said(&o, "Edge under it with the folds laid"));
+    let seam = |p: &Piece, a, b| seams(&p.outline)[seam_between(p, a, b)].length;
+    let before = seam(&back_trousers(), (-12.0, -0.5), (-12.0, 104.0)) - seam(&front_trousers(), (-11.0, 0.0), (-10.5, 104.0));
+    near(said(&o, "Side seam, back") - said(&o, "Side seam, front"), before);
+}

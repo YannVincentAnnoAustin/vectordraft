@@ -96,7 +96,7 @@ fn pulled(run: &Run, by: Vec2, at_end: bool) -> Run {
 }
 
 /// The line runs through its point at `p` without a bend.
-fn evened(run: &mut Run, p: Point) {
+pub(crate) fn evened(run: &mut Run, p: Point) {
     let nodes = &run.line.nodes;
     let Some(i) = (1..nodes.len().saturating_sub(1)).find(|i| nodes.get(*i).is_some_and(|n| n.p.distance(p) < 1e-6)) else { return };
     let (Some(a), Some(b)) = (run.line.segment(i - 1), run.line.segment(i)) else { return };
