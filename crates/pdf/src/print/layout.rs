@@ -11,7 +11,7 @@ use kurbo::{Affine, Rect, Vec2};
 use serde::Serialize;
 use vectorcraft_doc::marks::{PrinterMarks, outset};
 use vectorcraft_doc::range::parse_range;
-use vectorcraft_doc::{Document, Node, NodeKind, SymbolBoxes};
+use vectorcraft_doc::{BoardRole, Document, Node, NodeKind, SymbolBoxes};
 
 use super::{Emulsion, Orientation, PrintArtboards, PrintScaling, PrintSettings};
 use crate::PdfError;
@@ -130,6 +130,14 @@ pub(crate) fn regions(doc: &Document, set: &PrintSettings) -> Result<Vec<(Option
             return Ok(vec![(None, r)]);
         }
         _ if count == 0 => return Err(PdfError::NoArtboards),
+        // The steps of a pattern are no pages: only its sheets are.
+        PrintArtboards::All if doc.artboards.iter().any(|a| a.role.step().is_some()) => {
+            let sheets: Vec<usize> = (0..count).filter(|i| doc.artboards.get(*i).is_some_and(|a| a.role == BoardRole::Sheet)).collect();
+            if sheets.is_empty() {
+                return Err(PdfError::BadSetting("nothing to print: lay the pieces out first, as steps are not printed as pages".into()));
+            }
+            sheets
+        }
         PrintArtboards::All => (0..count).collect(),
         PrintArtboards::Range => parse_range(&set.range, count).map_err(PdfError::BadSetting)?,
     };

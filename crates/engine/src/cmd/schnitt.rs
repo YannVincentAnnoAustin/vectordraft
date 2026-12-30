@@ -25,6 +25,7 @@ mod book;
 mod cloth;
 mod dxf;
 mod export;
+mod finished;
 mod formulas;
 mod label;
 mod lapel;

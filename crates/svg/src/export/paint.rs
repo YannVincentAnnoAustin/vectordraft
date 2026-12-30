@@ -54,7 +54,7 @@ pub(super) enum StrokePlan {
 /// and what it holds only with `hidden` (SVG Options › hidden layers kept), and a template layer's
 /// art never.
 fn walk_drawn<'a>(n: &'a Node, hidden: bool, f: &mut impl FnMut(&'a Node)) {
-    if !(n.visible || hidden) {
+    if n.is_former_shape() || !(n.visible || hidden) {
         return;
     }
     f(n);

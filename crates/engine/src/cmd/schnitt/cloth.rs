@@ -18,7 +18,7 @@ use super::super::create::new_type_style;
 use super::super::panelcmds::beside_artboards;
 use super::super::typecmd::refresh_bounds;
 use super::super::{CommandSpec, bad, cmd, has_doc, number_or, str_param, switch_or};
-use super::{HAIR, black, dxf, layout};
+use super::{HAIR, black, dxf, finished, layout};
 use crate::{Result, Session};
 
 const COMMAND: &str = "schnitt.cloth";
@@ -46,7 +46,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Cloth Needed",
             [],
             None,
-            "{width?: cm of the cloth=140, margin?: cm=1, gap?: cm=0.5, nap?: false (true: no piece may lie upside down)} works out how long a cloth of that width must be for the selected pieces, or every piece of the active artboard: each as often as its label says, mirrored ones in pairs, one on the fold opened up, all with their grain along the cloth, which lies in one layer. Draws nothing → {materials: [{material, width: cm, length: cm, pieces: how many are cut from it, tooLarge: [names of those wider than the cloth]}], pieces: [{name, count, cut: \"plain\"|\"fold\"|\"mirrored\", material, size, width, height: cm with allowance}], elsewhere: [finished pieces on other artboards], halves: [names of pieces on the fold whose fold is not clear], warning?}",
+            "{width?: cm of the cloth=140, margin?: cm=1, gap?: cm=0.5, nap?: false (true: no piece may lie upside down), step?: the index of a step's artboard (only its pieces)} works out how long a cloth of that width must be for the selected pieces, or every piece of the active artboard (in a pattern kept in steps: the newest state of every piece): each as often as its label says, mirrored ones in pairs, one on the fold opened up, all with their grain along the cloth, which lies in one layer. Draws nothing → {materials: [{material, width: cm, length: cm, pieces: how many are cut from it, tooLarge: [names of those wider than the cloth]}], pieces: [{name, count, cut: \"plain\"|\"fold\"|\"mirrored\", material, size, width, height: cm with allowance}], elsewhere: [finished pieces on other artboards], halves: [names of pieces on the fold whose fold is not clear], warning?}",
             has_doc,
             cloth
         ),
@@ -107,9 +107,13 @@ fn listed(d: &Document) -> Option<(NodeId, Option<u32>)> {
     out
 }
 
-fn rows(s: &Session) -> Result<(Vec<Row>, Vec<String>)> {
-    let (mut chosen, elsewhere) = layout::to_export(s, false)?;
+fn rows(s: &Session, p: &Value) -> Result<(Vec<Row>, Vec<String>)> {
+    let step = finished::chosen_step(&s.doc()?.doc, p, COMMAND)?;
+    let (mut chosen, elsewhere) = layout::to_export(s, false, step)?;
     let d = &s.doc()?.doc;
+    if chosen.is_empty() && step.is_some() {
+        return Err(bad(COMMAND, "there is no pattern piece in this step"));
+    }
     if chosen.is_empty() {
         // On the list's own page: those it was written for.
         let from = listed(d).and_then(|(_, from)| d.artboards.iter().find(|a| Some(a.id) == from));
@@ -139,7 +143,7 @@ fn rows(s: &Session) -> Result<(Vec<Row>, Vec<String>)> {
 }
 
 fn cloth(s: &mut Session, p: &Value) -> Result<Value> {
-    let (rows, elsewhere) = rows(s)?;
+    let (rows, elsewhere) = rows(s, p)?;
     needed(&rows, &elsewhere, p)
 }
 
@@ -247,7 +251,7 @@ fn list(s: &mut Session, p: &Value) -> Result<Value> {
     if str_param(p, "path").is_some() {
         return Err(bad(LIST, "this command writes no file"));
     }
-    let (rows, elsewhere) = rows(s)?;
+    let (rows, elsewhere) = rows(s, p)?;
     let told = needed(&rows, &elsewhere, p)?;
     let (nodes, long) = page(s, &rows, &told)?;
     let parent = s.doc()?.target_parent()?;

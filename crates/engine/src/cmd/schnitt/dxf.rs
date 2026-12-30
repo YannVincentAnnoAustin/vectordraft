@@ -10,7 +10,7 @@ use vectorcraft_tools::schnitt::label::Label;
 
 use super::super::fileio::file_stem;
 use super::super::{CommandSpec, bad, cmd, has_doc, str_param, switch_or};
-use super::{export, layout, marks, unfold};
+use super::{export, finished, layout, marks, unfold};
 use crate::{Result, Session};
 
 const COMMAND: &str = "schnitt.dxf";
@@ -21,7 +21,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Export Pattern Pieces as DXF…",
         [],
         None,
-        "{path?: the .dxf file, all?: false (every piece of the active artboard, also when some are selected), allowance?: false (true: the cutting line is the edge of each piece, and the seam line lies inside it), unfold?: true (a piece cut on the fold is written whole)} writes the selected pieces, or all of the active artboard, as a DXF of the clothing trade (AAMA / ASTM D6673, release 12, ASCII) for programs that sew in 3D: a block for each piece in true size, 1 unit = 1 mm, on layer 1 its edge (2 and 3: which of its points are corners and which lie on curves), 4 notches, 7 the grain line, 8 the lines on it, 13 drill holes (circles up to 1 cm), 14 the seam line inside an allowance; name, size, quantity, material and notes from its label, with umlauts written out. Curves become straight lines at most 0.04 mm off. A piece is on the fold when its label says so, or when it has no label and one straight seam has an allowance of 0; the fold is that seam, or the only one along the grain line. Never writes over the document's own file → {path, bytes, pieces: [{id, name, unfolded, width, length: cm, seam: cm around the seam line, area: cm² inside it}], warnings}; without path {data: the file's text, pieces, warnings}",
+        "{path?: the .dxf file, all?: false (every piece of the active artboard, also when some are selected), allowance?: false (true: the cutting line is the edge of each piece, and the seam line lies inside it), unfold?: true (a piece cut on the fold is written whole), step?: the index of a step's artboard (only its pieces, also when some are selected)} writes the selected pieces, or all of the active artboard (in a pattern kept in steps: the newest state of every piece), as a DXF of the clothing trade (AAMA / ASTM D6673, release 12, ASCII) for programs that sew in 3D: a block for each piece in true size, 1 unit = 1 mm, on layer 1 its edge (2 and 3: which of its points are corners and which lie on curves), 4 notches, 7 the grain line, 8 the lines on it, 13 drill holes (circles up to 1 cm), 14 the seam line inside an allowance; name, size, quantity, material and notes from its label, with umlauts written out. Curves become straight lines at most 0.04 mm off. A piece is on the fold when its label says so, or when it has no label and one straight seam has an allowance of 0; the fold is that seam, or the only one along the grain line. Never writes over the document's own file → {path, bytes, pieces: [{id, name, unfolded, width, length: cm, seam: cm around the seam line, area: cm² inside it}], warnings}; without path {data: the file's text, pieces, warnings}",
         has_doc,
         run
     )]
@@ -38,7 +38,8 @@ struct Said {
 fn run(s: &mut Session, p: &Value) -> Result<Value> {
     let on = |key, usual| switch_or(p, key, usual, COMMAND);
     let (all, with_allowance, whole) = (on("all", false)?, on("allowance", false)?, on("unfold", true)?);
-    let (chosen, elsewhere) = layout::to_export(s, all)?;
+    let step = finished::chosen_step(&s.doc()?.doc, p, COMMAND)?;
+    let (chosen, elsewhere) = layout::to_export(s, all, step)?;
     let st = s.doc()?;
     let mut said = Said::default();
     let mut parts = vec![];

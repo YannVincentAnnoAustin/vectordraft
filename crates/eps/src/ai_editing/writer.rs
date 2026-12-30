@@ -759,8 +759,9 @@ impl<'a> Writer<'a> {
         if let NodeKind::Layer { .. } = n.kind {
             return self.write_layer(n, &[]);
         }
-        // Ruler guides are kept in the document's native copy only: no object, state or style.
-        if n.is_ruler_guide() {
+        // Ruler guides and the former shapes of pattern pieces are kept in the document's native copy only: no
+        // object, state or style.
+        if n.is_ruler_guide() || n.is_former_shape() {
             return;
         }
         if self.in_symbol {
