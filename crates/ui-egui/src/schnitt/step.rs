@@ -96,7 +96,7 @@ fn along(app: &mut VectorcraftApp, doc: u64, step: &NewStep, by: Vec2) {
     if shifts.len() >= REMEMBERED {
         shifts.remove(0);
     }
-    if let Some((outline, to)) = step.moved.iter().find_map(|id| Some((*id, middle_of(app, *id)?))) {
+    if let Some((outline, to)) = step.moved.iter().find_map(|(id, _)| Some((*id, middle_of(app, *id)?))) {
         app.canvas.shifts.push(Shift { doc, outline, to, by, board: step.board, before, back: false });
     }
 }

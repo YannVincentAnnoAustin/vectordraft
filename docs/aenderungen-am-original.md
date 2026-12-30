@@ -233,6 +233,23 @@ Funktion braucht nur einen Eintrag im Ordner `book/` und ihre deutschen Texte. D
 | `crates/engine/src/tooling.rs`, `session/documents.rs` | Eine Meldung des Werkzeugs verschwindet nach Rückgängig und beim Wechsel in ein anderes Dokument. |
 | `crates/ui-egui/src/menus/tests.rs` | Test an das neue Menü angepasst. |
 
+## Schritte statt Zeichenflächen im Programmkern
+
+Jede Änderung an einem Schnittteil wird ein Schritt, der Stand davor bleibt stehen. Die eigenen Teile sind
+`crates/tools/src/schnitt/steps.rs`, `crates/engine/src/cmd/schnitt/{steps,steps/follow,finished,mappe}.rs`,
+`crates/engine/src/session/pattern_steps.rs` und `crates/schnitt-kern/src/{change,booklet}.rs`.
+
+| Datei | Was und warum |
+|---|---|
+| `crates/doc/src/artboard.rs`, `document.rs`, `lib.rs` | Eine Zeichenfläche hat eine Rolle (`BoardRole`): Seite wie bisher, Schritt mit Farbe oder Blatt aus dem Auslegen. Ohne Schritte steht in der Datei nichts Neues. |
+| `crates/doc/src/node/ops.rs`, `node.rs` | Die alte Form unter einem geänderten Teil zählt nicht zu seiner Größe. |
+| `crates/engine/src/session/{edit,execute,documents}.rs`, `session.rs`, `prefs.rs`, `lib.rs` | Nach jeder Änderung schaut das Programm, ob ein Teil anders ist, und legt den Schritt im selben Rückgängig-Schritt an. Beim Öffnen wird jede Seite eines älteren Schnitts ein Schritt. |
+| `crates/engine/src/cmd/object/arrange.rs` | „Alles einblenden“ zeigt auch ausgeblendete Schritte wieder, die alten Formen bleiben verborgen. |
+| `crates/tools/src/lib.rs` | Ein Werkzeug erfährt, dass seine Teile weitergerückt sind (`Tool::pieces_moved`). |
+| `crates/pdf/src/print/layout.rs` | Gedruckt werden in einem Schnitt mit Schritten nur die ausgelegten Blätter. Gibt es keine, sagt das Programm, dass du erst auslegen musst. |
+| `crates/svg/src/export/{nodes,paint}.rs`, `crates/eps/src/{ai_editing,legacy_ai}/writer.rs`, `crates/pdf` | Die alten Formen kommen in keine Datei. |
+| `crates/cad`, `crates/eps/src/import`, `crates/pdf/src/import`, `crates/svg/src/import`, `crates/engine/src/cmd/{layer,menucmds,newdoc}.rs`, `cmd/fileio/*`, `font_export.rs` | Neue Zeichenflächen bekommen die Rolle „Seite“. |
+
 ## Schritte in der Oberfläche
 
 Die eigenen Teile sind `crates/tools/src/schnitt/step.rs` (das Werkzeug) und
@@ -246,6 +263,7 @@ Die eigenen Teile sind `crates/tools/src/schnitt/step.rs` (das Werkzeug) und
 | `crates/ui-egui/src/app.rs`, `caches.rs` | Schritte sind im Fenster immer an, ihre Namen sind in der Sprache der Oberfläche. |
 | `crates/ui-egui/src/panel_docking.rs`, `panels.rs` | Das Fenster „Schritte“ neben den Ebenen in den Arbeitsbereichen für den Schnitt. |
 | `crates/ui-egui/src/menus/{model,run,state,ui_commands}.rs`, `crates/mcp/src/ui_catalog.rs` | Der Befehl „Farben der Schritte zeigen“. |
+| `crates/ui-egui/src/chrome/status_bar.rs` | Unten fehlt die Auswahl der Zeichenfläche, solange ein Schnitt in Schritten liegt und Zeichenflächen ausgeblendet sind. |
 
 ## Ein Fehler in der Geometrie-Bibliothek
 

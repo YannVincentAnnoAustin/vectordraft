@@ -81,13 +81,15 @@ impl Session {
         st.active_artboard = Some(made.board);
         // A piece that went on outside of the isolated group is there to be worked on.
         if let Some(isolated) = st.isolation
-            && made.moved.iter().any(|id| !now.ancestry(*id).into_iter().flatten().any(|a| a == isolated))
+            && made.moved.iter().any(|(id, _)| !now.ancestry(*id).into_iter().flatten().any(|a| a == isolated))
         {
             st.end_edit_isolation();
         }
         let uid = st.uid;
         let (by, b) = (made.by.unwrap_or_default(), made.bounds);
-        self.tool.pieces_moved(&made.moved, by);
+        for (id, farther) in &made.moved {
+            self.tool.pieces_moved(&[*id], by + *farther);
+        }
         let told = json!({ "index": made.index, "by": [by.x, by.y], "bounds": [b.x0, b.y0, b.x1, b.y1] });
         self.new_step = Some((uid, made));
         Some(told)

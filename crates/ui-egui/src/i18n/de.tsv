@@ -16745,6 +16745,7 @@ file-filter	Applications	Anwendungen
 	Move Step	Schritt verschieben
 	Move Step Up	Schritt nach oben
 	Move Step Down	Schritt nach unten
+	Only lines	Nur Linien
 	Every Change Makes a New Step	Jede Änderung wird ein neuer Schritt
 	Show the Colors of the Steps	Farben der Schritte zeigen
 	Show or hide the step	Schritt ein- oder ausblenden

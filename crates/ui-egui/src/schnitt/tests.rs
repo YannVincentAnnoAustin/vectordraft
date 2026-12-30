@@ -552,6 +552,8 @@ fn the_layout_panel_says_a_piece_without_seam_allowance_before_and_after_laying_
 #[test]
 fn what_is_left_on_other_pages_follows_the_active_artboard() {
     let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    // Pages that are no steps: with steps the newest state of every piece is laid out, wherever it is.
+    app.session.steps_by_default = false;
     app.run("schnitt.testPiece", json!({})).unwrap();
     app.run("schnitt.step", json!({})).unwrap();
     crate::workspaces::switch(&mut app, areas::Area::Layout.name()).unwrap();

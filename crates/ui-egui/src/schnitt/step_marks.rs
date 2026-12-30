@@ -64,7 +64,7 @@ pub(crate) struct Known {
     revision: u64,
     marks: Arc<Vec<Mark>>,
     /// How many pieces belong to each artboard, hidden ones too.
-    counts: Arc<Vec<usize>>,
+    counts: Arc<Vec<Option<usize>>>,
 }
 
 /// What a step is called where it shows.
@@ -97,20 +97,20 @@ fn marks_in(doc: &Document) -> Vec<Mark> {
     all
 }
 
-fn counts_in(doc: &Document) -> Vec<usize> {
-    let mut all = vec![0; doc.artboards.len()];
+fn counts_in(doc: &Document) -> Vec<Option<usize>> {
+    let mut all = vec![None; doc.artboards.len()];
     if steps::steps(doc).next().is_some() {
         for n in steps::objects(doc) {
             if let Some(count) = steps::board_of(doc, n).and_then(|i| all.get_mut(i)) {
-                *count += steps::pieces_in(doc, n).len();
+                *count = Some(count.unwrap_or(0) + steps::pieces_in(doc, n).len());
             }
         }
     }
     all
 }
 
-/// How many pieces belong to each artboard of the document in front.
-pub(super) fn piece_counts(app: &mut VectorcraftApp) -> Arc<Vec<usize>> {
+/// How many pieces belong to each artboard of the document in front, none where nothing is.
+pub(super) fn piece_counts(app: &mut VectorcraftApp) -> Arc<Vec<Option<usize>>> {
     app.session.active_index().and_then(|i| known(app, i)).map(|k| k.counts.clone()).unwrap_or_default()
 }
 

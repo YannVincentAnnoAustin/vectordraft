@@ -225,7 +225,7 @@ pub(crate) fn builtin_workspace(fronts: &[&str], tools_steps: u16) -> Workspace<
 }
 
 /// How high the chosen tool's settings are in an area as it ships. The steps and layers below fill the rest.
-const SETTINGS_HEIGHT: f32 = 530.0;
+const SETTINGS_HEIGHT: f32 = 430.0;
 
 /// The workspace of an area: its Tools panel at the start edge, the canvas, and at the end edge one column
 /// with Pattern Cutting and Properties above Pattern Steps and Layers. Every other panel is closed and comes back, from

@@ -23,7 +23,7 @@ pub fn save(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
         return write(app, given);
     }
     // What stops the export is said before anything is asked.
-    let steps = which::steps_of(app);
+    let steps = which::choices(app);
     let step = given.remove("step").and_then(|v| v.as_u64().and_then(|i| usize::try_from(i).ok())).or_else(|| which::chosen(app));
     let asked = step.map_or_else(|| json!({}), |step| json!({ "step": step }));
     app.session.execute(COMMAND, &asked).map_err(|e| e.to_string())?;

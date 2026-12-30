@@ -47,7 +47,8 @@ struct Line {
     name: String,
     color: [u8; 3],
     visible: bool,
-    pieces: usize,
+    /// None when nothing is in it.
+    pieces: Option<usize>,
 }
 
 struct Lines(Vec<Line>);
@@ -68,7 +69,7 @@ impl Lines {
                     name,
                     color: steps::color_of(step),
                     visible: !step.hidden,
-                    pieces: counts.get(index).copied().unwrap_or(0),
+                    pieces: counts.get(index).copied().flatten(),
                 })
             })
             .collect();
@@ -219,7 +220,11 @@ fn list(app: &mut VectorcraftApp, ui: &mut Ui, lines: &Lines, active: Option<u32
             let Some(line) = lines.with(*id) else { return ListRow::new(Label::Empty) };
             // What became of the pieces goes into the second line.
             let (name, rest) = line.name.split_once(": ").unwrap_or((line.name.as_str(), ""));
-            let pieces = crate::i18n::tn(line.pieces as u64, "{n} pattern piece", "{n} pattern pieces").to_string();
+            let pieces = match line.pieces {
+                // A draft, say, that no piece was taken from yet.
+                Some(0) => crate::i18n::t("Only lines").to_string(),
+                n => crate::i18n::tn(n.unwrap_or(0) as u64, "{n} pattern piece", "{n} pattern pieces").to_string(),
+            };
             let detail = if rest.is_empty() { pieces } else { format!("{rest} · {pieces}") };
             let (color, number) = (line.color, line.number.to_string());
             ListRow::new(name.to_owned())

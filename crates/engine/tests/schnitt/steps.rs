@@ -1,6 +1,7 @@
 //! Every change to a piece is a step of its own, and the state before stays beside it.
 
 use super::*;
+use craft_geom::kurbo::ParamCurve as _;
 use vectorcraft_tools::schnitt::{bridge::piece_of, steps};
 
 fn with_steps() -> Sheet {
@@ -495,4 +496,40 @@ fn a_piece_keeps_the_step_of_the_group_it_was_in() {
     t.run("object.ungroup", json!({}));
     let index = made["index"].as_u64().map(|i| i as usize);
     assert_eq!((steps::board_of_part(&t.doc(), other), steps::board_of_part(&t.doc(), t.outline)), (index, index));
+}
+
+#[test]
+fn pieces_that_grow_wider_stay_clear_of_each_other() {
+    let mut t = with_steps();
+    let board = |x: f64| [(x, 200.0), (x + 20.0, 200.0), (x + 20.0, 260.0), (x, 260.0)];
+    let (a, b) = (closed(&mut t, &board(100.0)), closed(&mut t, &board(122.0)));
+    let click = |id: NodeId, x: f64, seam: u32| json!({ "piece": id.0, "at": [cm(x, 230.0).x, cm(x, 230.0).y], "seam": seam });
+    let clicks = json!([[click(a, 120.0, 1), click(b, 122.0, 3)], []]);
+    let gap = |t: &Sheet| {
+        let [a, b] = [a, b].map(|id| t.doc().node(id).unwrap().geometric_bounds().unwrap());
+        b.x0 - a.x1
+    };
+    let was = gap(&t);
+    t.run("schnitt.book", json!({ "group": "shape", "kind": "flareSeams", "clicks": clicks, "values": { "from": "above" } }));
+    near(gap(&t), was, 1e-6);
+    // Each lies over its own former shape, however far it went.
+    for id in [a, b] {
+        let (now, old) = (outline(&t, id), bridge_line(steps::former_shape(&t.doc(), id).unwrap()));
+        let far = now.nodes.iter().map(|n| old.nodes.iter().map(|o| o.p.distance(n.p)).fold(f64::INFINITY, f64::min)).fold(f64::INFINITY, f64::min);
+        near(far, 0.0, 1e-6);
+    }
+}
+
+#[test]
+fn new_pieces_go_into_the_row_of_the_steps() {
+    let mut t = with_steps();
+    t.turn("percent", 100.0);
+    let p = to_pt(outline(&t, t.outline).segment(0).unwrap().eval(0.5));
+    let click = json!({ "piece": t.outline.0, "at": [p.x, p.y], "seam": 0 });
+    let made = t.run("schnitt.book", json!({ "group": "lining", "kind": "strip", "clicks": [[click]], "values": {} }));
+    let doc = t.doc();
+    let [last, new] = doc.artboards.as_slice().last_chunk().unwrap();
+    assert_eq!((list(&mut t).len(), made["pieces"].as_array().unwrap().len()), (3, 1));
+    near(new.rect.y0, last.rect.y0, 1e-6);
+    assert!(new.rect.x0 > last.rect.x1);
 }

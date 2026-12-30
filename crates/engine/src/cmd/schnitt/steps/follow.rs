@@ -65,8 +65,9 @@ pub struct NewStep {
     pub board: u32,
     /// How far the pieces that changed moved from where they were (pt). Nothing when only new ones came.
     pub by: Option<Vec2>,
-    /// The outlines of the pieces that changed and moved so far.
-    pub moved: Vec<NodeId>,
+    /// The outlines of the pieces that changed and moved so far, and how much farther each went to stay clear of the
+    /// others (pt). One that went no farther comes first.
+    pub moved: Vec<(NodeId, Vec2)>,
     /// The box around the pieces that changed and the new ones (pt).
     pub bounds: Rect,
 }
@@ -245,7 +246,9 @@ fn link(d: &mut Document) {
             let next = match &old.name {
                 Some(name) => only(page, name).and_then(|_| pages.iter().skip(i + 1).find_map(|p| only(p, name))),
                 None => pages.get(i + 1).and_then(|p| {
-                    let there = |o: &&Old| o.name.is_none() && change::same_lines(&[old.line.clone()], &[o.line.clone()], Affine::IDENTITY);
+                    let there = |o: &&Old| {
+                        o.name.is_none() && change::same_lines(std::slice::from_ref(&old.line), std::slice::from_ref(&o.line), Affine::IDENTITY)
+                    };
                     p.iter().find(there).map(|o| o.outline)
                 }),
             };
@@ -300,6 +303,33 @@ fn right_edge(d: &Document, but: &[NodeId]) -> f64 {
         all.extend(n.geometric_bounds().filter(|_| !own));
     }
     all.into_iter().map(|r| r.x1).fold(f64::NEG_INFINITY, f64::max)
+}
+
+/// How much farther each of the pieces goes that move, so that none lies on another because it grew: they keep the
+/// distance they had. Each piece with the box around it `before` the change, none for a new one, and `now`.
+fn apart(pieces: &[(NodeId, Option<Rect>, Rect)]) -> HashMap<NodeId, Vec2> {
+    let mut by: HashMap<NodeId, Vec2> = HashMap::new();
+    let span = |r: Rect, down: bool| if down { (r.y0, r.y1) } else { (r.x0, r.x1) };
+    for down in [false, true] {
+        let mut row: Vec<_> = pieces.iter().collect();
+        row.sort_by(|a, b| span(a.1.unwrap_or(a.2), down).0.total_cmp(&span(b.1.unwrap_or(b.2), down).0));
+        for (i, (id, was, now)) in row.iter().enumerate() {
+            let far = row.iter().take(i).filter_map(|(other, other_was, other_now)| {
+                // A new one was put beside the others as they are now.
+                let (a, b) = other_was.zip(*was).unwrap_or((*other_now, *now));
+                let gap = span(b, down).0 - span(a, down).1;
+                let at = |id: &NodeId, r: Rect| r + by.get(id).copied().unwrap_or_default();
+                let (a, b) = (at(other, *other_now), at(id, *now));
+                let (across, over) = (span(a, !down), span(b, !down));
+                let more = span(a, down).1 + gap - span(b, down).0;
+                (gap >= 0.0 && across.0 < over.1 && over.0 < across.1 && more > 1e-6).then_some(more)
+            });
+            if let Some(far) = far.reduce(f64::max) {
+                *by.entry(*id).or_default() += if down { Vec2::new(0.0, far) } else { Vec2::new(far, 0.0) };
+            }
+        }
+    }
+    by
 }
 
 /// All paths and objects of a piece that shares its group with others.
@@ -663,8 +693,13 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
     let all: Vec<NodeId> = changed.iter().map(|(_, f)| f.outline).chain(stay).chain(fresh.iter().copied()).collect();
     let by = around(d, &moving).map(|r| {
         let gap = if own.or(by_hand).is_some() { BESIDE } else { BETWEEN };
-        Vec2::new(right_edge(d, &moving) + gap * PT_PER_CM - r.x0, 0.0)
+        // Pieces that are all new have no place of their own: they go into the row of the last step.
+        let row = steps::steps(d).next_back().filter(|_| changed.is_empty()).and_then(|(i, _)| d.artboards.get(i));
+        Vec2::new(right_edge(d, &moving) + gap * PT_PER_CM - r.x0, row.map_or(0.0, |a| a.rect.y0 + AROUND * PT_PER_CM - r.y0))
     });
+    let boxes: Vec<(NodeId, Option<Rect>, Rect)> = moving.iter().filter_map(|id| Some((*id, bounds_of(before, *id), bounds_of(d, *id)?))).collect();
+    let apart = apart(&boxes);
+    let farther = |id: &NodeId| apart.get(id).copied().unwrap_or_default();
     cover(d);
     let index =
         own.or(by_hand).unwrap_or_else(|| layout::add_artboard(d, String::new(), around(d, &moving).unwrap_or_default() + by.unwrap_or_default()));
@@ -677,6 +712,7 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
     for (was, outline) in moved {
         let Some(found) = bridge::piece_of(d, outline) else { continue };
         let Some((mut n, parent, at)) = take_out(d, &found)? else { continue };
+        let by = by + farther(&outline);
         n.transform(Affine::translate(by), Scaling::default());
         steps::note(&mut n, Some(board));
         let layer = parent.and_then(|p| d.layer_containing(p)).or_else(|| d.default_layer());
@@ -724,6 +760,7 @@ pub(crate) fn follow(before: &Document, d: &mut Document, edit: &Edit) -> Result
         board.name = told(text, &compared, edit.words);
     }
     let bounds = around(d, &all).unwrap_or_default();
-    let moved = changed.iter().map(|(_, f)| f.outline).collect();
+    let mut moved: Vec<(NodeId, Vec2)> = changed.iter().map(|(_, f)| (f.outline, farther(&f.outline))).collect();
+    moved.sort_by_key(|(_, farther)| *farther != Vec2::ZERO);
     Ok(Followed::Step(NewStep { index, board, by: (!changed.is_empty()).then_some(by), moved, bounds }))
 }

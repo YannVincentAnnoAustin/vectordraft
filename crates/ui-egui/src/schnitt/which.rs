@@ -28,6 +28,12 @@ pub(super) fn steps_of(app: &VectorcraftApp) -> Vec<Choice> {
     steps::steps(&st.doc).enumerate().filter_map(choice).collect()
 }
 
+/// The steps to choose from. With a single one there is no choice: it has the newest state of every piece.
+pub(super) fn choices(app: &VectorcraftApp) -> Vec<Choice> {
+    let all = steps_of(app);
+    if all.len() > 1 { all } else { vec![] }
+}
+
 /// Where the step chosen in the panel is kept while the program runs, with the document it is in.
 fn id() -> egui::Id {
     egui::Id::unique("schnitt.which")
@@ -52,7 +58,7 @@ pub(super) fn with_step(app: &VectorcraftApp, mut p: Value) -> Value {
 
 /// The field that chooses, in a document with steps.
 pub(super) fn field(app: &mut VectorcraftApp, ui: &mut Ui) {
-    let all = steps_of(app);
+    let all = choices(app);
     let Some(doc) = app.session.active().map(|d| d.uid).filter(|_| !all.is_empty()) else { return };
     let now = chosen(app);
     let at = now.and_then(|step| all.iter().position(|c| c.index == step)).map_or(0, |i| i + 1);

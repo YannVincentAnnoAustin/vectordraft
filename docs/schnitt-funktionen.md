@@ -11,9 +11,11 @@ So geht jede Funktion:
    nächsten Punkt der Liste.
 3. Das Ergebnis erscheint sofort, die Maße stehen im Fenster. Ändere sie, die Vorschau geht mit. Darunter stehen Nahtlängen
    und Hinweise.
-4. Enter oder „Zeichnen“ übernimmt. ⌫ nimmt den letzten Klick zurück, Esc verwirft alles, ⌘Z nimmt das Ergebnis zurück.
+4. Enter oder „Zeichnen“ übernimmt. ⌫ nimmt den letzten Klick zurück, Esc verwirft alles, ⌘Z nimmt das Ergebnis mit seinem Schritt zurück.
 
-Neue Teile liegen danach neben den alten, mit Namen, Fadenlauf und Knipsen. Alles ist frei, nichts hängt zusammen. Änderst du
+Das Ergebnis ist ein neuer Schritt rechts von allem, benannt nach der Funktion. Der Stand davor bleibt daneben stehen, und
+unter einem geänderten Teil siehst du grau gestrichelt seine alte Form. Neue Teile haben Namen, Fadenlauf und Knipse. Alles ist
+frei, nichts hängt zusammen. Änderst du
 ein Teil später, zeichne neu, was daraus entstanden ist. Nahtzugaben bleiben, wo eine Kante bleibt; neue Kanten bekommen 1 cm.
 
 Die Nummern in Klammern sind die aus den Listen zu deinen drei Büchern: ohne Buchstaben Kleider und Blusen, R Röcke,

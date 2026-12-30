@@ -16,6 +16,7 @@ use craft::ui::runtime::env::Env;
 use craft::ui::style::TypeRole;
 use craft::ui::text::ZoomField;
 use vectorcraft_engine::WindowView;
+use vectorcraft_tools::schnitt::steps;
 
 /// The navigation controls' displayed values and their conversion inputs.
 #[derive(PartialEq)]
@@ -216,10 +217,13 @@ pub fn status_bar(app: &mut VectorcraftApp, ui: &mut Ui) {
         // The rule is a member of the bar, outside the memoized views, so each view is one control tall and the bar
         // centers it on its line.
         Divider::vertical().show(ui);
-        let artboards = st.map_or_else(Vec::new, |d| d.doc.artboards.iter().map(|a| a.name.as_str()).collect());
-        let navigator = ArtboardNavigator { cur: nav.cur, artboards, lang, picked: Outbox::new(&mut picks) };
-        let _ = MemoView::new("status-bar-artboards", navigator, show_artboards).show(ui);
-        Divider::vertical().show(ui);
+        // A pattern in steps has no artboards for whoever works on it: the Steps panel goes from one to the next.
+        if app.ui.view.artboards || st.is_none_or(|d| steps::steps(&d.doc).next().is_none()) {
+            let artboards = st.map_or_else(Vec::new, |d| d.doc.artboards.iter().map(|a| a.name.as_str()).collect());
+            let navigator = ArtboardNavigator { cur: nav.cur, artboards, lang, picked: Outbox::new(&mut picks) };
+            let _ = MemoView::new("status-bar-artboards", navigator, show_artboards).show(ui);
+            Divider::vertical().show(ui);
+        }
         // An empty readout shows a dash.
         let shown = if info.is_empty() { "\u{2013}" } else { info.as_str() };
         Text::new(shown.to_owned()).shade(Shade::Muted).elide(Elide::End).show(ui);

@@ -35,15 +35,15 @@ die Änderung zurück, dann die Kopie.
 | Nahtzugabe | Teil anklicken, Breite tippen, Enter. Einzelne Nähte anklicken und ihnen genauso eine andere Breite geben. „Saum (wird umgeschlagen)“ spiegelt die Ecken. Treffen sich zwei Säume, etwa Saum und Schlitz, entsteht eine Briefecke. Über einem Abnäher bekommt die Schnittlinie ein Dach: senkrechte Abnäher sind zur Mitte hin gefaltet, waagerechte wie der Brustabnäher in der Seitennaht nach unten. Bei einem aufgeklappten Teil sind beide Seiten gleich. „Abnäher liegt zur anderen Seite“ dreht das um. |
 | Markierungen | Knips oder Fadenlauf. Art wählen, dann eine Naht oder ins Teil klicken. Ein Knips kann in genauem Abstand zur Ecke sitzen. Beim Fadenlauf wählst du, wohin der Pfeil zeigt: nach unten (so ist es normalerweise), nach oben oder in beide Richtungen. Unten heißt unten auf der Seite; liegt der Fadenlauf waagerecht, zeigt „nach unten“ in die Richtung, in die du gezogen hast, „nach oben“ dagegen. Ein Klick auf einen vorhandenen Fadenlauf dreht nur seinen Pfeil. |
 | Beschriften | Ins Teil klicken: Name, Zuschnitt, Material, Größe und Modell stehen dann darauf. Hat ein Teil schon eine Beschriftung, nimmt der Klick sie auf und du änderst sie rechts. Mit der Maus lässt sie sich verschieben. Größe, Modell und die anderen Angaben gelten auch für das nächste Teil. Heißt die Gruppe des Teils schon so, wie sie soll, wird dieser Name übernommen. |
-| Beleg | Breite eintippen, dann die Naht anklicken. Der Streifen liegt als eigenes Teil neben oder unter dem Teil, auf derselben Zeichenfläche. Ist dort kein Platz, wird sie größer. Liegt ein Abnäher im Weg, zählt er als geschlossen, und der Beleg ist ein Stück. |
+| Beleg | Breite eintippen, dann die Naht anklicken. Der Streifen kommt als eigenes Teil in einen neuen Schritt. Liegt ein Abnäher im Weg, zählt er als geschlossen, und der Beleg ist ein Stück. |
 | Knopfleiste | Übertritt, Beleg und Knöpfe eintippen, dann die gerade vordere Mitte anklicken. Der Beleg ist angeschnitten und am Umbruch gespiegelt, oder ein eigenes Teil. |
 | Reverskragen | Erst das hintere Halsloch anklicken, dann die gerade vordere Kante, dort wo das Revers beginnen soll. Revers und Kragen erscheinen sofort und folgen den Maßen im Fenster. Enter zeichnet sie (siehe „Reverskragen“). |
 | Ärmel | Die Ärmelart wählen (siehe „Ärmelarten“). Dann erst das vordere Armloch anklicken, dann das hintere. Das Fenster zeigt Einhalteweite, Ärmelbreite, Kugelhöhe und Oberarmweite mit den üblichen Werten, während du die Maße änderst. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche und setzt die passenden Knipse an die Armlöcher. |
 | Tasche | Erst die Taschenart wählen, dann anhaken, was dazugehört (siehe „Taschen“). Paspel, Leiste, Klappe und aufgesetzte Tasche: drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Eingriff vorne: erst auf die Taille klicken, dann auf die Seitennaht. Nahttasche: die Naht anklicken. Enter zeichnet. |
-| Grundschnitt einfügen … | Menü „Datei“ → „Importieren“ (oder der Knopf links). Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe auf eine eigene Zeichenfläche, mit Hilfslinien und Punktnamen. Hat die Datei Schnittteile, liegen sie auf der Zeichenfläche daneben, mit Abnähern, Knipsen und Hilfslinien, bereit zum Abändern. |
+| Grundschnitt einfügen … | Menü „Datei“ → „Importieren“ (oder der Knopf links). Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe in einen eigenen Schritt, mit Hilfslinien und Punktnamen. Hat die Datei Schnittteile, liegen sie im Schritt daneben, mit Abnähern, Knipsen und Hilfslinien, bereit zum Abändern. |
 | Schritte | Legt Teile in einen anderen Schritt (siehe „Schritte“). |
 | Neuer Schritt | Kopiert den Schritt nach rechts und springt dorthin. Der Schritt davor bleibt stehen. |
-| Teile auslegen | Blatt wählen: A0 bis A3 hoch oder quer, A0 Überlänge von der Rolle, eigene Größe oder Stoffbreite. Rand und Abstand sind einstellbar. Die Teile werden als Kopien auf neue Zeichenflächen gelegt. Das Fenster sagt, wie viele Blätter es sind, wie lang die Rolle wird und welche Teile auf kein Blatt passen. Es warnt auch, wenn Teile auf anderen Seiten nicht mit ausgelegt werden oder ein Teil keine Nahtzugabe hat; ausgelegt wird trotzdem. |
+| Teile auslegen | Blatt wählen: A0 bis A3 hoch oder quer, A0 Überlänge von der Rolle, eigene Größe oder Stoffbreite. Rand und Abstand sind einstellbar. Von jedem Teil wird der neueste Stand genommen und als Kopie auf ein Blatt gelegt. Willst du einen älteren Schritt auslegen, wähle ihn im Fenster unter „Teile“. Das Fenster sagt, wie viele Blätter es sind, wie lang die Rolle wird und welche Teile auf kein Blatt passen. Es warnt auch, wenn ein Teil keine Nahtzugabe hat; ausgelegt wird trotzdem. |
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
 | Drucken … | Öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. Ist ein Blatt größer als dein Papier, kommt es in Teilen, die sich zum Kleben 1 cm überlappen. |
 
@@ -205,24 +205,28 @@ Eine Zeile mit Überschriften, darunter je Maß eine Zeile:
 ## Alle Schritte in einer Datei
 
 Beide Befehle stehen im Menü „Datei“ → „Exportieren“ („Als SVG-Sammlung exportieren …“ und „Für Mappe
-exportieren …“) und unten im Fenster „Schnitt“. Sie nehmen jede Zeichenfläche,
-auf der etwas gezeichnet ist, in der Reihenfolge der Zeichenflächen. Ausgelegte Blätter und leere
-Zeichenflächen fehlen. Dein Dokument bleibt unverändert, und seine eigene Datei wird nie überschrieben.
+exportieren …“) und unten im Fenster „Schnitt“. Sie nehmen die Schritte in der Reihenfolge der Liste. Ausgelegte
+Blätter fehlen. Dein Dokument bleibt unverändert, und seine eigene Datei wird nie überschrieben.
 
 - **SVG-Sammlung …** macht **eine** SVG-Datei. Alle Schritte liegen nebeneinander mit 2 cm Abstand, in
-  echter Größe. Jeder Schritt ist eine Gruppe mit dem Namen seiner Zeichenfläche (Leerzeichen werden im
+  echter Größe. Jeder Schritt ist eine Gruppe mit seinem Namen (Leerzeichen werden im
   Namen der Gruppe zu `_`).
-- **Datei für die Mappe …** macht **eine** .ai-Datei mit einer Zeichenfläche je Schritt, so groß wie bei
-  dir, mit denselben Namen. Vorgeschlagen wird „<Dokument>-Mappe.ai“. Diese Datei wählst du in deinem
-  InDesign-Skript für die Schnittmappe. Die Schrittnamen holt das Skript über Illustrator. Läuft
-  Illustrator nicht, zählt es nur die Seiten.
+- **Datei für die Mappe …** macht **eine** .ai-Datei, jeder Schritt ist eine Seite in echter Größe, genau so groß wie
+  seine Teile. Auf der Seite ist der neue Stand schwarz, der alte grau gestrichelt, und was dazugekommen oder
+  weggefallen ist, ist gelb. Die Schnittlinie ist rot gestrichelt.
+  - Im Fenster davor hakst du die Schritte an, die in die Mappe sollen, und änderst ihren Text. Er steht in der Mappe
+    neben dem Bild.
+  - Daneben stehen die Größe und der Maßstab, bei dem der Schritt in den Rahmen deiner Mappe passt. Passt ein
+    Schritt bei 1:4 nicht, wird gewarnt.
+  - Vorgeschlagen wird „<Dokument>-Mappe.ai“. Diese Datei wählst du in deinem InDesign-Skript für die Schnittmappe. Die
+    Texte holt das Skript über Illustrator. Läuft Illustrator nicht, zählt es nur die Seiten.
 
 ## Schnittteile in CLO 3D testen
 
 „Datei“ → „Exportieren“ → **Schnittteile als DXF exportieren …** schreibt die fertigen Teile in eine DXF-Datei.
 Du musst nichts mehr nachzeichnen.
 
-1. Wähle die Teile aus, die du brauchst. Ohne Auswahl kommen alle Teile der Zeichenfläche mit.
+1. Wähle die Teile aus, die du brauchst. Ohne Auswahl kommt der neueste Stand von jedem Teil mit. Im Fenster kannst du auch einen einzelnen Schritt wählen.
 2. „Mit Nahtzugabe“ lässt du für die Passform aus: CLO 3D näht am Umriss entlang. Mit Haken ist die Schnittlinie der
    Umriss, die Nahtlinie liegt innen.
 3. „Teile im Stoffbruch aufklappen“ macht aus halben Teilen ganze. Das gilt für Teile, deren Beschriftung „im
@@ -350,7 +354,7 @@ Hat das Teil einen Fadenlauf, hängt der Beutel danach. Ohne Fadenlauf hängt er
 Unter „Funktionen“, links und oben im Menü, stehen 350 Funktionen aus deinen Büchern und Heften in 15 Gruppen: Kragen und Kapuzen,
 Form und Länge, Abnäher, Falten, Ärmelformen, Blusen und Tops, Jacken, Westen und Hemden, Röcke, Hosen, Verschlüsse und
 Details, Teile aus Maßen, Futter und Belege, Nähte vergleichen, Passform, Größen. Sie werden alle gleich bedient: Funktion wählen, der Reihe nach anklicken, was im Fenster steht, Maße ändern, Enter.
-Neue Teile liegen neben deinem Teil. Sind es sechs oder mehr, bekommen sie eine eigene Zeichenfläche.
+Neue und geänderte Teile kommen in einen neuen Schritt rechts von allem.
 Jede einzelne ist in „Funktionen aus den Büchern“ (Funktionen.md) beschrieben.
 
 ## Stoffverbrauch und Teileliste
@@ -381,7 +385,7 @@ Beides steht im Fenster unter „Teile auslegen“.
   sobald das Werkzeug wieder etwas gemacht hat.
 - Sind die Schenkel eines Abnähers bis zu 0,5 mm verschieden lang, wird das beim Schließen an der Naht
   ausgeglichen. Das Fenster sagt, wie viel es war. Bei mehr bleibt eine kleine Stufe.
-- Neue Teile legen sich an einen freien Platz. Reicht die Zeichenfläche nicht, wird sie größer.
+- Wird ein Teil in einem neuen Schritt breiter, rücken die Teile daneben zur Seite. Der Abstand bleibt gleich.
 - Teilst du entlang einer Linie aus dem Entwurf, bleibt diese Linie stehen. Eine Linie, die du nur zum Teilen
   gezeichnet hast, wird zur Kante beider Teile.
 - Ein Knips rastet an Ecken, an gezeichneten Punkten und dort ein, wo eine Linie wie die Taille den Rand trifft.
