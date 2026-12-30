@@ -88,7 +88,7 @@ fn at_centre(w: &Work<'_>, t: &Taken, cm: f64) -> Res<(Change, [f64; 2])> {
     let sides = [e.whole((i + 1) % e.at.all.len(), 0.0), e.whole((i + e.at.all.len() - 1) % e.at.all.len(), 0.0)];
     let (a, b) = (-leaves(&rest), arrives(&rest));
     let shortest = sides.iter().map(|s| e.long(*s)).fold(f64::INFINITY, f64::min);
-    if a.dot(out) < 0.8 || b.dot(out) < 0.8 || long(&edge) - start(&edge).distance(end(&edge)) > 0.2 || e.at.all.len() < 4 {
+    if a.dot(out) < 0.8 || b.dot(out) < 0.8 || long(&edge) - start(&edge).distance(end(&edge)) > 0.2 || e.at.all.len() < 3 {
         return Err(NOT_CENTRE.into());
     }
     if cm < 0.0 && -cm > 0.4 * shortest {

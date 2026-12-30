@@ -390,6 +390,19 @@ fn collar_and_stand_follow_the_neck() {
     }
 }
 
+/// The front end of a stand may be round: then its edges meet there without a short one between them.
+#[test]
+fn a_round_stand_follows_the_neck() {
+    let (mut c, o) = of("shirtCollarFit").next().unwrap();
+    let round = &mut c.pieces[2].outline.nodes;
+    round.truncate(3);
+    round[0].h_in = Point::new(0.0, 3.0);
+    let now = plain(&c);
+    let by = say(&now, "Half the neck now") - say(&now, "Half the neck before");
+    near(by, say(&o, "Half the neck now") - say(&o, "Half the neck before"));
+    [0, 2].iter().for_each(|s| has(new(&now, 2), seams(old(&c, 2))[*s].length + by));
+}
+
 /// The hips move forward: front wider, back narrower; waist, side and inner seams stay as long, and so do the darts.
 #[test]
 fn hips_pushed_forward_leave_waist_and_seams() {
