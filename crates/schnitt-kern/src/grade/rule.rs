@@ -298,13 +298,13 @@ fn tubes(plan: &Plan, which: &[usize], grows: &[Growth], steps: &Steps, rows: &m
 }
 
 /// The legs of a dart stay as different as they are.
-fn legs(plan: &Plan, i: usize) -> Vec<Row> {
+pub(super) fn legs(plan: &Plan, i: usize) -> Vec<Row> {
     let [a, b] = [0, 1];
     plan.parts[i].darts.iter().map(|d| Row::Length(vec![(1.0, i, d.legs[a].clone()), (-1.0, i, d.legs[b].clone())], 0.0)).collect()
 }
 
 /// Two sides that are sewn together grow alike, seam by seam where their seams are as long as each other.
-fn sides(plan: &Plan, p: &super::find::Pair) -> Vec<Row> {
+pub(super) fn sides(plan: &Plan, p: &super::find::Pair) -> Vec<Row> {
     let down = |(i, h): (usize, Hand)| {
         let part = &plan.parts[i];
         let mut list: Vec<Vec<usize>> = part.side(h).iter().map(|e| part.edges[*e].segs.clone()).collect();
@@ -386,7 +386,7 @@ fn sleeve_rows(plan: &Plan, k: usize, steps: &Steps, old: &[Line], new: &[Line])
 
 /// A piece that goes along with the seam `main`, which grows by `by`: it gets longer along that seam and
 /// keeps its width, and what reaches beyond the seam keeps its shape.
-fn follows(plan: &Plan, i: usize, main: &[usize], by: f64, more: &[Row], old: &[Line], new: &mut [Line]) {
+pub(super) fn follows(plan: &Plan, i: usize, main: &[usize], by: f64, more: &[Row], old: &[Line], new: &mut [Line]) {
     let (line, drawn) = (&old[i], &plan.drawn[i]);
     let (Some(first), Some(last)) = (main.first(), main.last()) else { return };
     let (a, chord) = (at(line, *first), at(line, *last + 1) - at(line, *first));
@@ -447,7 +447,7 @@ fn yoke(plan: &Plan, y: &Yoke, steps: &Steps, old: &[Line], new: &mut [Line]) {
 }
 
 /// A piece that lies on another one goes wherever that one goes below it.
-fn lies_on(plan: &Plan, i: usize, c: &Copied, old: &[Line], new: &mut [Line]) {
+pub(super) fn lies_on(plan: &Plan, i: usize, c: &Copied, old: &[Line], new: &mut [Line]) {
     let back = c.by.inverse();
     let (line, drawn) = (&old[i], &plan.drawn[i]);
     let part = &plan.parts[i];

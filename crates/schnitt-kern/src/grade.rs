@@ -23,6 +23,7 @@ mod plan;
 mod roles;
 mod rule;
 mod solve;
+pub mod table;
 mod told;
 
 use field::{Field, along};
@@ -40,6 +41,10 @@ pub enum GradeError {
     NoOutline,
     #[error("The steps are too large for these pieces")]
     TooLarge,
+    #[error("Click the front among the fronts and the back among the backs, with side seams as long as each other")]
+    NoSides,
+    #[error("Click the pieces of one half: this needs a front with its centre and a back with its centre")]
+    NoCentre,
 }
 
 /// What a piece is in the model.
