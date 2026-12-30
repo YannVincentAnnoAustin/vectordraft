@@ -16769,3 +16769,16 @@ file-filter	Applications	Anwendungen
 @msg	there is no step before this one	Vor diesem Schritt gibt es keinen anderen
 @msg	`ids` must name pieces of the pattern	Wähle Teile vom Schnitt aus
 @msg	the step is gone	Den Schritt gibt es nicht mehr
+	Export for the Booklet	Für Mappe exportieren
+	Each step becomes a page of its own. Its text stands beside the picture in the booklet.	Jeder Schritt wird eine eigene Seite. Sein Text steht in der Mappe neben dem Bild.
+	Step of the Pattern	Schritt
+	Text in the Booklet	Text in der Mappe
+	Text of step {n}	Text von Schritt {n}
+	Fits at	Passt bei
+	too large	zu groß
+	Choose at least one step.	Wähle mindestens einen Schritt.
+	All steps fit at 1:{usual}.	Alle Schritte passen bei 1:{usual}.
+	The largest scale at which all fit is 1:{scale}.	Der größte Maßstab, bei dem alle passen, ist 1:{scale}.
+@plural	Step {steps} is too large even at 1:{scale} and would be cut off. Divide it into two steps.|Steps {steps} are too large even at 1:{scale} and would be cut off. Divide each into two steps.	Schritt {steps} ist auch bei 1:{scale} zu groß und würde abgeschnitten. Teile ihn in zwei Schritte auf.|Die Schritte {steps} sind auch bei 1:{scale} zu groß und würden abgeschnitten. Teile jeden in zwei Schritte auf.
+@plural	Step {steps} does not fit at 1:{usual}. Choose 1:{scale} in the booklet script; it holds for the whole booklet.|Steps {steps} do not fit at 1:{usual}. Choose 1:{scale} in the booklet script; it holds for the whole booklet.	Schritt {steps} passt nicht bei 1:{usual}. Wähle im Skript für die Mappe den Maßstab 1:{scale}. Er gilt für die ganze Mappe.|Die Schritte {steps} passen nicht bei 1:{usual}. Wähle im Skript für die Mappe den Maßstab 1:{scale}. Er gilt für die ganze Mappe.
+@msg	`artboards` must be the artboards of steps	Hier gehen nur Schritte

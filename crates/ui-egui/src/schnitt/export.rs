@@ -9,6 +9,7 @@ use egui::Ui;
 use serde_json::{Value, json};
 use vectorcraft_engine::cmd::fileio;
 
+use super::mappe;
 use crate::VectorcraftApp;
 use crate::file_asks::{self, Owner};
 
@@ -21,10 +22,23 @@ fn kind(id: &str) -> (&'static str, &'static str, &'static str, &'static str) {
     if id == SAVE_FOLDER { ("schnitt.folder", "AI", "ai", "-Mappe") } else { ("schnitt.collection", "SVG", "svg", "-Schritte") }
 }
 
-/// `schnitt.saveCollection {path?}` and `schnitt.saveFolder {path?}`.
+/// `schnitt.saveCollection {path?}` and `schnitt.saveFolder {path?}`. The latter shows the steps first when it is to
+/// ask.
 pub fn save(app: &mut VectorcraftApp, id: &str, p: &Value) -> Result<Value, String> {
+    if id == SAVE_FOLDER
+        && !p["path"].is_string()
+        && let Some(shown) = mappe::open(app)?
+    {
+        return Ok(shown);
+    }
     let (command, label, ext, suffix) = kind(id);
     let p = p["path"].as_str().map_or_else(|| json!({}), |path| json!({ "path": path }));
+    save_as(app, command, (label, ext, suffix), p)
+}
+
+/// Write the steps that `p` names for the booklet, asking where.
+pub(super) fn save_folder(app: &mut VectorcraftApp, p: Value) -> Result<Value, String> {
+    let (command, label, ext, suffix) = kind(SAVE_FOLDER);
     save_as(app, command, (label, ext, suffix), p)
 }
 

@@ -13,7 +13,7 @@ use vectorcraft_tools::schnitt::bridge::PT_PER_CM;
 use super::super::fileio::{check_linked_images, check_linked_scripts, encode_with_warnings, same_file, with_single_artboard, write_file};
 use super::super::layer::remove_artboards;
 use super::super::{CommandSpec, bad, cmd, has_doc, str_param};
-use super::layout;
+use super::{layout, mappe};
 use crate::{Result, Session};
 
 const COLLECTION: &str = "schnitt.collection";
@@ -37,7 +37,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export for the Booklet…",
             [],
             None,
-            "{path?: the .ai file, artboards?: [index…] (which artboards; all but the sheets laid out by default)} one PDF-compatible .ai file with a page for each step in true size, the artboards keeping their names in the file's editing data. Artboards without art are left out. Never writes over the document's own file → {path, bytes, steps: [names], empty: [names left out], warnings}; without path {dataBase64, steps, empty, warnings}",
+            "{path?: the .ai file, artboards?: [index…] (which artboards; all but the sheets laid out by default, and of a pattern in steps all steps that are not hidden)} one PDF-compatible .ai file with a page for each step in true size, the artboards keeping their names in the file's editing data. A step of schnitt.steps gets an artboard just as large as what is on it: the new state is black, the former shape dashed grey, what changed yellow, a cutting line dashed red, and pieces far apart come close together. The document stays as it is. Artboards without art are left out. Never writes over the document's own file → {path, bytes, steps: [names], empty: [names left out], warnings}; without path {dataBase64, steps, empty, warnings}",
             has_doc,
             folder
         ),
@@ -45,16 +45,16 @@ pub fn specs() -> Vec<CommandSpec> {
 }
 
 /// The steps of a document, and a copy of it that holds them and nothing else.
-struct Steps {
-    doc: Document,
+pub(super) struct Steps {
+    pub(super) doc: Document,
     /// The objects on each artboard of `doc`, in the artboards' order.
-    art: Vec<Vec<NodeId>>,
-    names: Vec<String>,
-    empty: Vec<String>,
+    pub(super) art: Vec<Vec<NodeId>>,
+    pub(super) names: Vec<String>,
+    pub(super) empty: Vec<String>,
 }
 
 /// The artboards `p` names, else all that hold no sheet laid out.
-fn boards(d: &Document, p: &Value, c: &str) -> Result<Vec<usize>> {
+pub(super) fn boards(d: &Document, p: &Value, c: &str) -> Result<Vec<usize>> {
     if let Some(given) = p.get("artboards").filter(|v| !v.is_null()) {
         let all = given.as_array().and_then(|a| a.iter().map(|v| v.as_u64().and_then(|i| usize::try_from(i).ok())).collect::<Option<Vec<_>>>());
         let mut all = all
@@ -69,7 +69,7 @@ fn boards(d: &Document, p: &Value, c: &str) -> Result<Vec<usize>> {
 }
 
 /// Is `id` shown: it and all above it visible, and on no template layer?
-fn shown(d: &Document, id: NodeId) -> bool {
+pub(super) fn shown(d: &Document, id: NodeId) -> bool {
     let visible = |n: &Node| n.visible && !matches!(n.kind, NodeKind::Layer { template: true, .. });
     d.ancestry(id).is_some_and(|all| all.iter().all(|i| d.node(*i).is_some_and(visible)))
 }
@@ -190,7 +190,7 @@ fn side_by_side(steps: &Steps) -> Result<Document> {
 }
 
 fn folder(s: &mut Session, p: &Value) -> Result<Value> {
-    let steps = steps(s, p, FOLDER)?;
+    let steps = if mappe::wanted(&s.doc()?.doc, p, FOLDER)? { mappe::pages(s, p, FOLDER)? } else { steps(s, p, FOLDER)? };
     check(s, &steps.doc, "ai", FOLDER)?;
     let (bytes, warnings) = encode_with_warnings(&steps.doc, "ai", &json!({}))?;
     let mut out = told(&steps, warnings);

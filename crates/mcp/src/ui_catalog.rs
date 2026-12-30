@@ -62,7 +62,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "schnitt.saveFolder",
         "Export for the Booklet…",
         "",
-        "{path?} write one .ai file with an artboard for each step (schnitt.folder) to path (asked when missing) → {path, bytes, steps, empty, warnings}",
+        "{path?} write one .ai file with an artboard for each step (schnitt.folder) to path. Without path a window shows the steps of the pattern first (schnitt.stepFit), then it asks where → {path, bytes, steps, empty, warnings} | {dialog}",
     ),
     (
         "schnitt.saveDxf",

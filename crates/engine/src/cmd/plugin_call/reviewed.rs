@@ -831,6 +831,7 @@ pub(super) const DENIED: &[&str] = &[
     "schnitt.split",
     "schnitt.spread",
     "schnitt.step",
+    "schnitt.stepFit",
     "schnitt.stepMerge",
     "schnitt.stepMove",
     "schnitt.stepRemove",

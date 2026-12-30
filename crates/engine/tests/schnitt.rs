@@ -42,6 +42,10 @@ mod dxf;
 #[path = "schnitt/export.rs"]
 mod export;
 
+/// The booklet's file from the steps.
+#[path = "schnitt/mappe.rs"]
+mod mappe;
+
 /// Pockets of every kind, by command and with the tool.
 #[path = "schnitt/pockets.rs"]
 mod pockets;
