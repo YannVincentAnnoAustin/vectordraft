@@ -13,7 +13,7 @@ use egui::Ui;
 use serde_json::{Value, json};
 use vectorcraft_pdf::{Media, PrintArtboards, PrintScale, PrintScaling, PrintSettings};
 
-use super::{decimal, number};
+use super::{decimal, number, which};
 use crate::VectorcraftApp;
 
 /// Lays the pieces out with the panel's settings.
@@ -94,20 +94,23 @@ pub(super) fn laid_out(app: &VectorcraftApp, done: &Value) {
 }
 
 /// What an answer of `schnitt.sheets` holds for: the document's state, artboard and selection.
-type Asked = ((u64, u64), Option<u32>, Vec<vectorcraft_doc::NodeId>);
+type Asked = ((u64, u64), Option<u32>, Vec<vectorcraft_doc::NodeId>, Option<usize>);
 
 /// What `schnitt.sheets` says of the document, asked again when that has changed, or when other
 /// pieces would be laid out: those of the active artboard, or the selected ones.
 fn sheets(app: &mut VectorcraftApp) -> Value {
     // The view knows which artboard was gone to; the document learns it only now.
     crate::io::remember_active_artboard(app);
-    let Some(at) = app.session.active().map(|d| ((d.uid, d.revision), d.active_artboard, d.selection.objects.clone())) else { return Value::Null };
+    let step = which::chosen(app);
+    let Some(at) = app.session.active().map(|d| ((d.uid, d.revision), d.active_artboard, d.selection.objects.clone(), step)) else {
+        return Value::Null;
+    };
     let id = egui::Id::unique("schnitt.sheets");
     let known = app.ui_ctx.as_ref().and_then(|ctx| ctx.data(|d| d.get_temp::<(Asked, Value)>(id)));
     if let Some((_, known)) = known.filter(|(when, _)| *when == at) {
         return known;
     }
-    let now = app.session.execute("schnitt.sheets", &json!({})).unwrap_or_default();
+    let now = app.session.execute("schnitt.sheets", &which::with_step(app, json!({}))).unwrap_or_default();
     if let Some(ctx) = &app.ui_ctx {
         ctx.data_mut(|d| d.insert_temp(id, (at, now.clone())));
     }
@@ -121,6 +124,7 @@ pub fn lay_out(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
     for (key, value) in p.as_object().into_iter().flatten() {
         all[key] = value.clone();
     }
+    let all = which::with_step(app, all);
     app.run("schnitt.layout", all)
 }
 
@@ -172,6 +176,7 @@ pub fn print(app: &mut VectorcraftApp) -> Result<Value, String> {
 pub fn layout_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let before = ui.data(|d| d.get_temp(Paper::id())).unwrap_or_default();
     let mut paper: Paper = before;
+    which::field(app, ui);
     sheet_fields(ui, &mut paper);
     let made = sheets(app);
     // Said before the layout, and again after it: these follow the pieces as they are now.
@@ -186,9 +191,16 @@ pub fn layout_section(app: &mut VectorcraftApp, ui: &mut Ui) {
         ui.data_mut(|d| d.insert_temp(Paper::id(), paper));
     }
     if clicked(&Button::new(tl!("Lay Out Pieces")).variant(Variant::PRIMARY).show(ui)) {
-        super::run(app, "schnitt.layout", paper.params());
+        super::run(app, "schnitt.layout", which::with_step(app, paper.params()));
     }
-    Text::new(tl!("Takes the pieces you selected, or all of the artboard. They are copied onto new artboards.")).show(ui);
+    let takes = if which::steps_of(app).is_empty() {
+        tl!("Takes the pieces you selected, or all of the artboard. They are copied onto new artboards.")
+    } else if which::chosen(app).is_some() {
+        tl!("Takes the pieces of this step. They are copied onto new sheets.")
+    } else {
+        tl!("Takes the pieces you selected, or the newest state of every piece. They are copied onto new sheets.")
+    };
+    Text::new(takes).show(ui);
     if any {
         let made = sheets(app);
         for line in result(ui, &made) {
@@ -238,11 +250,12 @@ pub(super) fn notice_lines(made: &Value) -> Vec<String> {
         .map(|e| format!("{} ({})", e["name"].as_str().unwrap_or_default(), e["artboard"].as_str().unwrap_or_default()))
         .collect();
     if !elsewhere.is_empty() {
-        let line = crate::i18n::tn(
-            elsewhere.len() as u64,
-            "{n} piece on another page is not laid out: {names}",
-            "{n} pieces on other pages are not laid out: {names}",
-        );
+        let (one, other) = if made["byStep"] == true {
+            ("{n} other piece is not laid out: {names}", "{n} other pieces are not laid out: {names}")
+        } else {
+            ("{n} piece on another page is not laid out: {names}", "{n} pieces on other pages are not laid out: {names}")
+        };
+        let line = crate::i18n::tn(elsewhere.len() as u64, one, other);
         out.push(crate::i18n::fmt(&line, &[("names", &names_of(&elsewhere))]));
     }
     let without: Vec<String> = made["without_allowance"].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
