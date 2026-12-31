@@ -143,8 +143,8 @@ pub struct Workspaces {
     pub version: u32,
 }
 
-/// The version of [`Workspaces`]: 1 brought the areas.
-const AREAS_VERSION: u32 = 1;
+/// The version of [`Workspaces`]: 1 brought the areas, 2 took the steps out of Drafting and Layout.
+const AREAS_VERSION: u32 = 2;
 
 impl Default for Workspaces {
     fn default() -> Self {
@@ -358,13 +358,18 @@ fn builtin_set() -> Vec<NamedWorkspace<String>> {
 
 /// Open a state saved before there were areas in the first of them, unless it was left in a workspace of the
 /// user's own, which stays as it is. The changes made in the workspaces for illustration go: one of them had the
-/// name an area has now. The rulers and bars the user turned on or off stay so.
+/// name an area has now. The rulers and bars the user turned on or off stay so. In a state of the first
+/// version with areas the buttons of the steps move from Drafting's edited toolbar to that of Pattern Pieces; the list of
+/// steps closes in every layout whose area has none as the layout comes into use ([`crate::panel_docking::reconcile`]).
 pub(crate) fn enter_areas(ui: &mut UiState) {
     if ui.workspaces.version >= AREAS_VERSION {
         return;
     }
     let w = &mut ui.workspaces;
-    w.version = AREAS_VERSION;
+    if std::mem::replace(&mut w.version, AREAS_VERSION) == 1 {
+        edit_toolbar::move_steps(&mut ui.toolbar_edits);
+        return;
+    }
     let set = &w.set;
     let own = |id: &String| set.saved.iter().any(|saved| saved.id == *id);
     let keeps = own(&set.current);
@@ -558,7 +563,7 @@ pub fn switch(app: &mut VectorcraftApp, key: &str) -> Result<String, String> {
     }
     let w = ui.workspaces.edited.get(&id).cloned().unwrap_or_else(|| saved_record(&ui.workspaces, &id));
     apply_record(ui, &w);
-    crate::panel_docking::reconcile(&mut ui.dock_workspace);
+    crate::panel_docking::reconcile_ui(ui);
     close_stale_flyout(ui);
     sync_units(app);
     crate::panel_docking::show_panels(app);
@@ -597,7 +602,7 @@ pub fn reset(app: &mut VectorcraftApp) -> String {
     let toolbars = std::mem::take(&mut ui.custom_toolbars);
     apply_record(ui, &w);
     ui.custom_toolbars = toolbars;
-    crate::panel_docking::reconcile(&mut ui.dock_workspace);
+    crate::panel_docking::reconcile_ui(ui);
     close_stale_flyout(ui);
     sync_units(app);
     crate::panel_docking::show_panels(app);

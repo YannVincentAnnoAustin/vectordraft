@@ -25,8 +25,8 @@ fn each_area_shows_its_own_tools_one_to_a_button() {
     let mut app = app();
     let mut seen = Vec::new();
     for (area, own) in [
-        (Area::Drafting, &[turn::ID, sleeve::ID, crate::schnitt::CHOOSE_BLOCK, STEP, "pen"][..]),
-        (Area::Pieces, &[allowance::ID, marks::ID][..]),
+        (Area::Drafting, &[turn::ID, sleeve::ID, crate::schnitt::CHOOSE_BLOCK, "pen"][..]),
+        (Area::Pieces, &[step::ID, STEP, allowance::ID, marks::ID][..]),
         (Area::Layout, &[LAY_OUT, SAVE_PDF, PRINT][..]),
     ] {
         app.run("window.workspace", json!({ "name": area.name() })).unwrap();
@@ -39,7 +39,13 @@ fn each_area_shows_its_own_tools_one_to_a_button() {
         for id in ["paintbrush", "blobBrush", "gradient", "mesh", "symbolSprayer", "columnGraph", "eyedropper", "shapeBuilder"] {
             assert!(tool_info(id).is_some() && !shown.contains(&id), "{area:?} has {id}");
         }
-        assert_eq!(panels(&app.ui), (vec!["schnitt".to_owned(), "properties".into(), "patternSteps".into(), "layers".into()], false), "{area:?}");
+        let mut open = vec!["schnitt", "properties", "patternSteps", "layers"];
+        // The steps have their tool, their button and their list in Pattern Pieces only.
+        if area != Area::Pieces {
+            open.retain(|panel| *panel != "patternSteps");
+            assert!(!shown.contains(&step::ID) && !shown.contains(&STEP), "{area:?}: {shown:?}");
+        }
+        assert_eq!(panels(&app.ui), (open.into_iter().map(str::to_owned).collect(), false), "{area:?}");
         seen.push(shown);
     }
     assert!(!seen[1].contains(&turn::ID) && !seen[2].contains(&allowance::ID), "an area leaves the tools of the others out");
@@ -110,6 +116,138 @@ fn a_workspace_of_the_users_own_stays_the_current_one() {
     let ui = old_state("Meine Anordnung");
     assert_eq!(crate::workspaces::current_name(&ui), "Meine Anordnung");
     assert_ne!(panels(&ui), panels(&UiState::default()));
+}
+
+/// The first version with areas had the list of steps in all three. Where the area has no steps it closes, the layout in
+/// use and those left before alike, also in the user's own workspaces, and does not come back with a hidden group.
+#[test]
+fn the_list_of_steps_closes_where_the_area_has_none() {
+    let list = crate::schnitt::steps_panel::ID.to_owned();
+    // The layout of the first version, the group of the list in front or hidden by the key of the panel Layers.
+    let old = |app: &mut VectorcraftApp, hidden: bool| {
+        std::sync::Arc::make_mut(&mut app.ui.dock_workspace).replace(crate::panel_docking::area_workspace(Area::Pieces));
+        if hidden {
+            crate::panel_docking::hide_group(app, "layers").unwrap();
+        }
+    };
+    let own = [("Aus Entwurf", "Drafting"), ("Aus Schnittmuster", "Pattern Pieces"), ("Ohne Bereich", "Essentials")];
+    for hidden in [false, true] {
+        for current in ["Drafting", "Layout", "Aus Entwurf"] {
+            let mut app = app();
+            for (name, from) in own {
+                crate::workspaces::switch(&mut app, from).unwrap();
+                old(&mut app, hidden);
+                crate::workspaces::save_as(&mut app.ui, name).unwrap();
+            }
+            for name in ["Drafting", "Layout", current] {
+                crate::workspaces::switch(&mut app, name).unwrap();
+                old(&mut app, hidden);
+            }
+            let mut state = serde_json::to_value(&app.ui).unwrap();
+            state["workspaces"]["version"] = json!(1);
+            app.ui = serde_json::from_value::<UiState>(state).unwrap().sanitized();
+            for (name, has) in [
+                (current, false),
+                ("Drafting", false),
+                ("Layout", false),
+                ("Aus Entwurf", false),
+                ("Pattern Pieces", true),
+                ("Aus Schnittmuster", true),
+                ("Ohne Bereich", true),
+            ] {
+                crate::workspaces::switch(&mut app, name).unwrap();
+                if hidden {
+                    app.run("window.panel", json!({ "panel": "layers" })).unwrap();
+                }
+                let open = panels(&app.ui).0;
+                assert!(open.contains(&"layers".to_owned()), "{name}, hidden: {hidden}");
+                assert_eq!(open.contains(&list), has, "{name}, from {current}, hidden: {hidden}");
+            }
+        }
+    }
+}
+
+/// The buttons of the steps move from Drafting's toolbar to that of Pattern Pieces, also in toolbars the user edited, once.
+#[test]
+fn the_buttons_of_the_steps_move_in_edited_toolbars() {
+    let mut app = app();
+    app.run("toolbar.addTool", json!({ "tool": step::ID })).unwrap();
+    app.run("toolbar.addTool", json!({ "tool": STEP })).unwrap();
+    app.run("toolbar.addTool", json!({ "tool": "polygon", "slot": 0 })).unwrap();
+    crate::workspaces::switch(&mut app, Area::Pieces.name()).unwrap();
+    for id in [step::ID, STEP, "zoom"] {
+        app.run("toolbar.removeTool", json!({ "tool": id })).unwrap();
+    }
+    let load = |app: &mut VectorcraftApp, version: u32| {
+        let mut state = serde_json::to_value(&app.ui).unwrap();
+        state["workspaces"]["version"] = json!(version);
+        app.ui = serde_json::from_value::<UiState>(state).unwrap().sanitized();
+    };
+    load(&mut app, 1);
+    let shown = buttons(&app).concat();
+    let at = |id: &str| shown.iter().position(|b| *b == id);
+    assert!(at("zoom").is_none() && at(step::ID).is_some(), "{shown:?}");
+    assert!(at(step::ID) < at(STEP) && at(STEP) < at(allowance::ID), "{shown:?}");
+    // Taken out of the new version they stay out.
+    app.run("toolbar.removeTool", json!({ "tool": STEP })).unwrap();
+    let current = serde_json::to_value(&app.ui).unwrap()["workspaces"]["version"].as_u64().unwrap();
+    load(&mut app, u32::try_from(current).unwrap());
+    assert!(!buttons(&app).concat().contains(&STEP));
+    crate::workspaces::switch(&mut app, Area::Drafting.name()).unwrap();
+    let shown = buttons(&app).concat();
+    assert!(shown[0] == "polygon" && !shown.contains(&step::ID) && !shown.contains(&STEP), "{shown:?}");
+}
+
+/// The list and the tool of the steps, asked for in another area by any way, come up in Pattern Pieces, whether the list
+/// was open there or not.
+#[test]
+fn asking_for_the_steps_goes_to_pattern_pieces() {
+    let list = crate::schnitt::steps_panel::ID;
+    type Way = (&'static str, bool, fn(&mut VectorcraftApp));
+    let ways: [Way; 7] = [
+        ("window.panel", true, |app| drop(app.run("window.panel", json!({ "panel": "patternSteps" })).unwrap())),
+        ("the Window menu", true, |app| drop(app.run("window.panel", json!({ "panel": "patternSteps", "toggle": true })).unwrap())),
+        ("window.panel.activate", true, |app| drop(app.run("window.panel.activate", json!({ "panel": "patternSteps" })).unwrap())),
+        ("the palette", true, |app| drop(crate::panel_docking::reveal_panel(app, "patternSteps").unwrap())),
+        ("schnitt.tool", false, |app| drop(app.run("schnitt.tool", json!({ "tool": step::ID })).unwrap())),
+        ("tool.select", false, |app| drop(app.run("tool.select", json!({ "tool": step::ID })).unwrap())),
+        ("the drawer", false, |app| app.select_tool(step::ID)),
+    ];
+    for closed in [false, true] {
+        for (way, is_list, ask) in ways {
+            let mut app = app();
+            app.run("file.new", json!({})).unwrap();
+            if closed {
+                crate::workspaces::switch(&mut app, Area::Pieces.name()).unwrap();
+                app.run("window.panel.close", json!({ "panel": list })).unwrap();
+                crate::workspaces::switch(&mut app, Area::Drafting.name()).unwrap();
+            }
+            ask(&mut app);
+            assert_eq!(crate::workspaces::current_name(&app.ui), Area::Pieces.name(), "{way}");
+            if is_list {
+                assert!(crate::panel_docking::visible(&app, list), "{way}, closed before: {closed}");
+            } else {
+                assert_eq!(app.session.tool_id(), step::ID, "{way}");
+            }
+        }
+    }
+}
+
+/// The menu dims the switches of the steps where there are none; as commands they work there.
+#[test]
+fn the_switches_of_the_steps_are_dimmed_outside_pattern_pieces() {
+    use crate::schnitt::steps_panel::{AUTO, COLORS};
+    let mut app = app();
+    for (area, dimmed) in [(Area::Drafting, true), (Area::Pieces, false), (Area::Layout, true)] {
+        crate::workspaces::switch(&mut app, area.name()).unwrap();
+        for id in [AUTO, COLORS] {
+            assert_eq!(crate::menus::why_off(&app, id).is_some(), dimmed, "{id} in {area:?}");
+            for on in [false, true] {
+                app.run(id, json!({ "on": on })).unwrap();
+                assert_eq!(crate::menus::checked(&app, id, &Value::Null), Some(on), "{id} in {area:?}");
+            }
+        }
+    }
 }
 
 #[test]
@@ -192,13 +330,13 @@ fn the_switch_works_in_the_title_bar_and_brings_hidden_panels_back() {
 fn the_panel_shows_what_comes_next_in_the_area() {
     let mut panel = Panel::new(app(), crate::schnitt::body);
     panel.frame();
-    assert!(panel.shows("Insert Basic Block…") && panel.shows("New Step") && !panel.shows("Lay Out Pieces"));
+    assert!(panel.shows("Insert Basic Block…") && !panel.shows("New Step") && !panel.shows("Lay Out Pieces"));
     crate::workspaces::switch(&mut panel.app(), Area::Layout.name()).unwrap();
     panel.frame();
-    assert!(!panel.shows("Insert Basic Block…") && panel.shows("Lay Out Pieces"));
+    assert!(!panel.shows("Insert Basic Block…") && !panel.shows("New Step") && panel.shows("Lay Out Pieces"));
     crate::workspaces::switch(&mut panel.app(), Area::Pieces.name()).unwrap();
     panel.frame();
-    assert!(!panel.shows("Insert Basic Block…") && !panel.shows("Lay Out Pieces"));
+    assert!(!panel.shows("Insert Basic Block…") && panel.shows("New Step") && !panel.shows("Lay Out Pieces"));
     panel.app().run("schnitt.testPiece", json!({})).unwrap();
     panel.app().run("tool.select", json!({ "tool": allowance::ID })).unwrap();
     panel.frame();
@@ -209,6 +347,7 @@ fn the_panel_shows_what_comes_next_in_the_area() {
 #[test]
 fn an_areas_toolbar_is_edited_on_its_own() {
     let mut app = app();
+    app.run("window.workspace", json!({ "name": "Pattern Pieces" })).unwrap();
     let shipped = buttons(&app);
     app.run("toolbar.removeTool", json!({ "tool": STEP })).unwrap();
     app.run("toolbar.addTool", json!({ "tool": "polygon", "slot": 0 })).unwrap();
@@ -216,7 +355,7 @@ fn an_areas_toolbar_is_edited_on_its_own() {
     assert!(!edited.contains(&STEP) && edited[0] == "polygon");
     app.run("window.workspace", json!({ "name": "Layout" })).unwrap();
     assert!(!buttons(&app).concat().contains(&"polygon"));
-    app.run("window.workspace", json!({ "name": "Drafting" })).unwrap();
+    app.run("window.workspace", json!({ "name": "Pattern Pieces" })).unwrap();
     let saved: UiState = serde_json::from_value::<UiState>(serde_json::to_value(&app.ui).unwrap()).unwrap().sanitized();
     app.ui = saved;
     assert_eq!(buttons(&app).concat(), edited);

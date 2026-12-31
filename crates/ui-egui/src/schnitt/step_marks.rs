@@ -1,5 +1,6 @@
 //! The steps of a pattern on the canvas: every piece tinted in the colour of its step, the former shape under a piece
-//! that changed, and above each step its tag with the number and the name. Nothing of it is in the document.
+//! that changed, and above each step its tag with the number and the name. Nothing of it is in the document. It shows
+//! where the area has steps ([`super::areas::has_steps`]) and only while they are turned on; the tags of sheets always.
 //!
 //! A click on a tag makes its step the active one, a drag moves the whole step. A tag gives way to the tool where it
 //! lies on a piece.
@@ -25,10 +26,11 @@ use crate::VectorcraftApp;
 use crate::canvas::BodyKind;
 use crate::canvas::overlays::stroke_run;
 use crate::doc_windows::Win;
+use crate::state::UiState;
 
 const TAG: PartKey = PartKey::new("stepTag");
 /// How strong the tint of a piece and the colour along its outline are.
-const TINT: u8 = 26;
+pub(super) const TINT: u8 = 26;
 const EDGE: u8 = 90;
 const EDGE_WIDTH: f32 = 3.0;
 /// The former shape of a piece.
@@ -86,7 +88,7 @@ fn marks_in(doc: &Document) -> Vec<Mark> {
             Some(Mark { index, number: Some(n + 1), name, color: steps::color_of(step), rect: board.rect, pieces: vec![] })
         })
         .collect();
-    if all.is_empty() {
+    if steps::steps(doc).next().is_none() {
         return all;
     }
     for n in steps::objects(doc) {
@@ -149,12 +151,17 @@ pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut Ui, space: &CanvasSpace, w
     if app.ui.screen_mode == 3 || app.session.tool_id() == "artboard" {
         return;
     }
-    let Some(marks) = marks_of(app, win).filter(|m| !m.is_empty()) else { return };
     let live = kind == BodyKind::Live;
+    let all = marks_of(app, win).unwrap_or_default();
+    let marks = shown(&app.ui, &all);
+    if marks.is_empty() {
+        app.canvas.step_held &= !live;
+        return;
+    }
     let held = live && app.canvas.step_held;
-    let takes = live && (held || takes_press(app, ui, space, &marks));
+    let takes = live && (held || takes_press(app, ui, space, marks));
     let active = crate::doc_windows::view(app, win).map(|v| v.artboard);
-    let done = StepMarks::new(tl!("Pattern Steps"), &marks, app.ui.view.step_colors, takes, active).show_at(ui, space.view.rect);
+    let done = StepMarks::new(tl!("Pattern Steps"), marks, takes, active).show_at(ui, space.view.rect);
     if !live {
         return;
     }
@@ -167,6 +174,15 @@ pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut Ui, space: &CanvasSpace, w
     {
         app.status(e);
     }
+}
+
+/// Those of `all` that show now: the steps where the area has them, unless they are turned off, and always the sheets,
+/// which come last.
+fn shown<'a>(ui: &UiState, all: &'a [Mark]) -> &'a [Mark] {
+    if super::areas::has_steps(ui) && ui.view.step_colors {
+        return all;
+    }
+    all.iter().position(|m| m.number.is_none()).and_then(|sheets| all.get(sheets..)).unwrap_or_default()
 }
 
 /// Would a press at the pointer be for a tag? Not while a tool or the view is in the middle of something, and not on
@@ -229,8 +245,6 @@ struct StepMarks<'a> {
     #[common]
     common: Common,
     marks: &'a [Mark],
-    /// The pieces are tinted.
-    colors: bool,
     /// The tags take a press.
     takes: bool,
     /// The index of the active artboard.
@@ -242,9 +256,9 @@ struct StepMarks<'a> {
 }
 
 impl<'a> StepMarks<'a> {
-    fn new(label: &'static str, marks: &'a [Mark], colors: bool, takes: bool, active: Option<usize>) -> Self {
+    fn new(label: &'static str, marks: &'a [Mark], takes: bool, active: Option<usize>) -> Self {
         let common = Common::new();
-        StepMarks { common, marks, colors, takes, active, tags: vec![], grip: Grip::default(), clicked: None, moved: None }.label(label)
+        StepMarks { common, marks, takes, active, tags: vec![], grip: Grip::default(), clicked: None, moved: None }.label(label)
     }
 
     /// How far the step at `at` is dragged (screen points).
@@ -372,15 +386,13 @@ impl Component for StepMarks<'_> {
                 for (points, closed) in p.former.iter().flat_map(&runs) {
                     stroke_run(&draw, points, closed, true, DataWidth::points(1.0), DataColor::new(FORMER));
                 }
-                if self.colors {
-                    for (points, closed) in runs(&p.path) {
-                        // Without the soft edge of other fills, which makes faint lines across a piece with a dart; the
-                        // outline is drawn over it.
-                        if points.len() > 2 {
-                            painter.data_shapes([egui::Shape::mesh(fill_polygon(&points, rgba(mark.color, TINT).0, 0.0))]);
-                        }
-                        stroke_run(&draw, points, closed, false, DataWidth::points(EDGE_WIDTH), rgba(mark.color, EDGE));
+                for (points, closed) in runs(&p.path) {
+                    // Without the soft edge of other fills, which makes faint lines across a piece with a dart; the
+                    // outline is drawn over it.
+                    if points.len() > 2 {
+                        painter.data_shapes([egui::Shape::mesh(fill_polygon(&points, rgba(mark.color, TINT).0, 0.0))]);
                     }
+                    stroke_run(&draw, points, closed, false, DataWidth::points(EDGE_WIDTH), rgba(mark.color, EDGE));
                 }
             }
         }

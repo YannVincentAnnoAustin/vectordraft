@@ -382,10 +382,11 @@ fn area_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let area = app.ui.toolbar_area;
     if area == Some(Area::Pieces) {
         Text::new(tl!("Choose a tool on the left. Its settings show here.")).show(ui);
-        return;
     }
-    if area != Some(Area::Layout) {
+    if matches!(area, None | Some(Area::Drafting)) {
         blocks_section(app, ui);
+    }
+    if areas::has_steps(&app.ui) {
         Divider::horizontal().show(ui);
         if clicked(&Button::new(tl!("New Step")).show(ui)) {
             run(app, "schnitt.step", json!({}));
@@ -395,12 +396,14 @@ fn area_section(app: &mut VectorcraftApp, ui: &mut Ui) {
     if area.is_none() {
         Divider::horizontal().show(ui);
     }
-    if area != Some(Area::Drafting) {
+    if matches!(area, None | Some(Area::Layout)) {
         layout_section(app, ui);
         cloth::section(app, ui);
     }
-    Divider::horizontal().show(ui);
-    export::section(app, ui);
+    if area != Some(Area::Drafting) {
+        Divider::horizontal().show(ui);
+        export::section(app, ui);
+    }
 }
 
 /// Hand `values` to the tool, when the panel changed any.

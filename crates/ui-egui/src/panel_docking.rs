@@ -43,7 +43,7 @@ use serde_json::{Value, json};
 
 use crate::VectorcraftApp;
 use crate::i18n::LangExt as _;
-use crate::schnitt::areas::Area;
+use crate::schnitt::areas::{self, Area};
 use crate::state::{DockTab, ICON_PANEL_GROUPS, UiState};
 use crate::toolbar::Owner;
 
@@ -228,22 +228,28 @@ pub(crate) fn builtin_workspace(fronts: &[&str], tools_steps: u16) -> Workspace<
 const SETTINGS_HEIGHT: f32 = 430.0;
 
 /// The workspace of an area: its Tools panel at the start edge, the canvas, and at the end edge one column
-/// with Pattern Cutting and Properties above Pattern Steps and Layers. Every other panel is closed and comes back, from
-/// the Window menu, as a tab beside Properties.
+/// with Pattern Cutting and Properties above Layers, in Pattern Pieces with Pattern Steps beside. Every other panel is
+/// closed and comes back, from the Window menu, as a tab beside Properties.
 pub(crate) fn area_workspace(area: Area) -> Workspace<String> {
+    area_layout(area, areas::steps_in(Some(area)))
+}
+
+/// [`area_workspace`], with Pattern Steps beside Layers or closed.
+fn area_layout(area: Area, steps: bool) -> Workspace<String> {
+    let lower: &[&str] = if steps { &[STEPS, "layers"] } else { &["layers"] };
     let owned = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
     let closed: Vec<String> = DockTab::ALL
         .iter()
         .map(|tab| tab.info().0)
         .chain(ICON_PANEL_GROUPS.iter().flat_map(|group| group.iter().copied()))
-        .filter(|id| registered(id) && !AREA_PANELS.contains(id))
+        .filter(|id| registered(id) && !AREA_PANELS.contains(id) && !lower.contains(id))
         .map(str::to_owned)
         .collect();
     let mut tabs = owned(&[crate::schnitt::ID, "properties"]);
     tabs.extend(closed.iter().cloned());
     let mut settings = Group::new(tabs, 0);
     settings.height = Some(SETTINGS_HEIGHT);
-    let panels = Column::new(vec![settings, Group::new(owned(&[crate::schnitt::steps_panel::ID, "layers"]), 0)]);
+    let panels = Column::new(vec![settings, Group::new(owned(lower), 0)]);
     let tools = Column::new(vec![Group::new(owned(&[crate::toolbar::TOOLS]), 0)]).with_steps(area.columns());
     let centre = Node::split(Axis::X, BESIDE_DOCK, Node::tabs(owned(&[CANVAS]), 0), Node::dock(DockEdge::End, vec![panels]));
     let root = Node::split(Axis::X, BESIDE_DOCK, Node::dock(DockEdge::Start, vec![tools]), centre);
@@ -254,16 +260,47 @@ pub(crate) fn area_workspace(area: Area) -> Workspace<String> {
     workspace
 }
 
-/// The panels an area shows beside the canvas.
-const AREA_PANELS: [&str; 4] = [crate::schnitt::ID, "properties", crate::schnitt::steps_panel::ID, "layers"];
+/// The settings every area shows beside the canvas, above Layers.
+const AREA_PANELS: [&str; 2] = [crate::schnitt::ID, "properties"];
+
+/// The list of the steps of a pattern.
+const STEPS: &str = crate::schnitt::steps_panel::ID;
+
+/// Closes the list of steps where `ws` shows it, and forgets that it closed together with other panels, which would bring
+/// it back with them.
+fn close_steps(ws: &mut Workspace<String>) {
+    if ws.layout().contains(&STEPS.to_owned()) {
+        // A refusal would only leave it open.
+        let _ = ws.apply(Action::close(STEPS.to_owned()), false, |p: &String| permissions(p));
+    }
+    if ws.hidden().iter().any(|(panel, place)| panel == STEPS && !place.closed_with.is_empty()) {
+        ws.forget_hidden(|panel| panel == STEPS);
+    }
+}
+
+/// [`reconcile`] for the layout in use, whose area is `ui`'s. Where that has no steps, the groups that a panel shortcut
+/// hid lose the list of steps too.
+pub(crate) fn reconcile_ui(ui: &mut UiState) {
+    reconcile(&mut ui.dock_workspace, ui.toolbar_area);
+    if !areas::has_steps(ui) {
+        for group in &mut ui.docking_hidden_groups {
+            group.retain(|panel| panel != STEPS);
+        }
+        ui.docking_hidden_groups.retain(|group| !group.is_empty());
+    }
+}
 
 /// Fits a loaded or switched-to workspace to the panels the app knows now ([`registered`]):
 /// unknown panels go back to hidden, missing default panels come back, the canvas always shows. A panel that comes
-/// back beside others leaves the one in front there.
-pub(crate) fn reconcile(ws: &mut Arc<Workspace<String>>) {
+/// back beside others leaves the one in front there. `area` is the one whose layout it is, if any: where it has no steps
+/// ([`areas::steps_in`]), also in a workspace of the user's own saved from it, the list of steps closes.
+pub(crate) fn reconcile(ws: &mut Arc<Workspace<String>>, area: Option<Area>) {
     let fronts = fronts(ws.layout());
     let ws = Arc::make_mut(ws);
-    ws.reconcile(|p: &String| registered(p), |p: &String| permissions(p), &area_workspace(Area::Drafting));
+    if !areas::steps_in(area) {
+        close_steps(ws);
+    }
+    ws.reconcile(|p: &String| registered(p), |p: &String| permissions(p), &area_layout(Area::Drafting, areas::steps_in(area)));
     let now = self::fronts(ws.layout());
     for front in fronts.into_iter().filter(|p| !now.contains(p) && ws.layout().contains(p)).collect::<Vec<_>>() {
         // It was in the layout a moment ago, so this cannot fail.
@@ -808,6 +845,7 @@ fn ui_dock(app: &mut VectorcraftApp, params: &Value) -> Result<Value, String> {
 /// away only while it can be seen ([`visible`]): with the dock hidden by Tab or Shift+Tab, the
 /// dock shows again with the panel where it was, and the toolbar and Control bar stay as they are.
 /// Presentation Mode hides every panel, so there the command fails and changes nothing.
+/// The list of a pattern's steps opens in Pattern Pieces, out of an area that has no steps.
 fn show_panel(app: &mut VectorcraftApp, params: &Value) -> Result<Value, String> {
     let raw = params.get("panel").and_then(Value::as_str).unwrap_or_default();
     let panel = normalize(raw).ok_or_else(|| format!("unknown panel `{raw}`"))?;
@@ -818,6 +856,10 @@ fn show_panel(app: &mut VectorcraftApp, params: &Value) -> Result<Value, String>
     }
     if app.ui.screen_mode >= 3 {
         return Err("panels can't be shown in Presentation Mode".into());
+    }
+    if panel == STEPS && !areas::has_steps(&app.ui) {
+        // The list is open in Pattern Pieces already, as a rule: showing it must not put it away.
+        return reveal_panel(app, panel);
     }
     place_panel(app, panel)
 }
@@ -957,7 +999,10 @@ pub(crate) fn flyout_tab(layout: &Layout<String>, panel: &str) -> Option<String>
 /// keeps the name of the icon that opened it after another of its tabs is clicked, so a panel whose
 /// flyout is open with another tab in front comes to the front of it. In Presentation Mode the
 /// panel comes to the front of its group and shows when the mode ends.
+///
+/// The list of a pattern's steps shows in Pattern Pieces, out of an area that has no steps.
 pub(crate) fn reveal_panel(app: &mut VectorcraftApp, panel: &str) -> Result<Value, String> {
+    go_to_the_area_of(app, panel)?;
     if visible(app, panel) {
         if flyout_tab(layout_of(&app.ui), panel).is_some_and(|front| front != panel) {
             let ctx = app.ui_ctx.clone();
@@ -968,6 +1013,11 @@ pub(crate) fn reveal_panel(app: &mut VectorcraftApp, panel: &str) -> Result<Valu
     // A tool rail (the Tools panel, a toolbar made with New Toolbar) comes back as a Window-menu panel does.
     let id = panel_id(panel).ok_or_else(|| format!("unknown panel `{panel}`"))?;
     place_panel(app, &id)
+}
+
+/// Goes to Pattern Pieces before the list of steps shows, unless the steps are here.
+fn go_to_the_area_of(app: &mut VectorcraftApp, panel: &str) -> Result<(), String> {
+    if normalize(panel) == Some(STEPS) { areas::go_to_steps(app) } else { Ok(()) }
 }
 
 /// `window.collapseDock {collapsed?}`: collapse every dock column of panels to icons, or expand the
@@ -1282,6 +1332,9 @@ fn shared_command_with(app: &mut VectorcraftApp, id: &str, params: &Value, extra
     let p: Params = serde_json::from_value(resolve_panels(params)?).map_err(|e| e.to_string())?;
     if id == "window.panel.layout" {
         let action = p.action.ok_or("action is required")?;
+        if let Action::Activate { panel, .. } | Action::Open { panel, .. } | Action::OpenAt { panel, .. } = &action {
+            go_to_the_area_of(app, panel)?;
+        }
         let reveal = match &action {
             Action::Activate { panel, .. } | Action::Open { panel, .. } => {
                 check_panel_reveal(app, panel)?;
@@ -1297,6 +1350,7 @@ fn shared_command_with(app: &mut VectorcraftApp, id: &str, params: &Value, extra
         check_panel_reveal(app, &panel)?;
     }
     if !matches!(id, "window.panel.close" | "window.panel.minimize") {
+        go_to_the_area_of(app, &panel)?;
         show_alone(app, &panel);
     }
     let os_windows = float_host(app);

@@ -197,6 +197,7 @@ fn a_hem_that_comes_out_by_itself_can_be_typed_after_a_click() {
 fn new_step_copies_the_artboard() {
     let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
     app.run("schnitt.testPiece", json!({})).unwrap();
+    crate::workspaces::switch(&mut app, areas::Area::Pieces.name()).unwrap();
     let mut panel = Panel::new(app, body);
     panel.click_role("New Step", Role::BUTTON);
     assert_eq!(panel.app().session.active().unwrap().doc.artboards.len(), 2);

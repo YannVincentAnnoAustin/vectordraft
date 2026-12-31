@@ -50,7 +50,7 @@ pub(super) fn choose(app: &mut VectorcraftApp, ctx: &egui::Context, fired: &Fire
     if fired.phase == FirePhase::Repeat && hold {
         return;
     }
-    let previous = app.session.tool_id();
+    let (previous, area) = (app.session.tool_id(), app.ui.toolbar_area);
     // `select_tool` ends the holds of a tool chosen any other way; the keys held stay held here.
     let holds = std::mem::take(&mut app.held_tool);
     app.select_tool(tool);
@@ -59,7 +59,8 @@ pub(super) fn choose(app: &mut VectorcraftApp, ctx: &egui::Context, fired: &Fire
     if chosen == previous {
         return;
     }
-    if hold && chosen == tool {
+    // A tool that took the window to its own area stays: the one before may have no place there.
+    if hold && chosen == tool && app.ui.toolbar_area == area {
         let viewport = ctx.viewport_id();
         app.held_tool.retain(|h| h.viewport == viewport && h.command != fired.command.id);
         let down: Vec<egui::Key> = ctx.input(|i| {

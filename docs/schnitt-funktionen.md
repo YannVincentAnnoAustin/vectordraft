@@ -13,8 +13,9 @@ So geht jede Funktion:
    und Hinweise.
 4. Enter oder „Zeichnen“ übernimmt. ⌫ nimmt den letzten Klick zurück, Esc verwirft alles, ⌘Z nimmt das Ergebnis mit seinem Schritt zurück.
 
-Das Ergebnis ist ein neuer Schritt rechts von allem, benannt nach der Funktion. Der Stand davor bleibt daneben stehen, und
-unter einem geänderten Teil siehst du grau gestrichelt seine alte Form. Neue Teile haben Namen, Fadenlauf und Knipse. Alles ist
+Das Ergebnis ist ein neuer Schritt rechts von allem, benannt nach der Funktion. Der Stand davor bleibt daneben stehen. Im
+Bereich „Schnittmuster“ siehst du unter einem geänderten Teil grau gestrichelt seine alte Form, solange der Haken bei
+„Schritte zeigen“ gesetzt ist. Neue Teile haben Namen, Fadenlauf und Knipse. Alles ist
 frei, nichts hängt zusammen. Änderst du
 ein Teil später, zeichne neu, was daraus entstanden ist. Nahtzugaben bleiben, wo eine Kante bleibt; neue Kanten bekommen 1 cm.
 

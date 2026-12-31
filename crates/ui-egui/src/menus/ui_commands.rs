@@ -8,9 +8,9 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     (
         crate::schnitt::steps_panel::COLORS,
-        "Show the Colors of the Steps",
+        "Show the Steps",
         "",
-        "{on?: bool (the other way round by default)} tint the pieces on the canvas in the colours of their steps and show the former shape under a piece that changed → {on}",
+        "{on?: bool (the other way round by default)} show the steps on the canvas: their tags, the pieces in the colours of their steps and the former shape under a piece that changed. They show in the area Pattern Pieces, not in Drafting and Layout; a workspace of your own does as the area it was saved from → {on}",
     ),
     (
         crate::schnitt::CHOOSE_BLOCK,

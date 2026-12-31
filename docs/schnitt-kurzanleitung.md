@@ -3,7 +3,7 @@
 Oben rechts wählst du, woran du gerade arbeitest:
 
 - **Entwurf**: Grundschnitt einfügen, zeichnen, abwandeln.
-- **Schnittmuster**: Nahtzugabe, Markierungen, Beschriftung.
+- **Schnittmuster**: Nahtzugabe, Markierungen, Beschriftung, Schritte.
 - **Layout**: Teile auslegen, als PDF speichern, drucken.
 
 Links stehen die Werkzeuge dafür, rechts im Fenster „Schnitt“ die Einstellungen des gewählten Werkzeugs.
@@ -41,8 +41,8 @@ die Änderung zurück, dann die Kopie.
 | Ärmel | Die Ärmelart wählen (siehe „Ärmelarten“). Dann erst das vordere Armloch anklicken, dann das hintere. Das Fenster zeigt Einhalteweite, Ärmelbreite, Kugelhöhe und Oberarmweite mit den üblichen Werten, während du die Maße änderst. Enter zeichnet den Ärmel auf eine eigene Zeichenfläche und setzt die passenden Knipse an die Armlöcher. |
 | Tasche | Erst die Taschenart wählen, dann anhaken, was dazugehört (siehe „Taschen“). Paspel, Leiste, Klappe und aufgesetzte Tasche: drücken, wo der Eingriff beginnt, und in seine Richtung ziehen. Eingriff vorne: erst auf die Taille klicken, dann auf die Seitennaht. Nahttasche: die Naht anklicken. Enter zeichnet. |
 | Grundschnitt einfügen … | Menü „Datei“ → „Importieren“ (oder der Knopf links). Eine Seamly-Datei (.sm2d) wählen. Jeder unabhängige Entwurfsblock kommt in echter Größe in einen eigenen Schritt, mit Hilfslinien und Punktnamen. Hat die Datei Schnittteile, liegen sie im Schritt daneben, mit Abnähern, Knipsen und Hilfslinien, bereit zum Abändern. |
-| Schritte | Legt Teile in einen anderen Schritt (siehe „Schritte“). |
-| Neuer Schritt | Kopiert den Schritt nach rechts und springt dorthin. Der Schritt davor bleibt stehen. |
+| Schritte | Nur im Bereich „Schnittmuster“. Legt Teile in einen anderen Schritt (siehe „Schritte“). |
+| Neuer Schritt | Knopf links und im Fenster „Schnitt“, nur im Bereich „Schnittmuster“. Er kopiert den ganzen aktiven Schritt nach rechts und springt dorthin. Der Schritt davor bleibt stehen. Willst du nur einzelne Teile kopieren, nimm „Neuer Schritt“ im Fenster „Schritte“. |
 | Teile auslegen | Blatt wählen: A0 bis A3 hoch oder quer, A0 Überlänge von der Rolle, eigene Größe oder Stoffbreite. Rand und Abstand sind einstellbar. Von jedem Teil wird der neueste Stand genommen und als Kopie auf ein Blatt gelegt. Willst du einen älteren Schritt auslegen, wähle ihn im Fenster unter „Teile“. Das Fenster sagt, wie viele Blätter es sind, wie lang die Rolle wird und welche Teile auf kein Blatt passen. Es warnt auch, wenn ein Teil keine Nahtzugabe hat; ausgelegt wird trotzdem. |
 | Als PDF speichern … | Speichert nur die ausgelegten Blätter, jedes als eine Seite in echter Größe. |
 | Drucken … | Öffnet das Druckfenster mit den ausgelegten Blättern bei 100 %. Ist ein Blatt größer als dein Papier, kommt es in Teilen, die sich zum Kleben 1 cm überlappen. |
@@ -53,20 +53,27 @@ Jede Änderung an einem Schnittteil wird ein eigener Schritt. Das Teil geht nach
 bleibt daneben stehen. Die Ansicht geht mit, das Teil bleibt also unter deiner Maus. ⌘Z nimmt die Änderung und den
 Schritt zusammen zurück. Was du von Hand änderst, sammelt sich in einem Schritt, bis du wieder eine Funktion benutzt.
 
+Das passiert in jedem Bereich, auch wenn du die Schritte gerade nicht siehst. Ansehen und einstellen kannst du sie im
+Bereich **Schnittmuster** (oben rechts wählen): Dort liegen die Liste der Schritte, das Werkzeug „Schritte“ und der Knopf
+„Neuer Schritt“. In „Entwurf“ und „Layout“ stören sie nicht. Die Schilder der Blätter im Layout siehst du immer.
+
 Jeder Schritt hat eine Farbe. Seine Teile sind leicht in ihr eingefärbt, und unter einem geänderten Teil siehst du
-grau gestrichelt die Form davor. Gedruckt und gespeichert wird beides nicht.
+grau gestrichelt die Form davor. Gedruckt und gespeichert wird beides nicht. Stört dich das beim Arbeiten, nimm den
+Haken bei **„Schritte zeigen“** weg: Dann verschwinden Farben, Schilder und die grauen Formen zusammen, und mit dem
+Haken kommen sie wieder. Er steht im Fenster der Liste und oben in den Einstellungen des Werkzeugs „Schritte“.
 
 - **Schild auf der Zeichenfläche:** Oben links am Schritt stehen Nummer und Name. Ein Klick macht den Schritt aktiv.
   Ziehen verschiebt den ganzen Schritt. Liegt das Schild auf einem Teil, gilt der Klick dem Werkzeug.
-- **Fenster „Schritte“** (rechts neben den Ebenen, auch im Menü „Schnitt“): Ein Klick springt zum Schritt, ein Doppelklick
+- **Fenster „Schritte“** (im Bereich „Schnittmuster“ rechts neben den Ebenen; der Menüpunkt „Liste der Schritte“ im Menü
+  „Schnitt“ führt dich dorthin): Ein Klick springt zum Schritt, ein Doppelklick
   ändert den Namen, das Auge blendet ihn aus. Die Reihenfolge änderst du durch Ziehen oder mit den Pfeilen. Mit der
   rechten Maustaste kannst du einen Schritt löschen oder mit dem Schritt davor zusammenlegen.
-- **„Neuer Schritt“** kopiert die ausgewählten Teile in einen neuen Schritt. Ist nichts ausgewählt, kopiert es den aktiven
-  Schritt.
+- **„Neuer Schritt“** im Fenster „Schritte“ kopiert die ausgewählten Teile in einen neuen Schritt. Ist nichts ausgewählt,
+  kopiert der Knopf den ganzen aktiven Schritt. Der gleichnamige Knopf im Fenster „Schnitt“ kopiert immer den ganzen
+  aktiven Schritt, auch wenn Teile ausgewählt sind.
 - **„Für Mappe exportieren …“** speichert alle Schritte in eine Datei, jeden als eigene Seite. Vorher siehst du, welcher Schritt in welchem Maßstab passt.
-- **„Farben der Schritte zeigen“** und **„Jede Änderung wird ein neuer Schritt“** schaltest du im selben Fenster aus und
-  ein.
-- **Werkzeug „Schritte“:** Wähle erst den Schritt, mit einem Klick auf sein Schild, in der Liste oder auf eines seiner
+- **„Schritte zeigen“** und **„Jede Änderung wird ein neuer Schritt“** schaltest du im Fenster „Schritte“ aus und ein.
+- **Werkzeug „Schritte“** (links im Bereich „Schnittmuster“): Wähle erst den Schritt, mit einem Klick auf sein Schild, in der Liste oder auf eines seiner
   Teile. Klicke dann ein Teil an oder ziehe einen Rahmen um mehrere: Sie kommen in diesen Schritt. Mit ⌥ kommt eine Kopie
   hinein. Esc lässt den Schritt wieder los.
 
@@ -205,7 +212,7 @@ Eine Zeile mit Überschriften, darunter je Maß eine Zeile:
 ## Alle Schritte in einer Datei
 
 Beide Befehle stehen im Menü „Datei“ → „Exportieren“ („Als SVG-Sammlung exportieren …“ und „Für Mappe
-exportieren …“) und unten im Fenster „Schnitt“. Sie nehmen die Schritte in der Reihenfolge der Liste. Ausgelegte
+exportieren …“) und in den Bereichen „Schnittmuster“ und „Layout“ unten im Fenster „Schnitt“. Sie nehmen die Schritte in der Reihenfolge der Liste. Ausgelegte
 Blätter fehlen. Dein Dokument bleibt unverändert, und seine eigene Datei wird nie überschrieben.
 
 - **SVG-Sammlung …** macht **eine** SVG-Datei. Alle Schritte liegen nebeneinander mit 2 cm Abstand, in

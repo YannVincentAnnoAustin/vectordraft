@@ -439,7 +439,8 @@ pub struct ViewFlags {
     /// View → Show/Hide Curvature Comb: draw the curvature comb of the selected paths.
     #[serde(default)]
     pub curvature_comb: bool,
-    /// The colours of the steps of a pattern on the canvas, with the former shapes of the pieces.
+    /// The steps of a pattern on the canvas, where the area has them: their tags, the pieces in their colours and the
+    /// former shapes of the pieces.
     #[serde(default = "yes")]
     pub step_colors: bool,
     /// Type → Show Hidden Characters.
@@ -1658,7 +1659,7 @@ impl UiState {
         // any other way. What it reports lost was dropped there.
         let _ = crate::layout_migration::migrate_ui(&mut self);
         crate::workspaces::enter_areas(&mut self);
-        crate::panel_docking::reconcile(&mut self.dock_workspace);
+        crate::panel_docking::reconcile_ui(&mut self);
         self.workspaces.sanitize();
         if split_circle_group.contains(&true) {
             crate::edit_toolbar::move_circle_strip(&mut self);

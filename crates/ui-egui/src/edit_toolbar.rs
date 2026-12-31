@@ -322,6 +322,31 @@ pub(crate) fn sanitize(edits: &mut ToolbarEdits) -> [bool; 2] {
     split
 }
 
+/// The Steps tool and New Step were in Drafting before they were in Pattern Pieces: move them in the toolbars of the two
+/// that the user edited. In Pattern Pieces they lead the pattern-cutting tools, as in the toolbar that ships.
+pub(crate) fn move_steps(edits: &mut ToolbarEdits) {
+    let moved = [vectorcraft_tools::schnitt::step::ID, areas::STEP];
+    for area in [Area::Drafting, Area::Pieces] {
+        let toolbar = Toolbar::Area(area);
+        let Some(mut cats) = toolbar.edited(edits).cloned() else { continue };
+        if area == Area::Drafting {
+            for id in moved {
+                remove(&mut cats, id, false);
+            }
+            prune(&mut cats);
+        } else {
+            for id in moved.into_iter().rev().filter(|id| !cats.iter().flat_map(|c| &c.slots).flatten().any(|held| held == id)).collect::<Vec<_>>() {
+                let slot = vec![id.to_owned()];
+                match cats.iter_mut().find(|c| c.name.as_deref() == Some(crate::schnitt::NAME)) {
+                    Some(cat) => cat.slots.insert(0, slot),
+                    None => cats.push(ToolbarCategory { name: Some(crate::schnitt::NAME.to_owned()), slots: vec![slot] }),
+                }
+            }
+        }
+        toolbar.set_edited(edits, (cats != toolbar.shipped()).then_some(cats));
+    }
+}
+
 /// Change the current toolbar with `f`: an edit that gives back the toolbar as it ships forgets
 /// the edits. An edit that changes the toolbar closes the strips torn off the Tools panel whose
 /// group it took away ([`crate::toolbar::close_gone_strips`]). Returns the toolbar's slots.

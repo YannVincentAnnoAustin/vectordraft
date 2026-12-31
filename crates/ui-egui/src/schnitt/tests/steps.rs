@@ -9,21 +9,25 @@ use vectorcraft_tools::schnitt::{step::ID as STEPS_TOOL, steps};
 use super::*;
 use crate::i18n::LangExt as _;
 
-/// The whole window with a pattern of two steps: the test piece, and what became of it when a corner was rounded.
+/// The whole window in Pattern Pieces with a pattern of two steps: the test piece, and what became of it when a corner
+/// was rounded.
 struct Desk {
     app: VectorcraftApp,
     ctx: egui::Context,
     time: f64,
     mods: Modifiers,
+    /// What the last frame painted.
+    shapes: Vec<egui::Shape>,
 }
 
 impl Desk {
     fn new() -> Self {
         let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        crate::workspaces::switch(&mut app, areas::Area::Pieces.name()).unwrap();
         app.run("schnitt.testPiece", json!({})).unwrap();
         app.ui.view.smart_guides = false;
         app.ui.view.snap_to_point = false;
-        let mut desk = Self { app, ctx: crate::testing::ui_context(), time: 0.0, mods: Modifiers::NONE };
+        let mut desk = Self { app, ctx: crate::testing::ui_context(), time: 0.0, mods: Modifiers::NONE, shapes: vec![] };
         desk.rest();
         desk
     }
@@ -38,7 +42,7 @@ impl Desk {
         self.time += 0.1;
         let screen_rect = Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 900.0)));
         let raw = egui::RawInput { events, time: Some(self.time), screen_rect, ..Default::default() };
-        crate::testing::app_frame(&mut self.app, &self.ctx, raw);
+        self.shapes = crate::testing::app_frame(&mut self.app, &self.ctx, raw).shapes.into_iter().map(|s| s.shape).collect();
         assert!(!self.app.ui.status.starts_with("Internal error:"), "{}", self.app.ui.status);
     }
 
@@ -91,6 +95,36 @@ impl Desk {
     /// The number in the tag of the step on the artboard `index`.
     fn tag(&self, index: usize) -> Pos2 {
         self.screen(self.doc().artboards[index].rect.origin()) + vec2(12.0, -14.0)
+    }
+
+    fn painted(&self, is: impl Fn(&egui::Shape) -> bool) -> bool {
+        let mut left: Vec<&egui::Shape> = self.shapes.iter().collect();
+        while let Some(shape) = left.pop() {
+            match shape {
+                egui::Shape::Vec(more) => left.extend(more),
+                shape if is(shape) => return true,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// Whether the artboard `index` has its tag on the canvas.
+    fn has_tag(&self, index: usize) -> bool {
+        let (name, at) = (self.doc().artboards[index].name.clone(), self.tag(index));
+        self.painted(|s| matches!(s, egui::Shape::Text(t) if t.galley.text() == name && (t.pos - at).length() < 30.0))
+    }
+
+    /// Whether a piece is tinted in the colour of the step on the artboard `index`.
+    fn is_tinted(&self, index: usize) -> bool {
+        let [r, g, b] = steps::color_of(self.doc().artboards[index].role.step().unwrap());
+        let tint = egui::Color32::from_rgba_unmultiplied(r, g, b, crate::schnitt::step_marks::TINT);
+        self.painted(|s| matches!(s, egui::Shape::Mesh(mesh) if mesh.vertices.iter().any(|v| v.color == tint)))
+    }
+
+    fn go_to(&mut self, area: areas::Area) {
+        crate::workspaces::switch(&mut self.app, area.name()).unwrap();
+        self.overview();
     }
 
     /// Everything is in view.
@@ -183,6 +217,66 @@ fn the_view_goes_along_with_a_new_step_and_back_with_undo() {
     }
     desk.rest();
     assert!(near(desk.center(), center) && desk.shown() == 0);
+}
+
+/// The steps show in Pattern Pieces while they are turned on. In the other areas a change still makes one, and the view
+/// goes along. The tag of a sheet shows everywhere.
+#[test]
+fn the_steps_show_in_pattern_pieces_only_and_can_be_turned_off() {
+    use areas::Area;
+    let mut desk = Desk::with_step();
+    desk.app.run("schnitt.stepSet", json!({ "step": 0, "name": "Eins" })).unwrap();
+    desk.app.run("schnitt.stepSet", json!({ "step": 1, "name": "Zwei" })).unwrap();
+    desk.app.run(layout::LAY_OUT, json!({})).unwrap();
+    let sheet = desk.doc().artboards.iter().position(|a| a.role == vectorcraft_doc::BoardRole::Sheet).unwrap();
+    let see = |desk: &Desk| (desk.has_tag(0) && desk.has_tag(1), desk.is_tinted(0) && desk.is_tinted(1));
+    let none = |desk: &Desk| !desk.has_tag(0) && !desk.has_tag(1) && !desk.is_tinted(0) && !desk.is_tinted(1);
+    desk.go_to(Area::Pieces);
+    assert_eq!(see(&desk), (true, true));
+    assert!(desk.has_tag(sheet));
+    desk.app.run(steps_panel::COLORS, json!({ "on": false })).unwrap();
+    desk.rest();
+    assert!(none(&desk) && desk.has_tag(sheet), "turned off");
+    // Where a tag was, a click is for the tool.
+    let shown = desk.shown();
+    let other = usize::from(shown == 0);
+    desk.steps_tool();
+    desk.click(desk.tag(other));
+    assert_eq!((desk.shown(), desk.chosen()), (shown, None));
+    desk.app.run(steps_panel::COLORS, json!({ "on": true })).unwrap();
+    for area in [Area::Drafting, Area::Layout] {
+        desk.go_to(area);
+        assert!(none(&desk) && desk.has_tag(sheet), "{area:?}");
+    }
+
+    desk.go_to(Area::Drafting);
+    let (count, center) = (steps::steps(&desk.doc()).count(), desk.center());
+    desk.round(1);
+    assert_eq!(steps::steps(&desk.doc()).count(), count + 1);
+    assert!(!near(desk.center(), center), "the view went along");
+    desk.go_to(Area::Pieces);
+    assert_eq!(see(&desk), (true, true));
+
+    // With every step hidden by its eye the sheet keeps its tag.
+    for step in 0..steps::steps(&desk.doc()).count() {
+        let (index, _) = steps::steps(&desk.doc()).nth(step).unwrap();
+        desk.app.run("schnitt.stepSet", json!({ "step": index, "hidden": true })).unwrap();
+    }
+    desk.overview();
+    let sheet = desk.doc().artboards.iter().position(|a| a.role == vectorcraft_doc::BoardRole::Sheet).unwrap();
+    assert!(none(&desk) && desk.has_tag(sheet), "every step hidden");
+}
+
+/// The settings of the Steps tool begin with the switch that shows the steps.
+#[test]
+fn the_steps_tool_has_the_switch_that_shows_the_steps() {
+    let mut desk = Desk::with_step();
+    desk.steps_tool();
+    let mut panel = Panel::new(desk.app, body);
+    panel.click(steps_panel::SHOW_COLORS);
+    assert!(!panel.app().ui.view.step_colors);
+    panel.click(steps_panel::SHOW_COLORS);
+    assert!(panel.app().ui.view.step_colors);
 }
 
 /// Who looks at something else when a change is undone stays there.

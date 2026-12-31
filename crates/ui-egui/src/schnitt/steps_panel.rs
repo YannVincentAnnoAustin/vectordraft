@@ -28,9 +28,9 @@ use crate::VectorcraftApp;
 /// The panel's id (`window.panel {panel: "patternSteps"}`).
 pub const ID: &str = "patternSteps";
 pub const NAME: &str = "Pattern Steps";
-/// Whether the canvas shows the colours of the steps.
+/// Whether the canvas shows the steps: their tags, the colours and the former shapes.
 pub const COLORS: &str = "schnitt.stepColors";
-pub const SHOW_COLORS: &str = "Show the Colors of the Steps";
+pub const SHOW_COLORS: &str = "Show the Steps";
 /// Whether every change makes a new step.
 pub const AUTO: &str = "schnitt.autoStep";
 pub const EVERY_CHANGE: &str = "Every Change Makes a New Step";
@@ -122,6 +122,13 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
     Stack::new().label(tl!("Pattern Steps")).fill().scroll(Scroll::vertical()).show(ui, |ui, _| body(app, ui));
 }
 
+/// The tick that shows the steps on the canvas or hides them.
+fn show_switch(app: &mut VectorcraftApp, ui: &mut Ui) {
+    if let Some(on) = tick(ui, app.ui.view.step_colors, tl!("Show the Steps")) {
+        run(app, COLORS, json!({ "on": on }));
+    }
+}
+
 fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
     let lines = Lines::of(app);
     let shown = app.view().map(|v| v.artboard);
@@ -145,9 +152,7 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
             }
         });
     }
-    if let Some(on) = tick(ui, app.ui.view.step_colors, tl!("Show the Colors of the Steps")) {
-        run(app, COLORS, json!({ "on": on }));
-    }
+    show_switch(app, ui);
     if let Some(on) = tick(ui, app.session.makes_steps(), tl!("Every Change Makes a New Step")) {
         run(app, AUTO, json!({ "on": on }));
     }
@@ -317,6 +322,7 @@ fn remove(app: &mut VectorcraftApp, index: usize) {
 /// What the Pattern Cutting panel shows for the Steps tool: the step that pieces go into.
 pub(super) fn section(app: &mut VectorcraftApp, ui: &mut Ui) {
     let chosen = app.session.tool_options()["step"].as_u64().and_then(|id| u32::try_from(id).ok());
+    show_switch(app, ui);
     let lines = Lines::of(app);
     match chosen.and_then(|id| lines.with(id)) {
         None => {

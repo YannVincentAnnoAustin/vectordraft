@@ -16736,7 +16736,7 @@ file-filter	Applications	Anwendungen
 	Pattern Steps	Schritte
 	Pattern Step	Schritt
 	Pattern Step {n}	Schritt {n}
-	Pattern Steps Panel	Schritte zeigen
+	Pattern Steps Panel	Liste der Schritte
 	Steps of the Pattern	Schritte vom Schnitt
 	Put into Step	In Schritt legen
 	Change Step	Schritt ändern
@@ -16748,7 +16748,8 @@ file-filter	Applications	Anwendungen
 	Only lines	Nur Linien
 	Pieces of the Basic Block	Teile vom Grundschnitt
 	Every Change Makes a New Step	Jede Änderung wird ein neuer Schritt
-	Show the Colors of the Steps	Farben der Schritte zeigen
+	Show the Steps	Schritte zeigen
+@msg	the steps are in the area Pattern Pieces	Die Schritte sind im Bereich Schnittmuster
 	Show or hide the step	Schritt ein- oder ausblenden
 	Every change to a pattern piece becomes a step of its own. The steps are listed here.	Jede Änderung an einem Schnittteil wird ein eigener Schritt. Hier stehen dann alle Schritte.
 	Click the name of a step, on the canvas or in the list, or one of its pieces.	Klicke den Namen von einem Schritt an, auf der Fläche oder in der Liste, oder eins von seinen Teilen.

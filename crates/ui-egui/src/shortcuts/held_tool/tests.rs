@@ -175,6 +175,25 @@ fn a_held_tool_key_returns_to_the_previous_tool_when_let_go() {
     assert!(app.held_tool.is_empty());
 }
 
+/// A held key that takes the window to the area of its tool chooses it for good.
+#[test]
+fn a_held_key_of_the_steps_tool_stays_in_pattern_pieces() {
+    let mut app = pen_app();
+    let keys = Keyboard::new();
+    keys.frame(&mut app, 0.0, vec![]);
+    let tool = vectorcraft_tools::schnitt::step::ID;
+    app.run("shortcuts.set", json!({ "id": format!("tool:{tool}"), "shortcut": "S", "force": true })).unwrap();
+    keys.press_s(&mut app, 0.1);
+    keys.release_s(&mut app, 0.6);
+    assert_eq!((app.session.tool_id(), crate::workspaces::current_name(&app.ui)), (tool, "Pattern Pieces"));
+    // There it is held like any other.
+    app.select_tool("directSelection");
+    keys.press_s(&mut app, 1.0);
+    assert_eq!(app.session.tool_id(), tool);
+    keys.release_s(&mut app, 1.5);
+    assert_eq!(app.session.tool_id(), "directSelection");
+}
+
 /// S held from the Pen and then V held: letting go of V returns to Scale, and letting go of S
 /// then returns to the Pen.
 #[test]

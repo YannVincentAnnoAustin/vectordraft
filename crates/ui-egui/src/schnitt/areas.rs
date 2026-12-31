@@ -16,6 +16,8 @@ use vectorcraft_tools::schnitt::{
 use vectorcraft_tools::tool_info;
 
 use super::layout::{LAY_OUT, PRINT, SAVE_PDF};
+use crate::VectorcraftApp;
+use crate::state::UiState;
 
 /// A part of the work on a pattern, with a toolbar of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -23,7 +25,7 @@ use super::layout::{LAY_OUT, PRINT, SAVE_PDF};
 pub enum Area {
     /// Drawing: basic blocks, lines, and everything that changes a piece's shape.
     Drafting,
-    /// Finishing the pieces: seam allowance, marks and labels.
+    /// The steps of the pattern, and finishing the pieces: seam allowance, marks and labels.
     Pieces,
     /// Placing the pieces on paper and printing them.
     Layout,
@@ -82,8 +84,6 @@ impl Area {
                         lapel::ID,
                         pocket::ID,
                         unfold::ID,
-                        step::ID,
-                        STEP,
                     ],
                 ),
                 (
@@ -109,7 +109,10 @@ impl Area {
             ],
             Area::Pieces => &[
                 ("Select", &["selection", "directSelection"]),
-                (super::NAME, &[allowance::ID, marks::ID, label::ID, unfold::ID, split::ID, "schnittLining", "schnittCompare", "schnittSizes"]),
+                (
+                    super::NAME,
+                    &[step::ID, STEP, allowance::ID, marks::ID, label::ID, unfold::ID, split::ID, "schnittLining", "schnittCompare", "schnittSizes"],
+                ),
                 ("Type", &["type", "measure"]),
                 ("Navigate", &["hand", "zoom"]),
             ],
@@ -137,12 +140,31 @@ impl Area {
     }
 }
 
+/// Whether the steps of a pattern are shown and arranged here: in Pattern Pieces, and in a workspace without an area.
+/// A workspace of the user's own has the area it was saved from. They are made in every area.
+pub(crate) fn has_steps(ui: &UiState) -> bool {
+    steps_in(ui.toolbar_area)
+}
+
+/// [`has_steps`] for a workspace of `area`, or of none.
+pub(crate) fn steps_in(area: Option<Area>) -> bool {
+    area.is_none_or(|area| area == Area::Pieces)
+}
+
+/// Goes to Pattern Pieces unless the steps are here already ([`has_steps`]).
+pub(crate) fn go_to_steps(app: &mut VectorcraftApp) -> Result<(), String> {
+    if !has_steps(&app.ui) {
+        crate::workspaces::switch(app, Area::Pieces.name())?;
+    }
+    Ok(())
+}
+
 /// `caption` if an area's toolbar has a group under it.
 pub(crate) fn caption(name: &str) -> Option<&'static str> {
     Area::ALL.iter().flat_map(|a| a.groups()).map(|(caption, _)| *caption).find(|c| *c == name)
 }
 
-const STEP: &str = "schnitt.step";
+pub(crate) const STEP: &str = "schnitt.step";
 
 /// The commands that have a button in an area's toolbar, each with its icon.
 const COMMANDS: [(&str, &str); 5] = [

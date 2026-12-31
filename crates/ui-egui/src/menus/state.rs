@@ -422,6 +422,10 @@ pub(super) fn why_off_with_graph_selection(app: &VectorcraftApp, id: &str, graph
     if id == crate::schnitt::profiles::APPLY {
         return app.session.takes_line_profile().err().map(Some);
     }
+    // The switches of the steps are dimmed where the area has none; run as commands they work everywhere.
+    if matches!(id, crate::schnitt::steps_panel::COLORS | crate::schnitt::steps_panel::AUTO) && !crate::schnitt::areas::has_steps(&app.ui) {
+        return Some(Some("the steps are in the area Pattern Pieces".into()));
+    }
     if let Some(c) = vectorcraft_engine::find_command(id) {
         return match (c.enabled)(&app.session) {
             Ok(()) if matches!(id, "graph.setData" | "graph.setType" | "graph.column" | "graph.marker") => {

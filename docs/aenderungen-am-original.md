@@ -171,7 +171,7 @@ Die Arbeitsbereiche des Originals sind nicht gelöscht. Sie stehen nur nicht meh
 |---|---|
 | `crates/ui-egui/src/workspaces.rs` | Der Umschalter oben rechts und das Menü zeigen die drei Bereiche und eigene Arbeitsbereiche. Alte Einstellungen öffnen im Entwurf. |
 | `crates/ui-egui/src/toolbar.rs`, `edit_toolbar.rs` | Jeder Bereich hat seine eigene Werkzeugleiste, auch mit Knöpfen für Befehle. |
-| `crates/ui-egui/src/panel_docking.rs`, `state.rs` | Rechts stehen nur „Schnitt“, „Eigenschaften“ und „Ebenen“. |
+| `crates/ui-egui/src/panel_docking.rs`, `state.rs` | Rechts stehen nur „Schnitt“, „Eigenschaften“ und „Ebenen“, im Bereich Schnittmuster dazu die „Schritte“. |
 | `crates/ui-egui/src/app/view.rs`, `prefs_dialog/model.rs` | Drehen mit zwei Fingern auf dem Trackpad dreht die Fläche nicht mehr. |
 | `crates/ui-egui/src/dialogs/new_document.rs`, `canvas/home.rs` | Papiergrößen A0 bis A4 in cm statt der Vorlagen für Web, Handy und Druck; Startseite ohne Lernkarten (sie stehen in der Hilfe). |
 | `crates/ui-egui/src/panels/artboards.rs`, `canvas/artboards.rs`, `chrome/status_bar.rs`, `panels/layers/model.rs` | „Artboard 1“ und „Layer 1“ erscheinen als „Zeichenfläche 1“ und „Ebene 1“. In der Datei bleibt der englische Name. |
@@ -254,15 +254,19 @@ Jede Änderung an einem Schnittteil wird ein Schritt, der Stand davor bleibt ste
 
 Die eigenen Teile sind `crates/tools/src/schnitt/step.rs` (das Werkzeug) und
 `crates/ui-egui/src/schnitt/{step,step_marks,steps_panel}.rs` (die Ansicht geht mit, Farben und Schilder, die Liste).
+Schritte sieht und stellt man nur im Bereich Schnittmuster ein; neue Schritte entstehen trotzdem in jedem Bereich.
 
 | Datei | Was und warum |
 |---|---|
 | `crates/ui-egui/src/state.rs` | Zeichenflächen sind normalerweise ausgeblendet. Die Einstellung heißt in der Datei jetzt `show_artboards`, damit ein früher gespeichertes „an“ nicht weiter gilt. |
-| `crates/ui-egui/src/canvas/artboards.rs` | Ausgeblendete Zeichenflächen zeigen nur noch die Blätter aus dem Auslegen. Statt des Namens eines Schritts oder Blatts steht sein Schild. |
+| `crates/ui-egui/src/canvas/artboards.rs` | Ausgeblendete Zeichenflächen zeigen nur noch die Blätter aus dem Auslegen. Statt des Namens eines Schritts oder Blatts steht sein Schild, bei Schritten nur im Bereich Schnittmuster. |
 | `crates/ui-egui/src/canvas/tool_adapter.rs`, `app/commands.rs` | Nach jeder Änderung geht die Ansicht mit dem Teil in den neuen Schritt, bei Rückgängig und Wiederholen auch. |
 | `crates/ui-egui/src/app.rs`, `caches.rs` | Schritte sind im Fenster immer an, ihre Namen sind in der Sprache der Oberfläche. |
-| `crates/ui-egui/src/panel_docking.rs`, `panels.rs` | Das Fenster „Schritte“ neben den Ebenen in den Arbeitsbereichen für den Schnitt. |
-| `crates/ui-egui/src/menus/{model,run,state,ui_commands}.rs`, `crates/mcp/src/ui_catalog.rs` | Der Befehl „Farben der Schritte zeigen“. |
+| `crates/ui-egui/src/panel_docking.rs`, `panels.rs` | Das Fenster „Schritte“ neben den Ebenen, nur im Bereich Schnittmuster und in eigenen Arbeitsbereichen, die von dort aus gespeichert wurden. Wer es woanders öffnet, kommt in den Bereich Schnittmuster. |
+| `crates/ui-egui/src/workspaces.rs` | Gemerkte Anordnungen für Entwurf und Layout verlieren das Fenster „Schritte“, auch in eigenen Arbeitsbereichen, die von dort aus gespeichert wurden. |
+| `crates/ui-egui/src/edit_toolbar.rs` | Hast du die Werkzeugleisten selbst geändert, ziehen „Schritte“ und „Neuer Schritt“ beim ersten Start vom Entwurf ins Schnittmuster um. |
+| `crates/ui-egui/src/app/commands.rs`, `shortcuts/held_tool.rs` | Das Werkzeug „Schritte“ führt immer in den Bereich Schnittmuster, auch über ein Tastenkürzel. Es bleibt dann gewählt, wenn du die Taste loslässt. |
+| `crates/ui-egui/src/menus/{model,run,state,ui_commands}.rs`, `crates/mcp/src/ui_catalog.rs` | Der Befehl „Schritte zeigen“ (Farben, Schilder und alte Formen zusammen) und der Menüpunkt „Liste der Schritte“, der in den Bereich Schnittmuster führt. |
 | `crates/ui-egui/src/chrome/status_bar.rs` | Unten fehlt die Auswahl der Zeichenfläche, solange ein Schnitt in Schritten liegt und Zeichenflächen ausgeblendet sind. |
 
 ## Ein Fehler in der Geometrie-Bibliothek
