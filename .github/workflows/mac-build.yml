@@ -5,6 +5,12 @@ name: Mac-Programm bauen
 # it opens it. The original's workflows are in .github/workflows-original and do not run.
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: The Mac that builds. The app is for Apple silicon either way; Intel is for when no other is free.
+        type: choice
+        options: [macos-15, macos-15-intel]
+        default: macos-15
 
 permissions:
   contents: read
@@ -12,13 +18,13 @@ permissions:
   actions: write
 
 concurrency:
-  group: mac-build
+  group: mac-build-${{ inputs.runner }}
   cancel-in-progress: true
 
 jobs:
   build:
     name: VectorDraft.app (aarch64)
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 120
     env:
       CARGO_TERM_COLOR: always
@@ -50,7 +56,7 @@ jobs:
           rustup toolchain install
           rustup target add aarch64-apple-darwin
           rustc -vV
-          test "$(rustc -vV | sed -n 's/^host: //p')" = aarch64-apple-darwin
+          rustc -vV | grep -E '^host: (aarch64|x86_64)-apple-darwin$'
       # Only the dependencies are worth keeping: one entry for each Cargo.lock and Rust release.
       - name: Cache Cargo downloads and built dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -69,7 +75,13 @@ jobs:
           VECTORCRAFT_BUILD_DATE="$(date -u +%Y-%m-%d)"
           export VECTORCRAFT_BUILD_DATE
           cargo fetch --locked --target aarch64-apple-darwin
-          cargo xtask bundle
+          # xtask runs here, whatever this Mac is; what it builds is for Apple silicon.
+          if [ "$(uname -m)" = arm64 ]; then
+            cargo xtask bundle
+          else
+            cargo build --locked -p xtask
+            CARGO_BUILD_TARGET=aarch64-apple-darwin target/debug/xtask bundle
+          fi
       - name: Add the licences
         run: |
           set -euo pipefail
@@ -93,8 +105,12 @@ jobs:
           set -euo pipefail
           test "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")" = de.vectordraft.app
           test "$(lipo -archs "$APP/Contents/MacOS/VectorDraft")" = arm64
-          "$APP/Contents/MacOS/VectorDraft" --version
-          "$APP/Contents/MacOS/vectorcraft-cli" --version
+          test "$(lipo -archs "$APP/Contents/MacOS/vectorcraft-cli")" = arm64
+          # An Intel Mac cannot start it.
+          if [ "$(uname -m)" = arm64 ]; then
+            "$APP/Contents/MacOS/VectorDraft" --version
+            "$APP/Contents/MacOS/vectorcraft-cli" --version
+          fi
       - name: Zip the app
         run: ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/VectorDraft-mac-arm64.zip"
       - name: Keep the zip for 7 days

@@ -16,6 +16,8 @@ pub fn run(root: &Path) -> Result<(), String> {
         return Err("release build failed".into());
     }
     let target = std::env::var("CARGO_TARGET_DIR").map(std::path::PathBuf::from).unwrap_or_else(|_| root.join("target"));
+    // Cargo reads the same variable: a build for another architecture lies in a folder of its own.
+    let target = std::env::var("CARGO_BUILD_TARGET").map(|triple| target.join(triple)).unwrap_or(target);
     let bundle = root.join("dist/VectorDraft.app");
     let app = bundle.join("Contents");
     let _ = std::fs::remove_dir_all(&bundle);
